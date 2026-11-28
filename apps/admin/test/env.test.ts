@@ -28,6 +28,23 @@ const prod = {
 };
 
 describe("admin parseEnv", () => {
+  it("names the broken settings without showing their values", () => {
+    const secret = "1234567890".repeat(6) + "123"; // 63 digits: one short
+    let error: Error | undefined;
+    try {
+      parseEnv({ ...prod, AI_KEY_ENCRYPTION_KEY: secret, BETTER_AUTH_SECRET: undefined });
+    } catch (e) {
+      error = e as Error;
+    }
+    // A plain Error: the Worker's logs drop zod's own error message.
+    expect(error?.name).toBe("Error");
+    const message = error?.message ?? "";
+    expect(message).toMatch(/^Admin settings are not valid: /);
+    expect(message).toMatch(/AI_KEY_ENCRYPTION_KEY \(must be 64 hex characters\)/);
+    expect(message).toMatch(/BETTER_AUTH_SECRET/);
+    expect(message).not.toContain(secret);
+  });
+
   it("accepts development values", () => {
     expect(parseEnv(dev).ADMIN_URL).toBe(dev.ADMIN_URL);
   });
