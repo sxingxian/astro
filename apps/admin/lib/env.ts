@@ -15,7 +15,7 @@ const schema = z.object({
   PUBLIC_TURNSTILE_SITE_KEY: z.string(),
   HIBP_CHECK: onOff,
   /** Encrypts AI service keys (AES-256-GCM). 32 bytes as 64 hex characters. */
-  AI_KEY_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/, "AI_KEY_ENCRYPTION_KEY must be 64 hex characters"),
+  AI_KEY_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/, "must be 64 hex characters"),
   AI_GATEWAY_URL: z.url(),
   /** The landing page's Workers Builds Deploy Hook. Publishing landing text calls it. The URL is the credential. */
   LANDING_DEPLOY_HOOK_URL: z.url().optional(),
@@ -29,7 +29,13 @@ const PRODUCTION_HOST = "https://astro.midnightpoetry.studio";
 
 /** Validates the portal's vars and secrets. Refuses development shortcuts on the production address. */
 export function parseEnv(raw: Record<string, unknown>): AdminEnvVars {
-  const env = schema.parse(raw);
+  const parsed = schema.safeParse(raw);
+  // A plain Error naming each broken setting and its rule, never its value: the Worker's logs drop zod's message.
+  if (!parsed.success) {
+    const broken = parsed.error.issues.map((i) => `${i.path.join(".")} (${raw[String(i.path[0])] === undefined ? "missing" : i.message})`);
+    throw new Error(`Admin settings are not valid: ${broken.join(", ")}`);
+  }
+  const env = parsed.data;
   if (env.ADMIN_URL.startsWith(PRODUCTION_HOST)) {
     if (env.MAIL_DRIVER === "outbox") throw new Error("MAIL_DRIVER=outbox is not allowed in production");
     if (env.TURNSTILE_MODE === "off") throw new Error("TURNSTILE_MODE=off is not allowed in production");
