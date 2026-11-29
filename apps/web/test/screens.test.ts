@@ -22,10 +22,14 @@ describe("dataPath", () => {
     expect(dataPath("/reader-guidelines")).toBe("/api/legal/guidelines");
     expect(dataPath("/invite")).toBe("/api/invite");
     expect(dataPath("/offer")).toBe("/api/offer");
+    expect(dataPath("/ask")).toBe("/api/ask/options");
+    expect(dataPath("/ask?cancelled=1")).toBe("/api/ask/options");
+    expect(dataPath("/ask/9f0c2b1e-0000-4000-8000-000000000001")).toBe("/api/ask/9f0c2b1e-0000-4000-8000-000000000001");
+    expect(dataPath("/ask/9f0c2b1e-0000-4000-8000-000000000001/pick")).toBe("/api/ask/9f0c2b1e-0000-4000-8000-000000000001");
   });
 
   it("gives nothing for screens without data to wait for", () => {
-    for (const p of ["/ask", "/draw/one", "/draw/three", "/desk/log/new", "/sign-in", "/nowhere"]) expect(dataPath(p)).toBeNull();
+    for (const p of ["/draw/one", "/draw/three", "/desk/log/new", "/sign-in", "/nowhere"]) expect(dataPath(p)).toBeNull();
   });
 });
 
@@ -41,5 +45,8 @@ describe("skeletonFor", () => {
     expect(skeletonFor("/check-in/c1")).toBe("form");
     expect(skeletonFor("/desk/log/abc")).toBe("form");
     expect(skeletonFor("/terms")).toBe("text");
+    expect(skeletonFor("/ask")).toBe("form");
+    expect(skeletonFor("/ask/r1")).toBe("reading");
+    expect(skeletonFor("/ask/r1/pick")).toBe("cards");
   });
 });

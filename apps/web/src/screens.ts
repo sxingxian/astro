@@ -23,6 +23,12 @@ export function dataPath(to: string): string | null {
   if (p === "/desk") return "/api/desk";
   if (p === "/invite") return "/api/invite";
   if (p === "/offer") return "/api/offer";
+  if (p === "/ask") return "/api/ask/options";
+  const ask = /^\/ask\/([^/]+)(\/pick)?$/.exec(p);
+  if (ask) {
+    const id = seg(ask[1]!);
+    return id ? `/api/ask/${id}` : null;
+  }
   if (p === "/terms" || p === "/privacy") return `/api/legal${p}`;
   if (p === "/reader-guidelines") return "/api/legal/guidelines";
   if (p === "/journal") {
@@ -47,6 +53,8 @@ export function dataPath(to: string): string | null {
 
 export function skeletonFor(pathname: string): Skeleton {
   if (pathname === "/journal" || pathname === "/desk/log") return "list";
+  if (/^\/ask\/[^/]+$/.test(pathname)) return "reading";
+  if (pathname === "/ask") return "form";
   if (pathname.startsWith("/reading/")) return "reading";
   if (pathname === "/account" || pathname.startsWith("/check-in/") || pathname.startsWith("/desk/log/") || pathname === "/invite" || pathname === "/offer") return "form";
   if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines") return "text";

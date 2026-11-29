@@ -16,6 +16,8 @@ interface TodayData {
   three: StartResult | null;
   due: (Omit<DueCheckIn, "completedAt"> & { completedAt: string })[];
   recent: JournalItem[];
+  /** The oldest paid question still waiting for its cards or being written. */
+  paid: { id: string; status: "picking" | "writing"; question: string; spread: "one" | "three" } | null;
 }
 
 // Ported from apps/app/app/today/page.tsx (same markup); data from GET /api/today.
@@ -88,12 +90,23 @@ export default function TodayPage() {
         <div className={`flex flex-col gap-5 lg:gap-6 ${user ? "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start" : ""}`}>
           <div className="flex flex-col gap-4 lg:gap-6">
             {user ? (
+              data.paid ? (
+              <section aria-labelledby="paid-h" className="panel flex flex-col gap-3 border-gold/45 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
+                <span className="eyebrow">{t("app.today.paid_eyebrow", { spread: t(data.paid.spread === "one" ? "app.ask.spread_one" : "app.ask.spread_three") })}</span>
+                <h2 id="paid-h" className="m-0 font-display text-2xl font-medium leading-tight lg:text-[28px]">“{data.paid.question}”</h2>
+                <p className="m-0 text-[15px] leading-relaxed text-haze">{data.paid.status === "picking" ? t("app.today.paid_picking") : t("app.today.paid_writing")}</p>
+                <div className="actions">
+                  {data.paid.status === "picking" ? (
+                    <a href={`/ask/${data.paid.id}/pick`} className="btn-gold">{t("app.today.paid_pick_button")}</a>
+                  ) : (
+                    <a href={`/ask/${data.paid.id}`} className="btn-ghost">{t("app.today.paid_progress")}</a>
+                  )}
+                </div>
+              </section>
+            ) : (
               <section aria-labelledby="ask-h" className="panel relative flex flex-col gap-4 overflow-hidden border-gold/50 bg-[radial-gradient(120%_120%_at_100%_0%,#2A2350_0%,#14142A_60%)] p-5 lg:flex-row lg:items-center lg:gap-8 lg:p-8">
                 <div className="flex flex-1 flex-col gap-3">
-                  <p className="m-0 flex flex-wrap items-center gap-2.5">
-                    <span className="eyebrow">{t("app.ask.eyebrow")}</span>
-                    <span className="text-xs text-haze">{t("app.ask.soon")}</span>
-                  </p>
+                  <span className="eyebrow">{t("app.ask.eyebrow")}</span>
                   <h2 id="ask-h" className="m-0 font-display text-[28px] font-medium leading-tight lg:text-[40px]">{t("app.ask.title")}</h2>
                   <p className="m-0 hidden text-[15px] leading-relaxed text-haze lg:block">{t("app.today.ask_text")}</p>
                   <div className="actions">
@@ -108,6 +121,7 @@ export default function TodayPage() {
                   ))}
                 </span>
               </section>
+            )
             ) : null}
 
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">

@@ -9,6 +9,8 @@ describe("appPath()", () => {
     expect(appPath(`${ORIGIN}/today`, ORIGIN)).toBe("/today");
     expect(appPath("/reading/abc/verify", ORIGIN)).toBe("/reading/abc/verify");
     expect(appPath("/journal/patterns?range=30", ORIGIN)).toBe("/journal/patterns?range=30");
+    expect(appPath("/ask/9f0c2b1e-0000-4000-8000-000000000001", ORIGIN)).toBe("/ask/9f0c2b1e-0000-4000-8000-000000000001");
+    expect(appPath("/ask/9f0c2b1e-0000-4000-8000-000000000001/pick", ORIGIN)).toBe("/ask/9f0c2b1e-0000-4000-8000-000000000001/pick");
     expect(appPath("/", ORIGIN)).toBe("/");
     for (const p of ["/desk", "/desk/log", "/desk/log/new", "/desk/log/abc", "/invite#t=x", "/offer", "/reader-guidelines"]) expect(appPath(p, ORIGIN)).toBe(p);
   });
