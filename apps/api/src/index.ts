@@ -5,13 +5,14 @@ import { LinearRouter } from "hono/router/linear-router";
 import { authFor, authRoutes } from "./auth";
 import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
 import { checkEnv, type RawEnv } from "./env";
+import { askRoutes } from "./routes/ask";
 import { drawRoutes } from "./routes/draw";
 import { readerRoutes } from "./routes/reader";
 import { maintenance, readRoutes } from "./routes/reads";
 import { writeRoutes } from "./routes/writes";
 
 /** The data Worker: the app's API under /api (the pages themselves are static files). */
-export function createApp({ db = httpDb, txDb = wsDb, now = Date.now }: Deps = {}) {
+export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: outFetch = (...a) => fetch(...a) }: Deps = {}) {
   // LinearRouter: no route table to compile on an isolate's first request (Workers Free restarts isolates often).
   const app = new Hono<AppEnv>({ router: new LinearRouter() }).basePath("/api");
 
@@ -31,6 +32,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now }: Deps = {
     }
     c.set("env", env);
     c.set("now", now);
+    c.set("fetch", outFetch);
     let client: ReturnType<typeof db> | undefined;
     c.set("db", () => (client ??= db(env)));
     let tx: ReturnType<typeof txDb> | undefined;
@@ -62,6 +64,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now }: Deps = {
   });
   authRoutes(app);
   drawRoutes(app);
+  askRoutes(app);
   writeRoutes(app);
   readerRoutes(app);
   readRoutes(app);

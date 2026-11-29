@@ -1,0 +1,92 @@
+import { encryptKey } from "@astro/server";
+import { admin, env } from "./helpers";
+
+/** The paid-reading settings a test Worker gets (local Stripe address, test keys). */
+export const MASTER = "0".repeat(64);
+export const WEBHOOK_SECRET = "whsec_test_local_0123456789";
+export const STRIPE_URL = "http://127.0.0.1:8798";
+
+export interface Sent {
+  readingId: string;
+  step: string;
+  tries: number;
+}
+
+/** A queue that records what was sent. */
+export function fakeQueue() {
+  const sent: Sent[] = [];
+  return { sent, binding: { send: async (m: Sent) => void sent.push(m), sendBatch: async () => undefined } };
+}
+
+/** A Stripe stand-in: records each call and answers from `answers` by method + path (first match by prefix). */
+export function fakeStripe(answers: Record<string, (body: URLSearchParams, url: string) => { status?: number; json: unknown }> = {}) {
+  const calls: { method: string; path: string; body: URLSearchParams; headers: Headers }[] = [];
+  let n = 0;
+  const tag = Math.random().toString(36).slice(2, 8);
+  const sessionId = (i: number) => `cs_test_${tag}_${i}`;
+  const fetch: typeof globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const body = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
+    calls.push({ method, path: url.pathname, body, headers: new Headers(init?.headers) });
+    const key = Object.keys(answers).find((k) => `${method} ${url.pathname}`.startsWith(k));
+    if (key) {
+      const a = answers[key]!(body, url.pathname);
+      return new Response(JSON.stringify(a.json), { status: a.status ?? 200 });
+    }
+    if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
+      n += 1;
+      return new Response(JSON.stringify({ id: sessionId(n), url: `${STRIPE_URL}/pay/${sessionId(n)}` }), { status: 200 });
+    }
+    if (method === "GET" && /^\/v1\/checkout\/sessions\/[^/]+$/.test(url.pathname)) {
+      const id = url.pathname.split("/")[4];
+      return new Response(JSON.stringify({ id, url: `${STRIPE_URL}/pay/${id}`, payment_status: "unpaid" }), { status: 200 });
+    }
+    if (method === "POST" && /\/v1\/checkout\/sessions\/[^/]+\/expire$/.test(url.pathname)) return new Response(JSON.stringify({ id: url.pathname.split("/")[4], status: "expired" }), { status: 200 });
+    if (method === "POST" && url.pathname === "/v1/refunds") return new Response(JSON.stringify({ id: `re_${calls.length}`, status: "pending" }), { status: 200 });
+    return new Response(JSON.stringify({ error: { type: "invalid_request_error", code: "unexpected_call" } }), { status: 400 });
+  }) as typeof globalThis.fetch;
+  return { calls, fetch, sessionId };
+}
+
+/** Worker settings with paid readings turned on. */
+export const paidEnv = (queue: ReturnType<typeof fakeQueue>, extra: Record<string, unknown> = {}) => ({
+  ...env,
+  STRIPE_SECRET_KEY: "rk_test_local",
+  STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  STRIPE_API_URL: STRIPE_URL,
+  AI_KEY_ENCRYPTION_KEY: MASTER,
+  AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway",
+  READINGS: queue.binding,
+  ...extra
+});
+
+export const COMPANIES = ["Anthropic", "OpenAI", "Google"] as const;
+
+/**
+ * Three AI services from three companies (each with 3 role slots, so every role has fallbacks), synced prices for
+ * both spreads in both currencies, and AI readings on sale.
+ */
+export async function seedPaidSetup({ onSale = true, prices = true } = {}) {
+  await admin`delete from ai_role_slot`;
+  await admin`delete from ai_service`;
+  await admin`delete from price`;
+  const providers = ["anthropic", "openai", "gemini"] as const;
+  const ids: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [row] = await admin<{ id: string }[]>`insert into ai_service (provider, name, company, model, enabled, last_test_ok, timeout_ms)
+      values (${providers[i]!}, ${COMPANIES[i]!}, ${COMPANIES[i]!}, ${`model-${i}`}, true, true, 5000) returning id`;
+    const box = await encryptKey(MASTER, `key-${i}-0123456789abcdef`, row!.id);
+    await admin`update ai_service set key_ciphertext = ${Buffer.from(box.ciphertext)}, key_iv = ${Buffer.from(box.iv)}, key_last4 = 'cdef' where id = ${row!.id}`;
+    ids.push(row!.id);
+  }
+  // writer: A, B, C; checker 1: B, C, A; checker 2: C, A, B
+  const roles = ["writer", "checker_1", "checker_2"] as const;
+  for (let r = 0; r < 3; r++) for (let pos = 0; pos < 3; pos++) await admin`insert into ai_role_slot (role, position, service_id) values (${roles[r]!}, ${pos}, ${ids[(r + pos) % 3]!})`;
+  if (prices)
+    for (const [spread, sgd, usd] of [["one", 400, 300], ["three", 700, 500]] as const) {
+      await admin`insert into price (product, spread, currency, amount_minor, stripe_price_id) values ('ai_reading', ${spread}, 'sgd', ${sgd}, ${`price_sgd_${spread}`}), ('ai_reading', ${spread}, 'usd', ${usd}, ${`price_usd_${spread}`})`;
+    }
+  await admin`insert into app_setting (key, value) values ('ai_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
+  return ids;
+}

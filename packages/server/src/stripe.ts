@@ -65,6 +65,8 @@ export interface CheckoutSession {
 export const createCheckoutSession = (cfg: StripeConfig, params: Record<string, unknown>, idempotencyKey: string) =>
   stripe(cfg).post<CheckoutSession>("/v1/checkout/sessions", params, idempotencyKey);
 export const retrieveCheckoutSession = (cfg: StripeConfig, id: string) => stripe(cfg).get<CheckoutSession>(`/v1/checkout/sessions/${encodeURIComponent(id)}`);
+/** Closes an unpaid checkout so it can't be paid any more (Stripe refuses if it was already completed). */
+export const expireCheckoutSession = (cfg: StripeConfig, id: string) => stripe(cfg).post<CheckoutSession>(`/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, {});
 export const createRefund = (cfg: StripeConfig, paymentIntent: string, idempotencyKey: string, metadata: Record<string, string> = {}) =>
   stripe(cfg).post<{ id: string; status: string }>("/v1/refunds", { payment_intent: paymentIntent, metadata }, idempotencyKey);
 export const createProduct = (cfg: StripeConfig, name: string, idempotencyKey: string) => stripe(cfg).post<{ id: string }>("/v1/products", { name }, idempotencyKey);

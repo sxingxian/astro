@@ -73,6 +73,24 @@ function startNeon(): Promise<{ server: Server; end: () => Promise<void> }> {
 const PASSWORD = "cpu budget correct horse";
 
 /** A signed-in test person with a password; returns their sign-in cookie and email. */
+/** Three AI services from three companies with role slots, prices, and AI readings on sale. */
+async function seedPaid(): Promise<void> {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  await sql`delete from ai_role_slot`;
+  await sql`delete from ai_service`;
+  const ids: string[] = [];
+  for (const [i, p] of (["anthropic", "openai", "gemini"] as const).entries()) {
+    const [row] = await sql<{ id: string }[]>`insert into ai_service (provider, name, company, model, enabled, last_test_ok) values (${p}, ${p}, ${p}, 'm', true, true) returning id`;
+    ids.push(row!.id);
+    void i;
+  }
+  for (const [r, role] of (["writer", "checker_1", "checker_2"] as const).entries())
+    for (let pos = 0; pos < 3; pos++) await sql`insert into ai_role_slot (role, position, service_id) values (${role}, ${pos}, ${ids[(r + pos) % 3]!})`;
+  await sql`insert into price (product, spread, currency, amount_minor, stripe_price_id) values ('ai_reading', 'one', 'sgd', 400, 'price_1'), ('ai_reading', 'three', 'sgd', 700, 'price_3') on conflict do nothing`;
+  await sql`insert into app_setting (key, value) values ('ai_reading_on_sale', 'true'::jsonb) on conflict (key) do update set value = excluded.value`;
+  await sql.end();
+}
+
 async function testPerson({ reader = false } = {}): Promise<{ cookie: string; email: string }> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
   const uid = randomUUID();
@@ -100,7 +118,13 @@ function startWorker(wsProxy: string): ChildProcess {
     NEON_WS_PROXY: wsProxy,
     MAIL_DRIVER: "outbox",
     TURNSTILE_MODE: "off",
-    HIBP_CHECK: "off"
+    HIBP_CHECK: "off",
+    // Paid readings (plan 4 part 2a): test keys and local addresses only.
+    STRIPE_SECRET_KEY: "rk_test_cpu",
+    STRIPE_WEBHOOK_SECRET: "whsec_cpu_0123456789",
+    STRIPE_API_URL: "http://127.0.0.1:8798",
+    AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
+    AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway"
   };
   const cli = ["exec", "wrangler", "dev", ...(entry ? [entry] : []), "--port", String(PORT), "--host", `127.0.0.1:${PORT}`, "--inspector-port", String(INSPECTOR)];
   for (const [k, v] of Object.entries(vars)) cli.push("--var", `${k}:${v}`);
@@ -268,6 +292,9 @@ try {
     const first = await call({ path: "/api/me", cookie });
     const withPass = `${cookie}; astro.pass=${/astro\.pass=([^;]*)/.exec(first.headers.get("set-cookie") ?? "")?.[1]}`;
     await check("/api/legal/terms (public)", { path: "/api/legal/terms" }, (r) => r.status === 200, budget);
+    // Ask options read prices and check the AI setup (three services from three companies) each time.
+    await seedPaid();
+    await check("/api/ask/options (with pass)", { path: "/api/ask/options", cookie: withPass }, (r) => r.status === 200, budget);
     // Reader pages (Stage 2): each checks the role in Neon itself, so these read the database every time.
     const reader = await testPerson({ reader: true });
     const entry = { readOn: "2026-11-20", place: "online", name: "Hannah", question: "", notes: "", consent: true, spread: "one", cards: { positions: [{ label: "Card", card: { id: "the-star", reversed: false } }], extras: [] } };
