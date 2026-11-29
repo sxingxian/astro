@@ -295,3 +295,30 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string): Pro
     reading
   };
 }
+
+/* ---------- Picking ---------- */
+
+/** The draw behind a paid reading, if the reading is its owner's and has been paid for. */
+export async function paidDraw(db: AnyDb, userId: string, id: string): Promise<{ status: PaidStatus; drawSessionId: string | null; timeZone: string } | null> {
+  if (!UUID.test(id)) return null;
+  const [r] = await db
+    .select({ status: schema.paidReading.status, drawSessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone })
+    .from(schema.paidReading)
+    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId)));
+  return r ?? null;
+}
+
+/**
+ * Once every card is picked: moves the reading to writing (only from picking, so a repeated final pick starts it
+ * once) and queues the first step. False if it had already started.
+ */
+export async function startWriting(db: AnyDb, send: Send, readingId: string, now: Date): Promise<boolean> {
+  const moved = await db
+    .update(schema.paidReading)
+    .set({ status: "writing", step: "write", tries: 0, pickedAt: now, progressAt: now })
+    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking")))
+    .returning({ id: schema.paidReading.id });
+  if (!moved.length) return false;
+  await send({ readingId, step: "write", tries: 0 });
+  return true;
+}

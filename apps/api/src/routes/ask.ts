@@ -1,10 +1,11 @@
-import { askOptions, confirmFromStripe, getPaidReading, startCheckout } from "@astro/app-core/paid/checkout";
+import { pick } from "@astro/app-core/draw/service";
+import { askOptions, confirmFromStripe, getPaidReading, paidDraw, startCheckout, startWriting } from "@astro/app-core/paid/checkout";
 import type { Send } from "@astro/app-core/paid/types";
 import type { StripeConfig } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
 import type { Env } from "../env";
-import { fail, mutation } from "../mutate";
+import { fail, failure, mutation } from "../mutate";
 
 /** Cloudflare's country for the request (set at the edge; a browser can't choose it). */
 export const countryOf = (c: C): string | null => ((c.req.raw as { cf?: { country?: string } }).cf?.country ?? c.req.header("cf-ipcountry") ?? null) || null;
@@ -16,6 +17,8 @@ export const stripeOf = (c: C, env: Env): StripeConfig | null => (env.paid ? { k
 export const sendOf = (env: Env): Send => async (m) => {
   if (env.paid) await env.paid.readings.send(m);
 };
+
+const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(3) });
 
 const askBody = z.object({ question: z.string().trim().min(1).max(280), spread: z.enum(["one", "three"]) });
 
@@ -43,6 +46,26 @@ export function askRoutes(app: App) {
     }
     return c.json(view);
   });
+
+  // Picking a paid reading's cards: the daily draw's pick, on the paid reading's own sealed decks.
+  app.post(
+    "/ask/:id/pick",
+    mutation(pickBody, async (c, { user, body }) => {
+      const db = c.get("db")();
+      const id = c.req.param("id") ?? "";
+      const r = await paidDraw(db, user.uid, id);
+      if (!r) return fail(c, 404, "not_found");
+      if (!r.drawSessionId || r.status === "awaiting_payment" || r.status === "expired") return fail(c, 409, "not_picking");
+      const now = new Date(c.get("now")());
+      try {
+        const out = await pick(db, { kind: "user", userId: user.uid, timeZone: r.timeZone }, r.drawSessionId, body.stage, body.positions, now);
+        if (out.status === "complete") await startWriting(db, sendOf(c.get("env")), id, now);
+        return c.json(out);
+      } catch (e) {
+        return failure(c, e);
+      }
+    })
+  );
 
   app.post(
     "/ask",
