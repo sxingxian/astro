@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt, schema, sql, type AnyDb, type SQL } from "@astro/db";
+import { and, asc, eq, gte, inArray, isNull, lt, lte, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import { pick } from "../draw/service";
 import { startWriting } from "./checkout";
 import type { PipelineDeps } from "./pipeline";
@@ -73,4 +73,30 @@ export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Da
     if (out.status === "complete") break;
   }
   return startWriting(db, send, readingId, now);
+}
+
+/** How often the sweep runs: each sweep queues the next this many seconds later. */
+export const SWEEP_EVERY_S = 300;
+const lease = schema.sweepLease;
+
+/**
+ * Claims the next sweep: true for exactly one caller per 5 minutes (a little early is fine), so duplicate sweep
+ * messages from restarts are dropped and there is only ever one chain.
+ */
+export async function claimSweep(db: AnyDb, now: Date): Promise<boolean> {
+  const rows = await db
+    .update(lease)
+    .set({ nextAt: new Date(now.getTime() + SWEEP_EVERY_S * 1000) })
+    .where(and(eq(lease.id, 1), lte(lease.nextAt, new Date(now.getTime() + 30_000))))
+    .returning({ id: lease.id });
+  return rows.length > 0;
+}
+
+/**
+ * Called on paid activity (a checkout, a webhook, someone viewing their reading): if the sweep is more than a minute
+ * overdue, its chain has stopped (a lost message, a deploy), so this starts it again. A running chain is left alone.
+ */
+export async function nudgeSweep(db: AnyDb, sendSweep: (delaySeconds: number) => Promise<void>, now: Date): Promise<void> {
+  const [row] = await db.select({ nextAt: lease.nextAt }).from(lease).where(eq(lease.id, 1));
+  if (row && row.nextAt.getTime() < now.getTime() - 60_000) await sendSweep(0);
 }

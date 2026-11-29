@@ -2,7 +2,7 @@ import { resetAndMigrate } from "@astro/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { admin, closeAll, dbUrl, http, person } from "./helpers";
-import { awaitingReading, fakeQueue, fakeStripe, paidEnv, seedPaidSetup, stripeSignature } from "./paid-fixtures";
+import { awaitingReading, fakeQueue, fakeStripe, paidEnv, seedPaidSetup, stripeSignature, steps } from "./paid-fixtures";
 
 let stripe = fakeStripe();
 let queue = fakeQueue();
@@ -81,7 +81,7 @@ describe("Stripe webhook", () => {
     const r = await awaitingReading(p.uid, { amount: 700 });
     await deliver("checkout.session.completed", completed(r, { amount_total: 1 }));
     expect(await row(r.id)).toMatchObject({ status: "refunding", refund_reason: "amount_mismatch" });
-    expect(queue.sent).toEqual([{ readingId: r.id, step: "refund", tries: 0 }]);
+    expect(steps(queue.sent)).toEqual([{ readingId: r.id, step: "refund", tries: 0 }]);
     expect((await admin`select 1 from draw_session where user_id = ${p.uid}`).length).toBe(0);
   });
 

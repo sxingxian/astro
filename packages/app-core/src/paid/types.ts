@@ -7,6 +7,12 @@ export type StripeFor = (mode: StripeMode) => StripeConfig | null;
 /** One queue message: one step of one paid reading (or its refund). */
 export type StepMessage = { readingId: string; step: "write" | "check_1" | "check_2" | "revise" | "refund"; tries: number };
 
+/** Runs the paid readings sweep, then queues the next one (no cron trigger; see sweepLease). */
+export type SweepMessage = { kind: "sweep" };
+
+/** Anything on the readings queue. */
+export type QueueMessage = StepMessage | SweepMessage;
+
 /** What sends queue messages (the Workers queue binding, or a stand-in in tests). */
 export type Send = (m: StepMessage) => Promise<void>;
 

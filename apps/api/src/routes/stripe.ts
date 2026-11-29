@@ -3,7 +3,7 @@ import { eq, schema } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
 import { verifyWebhook } from "@astro/server";
 import type { App } from "../context";
-import { sendOf } from "./ask";
+import { nudge, sendOf } from "./ask";
 
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : null);
@@ -59,6 +59,7 @@ export function stripeRoutes(app: App) {
         break;
     }
     await db.insert(schema.stripeEvent).values({ id: event.id, type: event.type, receivedAt: now }).onConflictDoNothing();
+    await nudge(c, env);
     return c.json({ ok: true });
   });
 }
