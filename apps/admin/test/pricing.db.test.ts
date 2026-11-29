@@ -1,0 +1,118 @@
+import { createDb } from "@astro/db";
+import { resetAndMigrate } from "@astro/db/testing";
+import type { Mail } from "@astro/server";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { listPrices, RANGE_MESSAGE, savePrices, type PricingDeps } from "@/lib/pricing";
+
+const url = process.env.DATABASE_URL_TEST;
+if (!url) throw new Error("DATABASE_URL_TEST is not set");
+const db = createDb(url);
+const owner = { id: "o1", role: "owner" as const, email: "owner@example.com" };
+const admin = { id: "a1", role: "admin" as const, email: "admin@example.com" };
+const mod = { id: "m1", role: "moderator" as const, email: "mod@example.com" };
+
+/** A stand-in for Stripe's API: records each call, answers like Stripe, refuses prices when told to. */
+function fakeStripe() {
+  const calls: { path: string; body: string; key: string | null }[] = [];
+  let n = 0;
+  const state = { refusePrices: false };
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    calls.push({ path, body: String(init?.body ?? ""), key: new Headers(init?.headers).get("idempotency-key") });
+    if (path === "/v1/prices" && state.refusePrices) return new Response(JSON.stringify({ error: { type: "invalid_request_error", code: "parameter_invalid" } }), { status: 400 });
+    if (path === "/v1/products") return Response.json({ id: `prod_${++n}` });
+    if (path === "/v1/prices") return Response.json({ id: `price_${++n}` });
+    return Response.json({ id: path.split("/").pop() });
+  }) as typeof globalThis.fetch;
+  return { calls, state, cfg: { key: "rk_test", apiUrl: "http://stripe.test", fetch } };
+}
+
+let stripe = fakeStripe();
+const mail: Mail[] = [];
+const audits: { action: string; summary: unknown }[] = [];
+const deps = (): PricingDeps => ({ stripe: stripe.cfg, sendMail: async (m) => void mail.push(m), audit: async (e) => void audits.push(e) });
+
+beforeAll(async () => {
+  await resetAndMigrate(url);
+  await db.$client`insert into "user" (id, name, email, email_verified) values ('o1', 'o', 'owner@example.com', true), ('a1', 'a', 'admin@example.com', true), ('m1', 'm', 'mod@example.com', true)`;
+  await db.$client`insert into staff_role (user_id, role) values ('o1', 'owner'), ('a1', 'admin'), ('m1', 'moderator')`;
+});
+beforeEach(() => {
+  stripe = fakeStripe();
+  mail.length = 0;
+  audits.length = 0;
+});
+afterAll(async () => {
+  await db.$client.end();
+});
+
+const row = async (spread: "one" | "three", currency: "sgd" | "usd") => (await listPrices(db)).find((p) => p.product === "ai_reading" && p.spread === spread && p.currency === currency)!;
+
+describe("savePrices", () => {
+  it("lets only the owner change prices, with a fresh code, and syncs a new Stripe price before using it", async () => {
+    await expect(savePrices(db, deps(), admin, [{ product: "ai_reading", spread: "one", currency: "sgd", amountMinor: 400 }], new Date())).rejects.toMatchObject({ status: 403 });
+    await expect(savePrices(db, deps(), mod, [{ product: "ai_reading", spread: "one", currency: "sgd", amountMinor: 400 }], new Date())).rejects.toMatchObject({ status: 403 });
+    expect(stripe.calls).toEqual([]);
+
+    await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "one", currency: "sgd", amountMinor: 400 }], new Date());
+    expect(stripe.calls.map((c) => c.path)).toEqual(["/v1/products", "/v1/prices"]);
+    expect(stripe.calls[1]!.body).toContain("unit_amount=400");
+    expect(stripe.calls[1]!.body).toContain("currency=sgd");
+    const first = await row("one", "sgd");
+    expect(first).toMatchObject({ amountMinor: 400, pendingMinor: null, syncError: null, stripePriceId: "price_2" });
+
+    // A second change reuses the Product, makes a new Price, then archives the old one.
+    await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "one", currency: "sgd", amountMinor: 500 }], new Date());
+    expect(stripe.calls.slice(2).map((c) => c.path)).toEqual(["/v1/prices", "/v1/prices/price_2"]);
+    expect(stripe.calls[3]!.body).toContain("active=false");
+    expect(await row("one", "sgd")).toMatchObject({ amountMinor: 500, stripePriceId: "price_3" });
+    expect(stripe.calls[0]!.body).toBe(`name=${encodeURIComponent("Astro AI reading · One card")}`);
+
+    // The other currency for the same spread shares its Product.
+    await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "one", currency: "usd", amountMinor: 300 }], new Date());
+    expect(stripe.calls.slice(4).map((c) => c.path)).toEqual(["/v1/prices"]);
+
+    expect(audits.map((a) => a.action)).toEqual(["pricing.change", "pricing.change", "pricing.change"]);
+    expect(audits[1]!.summary).toMatchObject({ product: "ai_reading", spread: "one", currency: "sgd", from: 400, to: 500 });
+    expect(mail.map((m) => m.to)).toEqual(["owner@example.com", "owner@example.com", "owner@example.com"]);
+    expect(mail[1]!.text).toContain("S$ 4.00");
+    expect(mail[1]!.text).toContain("S$ 5.00");
+  });
+
+  it("keeps the old price selling and shows Not synced when Stripe refuses", async () => {
+    await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "three", currency: "usd", amountMinor: 900 }], new Date());
+    const before = await row("three", "usd");
+    stripe.state.refusePrices = true;
+    const out = await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "three", currency: "usd", amountMinor: 1200 }], new Date());
+    expect(out.failed).toBe(1);
+    const after = await row("three", "usd");
+    expect(after).toMatchObject({ amountMinor: 900, stripePriceId: before.stripePriceId, pendingMinor: 1200 });
+    expect(after.syncError).toMatch(/400/);
+    expect(stripe.calls.some((c) => c.path.startsWith("/v1/prices/"))).toBe(false);
+    expect(audits.filter((a) => (a.summary as { to: number }).to === 1200)).toEqual([]);
+
+    // Saving again once Stripe accepts clears the warning.
+    stripe.state.refusePrices = false;
+    await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "three", currency: "usd", amountMinor: 1200 }], new Date());
+    expect(await row("three", "usd")).toMatchObject({ amountMinor: 1200, pendingMinor: null, syncError: null });
+  });
+
+  it("rejects amounts under 0.50 or over 999,999.99 with Stripe's limits in the message", async () => {
+    for (const amountMinor of [49, 100_000_000, 1.5]) {
+      await expect(savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "one", currency: "usd", amountMinor }], new Date())).rejects.toMatchObject({ status: 400, code: "amount_range" });
+    }
+    expect(RANGE_MESSAGE).toContain("0.50");
+    expect(RANGE_MESSAGE).toContain("999,999.99");
+    expect(stripe.calls).toEqual([]);
+  });
+
+  it("refuses when Stripe isn't connected, so nothing is half saved", async () => {
+    await expect(savePrices(db, { ...deps(), stripe: null }, owner, [{ product: "ai_reading", spread: "one", currency: "usd", amountMinor: 300 }], new Date())).rejects.toMatchObject({ status: 409, code: "stripe_not_connected" });
+  });
+
+  it("lists every product, spread and currency, unset ones included", async () => {
+    const all = await listPrices(db);
+    expect(all).toHaveLength(8);
+    expect(all.find((p) => p.product === "reader_reading" && p.spread === "one" && p.currency === "sgd")?.amountMinor).toBeNull();
+  });
+});

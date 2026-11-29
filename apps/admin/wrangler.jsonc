@@ -17,6 +17,8 @@
       "localConnectionString": "postgres://astro_admin:astro_admin@127.0.0.1:5432/astro_dev"
     }
   ],
+  // A manual refund is handed to astro-api through its queue; astro-api makes the Stripe refund.
+  "queues": { "producers": [{ "binding": "READINGS", "queue": "astro-readings" }] },
   "vars": {
     "ADMIN_URL": "https://astro.midnightpoetry.studio/admin",
     "APP_URL": "https://astroapp.midnightpoetry.studio",

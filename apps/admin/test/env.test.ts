@@ -66,4 +66,9 @@ describe("admin parseEnv", () => {
     expect(() => parseEnv({ ...dev, AI_KEY_ENCRYPTION_KEY: "0".repeat(63) })).toThrow();
     expect(() => parseEnv({ ...dev, AI_KEY_ENCRYPTION_KEY: "g".repeat(64) })).toThrow();
   });
+  it("takes an optional restricted Stripe key, and keeps a stand-in Stripe address off production", () => {
+    expect(parseEnv({ ...dev, STRIPE_PRICES_KEY: "rk_test_abc123", STRIPE_API_URL: "http://127.0.0.1:8798" }).STRIPE_PRICES_KEY).toBe("rk_test_abc123");
+    expect(() => parseEnv({ ...dev, STRIPE_PRICES_KEY: "not-a-key" })).toThrow(/STRIPE_PRICES_KEY/);
+    expect(() => parseEnv({ ...prod, STRIPE_API_URL: "http://127.0.0.1:8798" })).toThrow(/STRIPE_API_URL/);
+  });
 });

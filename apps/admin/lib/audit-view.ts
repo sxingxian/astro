@@ -1,5 +1,6 @@
 import { AUDIT_ACTIONS, type AuditFilter, type AuditRow } from "@astro/server";
 import { AUDIT_GROUPS, type AuditGroup } from "./audit-groups";
+import { money } from "./money";
 
 export { AUDIT_GROUPS, type AuditGroup };
 
@@ -98,6 +99,10 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
       return { what: "Enabled an account", details: String(s.email) };
     case "user.reset_2fa":
       return { what: "Reset 2-step sign-in", details: String(s.email) };
+    case "pricing.change":
+      return { what: "Changed a price", details: `${s.product === "reader_reading" ? "Reader reading" : "AI reading"} · ${s.spread === "three" ? "Three pairs" : "Today's card"} · ${s.from ? money(String(s.currency), Number(s.from)) : "not set"} → ${money(String(s.currency), Number(s.to))}` };
+    case "order.refund":
+      return { what: "Refunded an order", details: `${money(String(s.currency), Number(s.amount))} · ${s.reason}` };
     case "settings.change":
       return { what: "Changed a setting", details: `${SETTING_LABEL[String(s.setting)] ?? s.setting} → ${s.value}` };
     case "ai.service_add":
