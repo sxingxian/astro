@@ -149,7 +149,7 @@ function AskForm() {
           {t("app.ask.cancelled")}
         </p>
       ) : null}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <section aria-label={t("app.ask.question_label")} className="panel flex flex-col gap-5 p-5 lg:p-6">
           <div className="flex flex-col gap-2">
             <label htmlFor="ask-q" className="text-sm font-medium text-haze">

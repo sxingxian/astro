@@ -30,7 +30,7 @@ export default function VerifyPage() {
           <h1 className="m-0 font-display text-4xl font-medium lg:text-5xl">{t("app.verify.title")}</h1>
           <p className="m-0 leading-relaxed text-haze">{t("app.verify.lede")}</p>
         </div>
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2">
           {reveal.map((r) => {
             const deck = reading.decks.find((d) => d.stage === r.stage);
             if (!deck) return null;

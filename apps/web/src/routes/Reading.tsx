@@ -87,7 +87,7 @@ export default function ReadingPage() {
         <p className="eyebrow">{tr("app.reading.three_eyebrow", { date: dayLabel(reading) })}</p>
         <h1 className="m-0 font-display text-4xl font-medium leading-tight">{tr("app.reading.three_title")}</h1>
       </div>
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:items-start lg:gap-5">
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:gap-5">
       {POSITIONS.map((pos, i) => {
         const major = majorsDeck?.cards[i];
         const minor = minorsDeck?.cards[i];

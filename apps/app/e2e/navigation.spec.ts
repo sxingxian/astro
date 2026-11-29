@@ -134,3 +134,54 @@ test("a slow screen switches over after a moment and shows a placeholder shaped 
   await expect(page.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
   await expect(page.locator("[data-skeleton]")).toHaveCount(0);
 });
+
+/** Records, from the first paint, whether the error screen ever appears. */
+const watchForError = (page: Page) =>
+  page.addInitScript(() => {
+    // Kept in the tab's storage so it survives the page loads on the way to sign-in.
+    new MutationObserver(() => {
+      if (document.body?.innerText.includes("Something went wrong")) sessionStorage.setItem("sawError", "1");
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+const sawError = (page: Page) => page.evaluate(() => sessionStorage.getItem("sawError") === "1");
+
+test("signed out, a signed-in screen goes straight to sign-in and back after signing in, with no error screen", async ({ page }) => {
+  const email = uniqueEmail("next");
+  await signUpVerified(page, email);
+  await page.context().clearCookies();
+  await watchForError(page);
+
+  await page.goto("/journal");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fjournal$/);
+  expect(await sawError(page)).toBe(false);
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery staple");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/journal$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
+});
+
+test("signed out, tapping Journal opens sign-in without asking for the journal", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await watchForError(page);
+  const asked: string[] = [];
+  page.on("request", (r) => new URL(r.url()).pathname === "/api/journal" && asked.push(r.url()));
+  await page.goto("/today");
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fjournal$/);
+  expect(asked).toEqual([]);
+  expect(await sawError(page)).toBe(false);
+});
+
+test("a session that ends mid-use goes to sign-in without flashing the error screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signUpVerified(page, uniqueEmail("expired"));
+  await watchForError(page);
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.context().clearCookies();
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fjournal$/);
+  expect(await sawError(page)).toBe(false);
+});

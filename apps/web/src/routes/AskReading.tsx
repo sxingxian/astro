@@ -282,7 +282,7 @@ function Refunded({ view }: { view: PaidView }) {
   return (
     <div data-page className="flex flex-col gap-6">
       <h1 className="m-0 font-display text-[34px] font-medium leading-tight lg:text-5xl">{done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <section className="panel flex flex-col gap-4 p-5 lg:p-6">
           <p className="m-0 text-[15px] leading-relaxed text-[#E3DCCB]">{t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
           <blockquote className="m-0 rounded-[14px] bg-night px-4 py-3.5 font-display text-xl leading-snug">“{view.question}”</blockquote>

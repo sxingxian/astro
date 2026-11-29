@@ -50,7 +50,7 @@ export default function JournalPage() {
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
             {waiting.map((w) => (
               <li key={w.id}>
-                <a href={`/ask/${w.id}/pick`} className="panel flex items-center gap-3.5 border-gold/40 p-3.5 text-moon no-underline">
+                <a href={`/ask/${w.id}/pick`} className="panel flex h-full items-center gap-3.5 border-gold/40 p-3.5 text-moon no-underline">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="text-xs text-muted">{t("app.journal.ai_reading")} · {w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
                     <span className="truncate font-display text-xl leading-tight">{w.question}</span>
@@ -68,7 +68,7 @@ export default function JournalPage() {
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
           {items.map((it) => (
             <li key={it.id}>
-              <a href={it.paid ? `/ask/${it.paid.id}` : `/reading/${it.id}`} className="panel flex items-center gap-3.5 p-3.5 text-moon no-underline">
+              <a href={it.paid ? `/ask/${it.paid.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.paid ? `${t("app.journal.ai_reading")} · ` : ""}{it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.cardNames.join(" · ")}</span>

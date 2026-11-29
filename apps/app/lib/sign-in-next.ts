@@ -1,0 +1,22 @@
+// Screens only a signed-in person can open. A signed-out visit goes straight to sign-in, then back here.
+const SIGNED_IN: readonly RegExp[] = [/^\/journal(\/patterns)?$/, /^\/ask\/[^/]+(\/pick)?$/, /^\/account$/, /^\/check-in\/[^/]+$/, /^\/desk(\/log(\/[^/]+)?)?$/];
+
+export const needsSignIn = (path: string) => SIGNED_IN.some((re) => re.test(path));
+
+export const signInFor = (path: string) => `/sign-in?next=${encodeURIComponent(path)}`;
+
+const BASE = "https://astro.invalid";
+
+/** The screen to open after signing in: `next` only when it is one of Astro's signed-in screens, never another site. */
+export function nextFrom(search: string): string | null {
+  const raw = new URLSearchParams(search).get("next");
+  if (!raw?.startsWith("/")) return null;
+  let url: URL;
+  try {
+    url = new URL(raw, BASE);
+  } catch {
+    return null;
+  }
+  if (url.origin !== BASE || !needsSignIn(url.pathname)) return null;
+  return `${url.pathname}${url.search}`;
+}
