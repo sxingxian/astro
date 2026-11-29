@@ -127,7 +127,7 @@ const STRIPE_FAKE = "http://127.0.0.1:8798";
 const AI_FAKE = "http://127.0.0.1:8799";
 
 /** Paid AI readings ready to sell: three services from three companies, their roles, prices in both currencies, on sale. */
-export async function seedPaidSetup({ onSale = true } = {}) {
+export async function seedPaidSetup({ onSale = true, mode = "live" as "test" | "live" } = {}) {
   await sql`delete from ai_role_slot`;
   await sql`delete from ai_service`;
   await sql`delete from price`;
@@ -144,10 +144,14 @@ export async function seedPaidSetup({ onSale = true } = {}) {
   for (let r = 0; r < 3; r++) for (let pos = 0; pos < 3; pos++) await sql`insert into ai_role_slot (role, position, service_id) values (${roles[r]!}, ${pos}, ${ids[(r + pos) % 3]!})`;
   const amounts: Record<string, number> = {};
   for (const [spread, sgd, usd] of [["one", 400, 300], ["three", 700, 500]] as const) {
-    await sql`insert into price (product, spread, currency, amount_minor, stripe_price_id) values ('ai_reading', ${spread}, 'sgd', ${sgd}, ${`price_sgd_${spread}`}), ('ai_reading', ${spread}, 'usd', ${usd}, ${`price_usd_${spread}`})`;
-    Object.assign(amounts, { [`price_sgd_${spread}`]: sgd, [`price_usd_${spread}`]: usd });
+    for (const m of ["test", "live"] as const) {
+      const tag = m === "test" ? "_test" : "";
+      await sql`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('ai_reading', ${spread}, 'sgd', ${m}, ${sgd}, ${`price_sgd_${spread}${tag}`}), ('ai_reading', ${spread}, 'usd', ${m}, ${usd}, ${`price_usd_${spread}${tag}`})`;
+      Object.assign(amounts, { [`price_sgd_${spread}${tag}`]: sgd, [`price_usd_${spread}${tag}`]: usd });
+    }
   }
   await sql`insert into app_setting (key, value) values ('ai_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
+  await sql`insert into app_setting (key, value) values ('stripe_mode', ${JSON.stringify(mode)}::jsonb) on conflict (key) do update set value = excluded.value`;
   await fetch(`${STRIPE_FAKE}/v1/test/amounts`, { method: "POST", body: JSON.stringify(amounts) });
   await aiMode("pass");
 }

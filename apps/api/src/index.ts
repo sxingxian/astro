@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { LinearRouter } from "hono/router/linear-router";
 import { authFor, authRoutes } from "./auth";
 import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
-import { checkEnv, type RawEnv } from "./env";
+import { checkEnv, stripeForEnv, type RawEnv } from "./env";
 import { createMailer } from "@astro/app-core/mail";
 import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
 import { sweep } from "@astro/app-core/paid/sweep";
@@ -131,7 +131,7 @@ export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fet
     sendMany: async (ms) => void (await paid.readings.sendBatch(ms.map((body) => ({ body })))),
     mail: (m) => mailer.send(m),
     appUrl: env.APP_URL,
-    stripe: { key: paid.stripeKey, apiUrl: paid.stripeApiUrl, fetch: outFetch }
+    stripeFor: stripeForEnv(paid, outFetch)
   };
 }
 

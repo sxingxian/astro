@@ -1,5 +1,6 @@
 import { and, eq, inArray, schema, type AnyDb, type schema as S } from "@astro/db";
-import { createRefund, refundedEmail, type Mail, type StripeConfig } from "@astro/server";
+import { createRefund, refundedEmail, type Mail } from "@astro/server";
+import type { StripeFor } from "./types";
 import { formatMoney } from "./money";
 import type { Send } from "./types";
 
@@ -25,7 +26,7 @@ export async function requestRefund(db: AnyDb, send: Send, readingId: string, re
 
 export interface RefundDeps {
   db: AnyDb;
-  stripe: StripeConfig;
+  stripeFor: StripeFor;
   mail: (m: Mail) => Promise<void>;
   appUrl: string;
   now: () => Date;
@@ -38,12 +39,15 @@ export interface RefundDeps {
 export async function performRefund(deps: RefundDeps, readingId: string): Promise<void> {
   const { db } = deps;
   const [r] = await db
-    .select({ status: schema.paidReading.status, paymentIntent: schema.paidReading.paymentIntent, refundId: schema.paidReading.refundId, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, email: schema.user.email })
+    .select({ status: schema.paidReading.status, paymentIntent: schema.paidReading.paymentIntent, refundId: schema.paidReading.refundId, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode, email: schema.user.email })
     .from(schema.paidReading)
     .innerJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, readingId));
   if (!r || r.status !== "refunding" || r.refundId || !r.paymentIntent) return;
-  const refund = await createRefund(deps.stripe, r.paymentIntent, `refund-${readingId}`, { reading_id: readingId });
+  // Refunded with the key of the mode it was paid in. Without that key it stays refunding for the sweep to retry.
+  const stripe = deps.stripeFor(r.mode);
+  if (!stripe) return void console.error("astro-api: no Stripe key for refund", readingId, r.mode);
+  const refund = await createRefund(stripe, r.paymentIntent, `refund-${readingId}`, { reading_id: readingId });
   const saved = await db
     .update(schema.paidReading)
     .set({ refundId: refund.id, progressAt: deps.now() })

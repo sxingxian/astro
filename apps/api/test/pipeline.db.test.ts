@@ -61,7 +61,7 @@ async function drain(ai: ReturnType<typeof fakeAi>) {
     sendMany: async (ms) => void queue.sent.push(...ms),
     mail: async (m) => void mails.push({ to: m.to, subject: m.subject }),
     appUrl: env.APP_URL,
-    stripe: { key: "rk_test_local", apiUrl: "http://127.0.0.1:8798", fetch: stripe.fetch }
+    stripeFor: () => ({ key: "rk_live_local", apiUrl: "http://127.0.0.1:8798", fetch: stripe.fetch })
   };
   for (let i = 0; i < 20 && queue.sent.length; i++) {
     const m = queue.sent.shift() as StepMessage;

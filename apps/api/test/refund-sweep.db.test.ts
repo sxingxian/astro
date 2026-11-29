@@ -22,7 +22,7 @@ const deps = (): PipelineDeps => ({
   sendMany: async (ms) => void queue.sent.push(...ms),
   mail: async () => undefined,
   appUrl: env.APP_URL,
-  stripe: { key: "rk_test_local", apiUrl: "http://127.0.0.1:8798", fetch: stripe.fetch }
+  stripeFor: () => ({ key: "rk_live_local", apiUrl: "http://127.0.0.1:8798", fetch: stripe.fetch })
 });
 
 /** A paid reading at a given state, with its decks (through the real webhook). */

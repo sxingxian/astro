@@ -71,6 +71,13 @@
       "when": 1795918472207,
       "tag": "0009_paid_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795926440956,
+      "tag": "0010_stripe_mode",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ export interface OrderView {
   spread: "one" | "three";
   currency: string;
   amountMinor: number;
+  stripeMode: "test" | "live";
   status: "awaiting_payment" | "expired" | "picking" | "writing" | "ready" | "refunding" | "refunded";
   refundReason: string | null;
   problem: { kind: string; at: string } | null;
@@ -57,7 +58,10 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund }: { orde
                 <td className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
                 <td>{o.email}</td>
                 <td>{o.spread === "three" ? "Three pairs" : "One card"}</td>
-                <td className="whitespace-nowrap">{money(o.currency, o.amountMinor)}</td>
+                <td className="whitespace-nowrap">
+                  {money(o.currency, o.amountMinor)}
+                  {o.stripeMode === "test" ? <span className="ml-2 rounded-full border border-gold/40 px-2 py-0.5 text-xs text-gold">Test</span> : null}
+                </td>
                 <td>
                   {statusLabels[o.status] ?? o.status}
                   {o.refundReason ? <span className="block text-xs text-muted">{REASON[o.refundReason] ?? o.refundReason}</span> : null}

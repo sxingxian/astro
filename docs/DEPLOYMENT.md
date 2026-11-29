@@ -647,7 +647,7 @@ If a later change makes a Worker use another shared package, its Include list gr
 
 ## 22. Paid AI readings (Stripe)
 
-> **Why:** people can pay for one question, pick their cards, and get a reading written by one AI and checked by two others. Payments go through Stripe. Every payment ends with a delivered reading or a full refund. Start in Stripe's **sandbox** (test mode): nothing here takes real money until you go live (step 7).
+> **Why:** people can pay for one question, pick their cards, and get a reading written by one AI and checked by two others. Payments go through Stripe. Every payment ends with a delivered reading or a full refund. Stripe has two modes, each with its own keys, webhook and prices: **Test** (sandbox, test cards, no money) and **Live** (real money). Astro keeps both; **Portal → Pricing → Stripe mode** picks which one sells. In Test mode only staff can buy; everyone else sees "AI readings are paused".
 
 **Do steps 1–4 in the browser before saying "merge"** (about 15 minutes). The queue must exist before the merge, or both Workers' deploys fail. Keep each key and secret in your password manager as you go: Stripe and Cloudflare show them only once.
 
@@ -658,15 +658,16 @@ If a later change makes a Worker use another shared package, its Include list gr
    - **Developers → Webhooks → Add endpoint:** address `https://astroapp.midnightpoetry.studio/api/stripe/webhook`, events `checkout.session.completed`, `checkout.session.expired`, `charge.refunded` and `refund.updated`. Open the new endpoint and copy its **Signing secret** (it starts `whsec_`).
 2. **Cloudflare → Storage & databases → Queues → Create queue:** name `astro-readings` → **Create**. (Free plan. Readings are written one step per message.)
 3. **Workers & Pages → astro-api → Settings → Variables and secrets → Add**, each as type **Secret**:
-   - `STRIPE_SECRET_KEY` = the `astro-api` restricted key.
-   - `STRIPE_WEBHOOK_SECRET` = the webhook signing secret.
+   - `STRIPE_TEST_SECRET_KEY` = the `astro-api` restricted key (`rk_test_…`).
+   - `STRIPE_TEST_WEBHOOK_SECRET` = the webhook signing secret.
+   - (Already added them as `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` from the first version of this section? They still work, as test keys. Nothing to change.)
    - `AI_KEY_ENCRYPTION_KEY` = **the same 64-digit value astro-admin has**, from your password manager. The app needs it to use the AI keys you saved in the portal. A different value means every AI reading is refunded.
-4. **Workers & Pages → astro-admin → Settings → Variables and secrets → Add:** `STRIPE_PRICES_KEY`, type **Secret**, = the `astro-admin` restricted key.
+4. **Workers & Pages → astro-admin → Settings → Variables and secrets → Add:** `STRIPE_TEST_PRICES_KEY`, type **Secret**, = the `astro-admin` restricted key (`rk_test_…`). (An existing `STRIPE_PRICES_KEY` still works as the test key.)
 5. Tell Claude these are done; then say **"merge"**. The database update runs by itself in astro-api's build (§20).
 
 **After the merge:**
 
-1. **Portal → Pricing** (owner): enter the four AI reading prices (One card and Three pairs, in SGD and USD) → **Save and sync to Stripe** → your code. Each row should say **Synced**. Then turn **AI readings on sale** on and **Save** (your code again). Until then, Ask says "AI readings are paused".
+1. **Portal → Pricing** (owner): it opens in **Test** mode, on **Test prices**. Enter the four AI reading prices (One card and Three pairs, in SGD and USD) → **Save and sync to Stripe** → your code. Each row should say **Synced**. Then turn **AI readings on sale** on and **Save** (your code again). Until then, Ask says "AI readings are paused". To test-buy, your own account needs a portal role (owner, admin or moderator): the Ask form then says "Test mode" and takes test cards.
 
 **Check afterwards** (still in test mode; Stripe's test cards take no money):
 
@@ -675,7 +676,15 @@ If a later change makes a Worker use another shared package, its Include list gr
 2. **Portal → Orders and refunds:** on the first order, **Refund** → a reason and your code. It shows **Refunding**; reload after a minute and it shows **Refunded**. Stripe → **Payments** shows the refund, and you get the "refund made" email.
 3. If a reading doesn't arrive: **Portal → AI settings** → **Test** each service. A failed test there is the usual cause.
 
-**Going live (later, not now):** only after the real Terms, Privacy and refund policy are published. Then Claude will list the live-mode steps (the same keys and webhook, made in live mode).
+**Going live (later, not now):** only after the real Terms, Privacy and refund policy are published. Then, in the browser:
+
+1. **Stripe:** switch the dashboard to **Live mode**, finish account activation, and make the same two restricted keys and the same webhook endpoint (same address, same four events) there. Copy each.
+2. **astro-api → Settings → Variables and secrets → Add** (type **Secret**): `STRIPE_LIVE_SECRET_KEY` (`rk_live_…`) and `STRIPE_LIVE_WEBHOOK_SECRET`.
+3. **astro-admin → Settings → Variables and secrets → Add:** `STRIPE_LIVE_PRICES_KEY` (`rk_live_…`).
+4. **Portal → Pricing → Live prices:** enter the four prices → **Save and sync to Stripe**; each row says **Synced**.
+5. **Stripe mode → Switch to Live** → your code. You're emailed. To pause real sales at any time, **Switch to Test** (customers then see "paused"; readings already paid finish and refund in the mode they were paid in).
+
+A key in the wrong place (a live key in a test setting, or the other way round) is refused, and that mode stays off.
 
 ## Release safety
 

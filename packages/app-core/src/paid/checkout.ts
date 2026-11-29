@@ -1,11 +1,12 @@
 import { and, eq, gte, inArray, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { localDay, nextLocalMidnight } from "@astro/draw";
 import { createCheckoutSession, expireCheckoutSession, getSettings, retrieveCheckoutSession, pickServices, StripeError, validateRoles, type RoleService, type Slot, type StripeConfig } from "@astro/server";
+import type { StripeMode } from "@astro/db/schema";
 import { getReading, newDecks, type Reading } from "../draw/service";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
-import type { Send } from "./types";
+import type { Send, StripeFor } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,6 +16,8 @@ export interface AskOptions {
   currency: Currency;
   prices: { one: number | null; three: number | null };
   state: "open" | "paused" | "limit";
+  /** The Stripe mode selling now. In test mode only staff can buy, so the Ask form can say "use a test card". */
+  mode: StripeMode;
   limit: number;
   /** When the daily limit resets: the next local midnight. */
   resetsAt: string;
@@ -44,22 +47,31 @@ async function usedToday(db: AnyDb, userId: string, day: string): Promise<number
 }
 
 /** What the Ask screen shows: the person's currency, the price per spread, and whether they can pay now. */
-export async function askOptions(db: AnyDb, userId: string, country: string | null, tz: string, now: Date, paidReady: boolean): Promise<AskOptions> {
+export async function askOptions(db: AnyDb, userId: string, country: string | null, tz: string, now: Date, stripeFor: StripeFor | null): Promise<AskOptions> {
   const currency = currencyFor(country);
   const day = localDay(now, tz);
-  const [settings, prices, used, ready] = await Promise.all([
+  const { stripe_mode: mode } = await getSettings(db, ["stripe_mode"] as const);
+  const paidReady = Boolean(stripeFor?.(mode));
+  const [settings, prices, used, ready, staff] = await Promise.all([
     getSettings(db, ["ai_reading_on_sale", "ai_per_person_per_day"] as const),
     db
       .select({ spread: schema.price.spread, amountMinor: schema.price.amountMinor, stripePriceId: schema.price.stripePriceId })
       .from(schema.price)
-      .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.currency, currency))),
+      .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
     usedToday(db, userId, day),
-    paidReady ? aiReady(db, now) : Promise.resolve(false)
+    paidReady ? aiReady(db, now) : Promise.resolve(false),
+    mode === "test" ? isStaff(db, userId) : Promise.resolve(true)
   ]);
   const priceOf = (s: Spread) => prices.find((p) => p.spread === s && p.stripePriceId)?.amountMinor ?? null;
   const limit = settings.ai_per_person_per_day;
-  const open = paidReady && settings.ai_reading_on_sale && ready && (priceOf("one") !== null || priceOf("three") !== null);
-  return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= limit ? "limit" : "open", limit, resetsAt: nextLocalMidnight(now, tz).toISOString() };
+  const open = paidReady && staff && settings.ai_reading_on_sale && ready && (priceOf("one") !== null || priceOf("three") !== null);
+  return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= limit ? "limit" : "open", limit, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode };
+}
+
+/** Owner, admin or moderator: the people who may buy while Stripe is in test mode. */
+async function isStaff(db: AnyDb, userId: string): Promise<boolean> {
+  const rows = await db.select({ role: schema.staffRole.role }).from(schema.staffRole).where(and(eq(schema.staffRole.userId, userId), sql`${schema.staffRole.revokedAt} is null`));
+  return rows.length > 0;
 }
 
 export interface CheckoutInput {
@@ -77,30 +89,34 @@ export interface CheckoutInput {
  * a different question is closed at Stripe first, so only one can ever be paid.
  */
 export async function startCheckout(
-  deps: { db: AnyDb; stripe: StripeConfig | null; appUrl: string; now: Date },
+  deps: { db: AnyDb; stripeFor: StripeFor | null; appUrl: string; now: Date },
   input: CheckoutInput
 ): Promise<{ url: string } | { refused: "support" | "paused" | "limit" }> {
   const { db, now } = deps;
   const question = input.question.trim();
   if (screenQuestion(question) === "support") return { refused: "support" };
-  if (!deps.stripe) return { refused: "paused" };
-  const options = await askOptions(db, input.userId, input.country, input.tz, now, true);
+  const options = await askOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor);
   if (options.state !== "open") return { refused: options.state };
+  const stripe = deps.stripeFor?.(options.mode);
+  if (!stripe) return { refused: "paused" };
   const amount = options.prices[input.spread];
   if (amount === null) return { refused: "paused" };
 
   const open = await db
-    .select({ id: schema.paidReading.id, question: schema.paidReading.question, spread: schema.paidReading.spread, sessionId: schema.paidReading.stripeSessionId, currency: schema.paidReading.currency })
+    .select({ id: schema.paidReading.id, question: schema.paidReading.question, spread: schema.paidReading.spread, sessionId: schema.paidReading.stripeSessionId, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.userId, input.userId), eq(schema.paidReading.status, "awaiting_payment"), gte(schema.paidReading.createdAt, new Date(now.getTime() - OPEN_MS))));
   for (const o of open) {
-    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency) {
-      const reused = await reuse(deps.stripe, o.sessionId);
+    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode) {
+      const reused = await reuse(stripe, o.sessionId);
       if (reused) return { url: reused };
     }
     if (o.sessionId) {
+      // An older checkout is closed with its own mode's key; without it, it can't be closed, so no second checkout.
+      const own = deps.stripeFor?.(o.mode);
+      if (!own) return { refused: "paused" };
       try {
-        await expireCheckoutSession(deps.stripe, o.sessionId);
+        await expireCheckoutSession(own, o.sessionId);
       } catch (e) {
         // Already completed or already closed: leave it to the webhook; never offer a second payment beside it.
         if (!(e instanceof StripeError)) throw e;
@@ -114,16 +130,16 @@ export async function startCheckout(
     await db
       .select({ id: schema.price.stripePriceId })
       .from(schema.price)
-      .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.spread, input.spread), eq(schema.price.currency, options.currency)))
+      .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.spread, input.spread), eq(schema.price.currency, options.currency), eq(schema.price.mode, options.mode)))
   )[0]?.id;
   if (!priceId) return { refused: "paused" };
   const [row] = await db
     .insert(schema.paidReading)
-    .values({ userId: input.userId, spread: input.spread, question, currency: options.currency, amountMinor: amount, timeZone: input.tz, localDay: localDay(now, input.tz), createdAt: now, progressAt: now })
+    .values({ userId: input.userId, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), createdAt: now, progressAt: now })
     .returning({ id: schema.paidReading.id });
   const id = row!.id;
   const session = await createCheckoutSession(
-    deps.stripe,
+    stripe,
     {
       mode: "payment",
       line_items: [{ price: priceId, quantity: 1 }],
@@ -165,13 +181,14 @@ export interface PaidSession {
  * `picking` and saves its sealed decks. Acts only on a reading still waiting for payment (or one Astro closed), so
  * Stripe's retries and late events never repeat it. A mismatched amount is refunded at once.
  */
-export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date): Promise<"picking" | "already" | "mismatch" | "missing"> {
+export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode): Promise<"picking" | "already" | "mismatch" | "missing"> {
   if (!UUID.test(readingId)) return "missing";
   const [r] = await db
-    .select({ status: schema.paidReading.status, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, spread: schema.paidReading.spread, sessionId: schema.paidReading.stripeSessionId })
+    .select({ status: schema.paidReading.status, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, spread: schema.paidReading.spread, sessionId: schema.paidReading.stripeSessionId, mode: schema.paidReading.stripeMode })
     .from(schema.paidReading)
     .where(eq(schema.paidReading.id, readingId));
-  if (!r || r.sessionId !== session.id) return "missing";
+  // A payment counts only in the mode the reading was created in: a test payment never pays a live reading.
+  if (!r || r.sessionId !== session.id || r.mode !== mode) return "missing";
   if (r.status !== "awaiting_payment" && r.status !== "expired") return "already";
   const pi = session.payment_intent ?? null;
   if (session.amount_total !== r.amountMinor || session.currency?.toLowerCase() !== r.currency) {
@@ -213,7 +230,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
  * When the person is back from Stripe and the webhook hasn't arrived: asks Stripe about the checkout, at most once
  * every 10 seconds per reading, and applies the same "paid" step.
  */
-export async function confirmFromStripe(deps: { db: AnyDb; stripe: StripeConfig; send: Send; now: Date }, readingId: string): Promise<void> {
+export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor; send: Send; now: Date }, readingId: string): Promise<void> {
   const { db, now } = deps;
   const claimed = await db
     .update(schema.paidReading)
@@ -225,11 +242,13 @@ export async function confirmFromStripe(deps: { db: AnyDb; stripe: StripeConfig;
         sql`(${schema.paidReading.confirmCheckedAt} is null or ${schema.paidReading.confirmCheckedAt} < ${new Date(now.getTime() - 10_000).toISOString()}::timestamptz)`
       )
     )
-    .returning({ sessionId: schema.paidReading.stripeSessionId });
+    .returning({ sessionId: schema.paidReading.stripeSessionId, mode: schema.paidReading.stripeMode });
   const sessionId = claimed[0]?.sessionId;
-  if (!sessionId) return;
-  const s = await retrieveCheckoutSession(deps.stripe, sessionId).catch(() => null);
-  if (s?.payment_status === "paid") await markPaid(db, deps.send, readingId, s, now);
+  const mode = claimed[0]?.mode;
+  const stripe = mode ? deps.stripeFor(mode) : null;
+  if (!sessionId || !mode || !stripe) return;
+  const s = await retrieveCheckoutSession(stripe, sessionId).catch(() => null);
+  if (s?.payment_status === "paid") await markPaid(db, deps.send, readingId, s, now, mode);
 }
 
 /** Stripe closed an unpaid checkout. */

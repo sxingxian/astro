@@ -8,6 +8,7 @@ export const SETTING_LABEL: Record<string, string> = {
   reversal_rate: "Reversal rate",
   guest_daily_cap: "Guest draws per day",
   maintenance_mode: "Maintenance mode",
+  stripe_mode: "Stripe mode",
   contact_email: "Support email",
   social_links: "Social links",
   disclaimer_note: "Reading disclaimer",
@@ -100,7 +101,7 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
     case "user.reset_2fa":
       return { what: "Reset 2-step sign-in", details: String(s.email) };
     case "pricing.change":
-      return { what: "Changed a price", details: `${s.product === "reader_reading" ? "Reader reading" : "AI reading"} · ${s.spread === "three" ? "Three pairs" : "Today's card"} · ${s.from ? money(String(s.currency), Number(s.from)) : "not set"} → ${money(String(s.currency), Number(s.to))}` };
+      return { what: "Changed a price", details: `${s.product === "reader_reading" ? "Reader reading" : "AI reading"} · ${s.spread === "three" ? "Three pairs" : "One card"}${s.mode ? ` · ${s.mode === "live" ? "Live" : "Test"}` : ""} · ${s.from ? money(String(s.currency), Number(s.from)) : "not set"} → ${money(String(s.currency), Number(s.to))}` };
     case "order.refund":
       return { what: "Refunded an order", details: `${money(String(s.currency), Number(s.amount))} · ${s.reason}` };
     case "settings.change":

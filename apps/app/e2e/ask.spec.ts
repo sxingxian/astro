@@ -135,3 +135,24 @@ test("desktop Ask and reading use the side menu and two columns, and every paid 
   const [form, summary] = await Promise.all([page.getByRole("region", { name: "What would you like to ask?" }).boundingBox(), page.getByText("Your reading", { exact: true }).boundingBox()]);
   expect(form && summary && summary.x > form.x + form.width - 1).toBe(true);
 });
+
+test("in Stripe test mode only staff can buy, and they're told to use a test card", async ({ page }) => {
+  await seedPaidSetup({ mode: "test" });
+  const email = uniqueEmail("ask-testmode");
+  await signUpVerified(page, email);
+  await page.goto("/ask");
+  await page.getByLabel("Your question").fill("What should I notice this week?");
+  await expect(page.getByRole("heading", { name: "AI readings are paused" }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Pay / })).toHaveCount(0);
+
+  await sql`insert into staff_role (user_id, role) select id, 'moderator' from "user" where email = ${email}`;
+  await page.reload();
+  await expect(page.getByText(/Test mode: only staff can buy/).filter({ visible: true })).toBeVisible();
+  await page.getByLabel("Your question").fill("What should I notice this week?");
+  await page.getByRole("radio", { name: /One card/ }).click();
+  await page.getByRole("button", { name: /^Pay .* and pick cards$/ }).click();
+  await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
+  const [row] = await sql<{ stripe_mode: string }[]>`select stripe_mode from paid_reading where question = 'What should I notice this week?'`;
+  expect(row?.stripe_mode).toBe("test");
+});
+

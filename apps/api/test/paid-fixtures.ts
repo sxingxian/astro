@@ -3,7 +3,9 @@ import { admin, env } from "./helpers";
 
 /** The paid-reading settings a test Worker gets (local Stripe address, test keys). */
 export const MASTER = "0".repeat(64);
+/** Live mode's webhook secret: most tests sell in live mode (open to everyone), so their events are signed with it. */
 export const WEBHOOK_SECRET = "whsec_test_local_0123456789";
+export const TEST_WEBHOOK_SECRET = "whsec_test_mode_local_0123456789";
 export const STRIPE_URL = "http://127.0.0.1:8798";
 
 export interface Sent {
@@ -52,8 +54,10 @@ export function fakeStripe(answers: Record<string, (body: URLSearchParams, url: 
 /** Worker settings with paid readings turned on. */
 export const paidEnv = (queue: ReturnType<typeof fakeQueue>, extra: Record<string, unknown> = {}) => ({
   ...env,
-  STRIPE_SECRET_KEY: "rk_test_local",
-  STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  STRIPE_LIVE_SECRET_KEY: "rk_live_local",
+  STRIPE_LIVE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  STRIPE_TEST_SECRET_KEY: "rk_test_local",
+  STRIPE_TEST_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
   STRIPE_API_URL: STRIPE_URL,
   AI_KEY_ENCRYPTION_KEY: MASTER,
   AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway",
@@ -67,7 +71,7 @@ export const COMPANIES = ["Anthropic", "OpenAI", "Google"] as const;
  * Three AI services from three companies (each with 3 role slots, so every role has fallbacks), synced prices for
  * both spreads in both currencies, and AI readings on sale.
  */
-export async function seedPaidSetup({ onSale = true, prices = true } = {}) {
+export async function seedPaidSetup({ onSale = true, prices = true, mode = "live" as "test" | "live" } = {}) {
   await admin`delete from ai_role_slot`;
   await admin`delete from ai_service`;
   await admin`delete from price`;
@@ -85,8 +89,12 @@ export async function seedPaidSetup({ onSale = true, prices = true } = {}) {
   for (let r = 0; r < 3; r++) for (let pos = 0; pos < 3; pos++) await admin`insert into ai_role_slot (role, position, service_id) values (${roles[r]!}, ${pos}, ${ids[(r + pos) % 3]!})`;
   if (prices)
     for (const [spread, sgd, usd] of [["one", 400, 300], ["three", 700, 500]] as const) {
-      await admin`insert into price (product, spread, currency, amount_minor, stripe_price_id) values ('ai_reading', ${spread}, 'sgd', ${sgd}, ${`price_sgd_${spread}`}), ('ai_reading', ${spread}, 'usd', ${usd}, ${`price_usd_${spread}`})`;
+      for (const m of ["test", "live"] as const) {
+        const tag = m === "test" ? "_test" : "";
+        await admin`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('ai_reading', ${spread}, 'sgd', ${m}, ${sgd}, ${`price_sgd_${spread}${tag}`}), ('ai_reading', ${spread}, 'usd', ${m}, ${usd}, ${`price_usd_${spread}${tag}`})`;
+      }
     }
+  await admin`insert into app_setting (key, value) values ('stripe_mode', ${JSON.stringify(mode)}::jsonb) on conflict (key) do update set value = excluded.value`;
   await admin`insert into app_setting (key, value) values ('ai_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
   return ids;
 }
@@ -100,8 +108,8 @@ export async function stripeSignature(payload: string, t = Math.floor(Date.now()
 }
 
 /** A paid reading row waiting for payment, as POST /api/ask leaves it. */
-export async function awaitingReading(uid: string, { spread = "three", currency = "sgd", amount = 700, session = `cs_${Math.random().toString(36).slice(2)}`, status = "awaiting_payment" } = {}) {
-  const [row] = await admin<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, status, stripe_session_id, time_zone, local_day)
-    values (${uid}, ${spread}, 'What should I focus on?', ${currency}, ${amount}, ${status}, ${session}, 'Asia/Singapore', '2026-11-29') returning id`;
+export async function awaitingReading(uid: string, { spread = "three", currency = "sgd", amount = 700, session = `cs_${Math.random().toString(36).slice(2)}`, status = "awaiting_payment", mode = "live" } = {}) {
+  const [row] = await admin<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, status, stripe_session_id, stripe_mode, time_zone, local_day)
+    values (${uid}, ${spread}, 'What should I focus on?', ${currency}, ${amount}, ${status}, ${session}, ${mode}, 'Asia/Singapore', '2026-11-29') returning id`;
   return { id: row!.id, session };
 }

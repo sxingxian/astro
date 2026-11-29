@@ -412,6 +412,9 @@ export const PAID_STEPS = ["write", "check_1", "check_2", "revise"] as const;
 export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual"] as const;
 export const CURRENCIES = ["sgd", "usd"] as const;
 export const PRODUCTS = ["ai_reading", "reader_reading"] as const;
+/** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
+export const STRIPE_MODES = ["test", "live"] as const;
+export type StripeMode = (typeof STRIPE_MODES)[number];
 export type PaidStatus = (typeof PAID_STATUSES)[number];
 export type PaidStep = (typeof PAID_STEPS)[number];
 export type RefundReason = (typeof REFUND_REASONS)[number];
@@ -433,6 +436,8 @@ export const paidReading = pgTable(
     question: text("question").notNull(),
     currency: text("currency", { enum: CURRENCIES }).notNull(),
     amountMinor: integer("amount_minor").notNull(),
+    /** The Stripe mode it was paid in: its refund and confirmation always use that mode's key. */
+    stripeMode: text("stripe_mode", { enum: STRIPE_MODES }).notNull().default("test"),
     status: text("status", { enum: PAID_STATUSES }).notNull().default("awaiting_payment"),
     step: text("step", { enum: PAID_STEPS }),
     tries: smallint("tries").notNull().default(0),
@@ -462,6 +467,7 @@ export const paidReading = pgTable(
   },
   (t) => [
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
+    check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
     check("paid_reading_spread_check", sql`${t.spread} in ('one', 'three')`),
     check("paid_reading_currency_check", inList(t.currency, CURRENCIES)),
     check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),
@@ -481,6 +487,7 @@ export const price = pgTable(
     product: text("product", { enum: PRODUCTS }).notNull(),
     spread: text("spread", { enum: ["one", "three"] }).notNull(),
     currency: text("currency", { enum: CURRENCIES }).notNull(),
+    mode: text("mode", { enum: STRIPE_MODES }).notNull().default("test"),
     amountMinor: integer("amount_minor").notNull(),
     pendingMinor: integer("pending_minor"),
     stripePriceId: text("stripe_price_id"),
@@ -490,7 +497,8 @@ export const price = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [
-    primaryKey({ columns: [t.product, t.spread, t.currency] }),
+    primaryKey({ columns: [t.product, t.spread, t.currency, t.mode] }),
+    check("price_mode_check", inList(t.mode, STRIPE_MODES)),
     check("price_product_check", inList(t.product, PRODUCTS)),
     check("price_spread_check", sql`${t.spread} in ('one', 'three')`),
     check("price_currency_check", inList(t.currency, CURRENCIES)),

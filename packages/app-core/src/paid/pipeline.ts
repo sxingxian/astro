@@ -1,12 +1,12 @@
 import { getCard } from "@astro/cards";
 import { and, eq, schema, type AnyDb } from "@astro/db";
 import { applyOverrides, getMeaning, pairText } from "@astro/meanings";
-import { decryptKey, generate, pickServices, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot, type StripeConfig } from "@astro/server";
+import { decryptKey, generate, pickServices, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
 import { liveSnapshot } from "../copy";
 import { checker1Prompt, checker2Prompt, revisePrompt, writerPrompt, type DrawnForPrompt } from "./prompts";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
-import type { Send, SendMany, StepMessage } from "./types";
+import type { Send, SendMany, StepMessage, StripeFor } from "./types";
 
 export type { StepMessage } from "./types";
 
@@ -21,7 +21,7 @@ export interface PipelineDeps {
   sendMany: SendMany;
   mail: (m: Mail) => Promise<void>;
   appUrl: string;
-  stripe: StripeConfig;
+  stripeFor: StripeFor;
 }
 
 type Role = "writer" | "checker_1" | "checker_2";
@@ -39,7 +39,7 @@ const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 
  * the next, so every run stays small.
  */
 export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<void> {
-  if (msg.step === "refund") return performRefund({ db: deps.db, stripe: deps.stripe, mail: deps.mail, appUrl: deps.appUrl, now: deps.now }, msg.readingId);
+  if (msg.step === "refund") return performRefund({ db: deps.db, stripeFor: deps.stripeFor, mail: deps.mail, appUrl: deps.appUrl, now: deps.now }, msg.readingId);
   const { db } = deps;
   const [r] = await db
     .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email })
