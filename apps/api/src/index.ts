@@ -7,6 +7,7 @@ import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
 import { checkEnv, type RawEnv } from "./env";
 import { createMailer } from "@astro/app-core/mail";
 import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
+import { sweep } from "@astro/app-core/paid/sweep";
 import type { StepMessage } from "@astro/app-core/paid/types";
 import { askRoutes } from "./routes/ask";
 import { drawRoutes } from "./routes/draw";
@@ -127,6 +128,7 @@ export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fet
     masterKey: paid.aiMasterKey,
     gatewayUrl: paid.gatewayUrl,
     send: async (m) => void (await paid.readings.send(m)),
+    sendMany: async (ms) => void (await paid.readings.sendBatch(ms.map((body) => ({ body })))),
     mail: (m) => mailer.send(m),
     appUrl: env.APP_URL,
     stripe: { key: paid.stripeKey, apiUrl: paid.stripeApiUrl, fetch: outFetch }
@@ -153,4 +155,10 @@ export async function handleQueue(batch: MessageBatch<StepMessage>, deps: Pipeli
   }
 }
 
-export default { fetch: handle, queue } satisfies ExportedHandler<RawEnv, StepMessage>;
+/** Every 5 minutes: the paid readings sweep (stuck steps, lost refunds, unpaid and unpicked readings). */
+export async function scheduled(_event: ScheduledController, env: RawEnv, ctx: ExecutionContext): Promise<void> {
+  const deps = pipelineDeps(env);
+  if (deps) ctx.waitUntil(sweep(deps, new Date()).then((r) => console.log("astro-api: sweep", JSON.stringify(r))));
+}
+
+export default { fetch: handle, queue, scheduled } satisfies ExportedHandler<RawEnv, StepMessage>;

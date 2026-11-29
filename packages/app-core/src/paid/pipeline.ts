@@ -6,7 +6,7 @@ import { liveSnapshot } from "../copy";
 import { checker1Prompt, checker2Prompt, revisePrompt, writerPrompt, type DrawnForPrompt } from "./prompts";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
-import type { Send, StepMessage } from "./types";
+import type { Send, SendMany, StepMessage } from "./types";
 
 export type { StepMessage } from "./types";
 
@@ -17,6 +17,8 @@ export interface PipelineDeps {
   masterKey: string;
   gatewayUrl: string;
   send: Send;
+  /** Several messages in one queue call; the sweep uses it so a run stays a handful of calls. */
+  sendMany: SendMany;
   mail: (m: Mail) => Promise<void>;
   appUrl: string;
   stripe: StripeConfig;

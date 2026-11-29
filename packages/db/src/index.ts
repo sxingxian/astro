@@ -14,4 +14,4 @@ export function createDb(connectionString: string) {
 }
 
 // Query helpers from the same drizzle-orm copy as the schema, so apps never mix two copies.
-export { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, not, or, sql } from "drizzle-orm";
+export { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, not, or, sql, type SQL } from "drizzle-orm";

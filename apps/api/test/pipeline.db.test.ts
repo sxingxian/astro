@@ -58,6 +58,7 @@ async function drain(ai: ReturnType<typeof fakeAi>) {
     masterKey: MASTER,
     gatewayUrl: "http://127.0.0.1:8799/gateway",
     send: async (m) => void queue.sent.push(m),
+    sendMany: async (ms) => void queue.sent.push(...ms),
     mail: async (m) => void mails.push({ to: m.to, subject: m.subject }),
     appUrl: env.APP_URL,
     stripe: { key: "rk_test_local", apiUrl: "http://127.0.0.1:8798", fetch: stripe.fetch }

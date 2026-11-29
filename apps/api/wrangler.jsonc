@@ -12,6 +12,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // The paid readings sweep (packages/app-core/src/paid/sweep.ts).
+  "triggers": { "crons": ["*/5 * * * *"] },
   "workers_dev": false,
   "preview_urls": false,
   // The app's address (docs/DEPLOYMENT.md §18). Database updates run before each deploy (§20).

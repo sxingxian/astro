@@ -3,3 +3,6 @@ export type StepMessage = { readingId: string; step: "write" | "check_1" | "chec
 
 /** What sends queue messages (the Workers queue binding, or a stand-in in tests). */
 export type Send = (m: StepMessage) => Promise<void>;
+
+/** Sends several queue messages in one call (the sweep). */
+export type SendMany = (ms: StepMessage[]) => Promise<void>;
