@@ -39,7 +39,7 @@ export default function JournalPage() {
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
           {items.map((it) => (
             <li key={it.id}>
-              <a href={`/reading/${it.id}`} className="panel flex items-center gap-3.5 p-3.5 text-moon no-underline">
+              <a href={`/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.cardNames.join(" · ")}</span>

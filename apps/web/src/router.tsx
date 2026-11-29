@@ -1,4 +1,5 @@
 import type { AppKey } from "@astro/copy";
+import { needsSignIn, signInFor } from "@/lib/sign-in-next";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, useMatches, useNavigate } from "react-router";
 import { PreviewBar } from "@/components/PreviewBar";
@@ -48,10 +49,13 @@ interface Screen {
 /** The screen's frame. Opening a screen keeps it in place, so the menu, tabs and top bar never disappear. */
 function ShellLayout() {
   const { t, user } = useSession();
+  const { pathname, search } = useLocation();
   const matches = useMatches();
   const match = matches[matches.length - 1];
   const screen = (match?.handle ?? {}) as Screen;
   const tab = typeof screen.tab === "function" ? screen.tab(user) : screen.tab;
+  // Opened directly while signed out: straight to sign-in, before the screen asks for data it can't have.
+  if (!user && needsSignIn(pathname)) return <Navigate to={signInFor(`${pathname}${search}`)} replace />;
   return (
     <AppShell current={tab} back={screen.back?.(match?.params ?? {})} title={screen.title ? t(screen.title) : undefined}>
       <Main>
@@ -79,7 +83,7 @@ const HOLD_MS = 600;
 
 /** Around every screen: skip link, progress line, preview bar, maintenance gate, in-app links, focus and scroll. */
 function Frame() {
-  const { t, preview, maintenance } = useSession();
+  const { t, preview, maintenance, user } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   // A move counts as loading until the new screen is on screen: React keeps the old one up while the next one's
@@ -94,6 +98,8 @@ function Frame() {
     // the new screen appears whole. Slower loads switch over and show its placeholder. The last tap wins.
     let seq = 0;
     setNavigator((to, { replace }) => {
+      // Signed out and heading for a signed-in screen: go to sign-in now, without asking for data first.
+      if (!user && needsSignIn(to.split(/[?#]/)[0] ?? to)) return void navigate(signInFor(to), { replace });
       moving.current?.();
       moving.current = busy.start();
       const id = ++seq;
@@ -107,7 +113,7 @@ function Frame() {
       stop();
       setNavigator(null);
     };
-  }, [navigate]);
+  }, [navigate, user]);
 
   // After moving to another screen, screen readers and keyboards start at its content, as after a page load.
   const first = useRef(true);
