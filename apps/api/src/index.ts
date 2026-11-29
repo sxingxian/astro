@@ -5,6 +5,9 @@ import { LinearRouter } from "hono/router/linear-router";
 import { authFor, authRoutes } from "./auth";
 import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
 import { checkEnv, type RawEnv } from "./env";
+import { createMailer } from "@astro/app-core/mail";
+import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
+import type { StepMessage } from "@astro/app-core/paid/types";
 import { askRoutes } from "./routes/ask";
 import { drawRoutes } from "./routes/draw";
 import { stripeRoutes } from "./routes/stripe";
@@ -110,4 +113,44 @@ export function handle(request: Request, env: RawEnv, ctx: ExecutionContext): Re
   return app.fetch(request, env, ctx);
 }
 
-export default { fetch: handle } satisfies ExportedHandler<RawEnv>;
+/** The pipeline's settings for one run (queue message or sweep), or null when paid readings aren't set up. */
+export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fetch(...a)): PipelineDeps | null {
+  const env = checkEnv(raw);
+  if (!env?.paid) return null;
+  const db = httpDb(env);
+  const mailer = createMailer({ driver: env.MAIL_DRIVER, from: env.EMAIL_FROM, apiKey: env.RESEND_API_KEY, db });
+  const paid = env.paid;
+  return {
+    db,
+    fetch: outFetch,
+    now: () => new Date(),
+    masterKey: paid.aiMasterKey,
+    gatewayUrl: paid.gatewayUrl,
+    send: async (m) => void (await paid.readings.send(m)),
+    mail: (m) => mailer.send(m),
+    appUrl: env.APP_URL,
+    stripe: { key: paid.stripeKey, apiUrl: paid.stripeApiUrl, fetch: outFetch }
+  };
+}
+
+/** Paid readings' queue: one message is one step of one reading (batch size 1). A failed step is retried. */
+export const queue = (batch: MessageBatch<StepMessage>, env: RawEnv): Promise<void> => handleQueue(batch, pipelineDeps(env));
+
+export async function handleQueue(batch: MessageBatch<StepMessage>, deps: PipelineDeps | null): Promise<void> {
+  for (const m of batch.messages) {
+    if (!deps) {
+      m.retry({ delaySeconds: 60 });
+      continue;
+    }
+    try {
+      await runStep(deps, m.body);
+      m.ack();
+    } catch (e) {
+      // The step and reading only: never the question, drafts or meanings.
+      console.error("astro-api: reading step failed", m.body.step, m.body.readingId, e instanceof Error ? e.name : "error");
+      m.retry({ delaySeconds: 30 });
+    }
+  }
+}
+
+export default { fetch: handle, queue } satisfies ExportedHandler<RawEnv, StepMessage>;

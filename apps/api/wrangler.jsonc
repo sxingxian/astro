@@ -30,7 +30,10 @@
     "AI_GATEWAY_URL": "https://gateway.ai.cloudflare.com/v1/2aab3eb46d0159d86b34e505e249f6db/astro"
   },
   // Paid readings: each AI step runs as one queue message (DEPLOYMENT.md §22 creates the queue).
-  "queues": { "producers": [{ "binding": "READINGS", "queue": "astro-readings" }] },
+  "queues": {
+    "producers": [{ "binding": "READINGS", "queue": "astro-readings" }],
+    "consumers": [{ "queue": "astro-readings", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 5 }]
+  },
   "keep_vars": true,
   "observability": { "enabled": true },
   "dev": { "ip": "127.0.0.1", "port": 8792, "host": "127.0.0.1:8792", "local_protocol": "http", "upstream_protocol": "http" }
