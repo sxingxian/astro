@@ -90,7 +90,8 @@ function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
 
 /** The query behind `findToday` (the latest reading for this spread, with its decks), for batching. */
 export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
-  const where = actor.kind === "user" ? and(ownerFilter(actor), eq(schema.drawSession.spread, spread)) : ownerFilter(actor);
+  const daily = eq(schema.drawSession.kind, "daily");
+  const where = actor.kind === "user" ? and(ownerFilter(actor), eq(schema.drawSession.spread, spread), daily) : and(ownerFilter(actor), daily);
   return db.select(withDecks).from(schema.drawSession).where(where).orderBy(desc(schema.drawSession.createdAt)).limit(1);
 }
 

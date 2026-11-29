@@ -80,6 +80,17 @@ describe("draws", () => {
     expect((await send("/api/draw/start", { spread: "one" }, p.cookie)).status).toBe(409);
   });
 
+  it("today's reading ignores a newer paid draw", async () => {
+    const p = await person();
+    const start = (await (await send("/api/draw/start", { spread: "three" }, p.cookie)).json()) as { sessionId: string };
+    // A paid reading's draw made later the same day must not take the daily reading's place.
+    await admin`insert into draw_session (user_id, spread, local_day, time_zone, kind, created_at) values (${p.uid}, 'three', (now() at time zone 'Asia/Singapore')::date, 'Asia/Singapore', 'paid', now() + interval '1 second')`;
+    const again = (await (await send("/api/draw/start", { spread: "three" }, p.cookie)).json()) as { sessionId: string };
+    expect(again.sessionId).toBe(start.sessionId);
+    const today = (await (await app.request("/api/today", { headers: { cookie: p.cookie } }, e)).json()) as { three: { sessionId: string } | null };
+    expect(today.three?.sessionId).toBe(start.sessionId);
+  });
+
   it("two starts at the same moment still make one reading (the lock holds on the WebSocket client)", async () => {
     const p = await person();
     const [a, b] = await Promise.all([send("/api/draw/start", { spread: "three" }, p.cookie), send("/api/draw/start", { spread: "three" }, p.cookie)]);

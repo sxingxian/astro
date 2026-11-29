@@ -105,6 +105,8 @@ export const drawSession = pgTable(
     timeZone: text("time_zone").notNull(),
     status: text("status", { enum: ["picking", "complete"] }).notNull().default("picking"),
     private: boolean("private").notNull().default(false),
+    /** `daily`: a free daily draw (one per spread per day). `paid`: the cards of a paid question (paid_reading). */
+    kind: text("kind", { enum: ["daily", "paid"] }).notNull().default("daily"),
     createdAt: ts("created_at").notNull().defaultNow(),
     completedAt: ts("completed_at")
   },
@@ -112,7 +114,8 @@ export const drawSession = pgTable(
     check("draw_session_spread_check", sql`${t.spread} in ('one', 'three')`),
     check("draw_session_status_check", sql`${t.status} in ('picking', 'complete')`),
     check("draw_session_actor_check", sql`(${t.userId} is null) <> (${t.guestHash} is null)`),
-    uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null`),
+    check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid')`),
+    uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
     uniqueIndex("draw_session_guest_day_uq").on(t.guestHash, t.localDay).where(sql`${t.guestHash} is not null`),
     index("draw_session_user_completed_idx").on(t.userId, t.completedAt),
     index("draw_session_guest_created_idx").on(t.createdAt).where(sql`${t.guestHash} is not null`)
@@ -401,3 +404,103 @@ export const textPreview = pgTable(
   },
   (t) => [check("text_preview_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`)]
 );
+
+/* ---------- Paid readings (Plan 4 Part 2a) ---------- */
+
+export const PAID_STATUSES = ["awaiting_payment", "expired", "picking", "writing", "ready", "refunding", "refunded"] as const;
+export const PAID_STEPS = ["write", "check_1", "check_2", "revise"] as const;
+export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual"] as const;
+export const CURRENCIES = ["sgd", "usd"] as const;
+export const PRODUCTS = ["ai_reading", "reader_reading"] as const;
+export type PaidStatus = (typeof PAID_STATUSES)[number];
+export type PaidStep = (typeof PAID_STEPS)[number];
+export type RefundReason = (typeof REFUND_REASONS)[number];
+export type Currency = (typeof CURRENCIES)[number];
+export type Product = (typeof PRODUCTS)[number];
+
+const inList = (col: unknown, list: readonly string[]) => sql`${col} in (${sql.raw(list.map((v) => `'${v}'`).join(", "))})`;
+
+/** One paid question: from checkout to a checked reading or a full refund. Question and reading text never leave the app. */
+export const paidReading = pgTable(
+  "paid_reading",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["ai", "reader"] }).notNull().default("ai"),
+    spread: text("spread", { enum: ["one", "three"] }).notNull(),
+    question: text("question").notNull(),
+    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    status: text("status", { enum: PAID_STATUSES }).notNull().default("awaiting_payment"),
+    step: text("step", { enum: PAID_STEPS }),
+    tries: smallint("tries").notNull().default(0),
+    revised: boolean("revised").notNull().default(false),
+    stripeSessionId: text("stripe_session_id").unique(),
+    paymentIntent: text("payment_intent"),
+    drawSessionId: uuid("draw_session_id").references(() => drawSession.id, { onDelete: "set null" }),
+    /** Role → { id, company } of the services this reading uses. */
+    services: jsonb("services"),
+    /** The current draft: { paragraphs, closing }. */
+    draft: jsonb("draft"),
+    /** Check results per checker: { check_1: { pass, issues }, check_2: … }. */
+    checks: jsonb("checks"),
+    refundReason: text("refund_reason", { enum: REFUND_REASONS }),
+    refundId: text("refund_id"),
+    /** A problem the person reported: { kind, note, at }. */
+    problem: jsonb("problem"),
+    timeZone: text("time_zone").notNull(),
+    localDay: date("local_day", { mode: "string" }).notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    paidAt: ts("paid_at"),
+    pickedAt: ts("picked_at"),
+    readyAt: ts("ready_at"),
+    refundedAt: ts("refunded_at"),
+    progressAt: ts("progress_at").notNull().defaultNow(),
+    confirmCheckedAt: ts("confirm_checked_at")
+  },
+  (t) => [
+    check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
+    check("paid_reading_spread_check", sql`${t.spread} in ('one', 'three')`),
+    check("paid_reading_currency_check", inList(t.currency, CURRENCIES)),
+    check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),
+    check("paid_reading_step_check", sql`${t.step} is null or ${inList(t.step, PAID_STEPS)}`),
+    check("paid_reading_refund_reason_check", sql`${t.refundReason} is null or ${inList(t.refundReason, REFUND_REASONS)}`),
+    check("paid_reading_question_check", sql`char_length(${t.question}) between 1 and 280`),
+    check("paid_reading_amount_check", sql`${t.amountMinor} >= 1`),
+    index("paid_reading_user_created_idx").on(t.userId, t.createdAt.desc()),
+    index("paid_reading_status_progress_idx").on(t.status, t.progressAt)
+  ]
+);
+
+/** What each product and spread costs in each currency, and its Stripe Price. A new amount sells only once synced. */
+export const price = pgTable(
+  "price",
+  {
+    product: text("product", { enum: PRODUCTS }).notNull(),
+    spread: text("spread", { enum: ["one", "three"] }).notNull(),
+    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    pendingMinor: integer("pending_minor"),
+    stripePriceId: text("stripe_price_id"),
+    stripeProductId: text("stripe_product_id"),
+    syncError: text("sync_error"),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: ts("updated_at").notNull().defaultNow()
+  },
+  (t) => [
+    primaryKey({ columns: [t.product, t.spread, t.currency] }),
+    check("price_product_check", inList(t.product, PRODUCTS)),
+    check("price_spread_check", sql`${t.spread} in ('one', 'three')`),
+    check("price_currency_check", inList(t.currency, CURRENCIES)),
+    check("price_amount_check", sql`${t.amountMinor} >= 1`)
+  ]
+);
+
+/** Stripe events already handled, so a retried event is acted on once. Kept 30 days. */
+export const stripeEvent = pgTable("stripe_event", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: ts("received_at").notNull().defaultNow()
+});
