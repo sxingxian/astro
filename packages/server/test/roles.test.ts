@@ -15,7 +15,11 @@ const MATRIX: Record<Action, [boolean, boolean, boolean, boolean]> = {
   "team.manage": [true, true, false, false],
   "users.help": [true, true, true, false],
   "audit.view": [true, true, false, false],
-  "requests.manage": [true, true, true, false]
+  "requests.manage": [true, true, true, false],
+  // Plan 4 Part 2a (29 Nov): prices are the owner's; orders and refunds are owner and admin.
+  "pricing.edit": [true, false, false, false],
+  "orders.view": [true, true, false, false],
+  "orders.refund": [true, true, false, false]
 };
 const ROLES: Role[] = ["owner", "admin", "moderator", "reader"];
 

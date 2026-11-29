@@ -20,7 +20,7 @@ describe("settings registry", () => {
   it("has a valid default for every setting, and an action that guards it", () => {
     for (const [key, def] of Object.entries(SETTINGS)) {
       expect(parseSetting(key as keyof typeof SETTINGS, def.default).success, key).toBe(true);
-      expect(def.action, key).toMatch(/^(settings|ai)\.edit$/);
+      expect(def.action, key).toMatch(/^(settings|ai|pricing)\.edit$/);
     }
     expect(SETTINGS.ai_daily_cap_usd.action).toBe("ai.edit");
     expect(SETTINGS.maintenance_mode.action).toBe("settings.edit");
@@ -29,5 +29,10 @@ describe("settings registry", () => {
   it("allows an empty contact email but not a malformed one", () => {
     expect(parseSetting("contact_email", "").success).toBe(true);
     expect(parseSetting("contact_email", "not-an-email").success).toBe(false);
+  });
+  it("keeps paid readings off sale until the owner turns them on in Pricing", () => {
+    expect(SETTINGS.ai_reading_on_sale).toMatchObject({ default: false, action: "pricing.edit" });
+    expect(SETTINGS.reader_reading_on_sale).toMatchObject({ default: false, action: "pricing.edit" });
+    expect(parseSetting("ai_reading_on_sale", "yes").success).toBe(false);
   });
 });

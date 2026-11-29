@@ -17,7 +17,10 @@ export const SETTINGS = {
   ai_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 5, action: "ai.edit" },
   ai_max_tokens: { schema: z.number().int().min(100).max(4000), default: 1200, action: "ai.edit" },
   ai_temperature: { schema: z.number().min(0).max(1), default: 0.7, action: "ai.edit" },
-  ai_timeout_seconds: { schema: z.union([z.literal(30), z.literal(45), z.literal(60)]), default: 30, action: "ai.edit" }
+  ai_timeout_seconds: { schema: z.union([z.literal(30), z.literal(45), z.literal(60)]), default: 30, action: "ai.edit" },
+  // Paid readings (plan 4 part 2a): off sale until the owner turns them on in Pricing.
+  ai_reading_on_sale: { schema: z.boolean(), default: false, action: "pricing.edit" },
+  reader_reading_on_sale: { schema: z.boolean(), default: false, action: "pricing.edit" }
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown; action: Action }>;
 
 export type SettingKey = keyof typeof SETTINGS;

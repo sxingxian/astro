@@ -48,5 +48,28 @@ export const email = {
   "email.ai_key.subject": { group: "AI key changed", label: "Subject", where: "Owner's inbox", default: "Astro: an AI service key was changed", max: M },
   "email.ai_key.title": { group: "AI key changed", label: "Heading", where: "Top of the email", default: "An AI service key was changed", max: M },
   "email.ai_key.line1": { group: "AI key changed", label: "First paragraph", where: "Email body", default: "The key for {service} was replaced by {by} on {date}. It now ends in {last4}.", max: L },
-  "email.ai_key.line2": { group: "AI key changed", label: "Second paragraph", where: "Email body", default: "If this wasn't you or someone you trust, sign in to the admin portal, replace the key, and check the audit log.", max: L }
+  "email.ai_key.line2": { group: "AI key changed", label: "Second paragraph", where: "Email body", default: "If this wasn't you or someone you trust, sign in to the admin portal, replace the key, and check the audit log.", max: L },
+  "email.ready.subject": { group: "Reading ready", label: "Subject", where: "Inbox", default: "Your reading is ready", max: M },
+  "email.ready.title": { group: "Reading ready", label: "Heading", where: "Top of the email", default: "Your reading is ready", max: M },
+  "email.ready.line1": { group: "Reading ready", label: "First paragraph", where: "Email body", default: "Your {spread} reading from {date} has been written and checked by two other AI services. It's waiting in your Journal.", max: L },
+  "email.ready.line2": { group: "Reading ready", label: "Second paragraph", where: "Email body", default: "For your privacy, this email doesn't include your question or the reading.", max: L },
+  "email.ready.button": { group: "Reading ready", label: "Button", where: "Email body", default: "Open your reading", max: S },
+  "email.ready.spread_one": { group: "Reading ready", label: "Spread name: one card", where: "First paragraph", default: "One card", max: S },
+  "email.ready.spread_three": { group: "Reading ready", label: "Spread name: three pairs", where: "First paragraph", default: "Three pairs", max: S },
+
+  "email.refunded.subject": { group: "Refunded", label: "Subject", where: "Inbox", default: "You've been refunded", max: M },
+  "email.refunded.title": { group: "Refunded", label: "Heading", where: "Top of the email", default: "You've been refunded", max: M },
+  "email.refunded.line1": { group: "Refunded", label: "First paragraph", where: "Email body", default: "We couldn't give you a reading that passed our checks, so we've refunded your payment of {amount} in full.", max: L },
+  "email.refunded.line2": { group: "Refunded", label: "Second paragraph", where: "Email body", default: "It usually shows on your statement within 5–10 days, depending on your bank. Your question is saved in your Journal if you'd like to ask again.", max: L },
+  "email.refunded.button": { group: "Refunded", label: "Button", where: "Email body", default: "Open Journal", max: S },
+
+  "email.price_changed.subject": { group: "Price changed", label: "Subject", where: "Owner's inbox", default: "Astro: a price was changed", max: M },
+  "email.price_changed.title": { group: "Price changed", label: "Heading", where: "Top of the email", default: "A price was changed", max: M },
+  "email.price_changed.line1": { group: "Price changed", label: "First paragraph", where: "Email body", default: "{what} changed from {from} to {to} by {by} on {date}.", max: L },
+  "email.price_changed.line2": { group: "Price changed", label: "Second paragraph", where: "Email body", default: "If this wasn't you, sign in to the admin portal, check Pricing and the audit log.", max: L },
+
+  "email.manual_refund.subject": { group: "Manual refund", label: "Subject", where: "Owner's inbox", default: "Astro: an order was refunded from the portal", max: M },
+  "email.manual_refund.title": { group: "Manual refund", label: "Heading", where: "Top of the email", default: "An order was refunded", max: M },
+  "email.manual_refund.line1": { group: "Manual refund", label: "First paragraph", where: "Email body", default: "{by} refunded {amount} to {account} on {date}. Reason: {reason}.", max: L },
+  "email.manual_refund.line2": { group: "Manual refund", label: "Second paragraph", where: "Email body", default: "If this wasn't expected, sign in to the admin portal and check Orders and refunds and the audit log.", max: L }
 } as const satisfies Record<`email.${string}`, EntrySpec>;

@@ -18,14 +18,17 @@ export const ACTIONS = [
   "team.manage",
   "users.help",
   "audit.view",
-  "requests.manage"
+  "requests.manage",
+  "pricing.edit",
+  "orders.view",
+  "orders.refund"
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
 // The access table in docs/spec/2026-11-26-admin-portal-design.md §2. The only place these rules live.
 const ALLOWED: Record<Role, readonly Action[]> = {
   owner: ACTIONS,
-  admin: ["dashboard.view", "text.edit", "text.publish", "meanings.view", "settings.edit", "team.invite", "team.manage", "users.help", "audit.view", "requests.manage"],
+  admin: ["dashboard.view", "text.edit", "text.publish", "meanings.view", "settings.edit", "team.invite", "team.manage", "users.help", "audit.view", "requests.manage", "orders.view", "orders.refund"],
   moderator: ["dashboard.view", "users.help", "requests.manage"],
   reader: ["meanings.view"]
 };

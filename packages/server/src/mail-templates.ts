@@ -57,3 +57,31 @@ export function aiKeyChangedEmail(to: string, details: { service: string; last4:
   const lines = [t("email.ai_key.line1", { service: details.service, by: details.by, date: formatDay(details.at), last4: details.last4 }), t("email.ai_key.line2")];
   return { to, subject: t("email.ai_key.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
 }
+
+/** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
+export function readingReadyEmail(to: string, spread: "one" | "three", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
+  const title = t("email.ready.title");
+  const lines = [t("email.ready.line1", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day) }), t("email.ready.line2")];
+  return { to, subject: t("email.ready.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.ready.button"), url }) };
+}
+
+/** Tells the person their payment was refunded in full. */
+export function refundedEmail(to: string, amount: string, url: string, t: EmailT = defaultEmailT): Mail {
+  const title = t("email.refunded.title");
+  const lines = [t("email.refunded.line1", { amount }), t("email.refunded.line2")];
+  return { to, subject: t("email.refunded.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.refunded.button"), url }) };
+}
+
+/** Tells the owner a price changed in the portal. */
+export function priceChangedEmail(to: string, d: { what: string; from: string; to: string; by: string; at: Date }, t: EmailT = defaultEmailT): Mail {
+  const title = t("email.price_changed.title");
+  const lines = [t("email.price_changed.line1", { what: d.what, from: d.from, to: d.to, by: d.by, date: formatDay(d.at) }), t("email.price_changed.line2")];
+  return { to, subject: t("email.price_changed.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
+}
+
+/** Tells the owner an order was refunded from the portal. */
+export function manualRefundEmail(to: string, d: { amount: string; account: string; by: string; reason: string; at: Date }, t: EmailT = defaultEmailT): Mail {
+  const title = t("email.manual_refund.title");
+  const lines = [t("email.manual_refund.line1", { amount: d.amount, account: d.account, by: d.by, reason: d.reason, date: formatDay(d.at) }), t("email.manual_refund.line2")];
+  return { to, subject: t("email.manual_refund.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
+}

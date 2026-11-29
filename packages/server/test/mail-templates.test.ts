@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiKeyChangedEmail, inviteEmail, verifyEmail, type EmailT } from "../src/mail-templates";
+import { aiKeyChangedEmail, inviteEmail, manualRefundEmail, priceChangedEmail, readingReadyEmail, refundedEmail, verifyEmail, type EmailT } from "../src/mail-templates";
 
 describe("email templates", () => {
   it("default to the launch wording", () => {
@@ -18,5 +18,26 @@ describe("email templates", () => {
     expect(verifyEmail("a@example.com", "https://x.test/v", t).html).toContain("&lt;b&gt;Hello&lt;/b&gt;");
     expect(inviteEmail("a@example.com", "admin", "https://x.test/i", new Date(), t).subject).toBe("x");
     expect(inviteEmail("a@example.com", "admin", "https://x.test/i", new Date(), t).text).toContain("Join as x");
+  });
+
+  it("tell the person their reading is ready without its question or text, linking only to it", () => {
+    const m = readingReadyEmail("p@example.com", "three", new Date("2026-11-29T01:00:00Z"), "https://astroapp.test/ask/r1");
+    expect(m.subject).toBe("Your reading is ready");
+    expect(m.text).toContain("Your Three pairs reading from 29 Nov 2026 has been written and checked by two other AI services.");
+    expect(m.html.match(/href="([^"]+)"/g)).toEqual(['href="https://astroapp.test/ask/r1"']);
+    expect(m.text).toContain("For your privacy, this email doesn't include your question or the reading.");
+  });
+
+  it("tell the person they've been refunded, with the amount", () => {
+    const m = refundedEmail("p@example.com", "S$ 4.00", "https://astroapp.test/journal");
+    expect(m.subject).toBe("You've been refunded");
+    expect(m.text).toContain("refunded your payment of S$ 4.00 in full");
+    expect(m.text).toContain("5–10 days");
+  });
+
+  it("tell the owner about a price change and a manual refund", () => {
+    const at = new Date("2026-11-29T01:00:00Z");
+    expect(priceChangedEmail("o@example.com", { what: "AI reading · Three pairs · SGD", from: "S$ 7.00", to: "S$ 8.00", by: "o@example.com", at }).text).toContain("AI reading · Three pairs · SGD changed from S$ 7.00 to S$ 8.00 by o@example.com on 29 Nov 2026.");
+    expect(manualRefundEmail("o@example.com", { amount: "US$ 3.00", account: "p@example.com", by: "a@example.com", reason: "Problem reported by the person", at }).text).toContain("a@example.com refunded US$ 3.00 to p@example.com on 29 Nov 2026. Reason: Problem reported by the person.");
   });
 });
