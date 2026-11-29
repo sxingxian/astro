@@ -17,7 +17,7 @@ test("tapping the tabs opens each screen in place, with the tabs on screen the w
   await mark(page);
 
   const tabs = page.getByRole("navigation", { name: "App" });
-  for (const [name, heading, url] of [["Journal", "Journal", /\/journal$/], ["Account", "Account", /\/account$/], ["Ask", /Bring one question/, /\/ask$/], ["Today", null, /\/today$/]] as const) {
+  for (const [name, heading, url] of [["Journal", "Journal", /\/journal$/], ["Account", "Account", /\/account$/], ["Ask", "What would you like to ask?", /\/ask$/], ["Today", null, /\/today$/]] as const) {
     await tabs.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(url);
     await expect(tabs).toBeVisible();

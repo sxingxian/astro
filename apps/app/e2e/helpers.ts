@@ -1,4 +1,5 @@
 import { test as base, expect, type Browser, type Page } from "@playwright/test";
+import { encryptKey } from "@astro/server";
 import postgres from "postgres";
 
 export const sql = postgres(process.env.DATABASE_URL_TEST ?? "", { max: 1, onnotice: () => {} });
@@ -82,4 +83,76 @@ export async function ownerId(): Promise<string> {
   await sql`insert into "user" (id, name, email, email_verified) values (${id}, 'Owner', ${uniqueEmail("owner")}, true)`;
   await sql`insert into staff_role (user_id, role) values (${id}, 'owner')`;
   return id;
+}
+
+/** Stage 2 layout rules on the open screen: nothing scrolls sideways, no button label wraps, no button covers text. */
+export async function problems(page: Page, width: number): Promise<string[]> {
+  return page.evaluate((w) => {
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > w) out.push(`scrolls sideways (${document.documentElement.scrollWidth}px)`);
+    const main = document.getElementById("main");
+    if (!main) return [...out, "no main"];
+    const shown = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+    };
+    const buttons = [...main.querySelectorAll(".btn-gold, .btn-ghost")].filter(shown);
+    for (const b of buttons) {
+      const r = b.getBoundingClientRect();
+      if (r.height > 60) out.push(`button wraps: "${b.textContent?.trim()}" (${Math.round(r.height)}px)`);
+    }
+    const texts = [...main.querySelectorAll("p, h1, h2, h3, li > span, label")].filter((el) => shown(el) && !buttons.some((b) => b.contains(el) || el.contains(b)));
+    for (const b of buttons) {
+      const r = b.getBoundingClientRect();
+      for (const el of texts) {
+        const q = el.getBoundingClientRect();
+        const x = Math.min(r.right, q.right) - Math.max(r.left, q.left);
+        const y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+        if (x > 2 && y > 2) out.push(`button "${b.textContent?.trim()}" covers "${el.textContent?.trim().slice(0, 40)}"`);
+      }
+    }
+    // Text squeezed to one word per line (the old Today cards on a small phone, "Three / pairs" on desktop).
+    for (const el of main.querySelectorAll("p, h1, h2, h3")) {
+      if (!shown(el)) continue;
+      const words = (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+      const lines = Math.round(el.getBoundingClientRect().height / lh);
+      if (words >= 2 && lines >= words) out.push(`text squeezed to a word per line: "${el.textContent?.trim().slice(0, 40)}"`);
+    }
+    return out;
+  }, width);
+}
+
+const STRIPE_FAKE = "http://127.0.0.1:8798";
+const AI_FAKE = "http://127.0.0.1:8799";
+
+/** Paid AI readings ready to sell: three services from three companies, their roles, prices in both currencies, on sale. */
+export async function seedPaidSetup({ onSale = true } = {}) {
+  await sql`delete from ai_role_slot`;
+  await sql`delete from ai_service`;
+  await sql`delete from price`;
+  const providers = ["anthropic", "openai", "gemini"] as const;
+  const ids: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [row] = await sql<{ id: string }[]>`insert into ai_service (provider, name, company, model, enabled, last_test_ok, timeout_ms)
+      values (${providers[i]!}, ${`Company ${i + 1}`}, ${`Company ${i + 1}`}, ${`model-${i}`}, true, true, 5000) returning id`;
+    const box = await encryptKey("0".repeat(64), `key-${i}-0123456789abcdef`, row!.id);
+    await sql`update ai_service set key_ciphertext = ${Buffer.from(box.ciphertext)}, key_iv = ${Buffer.from(box.iv)}, key_last4 = 'cdef' where id = ${row!.id}`;
+    ids.push(row!.id);
+  }
+  const roles = ["writer", "checker_1", "checker_2"] as const;
+  for (let r = 0; r < 3; r++) for (let pos = 0; pos < 3; pos++) await sql`insert into ai_role_slot (role, position, service_id) values (${roles[r]!}, ${pos}, ${ids[(r + pos) % 3]!})`;
+  const amounts: Record<string, number> = {};
+  for (const [spread, sgd, usd] of [["one", 400, 300], ["three", 700, 500]] as const) {
+    await sql`insert into price (product, spread, currency, amount_minor, stripe_price_id) values ('ai_reading', ${spread}, 'sgd', ${sgd}, ${`price_sgd_${spread}`}), ('ai_reading', ${spread}, 'usd', ${usd}, ${`price_usd_${spread}`})`;
+    Object.assign(amounts, { [`price_sgd_${spread}`]: sgd, [`price_usd_${spread}`]: usd });
+  }
+  await sql`insert into app_setting (key, value) values ('ai_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
+  await fetch(`${STRIPE_FAKE}/v1/test/amounts`, { method: "POST", body: JSON.stringify(amounts) });
+  await aiMode("pass");
+}
+
+/** How the stand-in AI checkers answer next. */
+export async function aiMode(mode: "pass" | "flag_once" | "flag_always" | "decline") {
+  await fetch(`${AI_FAKE}/mode`, { method: "POST", body: JSON.stringify({ mode }) });
 }

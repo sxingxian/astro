@@ -12,7 +12,7 @@ import { useSession, useTitle } from "../session";
 
 const POLL_MS = 2_000;
 const POLL_FOR_MS = 10 * 60_000;
-const LIVE = new Set(["awaiting_payment", "writing"]);
+const LIVE = new Set(["awaiting_payment", "writing", "refunding"]);
 
 /** A paid reading (mockups P3, P4, P5, A5, D2, D3): confirming, being written, ready, refunded or closed. */
 export default function AskReadingPage() {
@@ -24,8 +24,8 @@ export default function AskReadingPage() {
   const [live, setLive] = useState<PaidView | null>(null);
   const view = live ?? data;
 
-  // While payment is confirmed or the reading is written: ask again every 2 seconds (for up to 10 minutes),
-  // quietly (no progress line), and move on to picking as soon as the cards are sealed.
+  // While payment is confirmed, the reading is written or a refund goes through: ask again every 2 seconds (for up to
+  // 10 minutes), quietly (no progress line), and move on to picking as soon as the cards are sealed.
   useEffect(() => {
     if (!view || !LIVE.has(view.status)) return;
     const started = Date.now();

@@ -150,7 +150,7 @@ function AskForm() {
         </p>
       ) : null}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section aria-label={t("app.ask.question_label")} className="panel flex flex-col gap-5 p-5 lg:p-6">
+        <section aria-label={t("app.ask.form_title")} className="panel flex flex-col gap-5 p-5 lg:p-6">
           <div className="flex flex-col gap-2">
             <label htmlFor="ask-q" className="text-sm font-medium text-haze">
               {t("app.ask.question_label")}
