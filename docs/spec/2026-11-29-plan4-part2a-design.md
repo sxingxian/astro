@@ -1,6 +1,6 @@
 # Plan 4 Part 2a: paid AI readings — design
 
-Status: draft for the owner's approval (29 Nov 2026).
+Status: approved by the owner with changes (29 Nov 2026): no price bounds beyond Stripe's own, prices sync to Stripe from the portal.
 Builds on: `2026-11-24-astro-design.md` (product decisions), `2026-11-27-plan4-part1-design.md` (Ask tab, layout, fan picker), `2026-11-27-free-plan-architecture-design.md` (Workers Free, `astro-api`), the AI settings in the admin portal (Plan 3).
 
 ## 1. Intent
@@ -71,7 +71,7 @@ Payment: Stripe's **hosted Checkout page** (product decision, 24 Nov), reached b
    - the person is under the **daily limit** (portal setting, default 5 paid readings per person per day, counted in their time zone);
    - no unpaid checkout from the last 30 minutes is still open for this person. If one is, it is reused instead of creating another.
 3. The server creates a `paid_reading` row (`awaiting_payment`), with the **currency from Cloudflare's country** for the request (`SG` → SGD, else USD) and the **amount from the price table**, both stored on the row. Then it creates a Stripe Checkout Session:
-   - `mode: payment`, one line item built from the stored amount and currency (`price_data`), named "Astro AI reading · One card" or "· Three pairs". No Stripe Price objects, so prices never need syncing;
+   - `mode: payment`, one line item using the **Stripe Price id** stored with the price row for that spread and currency (§5.9). The row also keeps the amount, which is copied onto the reading;
    - `client_reference_id` and `metadata.reading_id` = the row id; `customer_email` = the account email (Stripe needs it for the receipt);
    - `success_url` = `https://astroapp…/ask/{id}`, `cancel_url` = `https://astroapp…/ask?cancelled=1`;
    - `expires_at` = 30 minutes from now; Stripe idempotency key = `checkout-{id}`.
@@ -167,7 +167,7 @@ Existing mockups are reused. New and changed screens are **mocked up on the canv
 | The reading, with "How this was checked", "Verify the shuffle", "Add a note", "Report a problem" | existing P4-AIReading |
 | Refunded | new |
 | Today and Journal: a paid reading waiting to be picked, writing, ready or refunded | small additions to S2-TodayMember and S2-Journal |
-| Portal → Pricing: per spread and currency, on-sale switches, daily limit; real-reader section marked "Part 2b"; no "sync to Stripe" | update Admin-Pricing |
+| Portal → Pricing: per spread and currency, sync status per row, "Save and sync to Stripe", on-sale switches, daily limit; real-reader section marked "Part 2b" | update Admin-Pricing |
 | Portal → Orders and refunds: list, detail, manual refund | new |
 | Emails: reading ready, refunded | new (text in the copy catalogue) |
 
@@ -178,7 +178,8 @@ Existing mockups are reused. New and changed screens are **mocked up on the canv
 - **`paid_reading`:** id, user, kind (`ai`; `reader` reserved for 2b), spread, question, currency, amount (minor units), status, step, attempt, Stripe session id, payment intent id, draw session id, services used (role → service id + company), result (`paragraphs`, `closing`), check results, refund reason, problem report, timestamps (created, paid, picked, ready, refunded, last progress).
   - Statuses: `awaiting_payment`, `expired`, `picking`, `writing`, `ready`, `refunding`, `refunded`.
   - Deleting an account deletes its paid readings. Stripe keeps its own payment record, as the law requires.
-- **`price`:** product (`ai_reading`, `reader_reading`), spread, currency, amount (minor units), updated by and at. Bounds: 1.00 to 500.00 in either currency.
+- **`price`:** product (`ai_reading`, `reader_reading`), spread, currency, amount (minor units), Stripe Price id, sync status, updated by and at. No upper or lower bound of Astro's own (owner, 29 Nov). Only Stripe's limits apply: at least 0.50 in SGD or USD, at most 999,999.99, which the portal explains if an amount is outside them.
+- **Syncing to Stripe** (owner, 29 Nov): each product and spread is a Stripe Product ("Astro AI reading · One card", and so on), created on first save. Stripe Prices can't be edited, so saving a new amount in the portal **creates a new Stripe Price** (idempotency key from the price row and the new amount), then stores its id and the amount together, then archives the old Stripe Price. If Stripe refuses or can't be reached, nothing changes in Astro: the old price keeps selling and the row shows "Not synced · Retry". Readings already paid keep the amount they paid. The Pricing screen shows each row as "Synced" or "Not synced".
 - **Settings** (`app_setting`): `ai_reading_on_sale`, `reader_reading_on_sale` (stays off until 2b), `paid_daily_limit`.
 - **`stripe_event`:** event id (primary key), type, received at. Kept 30 days.
 - **Who changes prices:** the **owner only**, with a fresh authenticator code, audit-logged (my call: prices are money, like AI keys).
@@ -188,7 +189,10 @@ Existing mockups are reused. New and changed screens are **mocked up on the canv
 
 - The amount and currency always come from the database, never from the browser. The webhook re-checks them against what Stripe charged.
 - The webhook signature is checked over the raw body with a time tolerance. Events are deduplicated. Only the event types above are acted on.
-- The Stripe key is a **restricted key** with only: Checkout Sessions write (which includes reading a session), Refunds write, Payment Intents read. It's stored as an `astro-api` secret, as is the webhook signing secret. Neither is ever sent to the browser.
+- **Two restricted Stripe keys**, each with only what its Worker needs:
+  - `astro-api`: Checkout Sessions write (which includes reading a session), Refunds write, Payment Intents read. Stored as a secret with the webhook signing secret.
+  - `astro-admin`: Products write and Prices write, for syncing prices.
+  Neither key is ever sent to the browser, and neither can do the other's job.
 - Idempotency keys on every Stripe write. Compare-and-set on every state change.
 - `/ask/:id` and its API answer only the reading's owner. The id is a random UUID, and no personal data goes in any URL.
 - `POST /api/ask` is rate-limited and origin-checked like the other form endpoints, and needs a verified email.
@@ -197,11 +201,11 @@ Existing mockups are reused. New and changed screens are **mocked up on the canv
 
 ## 6. Setup in the browser (summary; full steps go in DEPLOYMENT.md §22)
 
-1. **Stripe sandbox:** create a restricted key (permissions above). Add a webhook endpoint `https://astroapp.midnightpoetry.studio/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.expired`, `charge.refunded` and `refund.updated`, and copy its signing secret. Set the business name and statement descriptor ("ASTRO READING").
-2. **Cloudflare:** Workers & Pages → Queues → create `astro-readings`. On `astro-api`, add the secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. The queue binding and the 5-minute cron come with the code.
-3. **Portal:** set the AI reading prices for SGD and USD and turn AI readings on sale.
+1. **Stripe sandbox:** create the two restricted keys (permissions in §5.10). Add a webhook endpoint `https://astroapp.midnightpoetry.studio/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.expired`, `charge.refunded` and `refund.updated`, and copy its signing secret. Set the business name and statement descriptor ("ASTRO READING").
+2. **Cloudflare:** Workers & Pages → Queues → create `astro-readings`. On `astro-api`, add the secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. On `astro-admin`, add `STRIPE_PRICES_KEY`. The queue binding and the 5-minute cron come with the code.
+3. **Portal:** set the AI reading prices for SGD and USD (each shows "Synced" once Stripe has it) and turn AI readings on sale.
 4. Test with Stripe's test cards: a normal payment, a declined card, and a forced check failure, which should refund. The force-failure switch works only while the Stripe key is a test key (`rk_test_`/`sk_test_`); with a live key the server ignores it.
-5. **Going live** (later, separate step): only after the real Terms, Privacy and refund wording are published. Activate the Stripe account, create live keys and a live webhook, and swap the two secrets.
+5. **Going live** (later, separate step): only after the real Terms, Privacy and refund wording are published. Activate the Stripe account, create live keys and a live webhook, swap the three secrets, and save each price once so it syncs to the live account.
 
 ## 7. Testing
 
@@ -223,11 +227,11 @@ Existing mockups are reused. New and changed screens are **mocked up on the canv
 3. **Orders and refunds** is open to owner and admin. Manual refunds need an authenticator code and email the owner.
 4. A paid reading left **unpicked for 7 days** is picked at random and delivered, rather than refunded.
 5. A question caught by the pre-payment screen gets support links and **no charge**. One caught after payment is **refunded**.
-6. Amounts are allowed between **1.00 and 500.00** per currency.
-7. Stripe line items are built from Astro's own price table (no Stripe Price objects), so there is nothing to sync.
+6. ~~Amounts between 1.00 and 500.00~~ → no bounds of Astro's own; only Stripe's limits (owner, 29 Nov).
+7. ~~Line items built from Astro's price table~~ → prices sync to Stripe from the portal (owner, 29 Nov).
 
 ## 10. Before real money
 
 - The real Terms, Privacy and a refund policy published (portal → Text → Legal).
 - The Stripe account activated with business details (owner, in Stripe).
-- A live webhook and a restricted live key swapped into `astro-api`.
+- A live webhook and live restricted keys swapped into `astro-api` and `astro-admin`, and each price saved once to sync it.
