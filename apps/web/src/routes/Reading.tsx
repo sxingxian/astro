@@ -63,7 +63,7 @@ export default function ReadingPage() {
           {t.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
         </div>
         <header className="flex flex-col gap-2">
-          <h1 className="m-0 font-display text-5xl font-medium leading-none">{t.title}</h1>
+          <h1 className="m-0 font-display text-[clamp(2rem,8.6vw,3rem)] font-medium leading-none">{t.title}</h1>
           <p className="m-0 text-sm text-muted">{t.line}</p>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {t.card.keywords.map((k) => <li key={k} className="rounded-full border border-gold/30 px-3 py-1 text-xs text-haze">{k}</li>)}
