@@ -3,6 +3,8 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, useMatches, useNavigate } from "react-router";
 import { PreviewBar } from "@/components/PreviewBar";
 import { Failed, Main, ProgressLine, RouteLoading } from "./data";
+import { prefetch, within } from "./prefetch";
+import { dataPath } from "./screens";
 import { busy } from "./busy";
 import { interceptLinks, setNavigator } from "./nav";
 import Maintenance from "./routes/Maintenance";
@@ -72,6 +74,9 @@ function BareLayout() {
   );
 }
 
+/** The longest a tap waits, with the old screen up, before switching to the next screen's placeholder. */
+const HOLD_MS = 600;
+
 /** Around every screen: skip link, progress line, preview bar, maintenance gate, in-app links, focus and scroll. */
 function Frame() {
   const { t, preview, maintenance } = useSession();
@@ -85,10 +90,17 @@ function Frame() {
     moving.current = null;
   }, [location.key]);
   useEffect(() => {
+    // Moving keeps the current screen up (gold line on) until the next screen's data is in, for up to HOLD_MS; then
+    // the new screen appears whole. Slower loads switch over and show its placeholder. The last tap wins.
+    let seq = 0;
     setNavigator((to, { replace }) => {
       moving.current?.();
       moving.current = busy.start();
-      void navigate(to, { replace });
+      const id = ++seq;
+      const data = dataPath(to);
+      void (data ? within(prefetch(data), HOLD_MS) : Promise.resolve()).then(() => {
+        if (id === seq) void navigate(to, { replace });
+      });
     });
     const stop = interceptLinks(document);
     return () => {
