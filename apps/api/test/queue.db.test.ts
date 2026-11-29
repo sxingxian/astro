@@ -10,7 +10,7 @@ function batch(body: unknown) {
   return { seen, batch: { queue: "astro-readings", messages: [message], ackAll: () => undefined, retryAll: () => undefined } as unknown as MessageBatch<never> };
 }
 const q = fakeQueue();
-const deps = { db: http, fetch, now: () => new Date(), masterKey: MASTER, gatewayUrl: "http://127.0.0.1:8799/gateway", send: q.binding.send, sendMany: async () => undefined, mail: async () => undefined, appUrl: env.APP_URL, stripe: { key: "rk_test_local" } };
+const deps = { db: http, fetch, now: () => new Date(), masterKey: MASTER, gatewayUrl: "http://127.0.0.1:8799/gateway", send: q.binding.send, sendMany: async () => undefined, mail: async () => undefined, appUrl: env.APP_URL, stripeFor: () => ({ key: "rk_live_local" }) };
 
 beforeAll(async () => {
   await resetAndMigrate(dbUrl);

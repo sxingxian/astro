@@ -19,6 +19,8 @@ export const POST = mutation(body, async ({ request, user, body }) => {
   requireCan(user, "settings.edit");
   const db = getDb();
   const entries = (Object.entries(body.values) as [SettingKey, unknown][]).filter(([, v]) => v !== undefined);
+  // The Stripe mode changes only through Pricing, which checks the live prices are synced first.
+  if (entries.some(([k]) => k === "stripe_mode")) return fail(400, "invalid_input", { fields: ["stripe_mode"] });
   for (const [key] of entries) requireCan(user, SETTINGS[key].action);
   const invalid = entries.filter(([k, v]) => !parseSetting(k, v).success).map(([k]) => k);
   if (invalid.length) return fail(400, "invalid_input", { fields: invalid });

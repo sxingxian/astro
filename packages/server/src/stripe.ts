@@ -77,6 +77,8 @@ export const archivePrice = (cfg: StripeConfig, id: string) => stripe(cfg).post<
 export interface StripeEvent {
   id: string;
   type: string;
+  /** Stripe sets this on every event: true in live mode, false in test mode. */
+  livemode?: boolean;
   data: { object: Record<string, unknown> };
 }
 

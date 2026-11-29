@@ -126,6 +126,11 @@ function AskForm() {
   const blocked = state === "support" || state === "paused" || state === "limit" ? <AskState state={state} limit={data.limit} resetsAt={data.resetsAt} onEdit={() => setRefused(null)} /> : null;
   const payArea = blocked ?? (
     <div className="flex flex-col gap-3">
+      {data.mode === "test" ? (
+        <p role="note" className="m-0 rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2.5 text-sm leading-relaxed">
+          {t("app.ask.test_mode")}
+        </p>
+      ) : null}
       {refused === "verify" || refused === "failed" ? (
         <p role="alert" className="m-0 text-sm text-error">
           {refused === "verify" ? t("app.ask.verify_email") : t("app.common.went_wrong")}

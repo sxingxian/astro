@@ -20,7 +20,10 @@ const schema = z.object({
   /** The landing page's Workers Builds Deploy Hook. Publishing landing text calls it. The URL is the credential. */
   LANDING_DEPLOY_HOOK_URL: z.url().optional(),
   OWNER_ALERTS: onOff.default("on"),
-  /** Restricted Stripe key with Products and Prices write only. Unset: the Pricing screen can't sync. */
+  /** Restricted Stripe keys with Products and Prices write only, one per mode. Unset: that mode's prices can't sync. */
+  STRIPE_TEST_PRICES_KEY: z.string().regex(/^(rk|sk)_test_[A-Za-z0-9]+$/, "must be a Stripe test key").optional(),
+  STRIPE_LIVE_PRICES_KEY: z.string().regex(/^(rk|sk)_live_[A-Za-z0-9]+$/, "must be a Stripe live key").optional(),
+  /** The first version's single key (§22): counts as the mode its prefix says. */
   STRIPE_PRICES_KEY: z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]+$/, "must be a Stripe key").optional(),
   /** Local tests only: a stand-in for Stripe. Refused on production. */
   STRIPE_API_URL: z.url().optional()
@@ -60,5 +63,9 @@ export function getEnv(): Env {
   return { ...parseEnv(raw), HYPERDRIVE: raw.HYPERDRIVE, READINGS: (raw as { READINGS?: Queue<unknown> }).READINGS };
 }
 
-/** Stripe for the Pricing screen, or null when its key isn't set. */
-export const pricesStripe = (env: AdminEnvVars) => (env.STRIPE_PRICES_KEY ? { key: env.STRIPE_PRICES_KEY, apiUrl: env.STRIPE_API_URL } : null);
+/** Stripe for the Pricing screen in one mode, or null when that mode's key isn't set. */
+export function pricesStripe(env: AdminEnvVars, mode: "test" | "live") {
+  const legacy = env.STRIPE_PRICES_KEY?.match(/^(?:sk|rk)_(test|live)_/)?.[1] === mode ? env.STRIPE_PRICES_KEY : undefined;
+  const key = (mode === "test" ? env.STRIPE_TEST_PRICES_KEY : env.STRIPE_LIVE_PRICES_KEY) ?? legacy;
+  return key ? { key, apiUrl: env.STRIPE_API_URL } : null;
+}

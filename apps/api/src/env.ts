@@ -1,5 +1,6 @@
 import { parseEnv, type AppVars } from "@astro/app-core/env";
 import type { StepMessage } from "@astro/app-core/paid/types";
+import type { StripeMode } from "@astro/db/schema";
 
 /** What the data Worker is given: the app's vars and secrets, plus its own. */
 export interface RawEnv extends Record<string, unknown> {
@@ -9,6 +10,11 @@ export interface RawEnv extends Record<string, unknown> {
   NEON_WS_PROXY?: string;
   GUEST_DRAWS?: RateLimit;
   ASSETS?: Fetcher;
+  /** Each Stripe mode has its own key and webhook secret. The unnamed pair (§22, first version) counts as the mode its key says. */
+  STRIPE_TEST_SECRET_KEY?: string;
+  STRIPE_TEST_WEBHOOK_SECRET?: string;
+  STRIPE_LIVE_SECRET_KEY?: string;
+  STRIPE_LIVE_WEBHOOK_SECRET?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_API_URL?: string;
@@ -18,15 +24,26 @@ export interface RawEnv extends Record<string, unknown> {
 }
 
 /** Paid readings' settings. Present only when every one is set; otherwise the Ask screen says "paused". */
-export interface PaidEnv {
-  stripeKey: string;
+export interface StripeKeys {
+  key: string;
   webhookSecret: string;
+}
+
+export interface PaidEnv {
+  /** At least one mode is set. The portal's Stripe mode setting picks which one sells. */
+  stripe: Partial<Record<StripeMode, StripeKeys>>;
   /** Local runs only (tests and the local stack); never on a real address. */
   stripeApiUrl?: string;
   aiMasterKey: string;
   gatewayUrl: string;
   readings: Queue<StepMessage>;
 }
+
+/** Stripe for one mode, or null when that mode's keys aren't set. */
+export const stripeForEnv = (paid: PaidEnv | undefined, outFetch: typeof fetch) => (mode: StripeMode) => {
+  const k = paid?.stripe[mode];
+  return k ? { key: k.key, apiUrl: paid?.stripeApiUrl, fetch: outFetch } : null;
+};
 
 export interface Env extends AppVars {
   DATABASE_URL: string;
@@ -73,11 +90,21 @@ export function checkEnv(raw: RawEnv | undefined): Env | null {
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
+/** A mode's keys, only if the key really is that mode's (rk_test_ / rk_live_), so the two can never be swapped. */
+function keysFor(raw: RawEnv, mode: StripeMode): StripeKeys | undefined {
+  const legacy = raw.STRIPE_SECRET_KEY?.match(/^(?:sk|rk)_(test|live)_/)?.[1] === mode;
+  const key = (mode === "test" ? raw.STRIPE_TEST_SECRET_KEY : raw.STRIPE_LIVE_SECRET_KEY) ?? (legacy ? raw.STRIPE_SECRET_KEY : undefined);
+  const hook = (mode === "test" ? raw.STRIPE_TEST_WEBHOOK_SECRET : raw.STRIPE_LIVE_WEBHOOK_SECRET) ?? (legacy ? raw.STRIPE_WEBHOOK_SECRET : undefined);
+  return key && new RegExp(`^(sk|rk)_${mode}_`).test(key) && hook?.startsWith("whsec_") ? { key, webhookSecret: hook } : undefined;
+}
+
 function paidEnv(raw: RawEnv, local: boolean): PaidEnv | undefined {
-  const { STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: hook, AI_KEY_ENCRYPTION_KEY: master, AI_GATEWAY_URL: gw, READINGS: readings } = raw;
-  if (!key || !/^(sk|rk)_(test|live)_/.test(key) || !hook?.startsWith("whsec_") || !master || !HEX64.test(master) || !readings) return undefined;
+  const { AI_KEY_ENCRYPTION_KEY: master, AI_GATEWAY_URL: gw, READINGS: readings } = raw;
+  const test = keysFor(raw, "test");
+  const live = keysFor(raw, "live");
+  if ((!test && !live) || !master || !HEX64.test(master) || !readings) return undefined;
   if (!gw || !(gw.startsWith("https://") || (local && LOCAL_URL.test(gw)))) return undefined;
-  return { stripeKey: key, webhookSecret: hook, stripeApiUrl: local ? raw.STRIPE_API_URL : undefined, aiMasterKey: master, gatewayUrl: gw, readings };
+  return { stripe: { ...(test ? { test } : {}), ...(live ? { live } : {}) }, stripeApiUrl: local ? raw.STRIPE_API_URL : undefined, aiMasterKey: master, gatewayUrl: gw, readings };
 }
 const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//;
 

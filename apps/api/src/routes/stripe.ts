@@ -1,5 +1,6 @@
 import { markExpired, markPaid, markRefunded } from "@astro/app-core/paid/checkout";
 import { eq, schema } from "@astro/db";
+import type { StripeMode } from "@astro/db/schema";
 import { verifyWebhook } from "@astro/server";
 import type { App } from "../context";
 import { sendOf } from "./ask";
@@ -16,8 +17,20 @@ export function stripeRoutes(app: App) {
     const env = c.get("env");
     if (!env.paid) return c.json({ error: "not_configured" }, 503);
     const now = new Date(c.get("now")());
-    const event = await verifyWebhook(await c.req.text(), c.req.header("stripe-signature") ?? null, env.paid.webhookSecret, Math.floor(now.getTime() / 1000));
-    if (!event) return c.json({ error: "bad_signature" }, 400);
+    // Each mode signs with its own secret. The secret that verifies the event says its mode, and Stripe's own
+    // livemode flag must agree, so a test event can never act on a live reading.
+    const raw = await c.req.text();
+    const header = c.req.header("stripe-signature") ?? null;
+    const at = Math.floor(now.getTime() / 1000);
+    let event: Awaited<ReturnType<typeof verifyWebhook>> = null;
+    let mode: StripeMode = "test";
+    for (const m of ["live", "test"] as const) {
+      const keys = env.paid.stripe[m];
+      if (!keys || event) continue;
+      event = await verifyWebhook(raw, header, keys.webhookSecret, at);
+      mode = m;
+    }
+    if (!event || (typeof event.livemode === "boolean" && event.livemode !== (mode === "live"))) return c.json({ error: "bad_signature" }, 400);
     const db = c.get("db")();
     if ((await db.select({ id: schema.stripeEvent.id }).from(schema.stripeEvent).where(eq(schema.stripeEvent.id, event.id))).length) return c.json({ ok: true, repeat: true });
 
@@ -25,7 +38,7 @@ export function stripeRoutes(app: App) {
     const readingId = str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id);
     switch (event.type) {
       case "checkout.session.completed":
-        if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now);
+        if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode);
         break;
       case "checkout.session.expired":
         if (readingId) await markExpired(db, readingId, String(o.id), now);

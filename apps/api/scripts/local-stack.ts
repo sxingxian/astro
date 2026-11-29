@@ -21,7 +21,10 @@ const API_PORT = 8792;
 const NEON_PORT = 4445;
 const STRIPE_PORT = 8798;
 const AI_PORT = 8799;
-const WEBHOOK_SECRET = "whsec_local_stack_0123456789";
+// Test and live each sign with their own secret; the stand-in tells them apart by the key the app used.
+const WEBHOOK_SECRET = { test: "whsec_local_stack_test_0123456789", live: "whsec_local_stack_live_0123456789" } as const;
+type Mode = keyof typeof WEBHOOK_SECRET;
+const modeOf = (auth: string | undefined): Mode => (auth?.includes("rk_live_") ? "live" : "test");
 const APP_URL = `http://127.0.0.1:${API_PORT}`;
 const api = fileURLToPath(new URL("..", import.meta.url));
 
@@ -47,15 +50,15 @@ const ws = await neonWsOverPostgres(pg.hostname, Number(pg.port || 5432));
 // A stand-in Stripe. Checkout opens a page on this server: visiting it pays (a signed checkout.session.completed is
 // posted to the app, then the browser goes to success_url); ?cancel=1 goes to cancel_url. A refund posts charge.refunded.
 const enc = new TextEncoder();
-async function signed(payload: string) {
+async function signed(payload: string, mode: Mode) {
   const t = Math.floor(Date.now() / 1000);
-  const key = await crypto.subtle.importKey("raw", enc.encode(WEBHOOK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(WEBHOOK_SECRET[mode]), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const mac = Buffer.from(await crypto.subtle.sign("HMAC", key, enc.encode(`${t}.${payload}`))).toString("hex");
   return `t=${t},v1=${mac}`;
 }
-async function webhook(type: string, object: Record<string, unknown>) {
-  const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, type, data: { object } });
-  await fetch(`${APP_URL}/api/stripe/webhook`, { method: "POST", headers: { "content-type": "application/json", "stripe-signature": await signed(payload) }, body: payload });
+async function webhook(type: string, object: Record<string, unknown>, mode: Mode) {
+  const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, type, livemode: mode === "live", data: { object } });
+  await fetch(`${APP_URL}/api/stripe/webhook`, { method: "POST", headers: { "content-type": "application/json", "stripe-signature": await signed(payload, mode) }, body: payload });
 }
 const PRICE_AMOUNT: Record<string, number> = {};
 const sessions = new Map<string, Record<string, unknown>>();
@@ -73,7 +76,7 @@ const stripeFake = createServer(async (req, res) => {
     const price = form.get("line_items[0][price]") ?? "";
     // Prices seeded for the tests are named price_<currency>_<spread>; the app checks the amount it charged.
     const [, currency = "usd"] = price.split("_");
-    const s = { id, object: "checkout.session", url: `http://127.0.0.1:${STRIPE_PORT}/pay/${id}`, status: "open", payment_status: "unpaid", currency, amount_total: PRICE_AMOUNT[price] ?? null, client_reference_id: form.get("client_reference_id"), metadata: { reading_id: form.get("metadata[reading_id]") }, success_url: form.get("success_url"), cancel_url: form.get("cancel_url"), price };
+    const s = { mode: modeOf(req.headers.authorization), id, object: "checkout.session", url: `http://127.0.0.1:${STRIPE_PORT}/pay/${id}`, status: "open", payment_status: "unpaid", currency, amount_total: PRICE_AMOUNT[price] ?? null, client_reference_id: form.get("client_reference_id"), metadata: { reading_id: form.get("metadata[reading_id]") }, success_url: form.get("success_url"), cancel_url: form.get("cancel_url"), price };
     sessions.set(id, s);
     return send(200, s);
   }
@@ -90,7 +93,7 @@ const stripeFake = createServer(async (req, res) => {
       return res.end();
     }
     Object.assign(s, { status: "complete", payment_status: "paid", payment_intent: `pi_${String(s.id).slice(8)}` });
-    await webhook("checkout.session.completed", s);
+    await webhook("checkout.session.completed", s, s.mode as Mode);
     res.writeHead(302, { location: String(s.success_url) });
     return res.end();
   }
@@ -103,9 +106,10 @@ const stripeFake = createServer(async (req, res) => {
   }
   if (req.method === "POST" && path === "/v1/refunds") {
     const pi = form.get("payment_intent");
+    const mode = modeOf(req.headers.authorization);
     const id = `re_${crypto.randomUUID().replace(/-/g, "")}`;
     send(200, { id, status: "succeeded" });
-    setTimeout(() => void webhook("charge.refunded", { id: `ch_${id}`, payment_intent: pi, refunds: { data: [{ id }] } }), 50);
+    setTimeout(() => void webhook("charge.refunded", { id: `ch_${id}`, payment_intent: pi, refunds: { data: [{ id }] } }, mode), 50);
     return;
   }
   send(404, { error: { type: "invalid_request_error", message: `${req.method} ${path} isn't faked` } });
@@ -162,8 +166,10 @@ const vars: Record<string, string> = {
   PUBLIC_TURNSTILE_SITE_KEY: devVars.PUBLIC_TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA",
   ADMIN_URL: devVars.ADMIN_URL ?? "http://127.0.0.1:8791/admin",
   MAINTENANCE_CACHE_SECONDS: "1",
-  STRIPE_SECRET_KEY: "rk_test_local",
-  STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  STRIPE_TEST_SECRET_KEY: "rk_test_local",
+  STRIPE_TEST_WEBHOOK_SECRET: WEBHOOK_SECRET.test,
+  STRIPE_LIVE_SECRET_KEY: "rk_live_local",
+  STRIPE_LIVE_WEBHOOK_SECRET: WEBHOOK_SECRET.live,
   STRIPE_API_URL: `http://127.0.0.1:${STRIPE_PORT}`,
   AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
   AI_GATEWAY_URL: `http://127.0.0.1:${AI_PORT}/gateway`

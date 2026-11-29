@@ -14,6 +14,8 @@ export interface OrderRow {
   spread: "one" | "three";
   currency: "sgd" | "usd";
   amountMinor: number;
+  /** Paid in Stripe's test mode (no real money) or live mode. */
+  stripeMode: "test" | "live";
   status: (typeof schema.PAID_STATUSES)[number];
   refundReason: (typeof schema.REFUND_REASONS)[number] | null;
   problem: { kind: string; at: string } | null;
@@ -43,6 +45,7 @@ const columns = {
   spread: p.spread,
   currency: p.currency,
   amountMinor: p.amountMinor,
+  stripeMode: p.stripeMode,
   status: p.status,
   refundReason: p.refundReason,
   problem: p.problem,

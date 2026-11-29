@@ -582,6 +582,7 @@ export const app = {
   "app.ask.spread_one": { group: "Ask", label: "Spread: one card", where: "Spread choice", default: "One card", max: 20 },
   "app.ask.spread_three": { group: "Ask", label: "Spread: three pairs", where: "Spread choice", default: "Three pairs", max: 20 },
   "app.ask.currency_note": { group: "Ask", label: "Currency note", where: "Under the spread choice", default: "Prices in Singapore dollars for Singapore. US dollars everywhere else.", max: M },
+  "app.ask.test_mode": { group: "Ask", label: "Test mode note", where: "Above the pay button, staff only, while Stripe is in test mode", default: "Test mode: only staff can buy. Pay with a Stripe test card, such as 4242 4242 4242 4242. No money is taken.", max: L },
   "app.ask.safety": { group: "Ask", label: "Safety note", where: "Above the pay button", default: "Readings are for reflection, not medical, legal or money advice. Questions about health, the law or harming yourself get support links instead of a reading, and you won't be charged.", max: L },
   "app.ask.pay": { group: "Ask", label: "Pay button", where: "Ask form", default: "Pay {price} and pick cards", max: S },
   "app.ask.paying": { group: "Ask", label: "Pay button, busy", where: "Ask form, while opening Stripe", default: "Opening Stripe…", max: S },

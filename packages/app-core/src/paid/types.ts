@@ -1,3 +1,9 @@
+import type { StripeMode } from "@astro/db/schema";
+import type { StripeConfig } from "@astro/server";
+
+/** Stripe for one mode, or null when that mode's keys aren't set. Test and live are separate accounts in effect. */
+export type StripeFor = (mode: StripeMode) => StripeConfig | null;
+
 /** One queue message: one step of one paid reading (or its refund). */
 export type StepMessage = { readingId: string; step: "write" | "check_1" | "check_2" | "revise" | "refund"; tries: number };
 
