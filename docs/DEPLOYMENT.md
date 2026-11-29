@@ -91,7 +91,8 @@ After it's created, open the Worker → **Settings → Build** and check:
 - **Git branch (production):** `main`
 - **Non-production branch builds:** off
 - **Build variables:** add `NODE_VERSION` = `22`
-- **Build watch paths → Include:** `apps/landing/*`, `packages/*`, `package.json`, `pnpm-lock.yaml`, `turbo.json`
+- **Build watch paths → Include:** `apps/landing/*`, `packages/cards/*`, `packages/copy/*`, `packages/tokens/*`, `packages/ui/*`, `packages/config/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `turbo.json`
+- **Build watch paths → Exclude:** `*.md`, `*.test.ts`, `*.test.tsx`, `*.spec.ts`, `*/test/*`, `*/e2e/*`
 - **Build cache:** on
 
 The first build starts by itself. If it ran before you finished the settings, open **Deployments** and press **Retry build**. The address `astro.midnightpoetry.studio` is created on that first deploy. The landing page has no secrets.
@@ -385,7 +386,9 @@ Then **Settings → Build**:
 
 - **Git branch (production):** `main`. **Non-production branch builds: off.**
 - **Build variables:** `NODE_VERSION` = `22`
-- **Build watch paths → Include:** `apps/admin/*`, `packages/*`, `package.json`, `pnpm-lock.yaml`, `turbo.json`
+- **Build watch paths → Include:** `apps/admin/*`, `packages/cards/*`, `packages/copy/*`, `packages/db/*`, `packages/meanings/*`, `packages/server/*`, `packages/tokens/*`, `packages/config/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `turbo.json`
+- **Build watch paths → Exclude:** `*.md`, `*.test.ts`, `*.test.tsx`, `*.spec.ts`, `*/test/*`, `*/e2e/*`
+- **Build cache:** on
 
 And **Settings → Variables and Secrets → Add**, type **Secret** for each:
 
@@ -619,6 +622,28 @@ Two clicks, nothing to rebuild. Everyone stays signed in, because both Workers u
 2. Open the app, draw a card, open Journal and Account: everything works as before.
 
 **A week later (optional):** **astro-app → Settings → Delete** removes the retired Worker and its old secrets. Before that, if something goes wrong, tell Claude: the previous code is still in the repository history.
+
+## 21. Fewer builds on the free plan
+
+**Why:** Workers Builds on the free plan has a monthly limit on build minutes, and builds pause once it's reached. Until now each Worker rebuilt whenever anything under `packages/` changed, so most merges rebuilt all three Workers (landing, app and admin), and also rebuilt for test-only changes. Now each Worker rebuilds only when something it actually uses changes. Tests still run on every pull request in GitHub, and each Cloudflare build still runs them before it deploys.
+
+A Worker rebuilds when a merge changes at least one file that matches its **Include** list and isn't on its **Exclude** list.
+
+For each Worker below: **Workers & Pages →** the Worker **→ Settings → Build**, then edit **Build watch paths** and **Save**.
+
+| Worker | Include (replace the list) |
+|---|---|
+| `astro-landing` | `apps/landing/*`, `packages/cards/*`, `packages/copy/*`, `packages/tokens/*`, `packages/ui/*`, `packages/config/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `turbo.json` |
+| `astro-admin` | `apps/admin/*`, `packages/cards/*`, `packages/copy/*`, `packages/db/*`, `packages/meanings/*`, `packages/server/*`, `packages/tokens/*`, `packages/config/*`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `turbo.json` |
+| `astro-api` | keep as it is: the app uses every shared package |
+
+**Exclude**, the same for all three: `*.md`, `*.test.ts`, `*.test.tsx`, `*.spec.ts`, `*/test/*`, `*/e2e/*`
+
+While there, check **Build cache: on** for each one. It makes each build faster by reusing the installed packages.
+
+**Check afterwards:** nothing to do now. On the next merge, look at **Deployments** for each Worker: only the Workers that merge affects should show a new build.
+
+If a later change makes a Worker use another shared package, its Include list grows to match. Claude will say so in that pull request.
 
 ## Release safety
 
