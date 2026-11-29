@@ -512,3 +512,16 @@ export const stripeEvent = pgTable("stripe_event", {
   type: text("type").notNull(),
   receivedAt: ts("received_at").notNull().defaultNow()
 });
+
+/**
+ * When the paid readings sweep is next due. One row. The sweep runs through the readings queue (no cron trigger: Workers
+ * Free allows 5 per account); claiming this row keeps it to one chain of sweep messages.
+ */
+export const sweepLease = pgTable(
+  "sweep_lease",
+  {
+    id: smallint("id").primaryKey(),
+    nextAt: timestamp("next_at", { withTimezone: true }).notNull()
+  },
+  (t) => [check("sweep_lease_one_row", sql`${t.id} = 1`)]
+);

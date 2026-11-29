@@ -2,7 +2,7 @@ import { resetAndMigrate } from "@astro/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { admin, closeAll, dbUrl, env, freshIp, http, person } from "./helpers";
-import { awaitingReading, fakeQueue, fakeStripe, paidEnv, seedPaidSetup, stripeSignature } from "./paid-fixtures";
+import { awaitingReading, fakeQueue, fakeStripe, paidEnv, seedPaidSetup, stripeSignature, steps } from "./paid-fixtures";
 
 let queue = fakeQueue();
 const app = () => createApp({ db: () => http, fetch: fakeStripe().fetch });
@@ -40,7 +40,7 @@ describe("picking a paid reading's cards", () => {
     expect([a.status, b.status]).toEqual([200, 200]);
     expect(await status(id)).toMatchObject({ status: "writing", step: "write", tries: 0 });
     expect((await status(id)).picked_at).not.toBeNull();
-    expect(queue.sent).toEqual([{ readingId: id, step: "write", tries: 0 }]);
+    expect(steps(queue.sent)).toEqual([{ readingId: id, step: "write", tries: 0 }]);
   });
 
   it("refuses picks on someone else's reading, and on a reading that isn't waiting for its cards", async () => {

@@ -656,7 +656,7 @@ If a later change makes a Worker use another shared package, its Include list gr
    - **Developers → API keys → Create restricted key**, named `astro-api`, with exactly: **Checkout Sessions: Write**, **Refunds: Write**, **Payment Intents: Read**. Everything else stays **None**. Copy the key (it starts `rk_test_`).
    - **Create restricted key** again, named `astro-admin`, with exactly: **Products: Write**, **Prices: Write**. Copy it.
    - **Developers → Webhooks → Add endpoint:** address `https://astroapp.midnightpoetry.studio/api/stripe/webhook`, events `checkout.session.completed`, `checkout.session.expired`, `charge.refunded` and `refund.updated`. Open the new endpoint and copy its **Signing secret** (it starts `whsec_`).
-2. **Cloudflare → Storage & databases → Queues → Create queue:** name `astro-readings` → **Create**. (Free plan. Readings are written one step per message.)
+2. **Cloudflare → Storage & databases → Queues → Create queue:** name `astro-readings` → **Create**. (Free plan. Readings are written one step per message, and the 5-minute sweep that looks after stuck, unpaid and unpicked readings runs through it too, so Astro needs none of the account's 5 scheduled jobs. It uses about 900 of the 10,000 free queue operations a day.)
 3. **Workers & Pages → astro-api → Settings → Variables and secrets → Add**, each as type **Secret**:
    - `STRIPE_TEST_SECRET_KEY` = the `astro-api` restricted key (`rk_test_…`).
    - `STRIPE_TEST_WEBHOOK_SECRET` = the webhook signing secret.

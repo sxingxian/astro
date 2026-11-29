@@ -1,5 +1,6 @@
 import { pick } from "@astro/app-core/draw/service";
 import { askOptions, confirmFromStripe, getPaidReading, paidDraw, reportProblem, startCheckout, startWriting } from "@astro/app-core/paid/checkout";
+import { nudgeSweep } from "@astro/app-core/paid/sweep";
 import type { Send, StripeFor } from "@astro/app-core/paid/types";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
@@ -13,6 +14,15 @@ export const countryOf = (c: C): string | null => ((c.req.raw as { cf?: { countr
 export const stripeOf = (c: C, env: Env): StripeFor | null => (env.paid ? stripeForEnv(env.paid, c.get("fetch")) : null);
 
 /** Sends queue messages for paid readings (a no-op without the queue: nothing can be paid then). */
+/** Restarts the sweep if its queue chain has stopped (there's no cron trigger). Paid activity only; a failure is logged, never shown. */
+export async function nudge(c: C, env: Env): Promise<void> {
+  const readings = env.paid?.readings;
+  if (!readings) return;
+  await nudgeSweep(c.get("db")(), async (delaySeconds) => void (await readings.send({ kind: "sweep" }, { delaySeconds })), new Date(c.get("now")())).catch((e: unknown) =>
+    console.error("astro-api: sweep nudge failed", e instanceof Error ? e.name : "error")
+  );
+}
+
 export const sendOf = (env: Env): Send => async (m) => {
   if (env.paid) await env.paid.readings.send(m);
 };
@@ -45,6 +55,7 @@ export function askRoutes(app: App) {
       await confirmFromStripe({ db, stripeFor, send: sendOf(env), now: new Date(c.get("now")()) }, id);
       view = (await getPaidReading(db, w.uid, id)) ?? view;
     }
+    if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
     return c.json(view);
   });
 
@@ -86,7 +97,9 @@ export function askRoutes(app: App) {
         { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
         { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz }
       );
-      return "url" in out ? c.json(out) : fail(c, 422, out.refused);
+      if (!("url" in out)) return fail(c, 422, out.refused);
+      await nudge(c, env);
+      return c.json(out);
     })
   );
 }

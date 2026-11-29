@@ -7,8 +7,8 @@ import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
 import { checkEnv, stripeForEnv, type RawEnv } from "./env";
 import { createMailer } from "@astro/app-core/mail";
 import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
-import { sweep } from "@astro/app-core/paid/sweep";
-import type { StepMessage } from "@astro/app-core/paid/types";
+import { claimSweep, sweep, SWEEP_EVERY_S } from "@astro/app-core/paid/sweep";
+import type { QueueMessage } from "@astro/app-core/paid/types";
 import { askRoutes } from "./routes/ask";
 import { drawRoutes } from "./routes/draw";
 import { stripeRoutes } from "./routes/stripe";
@@ -114,8 +114,11 @@ export function handle(request: Request, env: RawEnv, ctx: ExecutionContext): Re
   return app.fetch(request, env, ctx);
 }
 
+/** The queue's settings: the pipeline's, plus queueing the next sweep. */
+export type QueueDeps = PipelineDeps & { sendSweep: (delaySeconds: number) => Promise<void> };
+
 /** The pipeline's settings for one run (queue message or sweep), or null when paid readings aren't set up. */
-export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fetch(...a)): PipelineDeps | null {
+export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fetch(...a)): QueueDeps | null {
   const env = checkEnv(raw);
   if (!env?.paid) return null;
   const db = httpDb(env);
@@ -131,17 +134,35 @@ export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fet
     sendMany: async (ms) => void (await paid.readings.sendBatch(ms.map((body) => ({ body })))),
     mail: (m) => mailer.send(m),
     appUrl: env.APP_URL,
-    stripeFor: stripeForEnv(paid, outFetch)
+    stripeFor: stripeForEnv(paid, outFetch),
+    sendSweep: async (delaySeconds) => void (await paid.readings.send({ kind: "sweep" }, { delaySeconds }))
   };
 }
 
-/** Paid readings' queue: one message is one step of one reading (batch size 1). A failed step is retried. */
-export const queue = (batch: MessageBatch<StepMessage>, env: RawEnv): Promise<void> => handleQueue(batch, pipelineDeps(env));
+/**
+ * Paid readings' queue (batch size 1): one step of one reading, or the sweep. A failed step is retried. There is no
+ * cron trigger (Workers Free allows 5 per account): each sweep queues the next one 5 minutes later, first, so a
+ * failing sweep doesn't end the chain; claiming the lease drops duplicates, and app activity restarts a lost chain.
+ */
+export const queue = (batch: MessageBatch<QueueMessage>, env: RawEnv): Promise<void> => handleQueue(batch, pipelineDeps(env));
 
-export async function handleQueue(batch: MessageBatch<StepMessage>, deps: PipelineDeps | null): Promise<void> {
+export async function handleQueue(batch: MessageBatch<QueueMessage>, deps: QueueDeps | null): Promise<void> {
   for (const m of batch.messages) {
     if (!deps) {
       m.retry({ delaySeconds: 60 });
+      continue;
+    }
+    if ("kind" in m.body) {
+      try {
+        const now = new Date();
+        if (await claimSweep(deps.db, now)) {
+          await deps.sendSweep(SWEEP_EVERY_S);
+          console.log("astro-api: sweep", JSON.stringify(await sweep(deps, now)));
+        }
+      } catch (e) {
+        console.error("astro-api: sweep failed", e instanceof Error ? e.name : "error");
+      }
+      m.ack();
       continue;
     }
     try {
@@ -155,10 +176,4 @@ export async function handleQueue(batch: MessageBatch<StepMessage>, deps: Pipeli
   }
 }
 
-/** Every 5 minutes: the paid readings sweep (stuck steps, lost refunds, unpaid and unpicked readings). */
-export async function scheduled(_event: ScheduledController, env: RawEnv, ctx: ExecutionContext): Promise<void> {
-  const deps = pipelineDeps(env);
-  if (deps) ctx.waitUntil(sweep(deps, new Date()).then((r) => console.log("astro-api: sweep", JSON.stringify(r))));
-}
-
-export default { fetch: handle, queue, scheduled } satisfies ExportedHandler<RawEnv, StepMessage>;
+export default { fetch: handle, queue } satisfies ExportedHandler<RawEnv, QueueMessage>;

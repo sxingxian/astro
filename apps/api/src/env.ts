@@ -1,5 +1,5 @@
 import { parseEnv, type AppVars } from "@astro/app-core/env";
-import type { StepMessage } from "@astro/app-core/paid/types";
+import type { QueueMessage } from "@astro/app-core/paid/types";
 import type { StripeMode } from "@astro/db/schema";
 
 /** What the data Worker is given: the app's vars and secrets, plus its own. */
@@ -20,7 +20,7 @@ export interface RawEnv extends Record<string, unknown> {
   STRIPE_API_URL?: string;
   AI_KEY_ENCRYPTION_KEY?: string;
   AI_GATEWAY_URL?: string;
-  READINGS?: Queue<StepMessage>;
+  READINGS?: Queue<QueueMessage>;
 }
 
 /** Paid readings' settings. Present only when every one is set; otherwise the Ask screen says "paused". */
@@ -36,7 +36,7 @@ export interface PaidEnv {
   stripeApiUrl?: string;
   aiMasterKey: string;
   gatewayUrl: string;
-  readings: Queue<StepMessage>;
+  readings: Queue<QueueMessage>;
 }
 
 /** Stripe for one mode, or null when that mode's keys aren't set. */

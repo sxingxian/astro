@@ -78,6 +78,13 @@
       "when": 1795926440956,
       "tag": "0010_stripe_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795992791268,
+      "tag": "0011_sweep_lease",
+      "breakpoints": true
     }
   ]
 }

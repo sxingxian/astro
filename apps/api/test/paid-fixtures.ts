@@ -15,6 +15,9 @@ export interface Sent {
 }
 
 /** A queue that records what was sent. */
+/** The reading-step messages only (sweep nudges left out). */
+export const steps = (sent: unknown[]) => sent.filter((m) => !(typeof m === "object" && m !== null && "kind" in m));
+
 export function fakeQueue() {
   const sent: Sent[] = [];
   return { sent, binding: { send: async (m: Sent) => void sent.push(m), sendBatch: async () => undefined } };
