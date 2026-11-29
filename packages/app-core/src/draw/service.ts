@@ -122,7 +122,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; created_at: string; completed_at: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; kind?: "daily" | "paid"; created_at: string; completed_at: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -132,6 +132,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   timeZone: j.time_zone,
   status: j.status,
   private: j.private,
+  kind: j.kind ?? "daily",
   createdAt: new Date(j.created_at),
   completedAt: j.completed_at ? new Date(j.completed_at) : null
 });
