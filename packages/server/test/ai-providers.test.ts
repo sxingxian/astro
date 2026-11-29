@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyFailure, redact, testService, type ProviderService } from "../src/ai/providers";
+import { classifyFailure, generate, redact, testService, type ProviderService } from "../src/ai/providers";
 
 const GW = "https://gateway.ai.cloudflare.com/v1/acct/astro";
 const KEY = "sk-test-0123456789abcdefghij";
@@ -97,5 +97,40 @@ describe("classifyFailure and redact", () => {
     expect(redact(`x ${KEY} y`, KEY)).toBe("x [redacted] y");
     expect(redact(`piece ${KEY.slice(5, 13)} end`, KEY)).toBe("piece [redacted] end");
     expect(redact(`short ${KEY.slice(5, 11)} stays`, KEY)).toBe(`short ${KEY.slice(5, 11)} stays`);
+  });
+});
+
+describe("generate", () => {
+  const gen = (p: ProviderService["provider"], extra: Partial<ProviderService> = {}) => ({ ...svc(p, extra), maxTokens: 900, temperature: 0.6 });
+  const prompt = { system: "SYS", user: "USER" };
+  it("anthropic: system and user prompt, the text of the first content block", async () => {
+    const { calls, fetchFn } = recorder(200, { content: [{ type: "text", text: '{"a":1}' }] });
+    expect(await generate(gen("anthropic"), KEY, fetchFn, GW, prompt)).toEqual({ ok: true, text: '{"a":1}' });
+    expect(body(calls[0]!.init)).toMatchObject({ model: "model-x", max_tokens: 900, temperature: 0.6, system: "SYS", messages: [{ role: "user", content: "USER" }] });
+  });
+  it("openai and compatible services: messages, JSON output, the first choice's text", async () => {
+    for (const s of [gen("openai"), gen("openai_compatible", { baseUrl: "https://llm.example.com/v1" })]) {
+      const { calls, fetchFn } = recorder(200, { choices: [{ message: { content: "hello" } }] });
+      expect(await generate(s, KEY, fetchFn, GW, prompt)).toEqual({ ok: true, text: "hello" });
+      expect(body(calls[0]!.init).messages).toEqual([
+        { role: "system", content: "SYS" },
+        { role: "user", content: "USER" }
+      ]);
+      expect(body(calls[0]!.init).response_format).toEqual({ type: "json_object" });
+    }
+  });
+  it("gemini: system instruction, JSON output, the first candidate's text, key in a header", async () => {
+    const { calls, fetchFn } = recorder(200, { candidates: [{ content: { parts: [{ text: "hi" }] } }] });
+    expect(await generate(gen("gemini"), KEY, fetchFn, GW, prompt)).toEqual({ ok: true, text: "hi" });
+    expect(body(calls[0]!.init)).toMatchObject({ systemInstruction: { parts: [{ text: "SYS" }] }, generationConfig: { maxOutputTokens: 900, temperature: 0.6, responseMimeType: "application/json" } });
+    expect(calls[0]!.url).not.toContain(KEY);
+  });
+  it("sorts failures, never shows the key, and treats a reply with no text as a failure", async () => {
+    const auth = await generate(gen("openai"), KEY, recorder(401, `bad key ${KEY}`).fetchFn, GW, prompt);
+    expect(auth).toMatchObject({ ok: false, failure: "auth" });
+    expect(JSON.stringify(auth)).not.toContain(KEY);
+    expect(await generate(gen("openai"), KEY, recorder(200, { choices: [] }).fetchFn, GW, prompt)).toMatchObject({ ok: false, failure: "other" });
+    const slow: typeof fetch = async (_u, init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("t"), { name: "TimeoutError" }))));
+    expect(await generate(gen("anthropic", { timeoutMs: 20 }), KEY, slow, GW, prompt)).toMatchObject({ ok: false, failure: "timeout" });
   });
 });
