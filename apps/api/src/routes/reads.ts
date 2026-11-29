@@ -2,7 +2,7 @@ import { dueCheckInsQuery, dueCheckInsShape } from "@astro/app-core/check-ins";
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
-import { listReadingsQuery, listReadingsShape, noteQuery } from "@astro/app-core/journal";
+import { listReadingsQuery, listReadingsShape, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
 import { loadLegalPage } from "@astro/app-core/legal";
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
@@ -75,12 +75,13 @@ export function readRoutes(app: App) {
     }
     const db = c.get("db")();
     const actor: Actor = { kind: "user", userId: w.uid, timeZone: w.tz };
-    const [one, three, due, recent, reader] = await runBatch(db, [
+    const [one, three, due, recent, reader, paid] = await runBatch(db, [
       findTodayQuery(db, actor, "one"),
       findTodayQuery(db, actor, "three"),
       dueCheckInsQuery(db, w.uid, now),
       listReadingsQuery(db, w.uid, { limit: 3 }),
-      readerStatusQuery(db, w.uid)
+      readerStatusQuery(db, w.uid),
+      unfinishedPaidQuery(db, w.uid)
     ] as const);
     return c.json({
       signedIn: true,
@@ -88,7 +89,8 @@ export function readRoutes(app: App) {
       three: findTodayShape(three, now),
       due: dueCheckInsShape(due),
       recent: listReadingsShape(recent, 3).items,
-      reader: readerStatusShape(reader)
+      reader: readerStatusShape(reader),
+      paid: paid[0] ?? null
     });
   });
 
@@ -96,8 +98,12 @@ export function readRoutes(app: App) {
     const w = await who(c);
     if (!w) return signedOut(c);
     const f = c.req.query("filter");
-    const filter = f === "one" || f === "three" ? f : "all";
-    return c.json(listReadingsShape(await listReadingsQuery(c.get("db")(), w.uid, { filter, cursor: c.req.query("cursor") ?? undefined })));
+    const filter = f === "one" || f === "three" || f === "paid" ? f : "all";
+    const db = c.get("db")();
+    const cursor = c.req.query("cursor") ?? undefined;
+    const [list, waiting] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter, cursor }), waitingPaidQuery(db, w.uid)] as const);
+    // Readings waiting for their cards are listed above the first page only.
+    return c.json({ ...listReadingsShape(list), waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question })) });
   });
 
   app.get("/patterns", async (c) => {

@@ -1,5 +1,5 @@
 import { pick } from "@astro/app-core/draw/service";
-import { askOptions, confirmFromStripe, getPaidReading, paidDraw, startCheckout, startWriting } from "@astro/app-core/paid/checkout";
+import { askOptions, confirmFromStripe, getPaidReading, paidDraw, reportProblem, startCheckout, startWriting } from "@astro/app-core/paid/checkout";
 import type { Send } from "@astro/app-core/paid/types";
 import type { StripeConfig } from "@astro/server";
 import { z } from "zod";
@@ -19,6 +19,8 @@ export const sendOf = (env: Env): Send => async (m) => {
 };
 
 const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(3) });
+
+const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
 
 const askBody = z.object({ question: z.string().trim().min(1).max(280), spread: z.enum(["one", "three"]) });
 
@@ -64,6 +66,15 @@ export function askRoutes(app: App) {
       } catch (e) {
         return failure(c, e);
       }
+    })
+  );
+
+  // "Report a problem" on a ready reading: once, for the owner or admin to look at in Orders and refunds.
+  app.post(
+    "/ask/:id/problem",
+    mutation(problemBody, async (c, { user, body }) => {
+      const out = await reportProblem(c.get("db")(), user.uid, c.req.param("id") ?? "", body, new Date(c.get("now")()));
+      return out === "ok" ? c.json({ ok: true }) : fail(c, out === "missing" ? 404 : 409, out === "missing" ? "not_found" : "closed");
     })
   );
 

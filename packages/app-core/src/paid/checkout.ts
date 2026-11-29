@@ -322,3 +322,29 @@ export async function startWriting(db: AnyDb, send: Send, readingId: string, now
   await send({ readingId, step: "write", tries: 0 });
   return true;
 }
+
+/* ---------- After the reading ---------- */
+
+/** True while one of the person's paid readings is being picked, written or refunded (deleting would strand it). */
+export async function paidInProgress(db: AnyDb, userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.paidReading.id })
+    .from(schema.paidReading)
+    .where(and(eq(schema.paidReading.userId, userId), inArray(schema.paidReading.status, ["picking", "writing", "refunding"])))
+    .limit(1);
+  return rows.length > 0;
+}
+
+export type ProblemKind = "not_my_question" | "wrong_cards" | "upsetting" | "other";
+
+/** Saves the person's one problem report on a ready reading. "missing" if not theirs, "closed" if not ready or already reported. */
+export async function reportProblem(db: AnyDb, userId: string, id: string, problem: { kind: ProblemKind; note?: string }, now: Date): Promise<"ok" | "missing" | "closed"> {
+  if (!UUID.test(id)) return "missing";
+  const saved = await db
+    .update(schema.paidReading)
+    .set({ problem: { kind: problem.kind, note: problem.note?.trim() || null, at: now.toISOString() } })
+    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId), eq(schema.paidReading.status, "ready"), sql`${schema.paidReading.problem} is null`))
+    .returning({ id: schema.paidReading.id });
+  if (saved.length) return "ok";
+  return (await paidDraw(db, userId, id)) ? "closed" : "missing";
+}
