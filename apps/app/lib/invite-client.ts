@@ -1,5 +1,7 @@
 "use client";
 
+import { nextFrom } from "./sign-in-next";
+
 const KEY = "astro-invite";
 const TTL = 72 * 3600_000;
 
@@ -61,4 +63,4 @@ function hasPendingOffer(): boolean {
 }
 
 /** Where to go after signing in: back to a pending invite or role offer, or Today. */
-export const afterSignIn = () => (pendingInvite() ? "/invite" : hasPendingOffer() ? "/offer" : "/today");
+export const afterSignIn = () => (pendingInvite() ? "/invite" : hasPendingOffer() ? "/offer" : (nextFrom(window.location.search) ?? "/today"));

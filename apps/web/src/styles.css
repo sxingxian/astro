@@ -34,7 +34,7 @@ html.astro-fonts { --font-display: "Cormorant Garamond"; --font-ui: "Inter"; }
   .actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
   @media (min-width: 1024px) {
     .btn-gold, .btn-ghost { align-self: flex-start; }
-    .actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .actions { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
     .actions > .btn-gold, .actions > .btn-ghost { flex: none; }
     .form-card .btn-gold { align-self: stretch; }
   }

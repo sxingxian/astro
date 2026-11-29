@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { ApiError, api } from "./api";
+import { signInFor } from "@/lib/sign-in-next";
 import { busy } from "./busy";
+import { go } from "./nav";
 import { joinInflight, takeReady } from "./prefetch";
 import { skeletonFor, type Skeleton } from "./screens";
 import { useSession } from "./session";
@@ -51,8 +53,9 @@ export function useData<T>(path: string | null): State<T> {
       (e: unknown) => {
         if (!live) return;
         const err = e instanceof ApiError ? e : new ApiError(0, "network");
-        if (err.status === 401) window.location.replace("/sign-in");
-        else if (err.status === 503) window.location.replace("/maintenance");
+        // Leaving: keep the placeholder up rather than flash an error on the way out.
+        if (err.status === 401) return go(signInFor(`${window.location.pathname}${window.location.search}`), { replace: true });
+        if (err.status === 503) return go("/maintenance", { replace: true });
         setState({ data: null, error: err });
       }
     );

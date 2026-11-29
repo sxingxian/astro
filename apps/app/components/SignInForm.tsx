@@ -26,7 +26,7 @@ export function SignInForm({ mode, siteKey }: { mode: "on" | "off"; siteKey: str
       token ? { "x-captcha-response": token } : {}
     );
     setBusy(false);
-    if (res.ok && res.data.twoFactorRedirect) return window.location.assign("/two-step");
+    if (res.ok && res.data.twoFactorRedirect) return window.location.assign(`/two-step${window.location.search}`);
     if (res.ok) return window.location.assign(afterSignIn());
     if (res.status === 403 && res.data.code === "EMAIL_NOT_VERIFIED") return setError(t("app.sign_in.unverified"));
     if (res.status === 429) return setError(t("app.common.too_many"));
