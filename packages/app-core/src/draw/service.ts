@@ -88,9 +88,15 @@ function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
   return { sessionId: s.id, spread: s.spread, status: s.status, timeZone: s.timeZone, decks: decks.map(deckView) };
 }
 
+/** A spread's freshly shuffled, sealed decks (one per stage), ready to save. */
+export async function newDecks(spread: Spread, reversalRate: number): Promise<({ stage: Stage } & Awaited<ReturnType<typeof createDeck>>)[]> {
+  return Promise.all(STAGES[spread].map(async (s) => ({ stage: s.stage, ...(await createDeck(s.cards, reversalRate)) })));
+}
+
 /** The query behind `findToday` (the latest reading for this spread, with its decks), for batching. */
 export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
-  const where = actor.kind === "user" ? and(ownerFilter(actor), eq(schema.drawSession.spread, spread)) : ownerFilter(actor);
+  const daily = eq(schema.drawSession.kind, "daily");
+  const where = actor.kind === "user" ? and(ownerFilter(actor), eq(schema.drawSession.spread, spread), daily) : and(ownerFilter(actor), daily);
   return db.select(withDecks).from(schema.drawSession).where(where).orderBy(desc(schema.drawSession.createdAt)).limit(1);
 }
 
@@ -121,7 +127,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; created_at: string; completed_at: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; kind?: "daily" | "paid"; created_at: string; completed_at: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -131,6 +137,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   timeZone: j.time_zone,
   status: j.status,
   private: j.private,
+  kind: j.kind ?? "daily",
   createdAt: new Date(j.created_at),
   completedAt: j.completed_at ? new Date(j.completed_at) : null
 });

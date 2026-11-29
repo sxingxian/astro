@@ -64,6 +64,13 @@
       "when": 1795823296449,
       "tag": "0008_start_draw",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795918472207,
+      "tag": "0009_paid_readings",
+      "breakpoints": true
     }
   ]
 }

@@ -44,6 +44,7 @@ export function dueCheckInsQuery(db: AnyDb, userId: string, now: Date = new Date
       and(
         eq(s.userId, userId),
         eq(s.status, "complete"),
+        eq(s.kind, "daily"), // paid questions get no 7-day check-in (plan 4 part 2a, ruling R1)
         eq(schema.user.checkInsEnabled, true),
         isNull(schema.checkIn.sessionId),
         lte(s.completedAt, new Date(now.getTime() - 7 * DAY)),

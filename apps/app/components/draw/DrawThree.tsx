@@ -6,15 +6,16 @@ import { FanPicker } from "./FanPicker";
 import { PickerLayout } from "./PickerLayout";
 import { useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
-import { pickCards, startReading, type StartState } from "@/lib/draw/client";
+import { pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "@/lib/go";
 
 const POSITIONS = ["app.draw.past", "app.draw.present", "app.draw.future"] as const;
 
-export function DrawThree() {
+/** The three-pair draw: today's free spread, or (with `paid`) a paid question's cards, from its sealed decks. */
+export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
   const t = useT();
-  const [state, setState] = useState<StartState | null>(null);
-  const [stage, setStage] = useState<"majors" | "minors">("majors");
+  const [state, setState] = useState<StartState | null>(paid?.state ?? null);
+  const [stage, setStage] = useState<"majors" | "minors">((paid?.state.decks.find((d) => d.stage === "majors")?.picks.length ?? 0) > 0 ? "minors" : "majors");
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function DrawThree() {
     setState(out.state);
     if ((out.state.decks.find((d) => d.stage === "majors")?.picks.length ?? 0) > 0) setStage("minors");
   }, []);
-  useEffect(() => { void start(); }, [start]);
+  useEffect(() => { if (!paid) void start(); }, [start, paid]);
 
   const deck = state?.decks.find((d) => d.stage === stage);
   const toggle = (i: number) => setSelected((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length < 3 ? [...s, i] : s));
@@ -36,11 +37,11 @@ export function DrawThree() {
     if (!state || selected.length !== 3) return;
     setBusy(true);
     setError(null);
-    const ok = await pickCards(state.sessionId, stage, selected);
+    const ok = paid ? await pickPaidCards(paid.readingId, stage, selected) : await pickCards(state.sessionId, stage, selected);
     setBusy(false);
     if (!ok) return setError(t("app.draw.failed"));
     if (stage === "majors") { setStage("minors"); setSelected([]); return; }
-    go(`/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
+    go(paid ? `/ask/${paid.readingId}` : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
   }
 
   const majorsDeck = state?.decks.find((d) => d.stage === "majors");

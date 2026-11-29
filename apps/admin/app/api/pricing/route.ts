@@ -1,0 +1,23 @@
+import { schema } from "@astro/db";
+import { z } from "zod";
+import { getMailer } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
+import { getDb } from "@/lib/db";
+import { getEnv, pricesStripe } from "@/lib/env";
+import { json, mutation, requireCan } from "@/lib/http";
+import { listPrices, savePrices } from "@/lib/pricing";
+import { stepUp } from "@/lib/step-up";
+import { emailT } from "@/lib/text";
+
+export const dynamic = "force-dynamic";
+
+const change = z.object({ product: z.enum(schema.PRODUCTS), spread: z.enum(["one", "three"]), currency: z.enum(schema.CURRENCIES), amountMinor: z.number().int() });
+
+/** Owner only, with a fresh code: changes prices and syncs each to Stripe before it's used. */
+export const POST = mutation(z.object({ changes: z.array(change).min(1).max(8), code: z.string().max(6) }), async ({ request, user, body }) => {
+  requireCan(user, "pricing.edit");
+  await stepUp(user, body.code);
+  const db = getDb();
+  const result = await savePrices(db, { stripe: pricesStripe(getEnv()), sendMail: (m) => getMailer().send(m), audit: (e) => logAudit(user, request, e, db), emailT: await emailT(db) }, user, body.changes, new Date());
+  return json({ ...result, prices: await listPrices(db) });
+});

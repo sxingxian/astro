@@ -439,6 +439,9 @@ importers:
       '@astro/draw':
         specifier: workspace:*
         version: link:../draw
+      '@astro/meanings':
+        specifier: workspace:*
+        version: link:../meanings
       '@astro/server':
         specifier: workspace:*
         version: link:../server

@@ -76,7 +76,7 @@ describe("screen reads: same data as the Next.js pages, one database request eac
     const r = await measured("/api/today", m.cookie);
     expect(r.status).toBe(200);
     expect(r.body).toEqual(
-      json({ signedIn: true, one: await findToday(tcp, m.actor, "one"), three: await findToday(tcp, m.actor, "three"), due: await dueCheckIns(tcp, m.uid), recent: (await listReadings(tcp, m.uid, { limit: 3 })).items, reader: await readerStatus(tcp, m.uid) })
+      json({ signedIn: true, one: await findToday(tcp, m.actor, "one"), three: await findToday(tcp, m.actor, "three"), due: await dueCheckIns(tcp, m.uid), recent: (await listReadings(tcp, m.uid, { limit: 3 })).items, reader: await readerStatus(tcp, m.uid), paid: null })
     );
     expect(r.body.due.length).toBe(2);
     expect(r.requests).toBe(1);
@@ -85,7 +85,7 @@ describe("screen reads: same data as the Next.js pages, one database request eac
   it("Journal, with its filter and the next page", async () => {
     const m = await memberWithHistory();
     const r = await measured("/api/journal?filter=one", m.cookie);
-    expect(r.body).toEqual(json(await listReadings(tcp, m.uid, { filter: "one" })));
+    expect(r.body).toEqual(json({ ...(await listReadings(tcp, m.uid, { filter: "one" })), waiting: [] }));
     expect(r.body.items).toHaveLength(2);
     expect(r.requests).toBe(1);
   });

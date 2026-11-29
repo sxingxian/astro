@@ -12,7 +12,8 @@ const body = z.object({ values: z.partialRecord(z.enum(SETTING_KEYS as [SettingK
 
 /**
  * Saves the settings that changed. Everything is validated first, so nothing is half-saved. A fresh code is needed
- * to change any AI setting (spec §1) or to turn maintenance mode on (which takes the app offline).
+ * to change any AI setting (spec §1), to put readings on sale or off it, or to turn maintenance mode on (which takes the app
+ * offline).
  */
 export const POST = mutation(body, async ({ request, user, body }) => {
   requireCan(user, "settings.edit");
@@ -22,7 +23,7 @@ export const POST = mutation(body, async ({ request, user, body }) => {
   const invalid = entries.filter(([k, v]) => !parseSetting(k, v).success).map(([k]) => k);
   if (invalid.length) return fail(400, "invalid_input", { fields: invalid });
 
-  const touchesAi = entries.some(([k]) => SETTINGS[k].action === "ai.edit");
+  const touchesAi = entries.some(([k]) => SETTINGS[k].action === "ai.edit" || SETTINGS[k].action === "pricing.edit");
   const pausing = body.values.maintenance_mode === true && (await getSetting(db, "maintenance_mode")) === false;
   if (touchesAi || pausing) await stepUp(user, body.code ?? "");
 

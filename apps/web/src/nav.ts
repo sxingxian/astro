@@ -8,7 +8,7 @@
 const IN_APP: readonly RegExp[] = [
   /^\/$/,
   /^\/today$/,
-  /^\/ask$/,
+  /^\/ask(\/[^/]+(\/pick)?)?$/,
   /^\/draw\/(one|three)$/,
   /^\/reading\/[^/]+(\/verify)?$/,
   /^\/journal(\/patterns)?$/,

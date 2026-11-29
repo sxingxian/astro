@@ -73,6 +73,37 @@ function startNeon(): Promise<{ server: Server; end: () => Promise<void> }> {
 const PASSWORD = "cpu budget correct horse";
 
 /** A signed-in test person with a password; returns their sign-in cookie and email. */
+/** A reading waiting for payment, and Stripe's signed "checkout completed" event for it. */
+async function paidWebhook(email: string): Promise<Call> {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  const session = `cs_cpu_${randomUUID()}`;
+  const [r] = await sql<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, stripe_session_id, time_zone, local_day)
+    select id, 'three', 'What should I focus on?', 'sgd', 700, ${session}, 'Asia/Singapore', current_date from "user" where email = ${email} returning id`;
+  await sql.end();
+  const raw = JSON.stringify({ id: `evt_${randomUUID()}`, type: "checkout.session.completed", data: { object: { id: session, payment_status: "paid", amount_total: 700, currency: "sgd", payment_intent: "pi_cpu", metadata: { reading_id: r!.id } } } });
+  const t = Math.floor(Date.now() / 1000);
+  const sig = createHmac("sha256", "whsec_cpu_0123456789").update(`${t}.${raw}`).digest("hex");
+  return { method: "POST", path: "/api/stripe/webhook", raw, headers: { "stripe-signature": `t=${t},v1=${sig}` } };
+}
+
+/** Three AI services from three companies with role slots, prices, and AI readings on sale. */
+async function seedPaid(): Promise<void> {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  await sql`delete from ai_role_slot`;
+  await sql`delete from ai_service`;
+  const ids: string[] = [];
+  for (const [i, p] of (["anthropic", "openai", "gemini"] as const).entries()) {
+    const [row] = await sql<{ id: string }[]>`insert into ai_service (provider, name, company, model, enabled, last_test_ok) values (${p}, ${p}, ${p}, 'm', true, true) returning id`;
+    ids.push(row!.id);
+    void i;
+  }
+  for (const [r, role] of (["writer", "checker_1", "checker_2"] as const).entries())
+    for (let pos = 0; pos < 3; pos++) await sql`insert into ai_role_slot (role, position, service_id) values (${role}, ${pos}, ${ids[(r + pos) % 3]!})`;
+  await sql`insert into price (product, spread, currency, amount_minor, stripe_price_id) values ('ai_reading', 'one', 'sgd', 400, 'price_1'), ('ai_reading', 'three', 'sgd', 700, 'price_3') on conflict do nothing`;
+  await sql`insert into app_setting (key, value) values ('ai_reading_on_sale', 'true'::jsonb) on conflict (key) do update set value = excluded.value`;
+  await sql.end();
+}
+
 async function testPerson({ reader = false } = {}): Promise<{ cookie: string; email: string }> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
   const uid = randomUUID();
@@ -100,7 +131,13 @@ function startWorker(wsProxy: string): ChildProcess {
     NEON_WS_PROXY: wsProxy,
     MAIL_DRIVER: "outbox",
     TURNSTILE_MODE: "off",
-    HIBP_CHECK: "off"
+    HIBP_CHECK: "off",
+    // Paid readings (plan 4 part 2a): test keys and local addresses only.
+    STRIPE_SECRET_KEY: "rk_test_cpu",
+    STRIPE_WEBHOOK_SECRET: "whsec_cpu_0123456789",
+    STRIPE_API_URL: "http://127.0.0.1:8798",
+    AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
+    AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway"
   };
   const cli = ["exec", "wrangler", "dev", ...(entry ? [entry] : []), "--port", String(PORT), "--host", `127.0.0.1:${PORT}`, "--inspector-port", String(INSPECTOR)];
   for (const [k, v] of Object.entries(vars)) cli.push("--var", `${k}:${v}`);
@@ -164,15 +201,18 @@ interface Call {
   path: string;
   cookie?: string;
   body?: () => object;
+  /** A body sent exactly as given (a signed Stripe webhook), with its own headers. */
+  raw?: string;
+  headers?: Record<string, string>;
 }
 
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 let ip = 0;
-function call({ method = "GET", path, cookie, body }: Call) {
+function call({ method = "GET", path, cookie, body, raw, headers: extra }: Call) {
   const headers: Record<string, string> = cookie ? { cookie } : {};
-  // Writes need the app's own Origin; each gets its own address so sign-in's rate limit isn't what's measured.
   if (method === "POST") Object.assign(headers, { origin: ORIGIN, "content-type": "application/json", "cf-connecting-ip": `198.51.100.${(ip++ % 250) + 1}` });
-  return fetch(`${ORIGIN}${path}`, { method, headers, body: body ? JSON.stringify(body()) : undefined, signal: AbortSignal.timeout(15_000) });
+  Object.assign(headers, extra ?? {});
+  return fetch(`${ORIGIN}${path}`, { method, headers, body: raw ?? (body ? JSON.stringify(body()) : undefined), signal: AbortSignal.timeout(15_000) });
 }
 
 async function measure(send: Awaited<ReturnType<typeof inspector>>["send"], c: Call): Promise<{ ms: number; status: number; pass: string | null }> {
@@ -268,6 +308,11 @@ try {
     const first = await call({ path: "/api/me", cookie });
     const withPass = `${cookie}; astro.pass=${/astro\.pass=([^;]*)/.exec(first.headers.get("set-cookie") ?? "")?.[1]}`;
     await check("/api/legal/terms (public)", { path: "/api/legal/terms" }, (r) => r.status === 200, budget);
+    // Ask options read prices and check the AI setup (three services from three companies) each time.
+    await seedPaid();
+    await check("/api/ask/options (with pass)", { path: "/api/ask/options", cookie: withPass }, (r) => r.status === 200, budget);
+    // Stripe's webhook for a paid Three pairs reading: checks the signature, shuffles and seals two decks, saves them.
+    await check("POST /api/stripe/webhook (paid, Three pairs)", () => paidWebhook(person.email), (r) => r.status === 200, budget);
     // Reader pages (Stage 2): each checks the role in Neon itself, so these read the database every time.
     const reader = await testPerson({ reader: true });
     const entry = { readOn: "2026-11-20", place: "online", name: "Hannah", question: "", notes: "", consent: true, spread: "one", cards: { positions: [{ label: "Card", card: { id: "the-star", reversed: false } }], extras: [] } };

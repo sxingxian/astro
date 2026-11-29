@@ -9,20 +9,31 @@ import { formatDate } from "@astro/copy/dates";
 const FILTERS = [
   { key: "all", label: "app.journal.filter_all" },
   { key: "one", label: "app.journal.one" },
-  { key: "three", label: "app.journal.three" }
+  { key: "three", label: "app.journal.three" },
+  { key: "paid", label: "app.journal.paid_filter" }
 ] as const satisfies readonly { key: JournalFilter; label: string }[];
+
+type Waiting = { id: string; spread: "one" | "three"; question: string };
+type T = ReturnType<typeof useSession>["t"];
+
+/** A paid reading's status in the list (mockup P6). */
+function Badge({ kind, t }: { kind: "ready" | "writing" | "refunding" | "refunded" | "pick"; t: T }) {
+  const tone = kind === "ready" ? "border-ok/35 bg-ok/10 text-ok" : kind === "refunded" || kind === "refunding" ? "border-gold/35 bg-gold/10 text-gold" : kind === "pick" ? "border-gold/45 text-moon" : "border-haze/35 text-haze";
+  return <span className={`flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs ${tone}`}>{t(`app.journal.badge_${kind}`)}</span>;
+}
 
 export default function JournalPage() {
   const { t } = useSession();
   useTitle(t("app.journal.meta"));
   const [sp] = useSearchParams();
   const f = sp.get("filter");
-  const filter: JournalFilter = f === "one" || f === "three" ? f : "all";
+  const filter: JournalFilter = f === "one" || f === "three" || f === "paid" ? f : "all";
   const cursor = sp.get("cursor");
-  const { data, error } = useData<{ items: JournalItem[]; nextCursor: string | null }>(`/api/journal?${new URLSearchParams({ filter, ...(cursor ? { cursor } : {}) })}`);
+  const { data, error } = useData<{ items: JournalItem[]; nextCursor: string | null; waiting?: Waiting[] }>(`/api/journal?${new URLSearchParams({ filter, ...(cursor ? { cursor } : {}) })}`);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { items, nextCursor } = data;
+  const waiting = data.waiting ?? [];
 
   return (
     <div data-page className="flex flex-col gap-5">
@@ -33,18 +44,37 @@ export default function JournalPage() {
           <a key={f.key} href={f.key === "all" ? "/journal" : `/journal?filter=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className="chip">{t(f.label)}</a>
         ))}
       </nav>
+      {waiting.length ? (
+        <section aria-labelledby="waiting-h" className="flex flex-col gap-2.5">
+          <h2 id="waiting-h" className="m-0 text-sm font-semibold text-haze">{t("app.journal.paid_waiting")}</h2>
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
+            {waiting.map((w) => (
+              <li key={w.id}>
+                <a href={`/ask/${w.id}/pick`} className="panel flex h-full items-center gap-3.5 border-gold/40 p-3.5 text-moon no-underline">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-xs text-muted">{t("app.journal.ai_reading")} · {w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
+                    <span className="truncate font-display text-xl leading-tight">{w.question}</span>
+                  </div>
+                  <Badge kind="pick" t={t} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {items.length === 0 ? (
         <p className="m-0 text-haze">{t("app.journal.empty_before")} <a href="/today">{t("app.journal.empty_link")}</a> {t("app.journal.empty_after")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
           {items.map((it) => (
             <li key={it.id}>
-              <a href={`/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
+              <a href={it.paid ? `/ask/${it.paid.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
-                  <span className="truncate font-display text-xl leading-tight">{it.cardNames.join(" · ")}</span>
+                  <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.paid ? `${t("app.journal.ai_reading")} · ` : ""}{it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
+                  <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.cardNames.join(" · ")}</span>
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>
+                {it.paid ? <Badge kind={it.paid.status === "ready" ? "ready" : it.paid.status === "refunded" ? "refunded" : it.paid.status === "refunding" ? "refunding" : "writing"} t={t} /> : null}
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#8C88A6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             </li>

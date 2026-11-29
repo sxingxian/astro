@@ -19,11 +19,15 @@ const schema = z.object({
   AI_GATEWAY_URL: z.url(),
   /** The landing page's Workers Builds Deploy Hook. Publishing landing text calls it. The URL is the credential. */
   LANDING_DEPLOY_HOOK_URL: z.url().optional(),
-  OWNER_ALERTS: onOff.default("on")
+  OWNER_ALERTS: onOff.default("on"),
+  /** Restricted Stripe key with Products and Prices write only. Unset: the Pricing screen can't sync. */
+  STRIPE_PRICES_KEY: z.string().regex(/^(rk|sk)_(test|live)_[A-Za-z0-9]+$/, "must be a Stripe key").optional(),
+  /** Local tests only: a stand-in for Stripe. Refused on production. */
+  STRIPE_API_URL: z.url().optional()
 });
 
 export type AdminEnvVars = z.infer<typeof schema>;
-export type Env = AdminEnvVars & { HYPERDRIVE: Hyperdrive };
+export type Env = AdminEnvVars & { HYPERDRIVE: Hyperdrive; READINGS?: Queue<unknown> };
 
 const PRODUCTION_HOST = "https://astro.midnightpoetry.studio";
 
@@ -44,6 +48,7 @@ export function parseEnv(raw: Record<string, unknown>): AdminEnvVars {
     if (!env.TURNSTILE_SECRET_KEY) throw new Error("TURNSTILE_SECRET_KEY is required in production");
     if (!env.AI_GATEWAY_URL.startsWith("https://")) throw new Error("AI_GATEWAY_URL must be https in production");
     if (!env.LANDING_DEPLOY_HOOK_URL?.startsWith("https://")) throw new Error("LANDING_DEPLOY_HOOK_URL is required in production");
+    if (env.STRIPE_API_URL) throw new Error("STRIPE_API_URL is not allowed in production");
   }
   if (env.TURNSTILE_MODE === "on" && !env.TURNSTILE_SECRET_KEY) throw new Error("TURNSTILE_SECRET_KEY is required when TURNSTILE_MODE=on");
   return env;
@@ -52,5 +57,8 @@ export function parseEnv(raw: Record<string, unknown>): AdminEnvVars {
 export function getEnv(): Env {
   const { env } = getCloudflareContext();
   const raw = env as unknown as Record<string, unknown> & { HYPERDRIVE: Hyperdrive };
-  return { ...parseEnv(raw), HYPERDRIVE: raw.HYPERDRIVE };
+  return { ...parseEnv(raw), HYPERDRIVE: raw.HYPERDRIVE, READINGS: (raw as { READINGS?: Queue<unknown> }).READINGS };
 }
+
+/** Stripe for the Pricing screen, or null when its key isn't set. */
+export const pricesStripe = (env: AdminEnvVars) => (env.STRIPE_PRICES_KEY ? { key: env.STRIPE_PRICES_KEY, apiUrl: env.STRIPE_API_URL } : null);

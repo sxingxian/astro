@@ -16,6 +16,7 @@
     "@astro/copy": "workspace:*",
     "@astro/db": "workspace:*",
     "@astro/draw": "workspace:*",
+    "@astro/meanings": "workspace:*",
     "@astro/server": "workspace:*",
     "better-auth": "^1.7.28",
     "zod": "^4.6.7"

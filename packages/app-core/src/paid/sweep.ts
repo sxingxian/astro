@@ -1,0 +1,76 @@
+import { and, asc, eq, gte, inArray, isNull, lt, schema, sql, type AnyDb, type SQL } from "@astro/db";
+import { pick } from "../draw/service";
+import { startWriting } from "./checkout";
+import type { PipelineDeps } from "./pipeline";
+import type { Send, StepMessage } from "./types";
+
+const MIN = 60_000;
+/** At most this many readings per run, so one run stays inside 10 ms of CPU and 50 outside calls. */
+export const SWEEP_MAX = 20;
+
+/**
+ * Every 5 minutes (spec §5.7): closes unpaid readings after 1 hour, re-sends a step that's been quiet for 3 minutes,
+ * refunds a reading with no progress for 15 minutes, retries a refund Stripe hasn't taken after 10 minutes, and picks
+ * the cards for a reading left unpicked for 7 days.
+ */
+export async function sweep(deps: Pick<PipelineDeps, "db" | "send" | "sendMany">, now: Date): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number }> {
+  const { db, send, sendMany } = deps;
+  const at = (ms: number) => new Date(now.getTime() - ms);
+  const pr = schema.paidReading;
+  let left = SWEEP_MAX;
+  /** One update for a rule's due readings (oldest first, at most what's left of this run's budget). */
+  const bulk = async (where: SQL | undefined, set: Partial<typeof pr.$inferInsert>, order = pr.progressAt) => {
+    if (left <= 0) return [];
+    const ids = db.select({ id: pr.id }).from(pr).where(where).orderBy(asc(order)).limit(left);
+    const rows = await db.update(pr).set(set).where(and(inArray(pr.id, ids), where)).returning({ id: pr.id, step: pr.step, tries: pr.tries });
+    left -= rows.length;
+    return rows;
+  };
+
+  const expired = await bulk(and(eq(pr.status, "awaiting_payment"), lt(pr.createdAt, at(60 * MIN))), { status: "expired", progressAt: now }, pr.createdAt);
+  const stuck = await bulk(and(eq(pr.status, "writing"), lt(pr.progressAt, at(15 * MIN))), { status: "refunding", refundReason: "stuck", step: null, progressAt: now });
+  const lost = await bulk(and(eq(pr.status, "refunding"), isNull(pr.refundId), lt(pr.progressAt, at(10 * MIN))), { progressAt: now });
+  // A quiet step is sent again as it stands (same step and try): the step's compare-and-set ignores a duplicate.
+  const quiet = await bulk(and(eq(pr.status, "writing"), lt(pr.progressAt, at(3 * MIN)), gte(pr.progressAt, at(15 * MIN))), { progressAt: now });
+  const messages: StepMessage[] = [
+    ...[...stuck, ...lost].map((r) => ({ readingId: r.id, step: "refund" as const, tries: 0 })),
+    ...quiet.filter((r) => r.step).map((r) => ({ readingId: r.id, step: r.step!, tries: r.tries }))
+  ];
+  if (messages.length) await sendMany(messages);
+
+  let autoPicked = 0;
+  if (left > 0) {
+    const unpicked = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.status, "picking"), lt(pr.paidAt, at(7 * 24 * 60 * MIN)))).orderBy(asc(pr.paidAt)).limit(left);
+    for (const r of unpicked) if (await autoPick(db, send, r.id, now)) autoPicked += 1;
+  }
+  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked };
+}
+
+/** A random position not picked yet. */
+function randomUnpicked(size: number, taken: Set<number>): number {
+  const free = Array.from({ length: size }, (_, i) => i).filter((i) => !taken.has(i));
+  const r = new Uint32Array(1);
+  crypto.getRandomValues(r);
+  return free[r[0]! % free.length]!;
+}
+
+/** Picks the remaining cards at random for a reading left unpicked, then starts writing. */
+export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Date): Promise<boolean> {
+  const [r] = await db
+    .select({ userId: schema.paidReading.userId, sessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone, spread: schema.paidReading.spread })
+    .from(schema.paidReading)
+    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking")));
+  if (!r?.sessionId) return false;
+  const decks = await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.sessionId));
+  const actor = { kind: "user" as const, userId: r.userId, timeZone: r.timeZone };
+  const want = r.spread === "one" ? 1 : 3;
+  for (const stage of r.spread === "one" ? (["single"] as const) : (["majors", "minors"] as const)) {
+    const d = decks.find((x) => x.stage === stage);
+    if (!d || (d.picks ?? []).length >= want) continue;
+    const taken = new Set<number>();
+    while (taken.size < want) taken.add(randomUnpicked(Number(d.size), taken));
+    const out = await pick(db, actor, r.sessionId, stage, [...taken], now);
+    if (out.status === "complete") break;
+  }
+  return startWriting(db, send, readingId, now);
+}

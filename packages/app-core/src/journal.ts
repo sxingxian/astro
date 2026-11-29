@@ -1,7 +1,7 @@
 import { getCard } from "@astro/cards";
-import { and, desc, eq, isNotNull, lt, or, schema, sql, type AnyDb } from "@astro/db";
+import { and, desc, eq, inArray, isNotNull, lt, or, schema, sql, type AnyDb } from "@astro/db";
 
-export type JournalFilter = "all" | "one" | "three";
+export type JournalFilter = "all" | "one" | "three" | "paid";
 
 export class JournalError extends Error {
   constructor(readonly code: "not_found" | "too_long") {
@@ -19,6 +19,8 @@ export interface JournalItem {
   /** The note, shortened for the list. */
   note: string | null;
   private: boolean;
+  /** A paid question's reading: its status and question. Opens at /ask/{id}. */
+  paid?: { id: string; status: string; question: string };
 }
 
 export const NOTE_MAX = 2000;
@@ -45,17 +47,21 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
       private: s.private,
       completedAt: s.completedAt,
       note: schema.readingNote.body,
+      paidId: schema.paidReading.id,
+      paidStatus: schema.paidReading.status,
+      paidQuestion: schema.paidReading.question,
       deck: sql<ListDeck | null>`(select json_build_object('order', d."order", 'orientations', d.orientations, 'picks', d.picks) from draw_deck d
         where d.session_id = ${s.id} and d.stage in ('single', 'majors') limit 1)`
     })
     .from(s)
     .leftJoin(schema.readingNote, eq(schema.readingNote.sessionId, s.id))
+    .leftJoin(schema.paidReading, eq(schema.paidReading.drawSessionId, s.id))
     .where(
       and(
         eq(s.userId, userId),
         eq(s.status, "complete"),
         isNotNull(s.completedAt),
-        filter === "all" ? undefined : eq(s.spread, filter),
+        filter === "all" ? undefined : filter === "paid" ? eq(s.kind, "paid") : eq(s.spread, filter),
         after ? or(lt(s.completedAt, after.at), and(eq(s.completedAt, after.at), lt(s.id, after.id))) : undefined
       )
     )
@@ -63,7 +69,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { id: string; localDay: string; spread: "one" | "three"; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null };
+type ListRow = { id: string; localDay: string; spread: "one" | "three"; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);
@@ -71,7 +77,8 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
     const deck = r.deck;
     const cardNames = (deck?.picks ?? []).map((p) => `${getCard(deck!.order[p] as string).name}${deck!.orientations[p] === "reversed" ? ", reversed" : ""}`);
     const note = r.note?.trim() ? r.note.trim() : null;
-    return { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
+    const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
+    return r.paidId ? { ...item, paid: { id: r.paidId, status: r.paidStatus ?? "", question: r.paidQuestion ?? "" } } : item;
   });
   const last = page.at(-1);
   return { items, nextCursor: rows.length > limit && last?.completedAt ? encodeCursor(new Date(last.completedAt), last.id) : null };
@@ -123,4 +130,16 @@ export async function getNote(db: AnyDb, userId: string, sessionId: string): Pro
 export async function setPrivate(db: AnyDb, userId: string, sessionId: string, value: boolean): Promise<void> {
   await assertOwner(db, userId, sessionId);
   await db.update(schema.drawSession).set({ private: value }).where(eq(schema.drawSession.id, sessionId));
+}
+
+/** Paid readings waiting for their cards (no completed draw yet), oldest first: shown above the Journal's list. */
+export function waitingPaidQuery(db: AnyDb, userId: string) {
+  const p = schema.paidReading;
+  return db.select({ id: p.id, spread: p.spread, question: p.question, paidAt: p.paidAt }).from(p).where(and(eq(p.userId, userId), eq(p.status, "picking"))).orderBy(p.paidAt).limit(10);
+}
+
+/** The oldest paid reading still waiting for cards or being written: shown on Today. */
+export function unfinishedPaidQuery(db: AnyDb, userId: string) {
+  const p = schema.paidReading;
+  return db.select({ id: p.id, status: p.status, question: p.question, spread: p.spread }).from(p).where(and(eq(p.userId, userId), inArray(p.status, ["picking", "writing"]))).orderBy(p.createdAt).limit(1);
 }

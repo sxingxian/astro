@@ -7,12 +7,13 @@ import { useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
 import { FanPicker } from "./FanPicker";
 import { PickerLayout } from "./PickerLayout";
-import { pickCards, startReading, type StartState } from "@/lib/draw/client";
+import { pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "@/lib/go";
 
-export function DrawOne({ mode, siteKey }: { mode: "on" | "off"; siteKey: string }) {
+/** The one-card draw: today's free card, or (with `paid`) the card for a paid question, from its sealed deck. */
+export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: string; paid?: PaidPick }) {
   const t = useT();
-  const [state, setState] = useState<StartState | null>(null);
+  const [state, setState] = useState<StartState | null>(paid?.state ?? null);
   const [needsCheck, setNeedsCheck] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
@@ -27,22 +28,22 @@ export function DrawOne({ mode, siteKey }: { mode: "on" | "off"; siteKey: string
     if (out.kind === "ready") { setNeedsCheck(false); setState(out.state); }
   }, []);
 
-  useEffect(() => { void start(); }, [start]);
+  useEffect(() => { if (!paid) void start(); }, [start, paid]);
   const onToken = useCallback((t: string) => { if (t) void start(t); }, [start]);
 
   const deck = state?.decks[0];
   async function turn() {
     if (!state || selected.length !== 1) return;
     setBusy(true);
-    const ok = await pickCards(state.sessionId, "single", selected);
-    if (ok) return go(`/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
+    const ok = paid ? await pickPaidCards(paid.readingId, "single", selected) : await pickCards(state.sessionId, "single", selected);
+    if (ok) return go(paid ? `/ask/${paid.readingId}` : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
     setBusy(false);
     setError(t("app.draw.failed"));
   }
 
   return (
     <PickerLayout
-      eyebrow={t("app.draw.one_eyebrow")}
+      eyebrow={paid ? t("app.paid.pick_eyebrow") : t("app.draw.one_eyebrow")}
       title={deck ? t("app.draw.shuffled") : t("app.draw.shuffling_title")}
       lede={t("app.draw.touch")}
       slots={[{ label: t("app.draw.your_card"), filled: selected.length === 1 }]}
@@ -59,7 +60,7 @@ export function DrawOne({ mode, siteKey }: { mode: "on" | "off"; siteKey: string
             <FormError message={error} />
             <button type="button" className="btn-gold lg:self-start lg:px-10" disabled={selected.length !== 1 || busy} onClick={() => void turn()}>{t("app.draw.turn")}</button>
             <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} />
-            <p className="m-0 text-xs text-muted">{t("app.draw.one_note")}</p>
+            {paid ? null : <p className="m-0 text-xs text-muted">{t("app.draw.one_note")}</p>}
           </>
         ) : (
           <FormError message={error} />

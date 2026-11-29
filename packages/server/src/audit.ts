@@ -30,7 +30,9 @@ export const AUDIT_ACTIONS = {
   "audit.export": ["rows"],
   "text.publish": ["kind", "version", "changes"],
   "text.restore": ["kind", "version", "from"],
-  "text.rebuild": ["version", "status"]
+  "text.rebuild": ["version", "status"],
+  "pricing.change": ["product", "spread", "currency", "from", "to"],
+  "order.refund": ["readingId", "amount", "currency", "reason"]
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -12,24 +12,50 @@ export interface ProviderService {
 }
 
 const PROMPT = "Reply with the single word OK.";
+const TEST: Ask = { user: PROMPT, maxTokens: 5 };
 
-/** The request for a 5-token connection test. Keys always go in a header, never in the address. */
-function request(s: ProviderService, key: string, gatewayUrl: string): { url: string; headers: Record<string, string>; body: unknown } {
+interface Ask {
+  system?: string;
+  user: string;
+  maxTokens: number;
+  temperature?: number;
+  json?: boolean;
+}
+
+/** The request for one completion. Keys always go in a header, never in the address. */
+function request(s: ProviderService, key: string, gatewayUrl: string, a: Ask): { url: string; headers: Record<string, string>; body: unknown } {
   const gw = gatewayUrl.replace(/\/$/, "");
   const json = { "content-type": "application/json" };
+  const temp = a.temperature === undefined ? {} : { temperature: a.temperature };
+  const chat = [...(a.system ? [{ role: "system", content: a.system }] : []), { role: "user", content: a.user }];
   switch (s.provider) {
     case "anthropic":
-      return { url: `${gw}/anthropic/v1/messages`, headers: { ...json, "x-api-key": key, "anthropic-version": "2023-06-01" }, body: { model: s.model, max_tokens: 5, messages: [{ role: "user", content: PROMPT }] } };
+      return { url: `${gw}/anthropic/v1/messages`, headers: { ...json, "x-api-key": key, "anthropic-version": "2023-06-01" }, body: { model: s.model, max_tokens: a.maxTokens, ...temp, ...(a.system ? { system: a.system } : {}), messages: [{ role: "user", content: a.user }] } };
     case "openai":
-      return { url: `${gw}/openai/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_completion_tokens: 5, messages: [{ role: "user", content: PROMPT }] } };
+      return { url: `${gw}/openai/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_completion_tokens: a.maxTokens, ...temp, messages: chat, ...(a.json ? { response_format: { type: "json_object" } } : {}) } };
     case "gemini":
       // AI Gateway's name for Google AI Studio.
-      return { url: `${gw}/google-ai-studio/v1beta/models/${encodeURIComponent(s.model)}:generateContent`, headers: { ...json, "x-goog-api-key": key }, body: { contents: [{ parts: [{ text: PROMPT }] }], generationConfig: { maxOutputTokens: 5 } } };
+      return {
+        url: `${gw}/google-ai-studio/v1beta/models/${encodeURIComponent(s.model)}:generateContent`,
+        headers: { ...json, "x-goog-api-key": key },
+        body: { ...(a.system ? { systemInstruction: { parts: [{ text: a.system }] } } : {}), contents: [{ parts: [{ text: a.user }] }], generationConfig: { maxOutputTokens: a.maxTokens, ...temp, ...(a.json ? { responseMimeType: "application/json" } : {}) } }
+      };
     case "openai_compatible":
-      return { url: `${(s.baseUrl ?? "").replace(/\/$/, "")}/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_tokens: 5, messages: [{ role: "user", content: PROMPT }] } };
+      return { url: `${(s.baseUrl ?? "").replace(/\/$/, "")}/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_tokens: a.maxTokens, ...temp, messages: chat, ...(a.json ? { response_format: { type: "json_object" } } : {}) } };
     default:
       throw new Error(`unknown provider ${String(s.provider)}`);
   }
+}
+
+/** The reply's text, from each provider's own shape. */
+function textOf(provider: Provider, body: unknown): string | null {
+  const b = body as {
+    content?: { type?: string; text?: string }[];
+    choices?: { message?: { content?: string } }[];
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+  };
+  const t = provider === "anthropic" ? b.content?.find((c) => typeof c.text === "string")?.text : provider === "gemini" ? b.candidates?.[0]?.content?.parts?.[0]?.text : b.choices?.[0]?.message?.content;
+  return typeof t === "string" && t.trim() ? t : null;
 }
 
 /** Sorts a failed call so the caller knows whether to fall back, cool down, or tell the owner the key is wrong. */
@@ -60,14 +86,20 @@ export function redact(text: string, key: string): string {
 
 /** One tiny request to check the address, model and key work. The error, if any, is short and never holds the key. */
 export async function testService(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure }> {
-  const { url, headers, body } = request(s, key, gatewayUrl);
+  const r = await send(s, key, fetchFn, gatewayUrl, TEST);
+  return r.ok ? { ok: true, ms: r.ms } : { ok: false, ms: r.ms, failure: r.failure, error: r.error };
+}
+
+type Call = { ok: true; status: number; body: unknown } | { ok: false; failure: Failure; error: string };
+
+async function send(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, a: Ask): Promise<Call & { ms: number }> {
+  const { url, headers, body } = request(s, key, gatewayUrl, a);
   const started = Date.now();
   try {
     const res = await fetchFn(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(s.timeoutMs), redirect: "manual" });
     const ms = Date.now() - started;
-    // Never follow a redirect: the key would go to wherever it points. (Workers don't support redirect: "error".)
     if (res.status >= 300 && res.status < 400) return { ok: false, ms, failure: "other", error: `${res.status} The service redirected elsewhere. Check the address.` };
-    if (res.ok) return { ok: true, ms };
+    if (res.ok) return { ok: true, ms, status: res.status, body: await res.json().catch(() => null) };
     const text = (await res.text().catch(() => "")).slice(0, 2000);
     return { ok: false, ms, failure: classifyFailure(res.status, text), error: redact(`${res.status} ${text}`, key).slice(0, 300) };
   } catch (e) {
@@ -76,4 +108,18 @@ export async function testService(s: ProviderService, key: string, fetchFn: type
     if (name === "TimeoutError" || name === "AbortError") return { ok: false, ms, failure: "timeout", error: `No answer within ${Math.round(s.timeoutMs / 1000)} s` };
     return { ok: false, ms, failure: "other", error: redact(e instanceof Error ? e.message : "Request failed", key).slice(0, 300) };
   }
+}
+
+/** One completion for a paid reading, asking for JSON where the provider supports it. Errors never hold the key. */
+export async function generate(
+  s: ProviderService & { maxTokens: number; temperature: number },
+  key: string,
+  fetchFn: typeof fetch,
+  gatewayUrl: string,
+  prompt: { system: string; user: string }
+): Promise<{ ok: true; text: string } | { ok: false; failure: Failure; error: string }> {
+  const r = await send(s, key, fetchFn, gatewayUrl, { ...prompt, maxTokens: s.maxTokens, temperature: s.temperature, json: true });
+  if (!r.ok) return { ok: false, failure: r.failure, error: r.error };
+  const text = textOf(s.provider, r.body);
+  return text === null ? { ok: false, failure: "other", error: "The reply had no text" } : { ok: true, text };
 }

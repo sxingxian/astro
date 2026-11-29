@@ -53,19 +53,18 @@ test.describe("app layout", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test("Ask is coming soon: guests are asked to create an account", async ({ page }) => {
+  test("Ask asks guests to create an account first", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/ask");
     await expect(page.getByRole("heading", { name: "Bring one question. Choose AI or a real reader." })).toBeVisible();
-    await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Create a free account" })).toHaveAttribute("href", "/sign-up");
     await expect(page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Ask" })).toHaveAttribute("aria-current", "page");
   });
 });
 
-test("Ask tells signed-in people they'll hear when it opens", async ({ page }) => {
+test("Ask shows signed-in people the question form", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("ask"));
   await page.goto("/ask");
-  await expect(page.getByText("We'll let you know when it opens.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What would you like to ask?" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Create a free account" })).toHaveCount(0);
 });

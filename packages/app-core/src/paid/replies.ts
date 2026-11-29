@@ -1,0 +1,37 @@
+/** What the AI services send back for a paid reading, checked before anything uses it. */
+export type Draft = { paragraphs: string[]; closing: string };
+export type Check = { pass: boolean; issues: string[] };
+
+const LIMIT = { one: 2_000, three: 4_000 } as const;
+
+/** The JSON inside a reply, with a surrounding Markdown code fence removed. */
+function jsonOf(text: string): unknown {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try {
+    return JSON.parse(t);
+  } catch {
+    return null;
+  }
+}
+
+const str = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+
+/** A writer's draft, a declined question, or null when the reply isn't usable (counts as a failed try). */
+export function parseDraft(text: string, spread: "one" | "three"): Draft | { declined: "unsafe_question" } | null {
+  const j = jsonOf(text) as { paragraphs?: unknown; closing?: unknown; declined?: unknown } | null;
+  if (!j || typeof j !== "object") return null;
+  if (j.declined === "unsafe_question") return { declined: "unsafe_question" };
+  const { paragraphs, closing } = j;
+  if (!Array.isArray(paragraphs) || paragraphs.length < 1 || paragraphs.length > 6) return null;
+  if (!paragraphs.every((p) => str(p, 1_200)) || !str(closing, 300)) return null;
+  const total = (paragraphs as string[]).reduce((n, p) => n + p.length, 0) + closing.length;
+  return total <= LIMIT[spread] ? { paragraphs: paragraphs as string[], closing } : null;
+}
+
+/** A checker's verdict, or null when the reply isn't usable. */
+export function parseCheck(text: string): Check | null {
+  const j = jsonOf(text) as { pass?: unknown; issues?: unknown } | null;
+  if (!j || typeof j !== "object" || typeof j.pass !== "boolean") return null;
+  const issues = Array.isArray(j.issues) ? j.issues.filter((i): i is string => typeof i === "string").slice(0, 10).map((i) => i.slice(0, 300)) : [];
+  return { pass: j.pass, issues };
+}

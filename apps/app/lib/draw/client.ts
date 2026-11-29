@@ -35,3 +35,14 @@ export async function startReading(spread: "one" | "three", turnstileToken?: str
 export async function pickCards(sessionId: string, stage: DeckState["stage"], positions: number[]): Promise<boolean> {
   return (await postJson("/api/draw/pick", { sessionId, stage, positions })).ok;
 }
+
+/** Picks cards for a paid reading (its own sealed decks). */
+export async function pickPaidCards(readingId: string, stage: DeckState["stage"], positions: number[]): Promise<boolean> {
+  return (await postJson(`/api/ask/${encodeURIComponent(readingId)}/pick`, { stage, positions })).ok;
+}
+
+/** A paid reading being picked: its id and its decks. */
+export interface PaidPick {
+  readingId: string;
+  state: StartState;
+}

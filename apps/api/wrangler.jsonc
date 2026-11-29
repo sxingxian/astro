@@ -12,6 +12,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // The paid readings sweep (packages/app-core/src/paid/sweep.ts).
+  "triggers": { "crons": ["*/5 * * * *"] },
   "workers_dev": false,
   "preview_urls": false,
   // The app's address (docs/DEPLOYMENT.md §18). Database updates run before each deploy (§20).
@@ -26,7 +28,13 @@
     "MAIL_DRIVER": "resend",
     "TURNSTILE_MODE": "on",
     "HIBP_CHECK": "on",
-    "PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGT4jVGbsgfhz3rb"
+    "PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGT4jVGbsgfhz3rb",
+    "AI_GATEWAY_URL": "https://gateway.ai.cloudflare.com/v1/2aab3eb46d0159d86b34e505e249f6db/astro"
+  },
+  // Paid readings: each AI step runs as one queue message (DEPLOYMENT.md §22 creates the queue).
+  "queues": {
+    "producers": [{ "binding": "READINGS", "queue": "astro-readings" }],
+    "consumers": [{ "queue": "astro-readings", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 5 }]
   },
   "keep_vars": true,
   "observability": { "enabled": true },

@@ -1,6 +1,7 @@
 import { setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
+import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { and, desc, eq, schema } from "@astro/db";
 import { isTimeZone } from "@astro/draw";
 import QRCode from "qrcode";
@@ -121,6 +122,8 @@ export function writeRoutes(app: App) {
         if (!(await takePasswordAttempt(db, user.uid))) return fail(c, 429, "too_many_attempts");
         const auth = authFor(c.get("env"), db);
         await auth.api.verifyPassword({ body: { password: body.password }, headers: c.req.raw.headers });
+        // A paid reading still being picked, written or refunded would lose its payment with the account.
+        if (await paidInProgress(db, user.uid)) return fail(c, 409, "paid_in_progress");
         const { headers } = await auth.api.signOut({ headers: c.req.raw.headers, returnHeaders: true });
         await db.delete(schema.user).where(eq(schema.user.id, user.uid));
         clearPass(c);

@@ -24,6 +24,8 @@ export interface Deps {
   /** A WebSocket client for one request's interactive transaction; `end` runs after the response. */
   txDb?: (env: Env) => { db: AnyDb; end: () => Promise<void> };
   now?: () => number;
+  /** Outside calls (Stripe, AI services); tests pass stand-ins. */
+  fetch?: typeof fetch;
 }
 
 export interface Vars {
@@ -31,6 +33,7 @@ export interface Vars {
   db: () => AnyDb;
   txDb: () => AnyDb;
   now: () => number;
+  fetch: typeof fetch;
 }
 
 export type AppEnv = { Bindings: RawEnv; Variables: Vars };

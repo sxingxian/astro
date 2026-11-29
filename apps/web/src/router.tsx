@@ -16,6 +16,8 @@ import { AppShell, type ShellTab } from "./shell/AppShell";
 // Each screen is its own file, loaded when first opened; the draw screens bring the animation library with them.
 const Account = lazy(() => import("./routes/Account"));
 const Ask = lazy(() => import("./routes/Ask"));
+const AskReading = lazy(() => import("./routes/AskReading"));
+const AskPick = lazy(() => import("./routes/AskPick"));
 const CheckIn = lazy(() => import("./routes/CheckIn"));
 const DrawOne = lazy(() => import("./routes/DrawOne"));
 const DrawThree = lazy(() => import("./routes/DrawThree"));
@@ -154,6 +156,8 @@ export const router = createBrowserRouter([
           { path: "/", element: <Navigate to="/today" replace /> },
           { path: "/today", element: <Today />, handle: { tab: "today" } satisfies Screen },
           { path: "/ask", element: <Ask />, handle: { tab: "ask" } satisfies Screen },
+          { path: "/ask/:id", element: <AskReading />, handle: { tab: "ask", back: () => "/journal", title: "app.paid.meta" } satisfies Screen },
+          { path: "/ask/:id/pick", element: <AskPick />, handle: { tab: "ask", back: () => "/today", title: "app.paid.meta" } satisfies Screen },
           { path: "/draw/one", element: <DrawOne />, handle: { tab: "today", back: () => "/today", title: "app.draw.one_meta" } satisfies Screen },
           { path: "/draw/three", element: <DrawThree />, handle: { tab: "today", back: () => "/today", title: "app.draw.three_meta" } satisfies Screen },
           { path: "/reading/:id", element: <Reading />, handle: { tab: "today", back: () => "/today", title: "app.reading.meta" } satisfies Screen },
