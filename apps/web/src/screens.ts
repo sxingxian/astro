@@ -1,0 +1,54 @@
+/**
+ * What each screen loads, worked out from its address. Used to read a screen's data before moving to it, and to
+ * shape its placeholder. The data addresses match what each screen asks for (test/screens.test.ts); if one ever
+ * drifts, moving there just shows the placeholder instead.
+ */
+export type Skeleton = "cards" | "list" | "reading" | "form" | "text";
+
+const enc = encodeURIComponent;
+const seg = (s: string) => {
+  try {
+    return enc(decodeURIComponent(s));
+  } catch {
+    return null;
+  }
+};
+
+export function dataPath(to: string): string | null {
+  const u = new URL(to, "https://app.invalid");
+  const p = u.pathname;
+  const q = u.searchParams;
+  if (p === "/today") return "/api/today";
+  if (p === "/account") return "/api/account";
+  if (p === "/desk") return "/api/desk";
+  if (p === "/invite") return "/api/invite";
+  if (p === "/offer") return "/api/offer";
+  if (p === "/terms" || p === "/privacy") return `/api/legal${p}`;
+  if (p === "/reader-guidelines") return "/api/legal/guidelines";
+  if (p === "/journal") {
+    const f = q.get("filter");
+    const cursor = q.get("cursor");
+    return `/api/journal?${new URLSearchParams({ filter: f === "one" || f === "three" ? f : "all", ...(cursor ? { cursor } : {}) })}`;
+  }
+  if (p === "/journal/patterns") {
+    const r = q.get("range");
+    return `/api/patterns?range=${r === "90d" || r === "all" ? r : "30d"}`;
+  }
+  if (p === "/desk/log") {
+    const after = q.get("after");
+    return `/api/reader/log${after ? `?after=${enc(after)}` : ""}`;
+  }
+  const m = /^\/(reading|check-in|desk\/log)\/([^/]+)(\/verify)?$/.exec(p);
+  if (!m || (m[1] === "desk/log" && m[2] === "new") || (m[3] && m[1] !== "reading")) return null;
+  const id = seg(m[2]!);
+  if (!id) return null;
+  return m[1] === "reading" ? `/api/reading/${id}` : m[1] === "check-in" ? `/api/check-in/${id}` : `/api/reader/log/${id}`;
+}
+
+export function skeletonFor(pathname: string): Skeleton {
+  if (pathname === "/journal" || pathname === "/desk/log") return "list";
+  if (pathname.startsWith("/reading/")) return "reading";
+  if (pathname === "/account" || pathname.startsWith("/check-in/") || pathname.startsWith("/desk/log/") || pathname === "/invite" || pathname === "/offer") return "form";
+  if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines") return "text";
+  return "cards";
+}

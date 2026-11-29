@@ -1,0 +1,41 @@
+import { api } from "./api";
+
+/**
+ * Screen data read ahead of time, so moving to a screen can wait for its data with the old screen still up, then
+ * show the new one whole. One request per address; the result waits for the screen to pick it up once.
+ */
+const KEEP_MS = 5_000;
+const inflight = new Map<string, Promise<unknown>>();
+const ready = new Map<string, { data: unknown; at: number }>();
+
+/** Starts reading `path`, or joins the read already under way. */
+export function prefetch<T>(path: string, fetcher: (path: string) => Promise<T> = api<T>): Promise<T> {
+  const running = inflight.get(path) as Promise<T> | undefined;
+  if (running) return running;
+  const p = fetcher(path);
+  inflight.set(path, p);
+  p.then(
+    (data) => void ready.set(path, { data, at: Date.now() }),
+    () => undefined
+  ).finally(() => {
+    if (inflight.get(path) === p) inflight.delete(path);
+  });
+  return p;
+}
+
+/** The read of `path` still under way, if any. */
+export const joinInflight = <T>(path: string) => inflight.get(path) as Promise<T> | undefined;
+
+/** The data read ahead for `path`, once, if it's recent; later visits read afresh. */
+export function takeReady<T>(path: string): T | undefined {
+  const hit = ready.get(path);
+  ready.delete(path);
+  return hit && Date.now() - hit.at <= KEEP_MS ? (hit.data as T) : undefined;
+}
+
+/** Resolves when `work` settles or after `ms`, whichever is first. Never rejects. */
+export const within = (work: Promise<unknown>, ms: number) =>
+  Promise.race([work.then(
+    () => undefined,
+    () => undefined
+  ), new Promise<void>((r) => setTimeout(r, ms))]);
