@@ -1,0 +1,51 @@
+import { markExpired, markPaid, markRefunded } from "@astro/app-core/paid/checkout";
+import { eq, schema } from "@astro/db";
+import { verifyWebhook } from "@astro/server";
+import type { App } from "../context";
+import { sendOf } from "./ask";
+
+type Obj = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === "string" ? v : null);
+
+/**
+ * Stripe's webhook. Only a correctly signed event within 5 minutes is read. Each change happens only from the state
+ * it expects, and handled events are remembered, so Stripe's retries and late events never act twice.
+ */
+export function stripeRoutes(app: App) {
+  app.post("/stripe/webhook", async (c) => {
+    const env = c.get("env");
+    if (!env.paid) return c.json({ error: "not_configured" }, 503);
+    const now = new Date(c.get("now")());
+    const event = await verifyWebhook(await c.req.text(), c.req.header("stripe-signature") ?? null, env.paid.webhookSecret, Math.floor(now.getTime() / 1000));
+    if (!event) return c.json({ error: "bad_signature" }, 400);
+    const db = c.get("db")();
+    if ((await db.select({ id: schema.stripeEvent.id }).from(schema.stripeEvent).where(eq(schema.stripeEvent.id, event.id))).length) return c.json({ ok: true, repeat: true });
+
+    const o = event.data.object as Obj;
+    const readingId = str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id);
+    switch (event.type) {
+      case "checkout.session.completed":
+        if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now);
+        break;
+      case "checkout.session.expired":
+        if (readingId) await markExpired(db, readingId, String(o.id), now);
+        break;
+      case "charge.refunded": {
+        const pi = str(o.payment_intent);
+        const refund = ((o.refunds as { data?: Obj[] } | undefined)?.data ?? [])[0];
+        if (pi) await markRefunded(db, pi, str(refund?.id), now);
+        break;
+      }
+      case "refund.updated": {
+        const pi = str(o.payment_intent);
+        // A failed refund stays "refunding": the sweep tries again with the same idempotency key.
+        if (pi && o.status === "succeeded") await markRefunded(db, pi, str(o.id), now);
+        break;
+      }
+      default:
+        break;
+    }
+    await db.insert(schema.stripeEvent).values({ id: event.id, type: event.type, receivedAt: now }).onConflictDoNothing();
+    return c.json({ ok: true });
+  });
+}

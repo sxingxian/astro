@@ -7,6 +7,7 @@ import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
 import { checkEnv, type RawEnv } from "./env";
 import { askRoutes } from "./routes/ask";
 import { drawRoutes } from "./routes/draw";
+import { stripeRoutes } from "./routes/stripe";
 import { readerRoutes } from "./routes/reader";
 import { maintenance, readRoutes } from "./routes/reads";
 import { writeRoutes } from "./routes/writes";
@@ -53,8 +54,9 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  // While paused, everything but health, the landing build's wording and the session read answers 503.
-  const ALWAYS_ON = new Set(["/api/health", "/api/copy/landing", "/api/session"]);
+  // While paused, everything but health, the landing build's wording, the session read and Stripe's webhook (payments
+  // already taken must still be confirmed) answers 503.
+  const ALWAYS_ON = new Set(["/api/health", "/api/copy/landing", "/api/session", "/api/stripe/webhook"]);
   app.use("*", async (c, next) => {
     if (ALWAYS_ON.has(c.req.path)) return next();
     const state = await maintenance(c);
@@ -65,6 +67,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
   authRoutes(app);
   drawRoutes(app);
   askRoutes(app);
+  stripeRoutes(app);
   writeRoutes(app);
   readerRoutes(app);
   readRoutes(app);

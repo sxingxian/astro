@@ -90,3 +90,18 @@ export async function seedPaidSetup({ onSale = true, prices = true } = {}) {
   await admin`insert into app_setting (key, value) values ('ai_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
   return ids;
 }
+
+const te = new TextEncoder();
+/** A Stripe-Signature header for `payload`, signed now (or at `t`) with the test webhook secret. */
+export async function stripeSignature(payload: string, t = Math.floor(Date.now() / 1000), secret = WEBHOOK_SECRET) {
+  const key = await crypto.subtle.importKey("raw", te.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, te.encode(`${t}.${payload}`)));
+  return `t=${t},v1=${[...mac].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** A paid reading row waiting for payment, as POST /api/ask leaves it. */
+export async function awaitingReading(uid: string, { spread = "three", currency = "sgd", amount = 700, session = `cs_${Math.random().toString(36).slice(2)}`, status = "awaiting_payment" } = {}) {
+  const [row] = await admin<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, status, stripe_session_id, time_zone, local_day)
+    values (${uid}, ${spread}, 'What should I focus on?', ${currency}, ${amount}, ${status}, ${session}, 'Asia/Singapore', '2026-11-29') returning id`;
+  return { id: row!.id, session };
+}

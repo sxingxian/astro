@@ -88,6 +88,11 @@ function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
   return { sessionId: s.id, spread: s.spread, status: s.status, timeZone: s.timeZone, decks: decks.map(deckView) };
 }
 
+/** A spread's freshly shuffled, sealed decks (one per stage), ready to save. */
+export async function newDecks(spread: Spread, reversalRate: number): Promise<({ stage: Stage } & Awaited<ReturnType<typeof createDeck>>)[]> {
+  return Promise.all(STAGES[spread].map(async (s) => ({ stage: s.stage, ...(await createDeck(s.cards, reversalRate)) })));
+}
+
 /** The query behind `findToday` (the latest reading for this spread, with its decks), for batching. */
 export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
   const daily = eq(schema.drawSession.kind, "daily");
