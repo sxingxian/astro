@@ -91,3 +91,46 @@ test("the skip link still jumps to the content", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
 });
+
+test("moving to another screen keeps the current one up, with the gold line on, until the next one is ready", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signUpVerified(page, uniqueEmail("hold"));
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // A little slower than usual, but quicker than the hold.
+  await page.route("**/api/journal?*", async (route) => {
+    await new Promise((r) => setTimeout(r, 300));
+    await route.continue();
+  });
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __seen: string[] }).__seen = seen;
+    const tick = () => {
+      const main = document.querySelector("main");
+      const line = document.querySelector(".progress-line")?.classList.contains("is-on") ? "line" : "";
+      seen.push(`${main?.querySelector("[aria-busy]") ? "busy" : main?.querySelector("h1")?.textContent ?? "blank"}|${line}`);
+      if (seen.length < 600) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
+  const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  expect(seen.some((s) => s.startsWith("busy") || s.startsWith("blank|"))).toBe(false);
+  expect(seen.some((s) => !s.startsWith("Journal") && s.endsWith("|line"))).toBe(true);
+});
+
+test("a slow screen switches over after a moment and shows a placeholder shaped like it", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signUpVerified(page, uniqueEmail("slow"));
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.route("**/api/journal?*", async (route) => {
+    await new Promise((r) => setTimeout(r, 2_000));
+    await route.continue();
+  });
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page.locator('[data-skeleton="list"]')).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
+  await expect(page.locator("[data-skeleton]")).toHaveCount(0);
+});

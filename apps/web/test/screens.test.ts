@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { dataPath, skeletonFor } from "../src/screens";
+
+describe("dataPath", () => {
+  it("gives the same data address each screen asks for", () => {
+    expect(dataPath("/today")).toBe("/api/today");
+    expect(dataPath("/journal")).toBe("/api/journal?filter=all");
+    expect(dataPath("/journal?filter=three&cursor=a%2Fb")).toBe("/api/journal?filter=three&cursor=a%2Fb");
+    expect(dataPath("/journal?filter=nonsense")).toBe("/api/journal?filter=all");
+    expect(dataPath("/journal/patterns")).toBe("/api/patterns?range=30d");
+    expect(dataPath("/journal/patterns?range=90d")).toBe("/api/patterns?range=90d");
+    expect(dataPath("/account")).toBe("/api/account");
+    expect(dataPath("/desk")).toBe("/api/desk");
+    expect(dataPath("/desk/log")).toBe("/api/reader/log");
+    expect(dataPath("/desk/log?after=x%20y")).toBe("/api/reader/log?after=x%20y");
+    expect(dataPath("/desk/log/abc")).toBe("/api/reader/log/abc");
+    expect(dataPath("/reading/r%201")).toBe("/api/reading/r%201");
+    expect(dataPath("/reading/r1/verify")).toBe("/api/reading/r1");
+    expect(dataPath("/check-in/c1")).toBe("/api/check-in/c1");
+    expect(dataPath("/terms")).toBe("/api/legal/terms");
+    expect(dataPath("/privacy")).toBe("/api/legal/privacy");
+    expect(dataPath("/reader-guidelines")).toBe("/api/legal/guidelines");
+    expect(dataPath("/invite")).toBe("/api/invite");
+    expect(dataPath("/offer")).toBe("/api/offer");
+  });
+
+  it("gives nothing for screens without data to wait for", () => {
+    for (const p of ["/ask", "/draw/one", "/draw/three", "/desk/log/new", "/sign-in", "/nowhere"]) expect(dataPath(p)).toBeNull();
+  });
+});
+
+describe("skeletonFor", () => {
+  it("shapes the placeholder like the screen it stands for", () => {
+    expect(skeletonFor("/today")).toBe("cards");
+    expect(skeletonFor("/desk")).toBe("cards");
+    expect(skeletonFor("/journal")).toBe("list");
+    expect(skeletonFor("/desk/log")).toBe("list");
+    expect(skeletonFor("/journal/patterns")).toBe("cards");
+    expect(skeletonFor("/reading/r1")).toBe("reading");
+    expect(skeletonFor("/account")).toBe("form");
+    expect(skeletonFor("/check-in/c1")).toBe("form");
+    expect(skeletonFor("/desk/log/abc")).toBe("form");
+    expect(skeletonFor("/terms")).toBe("text");
+  });
+});
