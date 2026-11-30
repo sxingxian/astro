@@ -100,7 +100,7 @@ describe("screen reads: same data as the Next.js pages, one database request eac
   it("a reading with its note; someone else's reading is not found", async () => {
     const m = await memberWithHistory();
     const r = await measured(`/api/reading/${m.ids[0]}`, m.cookie);
-    expect(r.body).toEqual(json({ reading: await getReading(tcp, m.actor, m.ids[0]!), note: await getNote(tcp, m.uid, m.ids[0]!) }));
+    expect(r.body).toEqual(json({ reading: await getReading(tcp, m.actor, m.ids[0]!), note: await getNote(tcp, m.uid, m.ids[0]!), drawnBy: null }));
     expect(r.body.reading.reveal).toBeDefined();
     expect(r.requests).toBe(1);
     const other = await person();

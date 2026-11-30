@@ -104,7 +104,7 @@ export function readRoutes(app: App) {
     const cursor = c.req.query("cursor") ?? undefined;
     const [list, waiting] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter, cursor }), waitingPaidQuery(db, w.uid)] as const);
     // Readings waiting for their cards are listed above the first page only.
-    return c.json({ ...listReadingsShape(list), waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question })) });
+    return c.json({ ...listReadingsShape(list), waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question, status: r.status, kind: r.kind })) });
   });
 
   app.get("/patterns", async (c) => {
