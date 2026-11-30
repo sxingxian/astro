@@ -39,6 +39,7 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
   let action: ReactNode = <a className="btn-gold" href={start.href}>{start.label}</a>;
   let note: string | null = null;
   if (locked) action = <a className="btn-ghost" href={locked.href}>{locked.label}</a>;
+  else if (today?.status === "deleted") action = <p className="m-0 text-sm leading-relaxed text-haze">{t("app.today.deleted")}</p>;
   else if (today?.status === "picking") action = <a className="btn-gold" href={start.href}>{t("app.today.continue")}</a>;
   else if (today?.status === "complete") {
     const next = nextLocalMidnight(new Date(), today.timeZone);

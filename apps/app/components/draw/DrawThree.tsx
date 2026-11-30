@@ -23,6 +23,7 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
   const start = useCallback(async () => {
     const out = await startReading("three");
     if (out.kind === "done") return go(`/reading/${out.sessionId}`, { replace: true });
+    if (out.kind === "deleted") return go("/today", { replace: true });
     if (out.kind === "sign-up") return go("/sign-up", { replace: true });
     if (out.kind === "error" || out.kind === "needs-check") return setError(out.kind === "error" ? t(out.message) : t("app.draw.sign_in_three"));
     setState(out.state);

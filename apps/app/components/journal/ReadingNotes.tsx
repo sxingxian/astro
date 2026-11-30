@@ -5,7 +5,7 @@ import { FormError } from "../AuthShell";
 import { useT } from "../CopyProvider";
 import { postJson } from "@/lib/client";
 
-export function ReadingNotes({ sessionId, note: initialNote, isPrivate: initialPrivate }: { sessionId: string; note: string | null; isPrivate: boolean }) {
+export function ReadingNotes({ sessionId, note: initialNote, isPrivate: initialPrivate, onPrivateChange }: { sessionId: string; note: string | null; isPrivate: boolean; onPrivateChange?: (value: boolean) => void }) {
   const t = useT();
   const [note, setNote] = useState(initialNote ?? "");
   const [saved, setSaved] = useState<string | null>(null);
@@ -37,9 +37,14 @@ export function ReadingNotes({ sessionId, note: initialNote, isPrivate: initialP
       <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
         <span>{t("app.notes.private")}<span className="block text-muted">{t("app.notes.private_sub")}</span></span>
         <input type="checkbox" role="switch" checked={isPrivate} className="size-6 accent-gold" onChange={async (e) => {
+          // Flips at once; goes back if the save fails.
           const value = e.target.checked;
+          setPrivate(value);
+          onPrivateChange?.(value);
           const res = await postJson(`/api/reading/${sessionId}/private`, { value });
-          if (res.ok) setPrivate(value);
+          if (res.ok) return;
+          setPrivate(!value);
+          onPrivateChange?.(!value);
         }} />
       </label>
     </section>

@@ -33,6 +33,7 @@ export default function OwnDrawPage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [privateNow, setPrivateNow] = useState<boolean | null>(null);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading, question, note, aiReadings, options } = data;
@@ -94,12 +95,12 @@ export default function OwnDrawPage() {
           </div>
         )}
 
-        <ShareButton
+        {(privateNow ?? reading.private) ? null : <ShareButton
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
           input={{ label: t("app.share.label_own"), date: formatDate(reading.localDay), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")]), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
-        />
+        />}
 
         <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>
         {reading.spread === "one" && texts[0] ? (
@@ -154,7 +155,7 @@ export default function OwnDrawPage() {
           </section>
         ) : null}
 
-        <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} />
+        <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} onPrivateChange={setPrivateNow} />
       </div>
 
       <footer className="flex flex-col gap-3 lg:col-span-2">

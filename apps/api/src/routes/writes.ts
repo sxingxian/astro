@@ -1,3 +1,4 @@
+import { deleteReading } from "@astro/app-core/trust";
 import { setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
@@ -41,6 +42,14 @@ export function writeRoutes(app: App) {
   app.post(
     "/reading/:id/private",
     mutation(z.object({ value: z.boolean() }), (c, { user, body }) => journal(c, () => setPrivate(c.get("db")(), user.uid, c.req.param("id") ?? "", body.value)))
+  );
+
+  // Deletes one saved free reading; the day stays used (Plan 5 Part 2).
+  app.post(
+    "/reading/:id/delete",
+    mutation(z.object({}), async (c, { user }) =>
+      (await deleteReading(c.get("db")(), user.uid, c.req.param("id") ?? "", new Date(c.get("now")()))) === "deleted" ? c.json({ ok: true }) : fail(c, 404, "not_found")
+    )
   );
 
   app.post(

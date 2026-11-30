@@ -251,7 +251,7 @@ export const app = {
   "app.notes.too_long": { group: "Journal", label: "Note too long", where: "Under a reading", default: "Notes can be up to 2,000 characters.", max: M },
   "app.notes.failed": { group: "Journal", label: "Note not saved", where: "Under a reading", default: "Couldn't save your note.", max: M },
   "app.notes.private": { group: "Journal", label: "Private switch", where: "Under a reading", default: "Private reading", max: S },
-  "app.notes.private_sub": { group: "Journal", label: "Private switch: note", where: "Under a reading", default: "Left out of Patterns.", max: M },
+  "app.notes.private_sub": { group: "Journal", label: "Private switch: note", where: "Under a reading", default: "Left out of Patterns, your download and share images.", max: M },
 
   // Patterns
   "app.patterns.meta": { group: "Patterns", label: "Page title", where: "Browser tab", default: "Patterns", max: S },
@@ -926,4 +926,8 @@ export const app = {
   "app.share.label_own": { group: "Share", label: "Image label: own deck", where: "Top of the image", default: "From my own deck", max: S },
   "app.share.label_ai": { group: "Share", label: "Image label: AI reading", where: "Top of the image", default: "AI reading", max: S },
   "app.share.label_reader": { group: "Share", label: "Image label: real reader", where: "Top of the image", default: "Read by a real reader", max: S },
+  "app.privacy.delete": { group: "Privacy", label: "Delete button", where: "Under a saved free reading", default: "Delete this reading", max: S },
+  "app.privacy.delete_confirm": { group: "Privacy", label: "Delete question", where: "After pressing delete", default: "Delete this reading? Its cards, notes and check-in go too. This can't be undone.", max: M },
+  "app.privacy.delete_yes": { group: "Privacy", label: "Delete confirm button", where: "After pressing delete", default: "Delete", max: 20 },
+  "app.today.deleted": { group: "Privacy", label: "Today: reading deleted", where: "Today, in place of the draw button", default: "You deleted today's reading. Your next free draw is tomorrow.", max: M },
 } as const satisfies Record<`app.${string}`, EntrySpec>;

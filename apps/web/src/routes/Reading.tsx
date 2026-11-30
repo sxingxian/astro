@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { CardFace } from "@astro/ui";
 import { useParams } from "react-router";
 import { FlipCard } from "@/components/draw/FlipCard";
+import { DeleteReading } from "@/components/journal/DeleteReading";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
@@ -25,6 +27,8 @@ export default function ReadingPage() {
   const { t: tr, user } = useSession();
   const meaningOf = useMeaning();
   useTitle(tr("app.reading.meta"));
+  // The private switch can change on this page; a private reading has no Share button.
+  const [privateNow, setPrivateNow] = useState<boolean | null>(null);
   const { data, error } = useData<{ reading: Reading; note: string | null }>(`/api/reading/${encodeURIComponent(id)}`);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
@@ -61,11 +65,12 @@ export default function ReadingPage() {
 
   const footer = (
     <div className="flex flex-col gap-4">
-      {share}
+      {(privateNow ?? reading.private) ? null : share}
       {user ? (
         <>
-          <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} />
+          <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} onPrivateChange={setPrivateNow} />
           <p className="m-0 text-sm text-muted">{tr("app.reading.saved")}</p>
+          {reading.kind === "daily" ? <DeleteReading sessionId={reading.sessionId} onDeleted={() => go("/journal", { replace: true })} /> : null}
         </>
       ) : (
         <div className="panel flex flex-col gap-3 p-5">
