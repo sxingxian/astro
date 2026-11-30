@@ -10,6 +10,7 @@ import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
 import { claimSweep, sweep, SWEEP_EVERY_S } from "@astro/app-core/paid/sweep";
 import type { QueueMessage } from "@astro/app-core/paid/types";
 import { askRoutes } from "./routes/ask";
+import { deskRoutes } from "./routes/desk";
 import { drawRoutes } from "./routes/draw";
 import { stripeRoutes } from "./routes/stripe";
 import { readerRoutes } from "./routes/reader";
@@ -74,6 +75,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
   stripeRoutes(app);
   writeRoutes(app);
   readerRoutes(app);
+  deskRoutes(app);
   readRoutes(app);
 
   app.get("/me", async (c) => {

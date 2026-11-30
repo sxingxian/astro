@@ -13,7 +13,7 @@ import { fail, failure, mutation } from "../mutate";
 const signedOut = (c: C) => fail(c, 401, "signed_out");
 const ip = (c: C) => c.req.header("cf-connecting-ip") ?? null;
 const version = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-const guidelinesDoc = async (c: C) => {
+export const guidelinesDoc = async (c: C) => {
   const g = await loadLegalPage(c.get("db")(), "guidelines", null, { cache: false });
   return { doc: g.doc, version: g.version };
 };
@@ -28,18 +28,6 @@ const safe = (fn: (c: C) => Promise<Response>) => async (c: C) => {
 };
 
 export function readerRoutes(app: App) {
-  /** Desk: readers only (others get 404, as before). Newly published guidelines come first. */
-  app.get(
-    "/desk",
-    safe(async (c) => {
-      const w = await who(c);
-      if (!w) return signedOut(c);
-      const s = await readerStatus(c.get("db")(), w.uid);
-      if (!s.reader) return fail(c, 404, "not_found");
-      return c.json({ accepted: s.accepted, guidelinesVersion: s.guidelinesVersion, guidelines: s.accepted ? null : await guidelinesDoc(c) });
-    })
-  );
-
   app.get(
     "/reader/log",
     safe(async (c) => {

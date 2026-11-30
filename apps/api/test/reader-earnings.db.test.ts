@@ -153,7 +153,7 @@ describe("the follow-up", () => {
     await askFollowUp(http, notify, plain.person.uid, plain.id, "What first?", at());
     expect(await code(answerFollowUp(deps(), luna.uid, plain.id, "Email me: luna@x.co", false, at()))).toBe("422 contact_details answer");
     const nova = await reader();
-    expect(await code(answerFollowUp(deps(), nova.uid, plain.id, "Start small.", false, at()))).toBe("409 not_held");
+    expect(await code(answerFollowUp(deps(), nova.uid, plain.id, "Start small.", false, at()))).toBe("404 not_found");
     mails.length = 0;
     expect(await answerFollowUp(deps(), luna.uid, plain.id, "Start small: one conversation this week.", false, at())).toBe("answered");
     expect(await row(plain.id)).toMatchObject({ status: "answered", follow_up_answer: "Start small: one conversation this week." });

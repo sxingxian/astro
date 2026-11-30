@@ -314,6 +314,20 @@ export interface PaidView {
   refundReason: string | null;
   problemReported: boolean;
   reading: Reading | null;
+  kind: "ai" | "reader";
+  /** Reader readings: the reader's approved name (the one chosen, while it's offered to them). */
+  readerName: string | null;
+  pickedBy: "person" | "reader";
+  /** Where the cards came from: Astro's sealed deck, or the reader's own deck (which Astro can't verify). */
+  drawSource: "sealed" | "reader_deck" | null;
+  offerUntil: string | null;
+  deadlineAt: string | null;
+  /** True while no reader has taken it: the person can cancel for a full refund. */
+  canCancel: boolean;
+  /** The reader's reply, once delivered. */
+  reply: Draft | null;
+  /** Once a reader reading is delivered: the one follow-up (null question = not asked yet) and its deadline to ask. */
+  followUp: { question: string | null; answer: string | null; until: string | null } | null;
 }
 
 export async function getPaidReading(db: AnyDb, userId: string, id: string): Promise<PaidView | null> {
@@ -325,9 +339,19 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string): Pro
   if (!r) return null;
   const services = r.services as Record<string, { company: string }> | null;
   const reading = r.drawSessionId ? await getReading(db, { kind: "user", userId, timeZone: r.timeZone }, r.drawSessionId).catch(() => null) : null;
+  const isReader = r.kind === "reader";
+  const extra = isReader
+    ? rowsOf<{ name: string | null; source: "sealed" | "reader_deck" | null }>(
+        await db.execute(sql`select (select display_name from reader_profile where user_id = ${r.readerId ?? r.chosenReaderId} and approved_at is not null) as name,
+          (select source from draw_session where id = ${r.drawSessionId}) as source`)
+      )[0]
+    : undefined;
+  const delivered = isReader && r.reply !== null && r.status !== "refunding" && r.status !== "refunded";
+  // While a follow-up answer is being checked the person just sees their follow-up waiting.
+  const status = isReader && delivered && r.status === "checking" ? "follow_up" : r.status;
   return {
     id: r.id,
-    status: r.status,
+    status,
     spread: r.spread,
     question: r.question,
     currency: r.currency,
@@ -339,7 +363,16 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string): Pro
     checkedBy: r.status === "ready" && services ? { writer: services.writer?.company ?? "", checker1: services.checker_1?.company ?? "", checker2: services.checker_2?.company ?? "" } : null,
     refundReason: r.refundReason,
     problemReported: r.problem !== null,
-    reading
+    reading,
+    kind: r.kind,
+    readerName: extra?.name ?? null,
+    pickedBy: r.pickedBy,
+    drawSource: extra?.source ?? null,
+    offerUntil: isReader && r.offerUntil ? r.offerUntil.toISOString() : null,
+    deadlineAt: isReader && r.deadlineAt ? r.deadlineAt.toISOString() : null,
+    canCancel: isReader && (r.status === "offered" || r.status === "queued") && r.readerId === null,
+    reply: delivered ? (r.reply as Draft) : null,
+    followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null
   };
 }
 

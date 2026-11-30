@@ -1,6 +1,7 @@
 import { pick } from "@astro/app-core/draw/service";
 import { createMailer } from "@astro/app-core/mail";
-import { askOptions, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
+import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
+import { askFollowUp } from "@astro/app-core/paid/reader/reply";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
 import { nudgeSweep } from "@astro/app-core/paid/sweep";
@@ -92,6 +93,28 @@ export function askRoutes(app: App) {
       } catch (e) {
         return failure(c, e);
       }
+    })
+  );
+
+  // A reader reading no reader has taken yet: cancel for a full refund.
+  app.post(
+    "/ask/:id/cancel",
+    mutation(z.object({}), async (c, { user }) => {
+      const env = c.get("env");
+      await cancelWaiting(c.get("db")(), sendOf(env), user.uid, c.req.param("id") ?? "", new Date(c.get("now")()));
+      await nudge(c, env);
+      return c.json({ ok: true });
+    })
+  );
+
+  // The one follow-up question on a delivered reader reading.
+  app.post(
+    "/ask/:id/follow-up",
+    mutation(z.object({ question: z.string().trim().min(1).max(500) }), async (c, { user, body }) => {
+      const env = c.get("env");
+      await askFollowUp(c.get("db")(), notifyOf(c, env), user.uid, c.req.param("id") ?? "", body.question, new Date(c.get("now")()));
+      await nudge(c, env);
+      return c.json({ ok: true });
     })
   );
 

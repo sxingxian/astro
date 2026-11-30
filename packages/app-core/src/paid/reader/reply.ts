@@ -23,16 +23,21 @@ function validReply(reply: unknown, spread: "one" | "three"): Draft {
   return { paragraphs: parsed.paragraphs.map((p) => p.trim()), closing: parsed.closing.trim() };
 }
 
-/** The reading's spread, if this reader holds it with its cards drawn (`claimed`) and the hold hasn't ended. */
-async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: Date): Promise<"one" | "three"> {
+/**
+ * The reading's spread, if this reader holds it in `status` and the hold hasn't ended. Not their request at all
+ * (never was, or moved to another reader): 404, so nobody learns about others' requests. Theirs, but the hold ended
+ * or it has moved on: 409 `not_held`.
+ */
+async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: Date, status: "claimed" | "follow_up" = "claimed"): Promise<"one" | "three"> {
   await activeReader(db, readerId);
   if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ spread: pr.spread })
+    .select({ spread: pr.spread, status: pr.status, holdUntil: pr.holdUntil })
     .from(pr)
-    .where(and(eq(pr.id, readingId), eq(pr.kind, "reader"), eq(pr.readerId, readerId), eq(pr.status, "claimed"), gt(pr.holdUntil, now)));
-  if (!r) throw new HttpError(409, "not_held");
+    .where(and(eq(pr.id, readingId), eq(pr.kind, "reader"), eq(pr.readerId, readerId)));
+  if (!r) throw new HttpError(404, "not_found");
+  if (r.status !== status || !r.holdUntil || r.holdUntil <= now) throw new HttpError(409, "not_held");
   return r.spread;
 }
 
@@ -160,8 +165,7 @@ export async function askFollowUp(db: AnyDb, notify: Notify, userId: string, rea
  */
 export async function answerFollowUp(deps: { db: AnyDb; send: Send; notify: Notify }, readerId: string, readingId: string, answer: string, check: boolean, now: Date): Promise<"checking" | "answered"> {
   const { db } = deps;
-  await activeReader(db, readerId);
-  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  await heldSpread(db, readerId, readingId, now, "follow_up");
   const a = answer.trim();
   if (a.length < 1 || a.length > 2000) throw new HttpError(422, "bad_answer");
   if (!noContact(a)) throw new ContactDetailsError("answer");

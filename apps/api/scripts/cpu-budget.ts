@@ -116,6 +116,8 @@ async function testPerson({ reader = false } = {}): Promise<{ cookie: string; em
   if (reader) {
     await sql`insert into reader_role (user_id, granted_by) values (${uid}, ${uid})`;
     await sql`insert into guideline_acceptance (user_id, version) select ${uid}, coalesce(max(id), 0) from text_version where kind = 'guidelines'`;
+    // An approved profile, so the desk builds its request lists too.
+    await sql`insert into reader_profile (user_id, display_name, approved_at, taking_requests) values (${uid}, 'CPU Reader', now(), true)`;
   }
   await sql.end();
   return { cookie: `astro.session_token=${encodeURIComponent(`${token}.${createHmac("sha256", AUTH_SECRET).update(token).digest("base64")}`)}`, email };

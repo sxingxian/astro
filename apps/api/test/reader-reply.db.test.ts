@@ -87,7 +87,7 @@ describe("reader replies", () => {
     const r = await claimed(luna.uid);
     await saveDraft(http, luna.uid, r.id, REPLY, new Date(now));
     expect((await row(r.id)).reply_draft).toEqual(REPLY);
-    expect(await code(saveDraft(http, nova.uid, r.id, REPLY, new Date(now)))).toBe("409 not_held");
+    expect(await code(saveDraft(http, nova.uid, r.id, REPLY, new Date(now)))).toBe("404 not_found");
     expect(await code(saveDraft(http, luna.uid, r.id, { paragraphs: ["x".repeat(1_201)], closing: "y" }, new Date(now)))).toBe("422 bad_reply");
   });
 
@@ -145,7 +145,7 @@ describe("reader replies", () => {
     expect(await code(sendReply(deps(), luna.uid, late.id, { reply: REPLY, check: false }, new Date(now)))).toBe("409 not_held");
     const moved = await claimed(luna.uid);
     await admin`update paid_reading set reader_id = ${nova.uid} where id = ${moved.id}`;
-    expect(await code(sendReply(deps(), luna.uid, moved.id, { reply: REPLY, check: false }, new Date(now)))).toBe("409 not_held");
+    expect(await code(sendReply(deps(), luna.uid, moved.id, { reply: REPLY, check: false }, new Date(now)))).toBe("404 not_found");
     expect((await row(moved.id)).reply).toBeNull();
   });
 

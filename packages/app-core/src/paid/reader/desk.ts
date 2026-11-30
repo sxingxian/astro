@@ -1,6 +1,9 @@
 import { and, eq, rowsOf, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import { getSettings, HttpError, readerOfferedEmail, type Mail } from "@astro/server";
 import { readerStatus } from "../../readers";
+import { drawnCards } from "../cards";
+import type { DrawnForPrompt } from "../prompts";
+import type { Draft } from "../replies";
 import { readerAvailable } from "./checkout";
 
 /** How desk changes tell people: send an email, with links into the app. */
@@ -223,4 +226,101 @@ export async function setTaking(db: AnyDb, readerId: string, taking: boolean, no
     .update(pr)
     .set({ status: "queued", offerUntil: null, progressAt: now })
     .where(and(eq(pr.kind, "reader"), eq(pr.status, "offered"), eq(pr.chosenReaderId, readerId), sql`${pr.readerId} is null`));
+}
+
+export interface DeskRequest {
+  id: string;
+  firstName: string;
+  question: string;
+  spread: "one" | "three";
+  status: string;
+  pickedBy: "person" | "reader";
+  drawSource: "sealed" | "reader_deck" | null;
+  /** Each stage's deck size and the positions picked so far (for picking from the sealed deck). */
+  deck: { stage: string; size: number; picks: number[] }[];
+  /** The drawn cards with Astro's meanings, once the draw is complete. */
+  cards: DrawnForPrompt[];
+  draft: Draft | null;
+  checkNotes: unknown;
+  holdUntil: string | null;
+  deadlineAt: string | null;
+  offerUntil: string | null;
+  locked: boolean;
+  checkDefault: boolean;
+  /** The delivered reply, when answering the follow-up. */
+  reply: Draft | null;
+  followUp: { question: string; draft: string | null } | null;
+}
+
+const SIZES: Record<"one" | "three", { stage: string; size: number; picks: number[] }[]> = {
+  one: [{ stage: "single", size: 78, picks: [] }],
+  three: [
+    { stage: "majors", size: 22, picks: [] },
+    { stage: "minors", size: 56, picks: [] }
+  ]
+};
+
+/**
+ * One request as its reader sees it: offered to them, or held by them. The person's first name and question, the
+ * cards and meanings, the draft and the checkers' notes. Never the person's email or full name. Anyone else: 404.
+ */
+export async function deskRequest(db: AnyDb, readerId: string, readingId: string): Promise<DeskRequest> {
+  await activeReader(db, readerId);
+  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  const [r] = rowsOf<{
+    id: string;
+    first_name: string;
+    question: string;
+    spread: "one" | "three";
+    status: string;
+    picked_by: "person" | "reader";
+    draw_session_id: string | null;
+    draw_status: string | null;
+    source: "sealed" | "reader_deck" | null;
+    reply_draft: Draft | null;
+    check_notes: unknown;
+    hold_until: string | null;
+    deadline_at: string | null;
+    offer_until: string | null;
+    reply: Draft | null;
+    follow_up_question: string | null;
+    follow_up_draft: string | null;
+  }>(
+    await db.execute(sql`
+      select r.id, ${FIRST_NAME} as first_name, r.question, r.spread, r.status, r.picked_by, r.draw_session_id, ds.status as draw_status, ds.source,
+        r.reply_draft, r.check_notes, r.hold_until, r.deadline_at, r.offer_until, r.reply, r.follow_up_question, r.follow_up_draft
+      from paid_reading r join "user" u on u.id = r.user_id left join draw_session ds on ds.id = r.draw_session_id
+      where r.id = ${readingId}::uuid and r.kind = 'reader' and (
+        (r.reader_id = ${readerId} and r.status in ('claimed', 'reader_picking', 'checking', 'follow_up'))
+        or (r.status = 'offered' and r.chosen_reader_id = ${readerId}))`)
+  );
+  if (!r) throw new HttpError(404, "not_found");
+  const [profile] = await db.select({ locked: schema.readerProfile.checkLocked, checkDefault: schema.readerProfile.checkDefault }).from(schema.readerProfile).where(eq(schema.readerProfile.userId, readerId));
+  const decks = r.draw_session_id
+    ? await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.draw_session_id))
+    : [];
+  const deck = SIZES[r.spread].map((d) => {
+    const saved = decks.find((x) => x.stage === d.stage);
+    return saved ? { stage: d.stage, size: Number(saved.size), picks: saved.picks ?? [] } : d;
+  });
+  return {
+    id: r.id,
+    firstName: r.first_name || "Someone",
+    question: r.question,
+    spread: r.spread,
+    status: r.status,
+    pickedBy: r.picked_by,
+    drawSource: r.source,
+    deck,
+    cards: r.draw_session_id && r.draw_status === "complete" ? await drawnCards(db, r.draw_session_id, r.spread) : [],
+    draft: r.reply_draft,
+    checkNotes: r.check_notes,
+    holdUntil: iso(r.hold_until),
+    deadlineAt: iso(r.deadline_at),
+    offerUntil: iso(r.offer_until),
+    locked: profile?.locked !== false,
+    checkDefault: profile?.checkDefault !== false,
+    reply: r.reply,
+    followUp: r.follow_up_question ? { question: r.follow_up_question, draft: r.follow_up_draft } : null
+  };
 }

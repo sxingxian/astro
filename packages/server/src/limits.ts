@@ -8,9 +8,13 @@ export const MAX_PASSWORD_ATTEMPTS = 5;
  * Better Auth's own limits don't cover server-side calls, so a stolen session can't be used to guess the password.
  */
 export async function takePasswordAttempt(db: AnyDb, userId: string, now: Date = new Date()): Promise<boolean> {
-  const key = `astro-pw:${userId}`;
+  return takeRateLimit(db, `astro-pw:${userId}`, MAX_PASSWORD_ATTEMPTS, ATTEMPT_WINDOW, now);
+}
+
+/** Counts one call against `key`: true while at most `max` calls fall in the current `windowMs` window. */
+export async function takeRateLimit(db: AnyDb, key: string, max: number, windowMs: number, now: Date = new Date()): Promise<boolean> {
   const nowMs = now.getTime();
-  const windowStart = nowMs - ATTEMPT_WINDOW;
+  const windowStart = nowMs - windowMs;
   const [row] = await db
     .insert(schema.rateLimit)
     .values({ id: key, key, count: 1, lastRequest: nowMs })
@@ -22,5 +26,5 @@ export async function takePasswordAttempt(db: AnyDb, userId: string, now: Date =
       }
     })
     .returning({ count: schema.rateLimit.count });
-  return (row?.count ?? 0) <= MAX_PASSWORD_ATTEMPTS;
+  return (row?.count ?? 0) <= max;
 }
