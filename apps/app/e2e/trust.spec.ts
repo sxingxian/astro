@@ -109,3 +109,30 @@ test("downloads my data as one file; private readings only when ticked", async (
   expect(withPrivate.readings[0]!.cards[0]!.name).toBeTruthy();
   expect(JSON.stringify(withPrivate)).not.toContain(id);
 });
+
+test("the Astro promise opens from Account and Today, for members and guests", async ({ page, browser }) => {
+  const four = ["Your daily card is free, forever", "No ads, no trackers", "Shuffles you can verify", "Your readings stay yours"];
+  const check = async (p: Page) => {
+    await expect(p).toHaveURL(/\/promise$/);
+    await expect(p.getByRole("heading", { level: 1 })).toHaveText("Four things we'll never change.");
+    for (const title of four) await expect(p.getByRole("heading", { name: title })).toBeVisible();
+    await expect(p.getByRole("link", { name: "privacy notice" })).toHaveAttribute("href", "/privacy");
+    await expect(p.getByRole("link", { name: "terms" })).toHaveAttribute("href", "/terms");
+  };
+  await signUpVerified(page, uniqueEmail("promise"));
+  await page.goto("/account");
+  await page.getByRole("link", { name: "The Astro promise" }).click();
+  await check(page);
+  await page.goto("/today");
+  await page.getByRole("link", { name: "The Astro promise" }).click();
+  await check(page);
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await problems(page, width), `promise at ${width}`).toEqual([]);
+  }
+  const guest = await browser.newPage();
+  await guest.goto("/today");
+  await guest.getByRole("link", { name: "The Astro promise" }).click();
+  await check(guest);
+  await guest.close();
+});

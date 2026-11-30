@@ -15,7 +15,7 @@ const IN_APP: readonly RegExp[] = [
   /^\/own\/(new|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/ask)?)$/,
   /^\/account$/,
   /^\/check-in\/[^/]+$/,
-  /^\/(terms|privacy|reader-guidelines)$/,
+  /^\/(terms|privacy|reader-guidelines|promise)$/,
   /^\/desk(\/(log(\/[^/]+)?|earnings|profile|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/pick)?))?$/,
   /^\/(invite|offer)$/
 ];

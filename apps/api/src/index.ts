@@ -63,7 +63,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
 
   // While paused, everything but health, the landing build's wording, the session read and Stripe's webhook (payments
   // already taken must still be confirmed) answers 503.
-  const ALWAYS_ON = new Set(["/api/health", "/api/copy/landing", "/api/session", "/api/stripe/webhook"]);
+  const ALWAYS_ON = new Set(["/api/health", "/api/copy/landing", "/api/promise", "/api/session", "/api/stripe/webhook"]);
   app.use("*", async (c, next) => {
     if (ALWAYS_ON.has(c.req.path)) return next();
     const state = await maintenance(c);

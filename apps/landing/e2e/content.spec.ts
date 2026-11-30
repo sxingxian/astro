@@ -24,6 +24,14 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
+  test("the footer links to the promise", async ({ page }) => {
+    await page.goto("/");
+    const link = page.locator("footer").getByRole("link", { name: "Our promise" });
+    await expect(link).toHaveAttribute("href", "#promise");
+    await link.click();
+    await expect(page.locator("section#promise")).toBeInViewport();
+  });
+
   test("has no horizontal scroll at 360px", async ({ page }) => {
     await page.goto("/");
     const width = await page.evaluate(() => document.documentElement.scrollWidth);

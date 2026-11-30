@@ -34,6 +34,7 @@ export function dataPath(to: string): string | null {
   }
   const own = new RegExp("^/own/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(/ask)?$").exec(p);
   if (own) return `/api/own/${own[1]}`;
+  if (p === "/promise") return "/api/promise";
   if (p === "/terms" || p === "/privacy") return `/api/legal${p}`;
   if (p === "/reader-guidelines") return "/api/legal/guidelines";
   if (p === "/journal") {
@@ -65,6 +66,6 @@ export function skeletonFor(pathname: string): Skeleton {
   if (pathname === "/ask") return "form";
   if (pathname.startsWith("/reading/")) return "reading";
   if (pathname === "/account" || pathname.startsWith("/check-in/") || pathname.startsWith("/desk/log/") || pathname === "/invite" || pathname === "/offer") return "form";
-  if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines") return "text";
+  if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines" || pathname === "/promise") return "text";
   return "cards";
 }

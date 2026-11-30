@@ -23,6 +23,7 @@ const DrawOne = lazy(() => import("./routes/DrawOne"));
 const DrawThree = lazy(() => import("./routes/DrawThree"));
 const Journal = lazy(() => import("./routes/Journal"));
 const Legal = lazy(() => import("./routes/Legal"));
+const PromisePage = lazy(() => import("./routes/Promise"));
 const Patterns = lazy(() => import("./routes/Patterns"));
 const Reading = lazy(() => import("./routes/Reading"));
 const Today = lazy(() => import("./routes/Today"));
@@ -176,6 +177,7 @@ export const router = createBrowserRouter([
           { path: "/own/:id/ask", element: <OwnAsk />, handle: { tab: "journal", back: (p) => `/own/${encodeURIComponent(p.id ?? "")}`, title: "app.journal.ai_reading" } satisfies Screen },
           { path: "/account", element: <Account />, handle: { tab: "account" } satisfies Screen },
           { path: "/check-in/:id", element: <CheckIn />, handle: { tab: "today", back: () => "/today", title: "app.check_in.meta" } satisfies Screen },
+          { path: "/promise", element: <PromisePage />, handle: { back: () => "/account", title: "app.promise.meta" } satisfies Screen },
           { path: "/terms", element: <Legal page="terms" />, handle: { back: () => "/today", title: "app.legal.terms_meta" } satisfies Screen },
           { path: "/privacy", element: <Legal page="privacy" />, handle: { back: () => "/today", title: "app.legal.privacy_meta" } satisfies Screen },
           { path: "/reader-guidelines", element: <Legal page="guidelines" />, handle: { back: () => "/today", title: "app.legal.guidelines_meta" } satisfies Screen },

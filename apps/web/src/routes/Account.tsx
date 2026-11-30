@@ -22,7 +22,7 @@ function deviceName(ua: string | null, t: T): string {
 
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`g-${id}`} className="flex flex-col gap-2">
+    <section id={id} aria-labelledby={`g-${id}`} className="flex scroll-mt-6 flex-col gap-2">
       <h2 id={`g-${id}`} className="m-0 ml-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">{title}</h2>
       <div className="panel flex flex-col gap-5 p-5">{children}</div>
     </section>
@@ -76,6 +76,14 @@ export default function AccountPage() {
       ) : null}
 
       <SignOutButton />
+
+      <a href="/promise" className="panel flex min-h-14 items-center justify-between gap-3 px-5 text-moon no-underline">
+        <span className="flex items-center gap-2.5">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          {t("app.promise.link")}
+        </span>
+        <span aria-hidden="true" className="text-muted">›</span>
+      </a>
 
       <Group id="privacy" title={t("app.account.privacy")}>
         <DownloadData />

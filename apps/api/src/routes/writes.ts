@@ -5,6 +5,7 @@ import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/jou
 import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
 import { and, desc, eq, schema } from "@astro/db";
+import { catalogue, type LandingKey } from "@astro/copy";
 import { isTimeZone } from "@astro/draw";
 import QRCode from "qrcode";
 import { z } from "zod";
@@ -199,5 +200,22 @@ export function writeRoutes(app: App) {
     c.header("Cache-Control", "public, max-age=60");
     if (!row) return c.body(null, 204);
     return c.json({ version: row.id, overrides: row.snapshot });
+  });
+
+  // The Astro promise in the app (Plan 5 Part 2): the landing page's four promises, so both always say the same.
+  app.get("/promise", async (c) => {
+    const [row] = await c.get("db")()
+      .select({ snapshot: schema.textVersion.snapshot })
+      .from(schema.textVersion)
+      .where(eq(schema.textVersion.kind, "landing"))
+      .orderBy(desc(schema.textVersion.id))
+      .limit(1);
+    const overrides = (row?.snapshot ?? {}) as Record<string, unknown>;
+    const text = (key: LandingKey) => (typeof overrides[key] === "string" ? (overrides[key] as string) : catalogue[key].default);
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({
+      title: text("landing.promise.title"),
+      items: (["one", "two", "three", "four"] as const).map((n) => ({ title: text(`landing.promise.${n}_title`), body: text(`landing.promise.${n}_body`) }))
+    });
   });
 }

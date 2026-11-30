@@ -87,6 +87,7 @@ export const landing = {
   "landing.final.title": { group: "Closing", label: "Heading", where: "Last section", default: "Tonight's card is waiting.", max: TITLE },
 
   "landing.footer.disclaimer": { group: "Footer", label: "Disclaimer", where: "Bottom of the page", default: "For reflection and entertainment. Not a substitute for medical, legal or financial advice.", max: 200 },
+  "landing.footer.promise": { group: "Footer", label: "Promise link", where: "Bottom of the page", default: "Our promise", max: SHORT },
   "landing.footer.terms": { group: "Footer", label: "Terms link", where: "Bottom of the page", default: "Terms", max: SHORT },
   "landing.footer.privacy": { group: "Footer", label: "Privacy link", where: "Bottom of the page", default: "Privacy", max: SHORT },
   "landing.footer.copyright": { group: "Footer", label: "Copyright", where: "Bottom of the page", default: "© 2026 Midnight Poetry Studio", max: 80 }

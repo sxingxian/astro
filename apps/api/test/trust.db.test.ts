@@ -105,3 +105,16 @@ describe("day totals", () => {
     expect(rows).toEqual([{ day: "2026-11-30", n: 2 }, { day: "2026-12-01", n: 1 }]);
   });
 });
+
+describe("the promise", () => {
+  it("serves the landing page's four promises, with published wording over the defaults", async () => {
+    const res = await app.request("/api/promise", {}, env);
+    expect(res.status).toBe(200);
+    const p = (await res.json()) as { title: string; items: { title: string; body: string }[] };
+    expect(p.title).toBe("Four things we'll never change.");
+    expect(p.items.map((i) => i.title)).toEqual(["Your daily card is free, forever", "No ads, no trackers", "Shuffles you can verify", "Your readings stay yours"]);
+    await admin`insert into text_version (kind, snapshot) values ('landing', ${JSON.stringify({ "landing.promise.two_title": "No ads. Ever." })}::jsonb)`;
+    const again = (await (await app.request("/api/promise", {}, env)).json()) as { items: { title: string }[] };
+    expect(again.items[1]!.title).toBe("No ads. Ever.");
+  });
+});

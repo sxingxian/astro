@@ -937,4 +937,11 @@ export const app = {
   "app.privacy.download_note": { group: "Privacy", label: "Download: where it goes", where: "Account \u2192 Privacy", default: "The file is made on your phone and saved as {file}.", max: M },
   "app.privacy.download_failed": { group: "Privacy", label: "Download: failed", where: "Account \u2192 Privacy", default: "Couldn't get everything. Try again.", max: M },
   "app.privacy.delete_account_body": { group: "Privacy", label: "Delete account: note", where: "Account \u2192 Privacy", default: "Delete your account and everything in it.", max: M },
+  "app.promise.meta": { group: "Promise", label: "Promise: page title", where: "Browser tab and header", default: "The Astro promise", max: S },
+  "app.promise.link": { group: "Promise", label: "Promise: link", where: "Account, and the bottom of Today", default: "The Astro promise", max: S },
+  "app.promise.privacy_link": { group: "Promise", label: "Promise: link to privacy settings", where: "Under \"Your readings stay yours\"", default: "Account \u2192 Privacy", max: S },
+  "app.promise.details_before": { group: "Promise", label: "Promise: details sentence, start", where: "Bottom of the promise page", default: "The details are in our", max: S },
+  "app.promise.privacy_notice": { group: "Promise", label: "Promise: privacy notice link", where: "Bottom of the promise page", default: "privacy notice", max: S },
+  "app.promise.details_and": { group: "Promise", label: "Promise: details sentence, middle", where: "Bottom of the promise page", default: "and", max: 20 },
+  "app.promise.terms": { group: "Promise", label: "Promise: terms link", where: "Bottom of the promise page", default: "terms", max: 20 },
 } as const satisfies Record<`app.${string}`, EntrySpec>;

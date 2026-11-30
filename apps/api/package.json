@@ -18,6 +18,7 @@
   "dependencies": {
     "@astro/app-core": "workspace:*",
     "@astro/cards": "workspace:*",
+    "@astro/copy": "workspace:*",
     "@astro/db": "workspace:*",
     "@astro/draw": "workspace:*",
     "@astro/server": "workspace:*",
