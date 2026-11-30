@@ -94,7 +94,7 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
     case "reader.offer":
       return { what: "Offered a role", details: `${offered(s)} · ${s.email} · expires ${day(s.expiresAt)}` };
     case "reader.revoke_offer":
-      return { what: "Withdrew an offer", details: `${offered(s)} · ${s.email}` };
+      return { what: "Withdrew an offer", details: `${offered(s)} · ${s.email}${s.replacedBy ? " · replaced by a new offer" : ""}` };
     case "reader.add":
       return { what: "Added the reader role", details: String(s.email) };
     case "reader.remove":

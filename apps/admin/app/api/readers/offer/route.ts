@@ -31,6 +31,7 @@ export const POST = mutation(body, async ({ request, user, body }) => {
   const r = await inTransaction(async (tx) => {
     const done = await offerRole(tx, user, { userId: userId!, reader: body.reader, portalRole: body.portalRole }, new Date(), { sendMail: (m) => getMailer().send(m), appUrl: getEnv().APP_URL, emailT: t });
     await logAudit(user, request, { action: "reader.offer", entity: "user", entityId: userId, summary: { email: done.email, reader: body.reader, portalRole: body.portalRole ?? "none", expiresAt: done.expiresAt.toISOString() } }, tx);
+    for (const o of done.replaced) await logAudit(user, request, { action: "reader.revoke_offer", entity: "role_offer", entityId: o.id, summary: { email: done.email, reader: o.reader, portalRole: o.portalRole ?? "none", replacedBy: done.offerId } }, tx);
     return done;
   });
   return json({ offerId: r.offerId, expiresAt: r.expiresAt });

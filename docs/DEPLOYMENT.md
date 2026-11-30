@@ -721,5 +721,6 @@ A key in the wrong place (a live key in a test setting, or the other way round) 
 - Passwords are stored as bcrypt (strength 12) over a SHA-256 of the password, computed inside the database. The password travels only over encrypted connections (Neon's HTTPS endpoint from `astro-api`; Hyperdrive from the portal and `astro-app`).
 - Error logs record only the kind of error, never a failed query's values (password digests, hashes, tokens, emails).
 - Deck orders, orientations and salts never leave the server until a reading is complete; tests check for leaks.
+- Only astro-api's build updates the database. When a release changes it, the portal and app may show errors for a few minutes, until that build finishes (Workers & Pages → astro-api → Deployments says Success). Refresh after that.
 - Developer setup and commands are in `docs/DEVELOPMENT.md`; they aren't needed to deploy.
 - To do: pin GitHub Actions to exact commit SHAs.

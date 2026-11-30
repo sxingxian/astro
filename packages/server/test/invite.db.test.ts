@@ -43,7 +43,7 @@ describe("acceptInvite", () => {
     const { token, hash } = await newInviteToken();
     await db.$client`insert into invite (email, role, token_hash, invited_by, expires_at) values ('race@example.com', 'reader', ${hash}, 'adm', now() + interval '1 hour')`;
     const u = await person("race1", "race@example.com");
-    const results = await Promise.all([acceptInvite(db, { token, userId: u.id }), acceptInvite(db, { token, userId: u.id })]);
+    const results = await Promise.all([acceptInvite(db, { token, userId: u.id, guidelines: 0 }), acceptInvite(db, { token, userId: u.id, guidelines: 0 })]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     const [row] = await db.$client<{ granted_by: string }[]>`select granted_by from reader_role where user_id = 'race1'`;
     expect(row?.granted_by).toBe("adm");
@@ -52,48 +52,48 @@ describe("acceptInvite", () => {
   it("activates the role once, for the invited email, with 2-step on", async () => {
     const token = await invite("Reader@Example.com", "reader");
     const u = await person("r1", "reader@example.com");
-    expect(await acceptInvite(db, { token, userId: u.id })).toEqual({ ok: true, role: "reader" });
+    expect(await acceptInvite(db, { token, userId: u.id, guidelines: 0 })).toEqual({ ok: true, role: "reader" });
     const [row] = await db.$client<{ n: number }[]>`select count(*)::int as n from reader_role where user_id = 'r1' and revoked_at is null`;
     expect(row?.n).toBe(1);
-    expect(await acceptInvite(db, { token, userId: u.id })).toEqual({ ok: false, reason: "invalid" });
+    expect(await acceptInvite(db, { token, userId: u.id, guidelines: 0 })).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("refuses an expired invite", async () => {
     const token = await invite("late@example.com", "moderator", new Date(now.getTime() - 1000));
-    expect(await acceptInvite(db, { token, userId: (await person("l1", "late@example.com")).id })).toEqual({ ok: false, reason: "expired" });
+    expect(await acceptInvite(db, { token, userId: (await person("l1", "late@example.com")).id, guidelines: 0 })).toEqual({ ok: false, reason: "expired" });
   });
 
   it("refuses someone signed in with a different email", async () => {
     const token = await invite("right@example.com", "moderator");
-    expect(await acceptInvite(db, { token, userId: (await person("w1", "wrong@example.com")).id })).toEqual({ ok: false, reason: "wrong_email" });
+    expect(await acceptInvite(db, { token, userId: (await person("w1", "wrong@example.com")).id, guidelines: 0 })).toEqual({ ok: false, reason: "wrong_email" });
   });
 
   it("asks for 2-step sign-in first, and leaves the invite usable", async () => {
     const token = await invite("later@example.com", "admin");
     const u = await person("t1", "later@example.com", false);
-    expect(await acceptInvite(db, { token, userId: u.id })).toEqual({ ok: false, reason: "two_step_required" });
+    expect(await acceptInvite(db, { token, userId: u.id, guidelines: 0 })).toEqual({ ok: false, reason: "two_step_required" });
     await db.$client`update "user" set two_factor_enabled = true where id = ${u.id}`;
-    expect(await acceptInvite(db, { token, userId: u.id })).toEqual({ ok: true, role: "admin" });
+    expect(await acceptInvite(db, { token, userId: u.id, guidelines: 0 })).toEqual({ ok: true, role: "admin" });
   });
 
   it("refuses a revoked invite and a made-up token", async () => {
     const token = await invite("gone@example.com", "reader");
     await db.$client`update invite set revoked_at = now() where email = 'gone@example.com'`;
     const u = await person("g1", "gone@example.com");
-    expect(await acceptInvite(db, { token, userId: u.id })).toEqual({ ok: false, reason: "invalid" });
-    expect(await acceptInvite(db, { token: "x".repeat(43), userId: u.id })).toEqual({ ok: false, reason: "invalid" });
+    expect(await acceptInvite(db, { token, userId: u.id, guidelines: 0 })).toEqual({ ok: false, reason: "invalid" });
+    expect(await acceptInvite(db, { token: "x".repeat(43), userId: u.id, guidelines: 0 })).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("refuses a portal role to someone who already has one", async () => {
     const u = await person("h1", "has@example.com");
     await db.$client`insert into staff_role (user_id, role) values ('h1', 'moderator')`;
     const token = await invite("has@example.com", "admin");
-    expect(await acceptInvite(db, { token, userId: u.id })).toEqual({ ok: false, reason: "has_role" });
+    expect(await acceptInvite(db, { token, userId: u.id, guidelines: 0 })).toEqual({ ok: false, reason: "has_role" });
   });
 
   it("makes staff readers only through the owner, and checks the guidelines version", async () => {
     const notOwner = await invite("has@example.com", "reader", undefined, "adm");
-    expect(await acceptInvite(db, { token: notOwner, userId: "h1" })).toEqual({ ok: false, reason: "staff_reader_owner_only" });
+    expect(await acceptInvite(db, { token: notOwner, userId: "h1", guidelines: 0 })).toEqual({ ok: false, reason: "staff_reader_owner_only" });
     const [v] = await db.$client<{ id: string }[]>`insert into text_version (kind, snapshot) values ('guidelines', '{}') returning id`;
     const fromOwner = await invite("has@example.com", "reader", undefined, "own");
     expect(await acceptInvite(db, { token: fromOwner, userId: "h1", guidelines: 0 })).toEqual({ ok: false, reason: "guidelines_changed" });

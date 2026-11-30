@@ -12,7 +12,7 @@ export const AUDIT_ACTIONS = {
   "team.remove": ["email", "role"],
   "team.accept": ["role"],
   "reader.offer": ["email", "reader", "portalRole", "expiresAt"],
-  "reader.revoke_offer": ["email", "reader", "portalRole"],
+  "reader.revoke_offer": ["email", "reader", "portalRole", "replacedBy"],
   "reader.add": ["email"],
   "reader.remove": ["email"],
   "reader.accept": ["reader", "portalRole"],

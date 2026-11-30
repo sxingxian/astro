@@ -54,6 +54,7 @@ const MATRIX: [string, string, string, string, string][] = [
 
 const ERRORS: Record<string, string> = {
   has_role: "That person already has that role.",
+  offer_pending: "Someone with a higher role already has an offer waiting for this account. Ask them to withdraw it first.",
   forbidden_role: "Your role can't do that.",
   invalid_input: "Check the email address, and choose at least one role.",
   not_found: "No account has that exact email.",

@@ -27,7 +27,8 @@ const ERRORS: Record<string, string> = {
   not_found: "That account no longer exists.",
   forbidden: "Your role doesn't allow this.",
   forbidden_role: "Your role can't offer that. Only the owner gives staff the reader role.",
-  has_role: "They already have that role."
+  has_role: "They already have that role.",
+  offer_pending: "Someone with a higher role already has an offer waiting for this account. Ask them to withdraw it first."
 };
 const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Admin", moderator: "Moderator" };
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
