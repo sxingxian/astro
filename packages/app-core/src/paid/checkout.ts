@@ -6,7 +6,7 @@ import { getReading, newDecks, type Reading } from "../draw/service";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
-import { handOff, noMail, type Mailer } from "./reader/desk";
+import { handOff, noNotify, type Notify } from "./reader/desk";
 import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import type { Send, StripeFor } from "./types";
 
@@ -195,7 +195,7 @@ export interface PaidSession {
  * `picking` and saves its sealed decks. Acts only on a reading still waiting for payment (or one Astro closed), so
  * Stripe's retries and late events never repeat it. A mismatched amount is refunded at once.
  */
-export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode, mail: Mailer = noMail): Promise<"picking" | "routed" | "already" | "mismatch" | "missing"> {
+export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode, notify: Notify = noNotify): Promise<"picking" | "routed" | "already" | "mismatch" | "missing"> {
   if (!UUID.test(readingId)) return "missing";
   const [r] = await db
     .select({
@@ -227,7 +227,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     return "mismatch";
   }
   // The reader picks the cards: no sealed decks yet (the reader draws them), the request goes straight to readers.
-  if (r.kind === "reader" && r.pickedBy === "reader") return (await handOff(db, mail, readingId, "awaiting_payment", now, { paymentIntent: pi })) ? "routed" : "already";
+  if (r.kind === "reader" && r.pickedBy === "reader") return (await handOff(db, notify, readingId, "awaiting_payment", now, { paymentIntent: pi })) ? "routed" : "already";
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
   const decks = JSON.stringify(await newDecks(r.spread, rate));
   const sid = crypto.randomUUID();
@@ -255,7 +255,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
  * When the person is back from Stripe and the webhook hasn't arrived: asks Stripe about the checkout, at most once
  * every 10 seconds per reading, and applies the same "paid" step.
  */
-export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor; send: Send; now: Date; mail?: Mailer }, readingId: string): Promise<void> {
+export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor; send: Send; now: Date; notify?: Notify }, readingId: string): Promise<void> {
   const { db, now } = deps;
   const claimed = await db
     .update(schema.paidReading)
@@ -273,7 +273,7 @@ export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor;
   const stripe = mode ? deps.stripeFor(mode) : null;
   if (!sessionId || !mode || !stripe) return;
   const s = await retrieveCheckoutSession(stripe, sessionId).catch(() => null);
-  if (s?.payment_status === "paid") await markPaid(db, deps.send, readingId, s, now, mode, deps.mail);
+  if (s?.payment_status === "paid") await markPaid(db, deps.send, readingId, s, now, mode, deps.notify);
 }
 
 /** Stripe closed an unpaid checkout. */
@@ -353,8 +353,8 @@ export async function paidDraw(db: AnyDb, userId: string, id: string): Promise<{
 }
 
 /** Once the person has picked every card: an AI reading starts writing, a reader reading goes to its reader. */
-export async function cardsPicked(db: AnyDb, send: Send, mail: Mailer, readingId: string, now: Date): Promise<boolean> {
-  return (await startWriting(db, send, readingId, now)) || handOff(db, mail, readingId, "picking", now);
+export async function cardsPicked(db: AnyDb, send: Send, notify: Notify, readingId: string, now: Date): Promise<boolean> {
+  return (await startWriting(db, send, readingId, now)) || handOff(db, notify, readingId, "picking", now);
 }
 
 /**

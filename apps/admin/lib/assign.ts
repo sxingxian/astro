@@ -1,0 +1,62 @@
+import { rowsOf, sql, type Db } from "@astro/db";
+import { can, getSettings, HttpError, readerAssignedEmail, readerReassignedEmail, type AuditEntry, type EmailT, type Mail, type Role } from "@astro/server";
+
+export interface AssignDeps {
+  sendMail: (m: Mail) => Promise<void>;
+  audit: (e: Omit<AuditEntry, "actorId" | "actorRole" | "ip">) => Promise<void>;
+  /** The app's address, for the link to the reader's desk. */
+  appUrl: string;
+  emailT?: EmailT;
+}
+
+type Staff = { id: string; role: Role; email: string };
+const H = 3_600_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Staff give a reader reading to a reader (or move it to another). The reader must be active: reader role, account
+ * on, current guidelines accepted, profile approved. The hold starts again but never runs past the deadline. Only a
+ * reading still waiting for or held by a reader can be assigned; a reply being checked or delivered can't.
+ */
+export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, readingId: string, readerId: string, now: Date): Promise<void> {
+  if (!can(staff.role, "orders.assign")) throw new HttpError(403, "forbidden");
+  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  const [reader] = rowsOf<{ email: string }>(
+    await db.execute(sql`
+      select u.email from "user" u
+      join reader_profile p on p.user_id = u.id and p.approved_at is not null
+      where u.id = ${readerId} and u.disabled_at is null
+        and exists (select 1 from reader_role rr where rr.user_id = u.id and rr.revoked_at is null)
+        and exists (select 1 from guideline_acceptance a where a.user_id = u.id
+          and a.version = (select coalesce(max(id), 0) from text_version where kind = 'guidelines'))`)
+  );
+  if (!reader) throw new HttpError(422, "not_a_reader");
+  const [before] = rowsOf<{ reader_id: string | null; user_id: string }>(await db.execute(sql`select reader_id, user_id from paid_reading where id = ${readingId}::uuid and kind = 'reader'`));
+  if (!before) throw new HttpError(404, "not_found");
+  if (before.user_id === readerId) throw new HttpError(422, "not_a_reader");
+
+  const { reader_hold_hours: hours } = await getSettings(db, ["reader_hold_hours"] as const);
+  const hold = new Date(now.getTime() + hours * H).toISOString();
+  const [moved] = rowsOf<{ spread: "one" | "three"; first_name: string }>(
+    await db.execute(sql`
+      update paid_reading r set
+        status = case when r.picked_by = 'reader' and r.draw_session_id is null then 'reader_picking' else 'claimed' end,
+        reader_id = ${readerId}, offer_until = null, hold_warned_at = null,
+        hold_until = least(${hold}::timestamptz, coalesce(r.deadline_at, ${hold}::timestamptz)),
+        progress_at = ${now.toISOString()}::timestamptz
+      from "user" u
+      where r.id = ${readingId}::uuid and u.id = r.user_id and r.kind = 'reader'
+        and r.status in ('offered', 'queued', 'claimed', 'reader_picking')
+        and r.reader_id is not distinct from ${before.reader_id}
+      returning r.spread, split_part(trim(u.name), ' ', 1) as first_name`)
+  );
+  if (!moved) throw new HttpError(409, "not_assignable");
+
+  await deps.audit({ action: "order.assign", entity: "paid_reading", entityId: readingId, summary: { readingId, readerId } });
+  const send = (m: Mail) => deps.sendMail(m).catch(() => console.error("astro-admin: assign email not sent", readingId));
+  await send(readerAssignedEmail(reader.email, moved.first_name || "Someone", moved.spread, `${deps.appUrl}/desk`, deps.emailT));
+  if (before.reader_id && before.reader_id !== readerId) {
+    const [prev] = rowsOf<{ email: string }>(await db.execute(sql`select email from "user" where id = ${before.reader_id}`));
+    if (prev) await send(readerReassignedEmail(prev.email, deps.emailT));
+  }
+}

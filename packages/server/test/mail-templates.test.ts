@@ -54,6 +54,7 @@ describe("reader reading emails", () => {
     m.readerFollowUpEmail(to, url),
     m.readerFlaggedEmail(to, url),
     m.readerReassignedEmail(to),
+    m.readerAssignedEmail(to, "Mei", "one", url),
     m.followUpAnsweredEmail(to, url),
     m.followUpDelayedEmail(to),
     m.payoutMarkedEmail(to, "Nov 2026", "SGD 120.00, USD 40.00"),

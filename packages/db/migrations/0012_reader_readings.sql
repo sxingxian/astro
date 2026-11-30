@@ -98,7 +98,7 @@ BEGIN
     GRANT SELECT ON reader_payout TO astro_web;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'astro_admin') THEN
-    GRANT SELECT (chosen_reader_id, reader_id, picked_by, offer_until, hold_until, deadline_at, delivered_at, follow_up_until, misses, reply_checked) ON paid_reading TO astro_admin;
+    GRANT SELECT (draw_session_id, chosen_reader_id, reader_id, picked_by, offer_until, hold_until, deadline_at, delivered_at, follow_up_until, misses, reply_checked) ON paid_reading TO astro_admin;
     GRANT UPDATE (reader_id, hold_until, offer_until, hold_warned_at) ON paid_reading TO astro_admin;
     GRANT SELECT, UPDATE ON reader_profile TO astro_admin;
     GRANT SELECT, UPDATE (payout_id) ON reader_earning TO astro_admin;

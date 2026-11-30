@@ -2,7 +2,7 @@ import { pick } from "@astro/app-core/draw/service";
 import { createMailer } from "@astro/app-core/mail";
 import { askOptions, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
-import type { Mailer } from "@astro/app-core/paid/reader/desk";
+import type { Notify } from "@astro/app-core/paid/reader/desk";
 import { nudgeSweep } from "@astro/app-core/paid/sweep";
 import type { Send, StripeFor } from "@astro/app-core/paid/types";
 import { z } from "zod";
@@ -27,9 +27,9 @@ export async function nudge(c: C, env: Env): Promise<void> {
 }
 
 /** Sends email from a request (reader offers and the like). A failed send is logged, never shown to the person. */
-export const mailOf = (c: C, env: Env): Mailer => {
+export const notifyOf = (c: C, env: Env): Notify => {
   const mailer = createMailer({ driver: env.MAIL_DRIVER, from: env.EMAIL_FROM, apiKey: env.RESEND_API_KEY, db: c.get("db")() });
-  return async (m) => void (await mailer.send(m).catch(() => console.error("astro-api: email not sent")));
+  return { mail: async (m) => void (await mailer.send(m).catch(() => console.error("astro-api: email not sent"))), appUrl: env.APP_URL };
 };
 
 export const sendOf = (env: Env): Send => async (m) => {
@@ -68,7 +68,7 @@ export function askRoutes(app: App) {
     if (!view) return fail(c, 404, "not_found");
     const stripeFor = stripeOf(c, env);
     if (view.status === "awaiting_payment" && stripeFor) {
-      await confirmFromStripe({ db, stripeFor, send: sendOf(env), mail: mailOf(c, env), now: new Date(c.get("now")()) }, id);
+      await confirmFromStripe({ db, stripeFor, send: sendOf(env), notify: notifyOf(c, env), now: new Date(c.get("now")()) }, id);
       view = (await getPaidReading(db, w.uid, id)) ?? view;
     }
     if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
@@ -87,7 +87,7 @@ export function askRoutes(app: App) {
       const now = new Date(c.get("now")());
       try {
         const out = await pick(db, { kind: "user", userId: user.uid, timeZone: r.timeZone }, r.drawSessionId, body.stage, body.positions, now);
-        if (out.status === "complete") await cardsPicked(db, sendOf(c.get("env")), mailOf(c, c.get("env")), id, now);
+        if (out.status === "complete") await cardsPicked(db, sendOf(c.get("env")), notifyOf(c, c.get("env")), id, now);
         return c.json(out);
       } catch (e) {
         return failure(c, e);

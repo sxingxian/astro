@@ -92,6 +92,7 @@ type ReaderMailKind =
   | "reader_hold_ending"
   | "reader_follow_up"
   | "reader_flagged"
+  | "reader_assigned"
   | "reader_reassigned"
   | "follow_up_answered"
   | "follow_up_delayed"
@@ -111,6 +112,9 @@ function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<stri
 /** Offers a reader a request. Only the person's first name and the spread; never the question or their email. */
 export const readerOfferedEmail = (to: string, firstName: string, spread: "one" | "three", hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_offered", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase(), hours: String(hours) }, url);
+/** A reading staff gave to this reader. First name and spread only. */
+export const readerAssignedEmail = (to: string, firstName: string, spread: "one" | "three", url: string, t: EmailT = defaultEmailT): Mail =>
+  simple(t, to, "reader_assigned", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase() }, url);
 export const readerQueueDigestEmail = (to: string, count: number, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_digest", { count: String(count) }, url);
 export const readerHoldEndingEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_hold_ending", {}, url);
 export const readerFollowUpEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_follow_up", {}, url);
