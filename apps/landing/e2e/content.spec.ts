@@ -26,10 +26,13 @@ test.describe("phone", () => {
 
   test("the footer links to the promise", async ({ page }) => {
     await page.goto("/");
+    // Wait until the page's own scrolling is set up, so the click goes through it.
+    await expect(page.locator("html")).toHaveAttribute("data-motion", /full|reduced/);
     const link = page.locator("footer").getByRole("link", { name: "Our promise" });
     await expect(link).toHaveAttribute("href", "#promise");
     await link.click();
-    await expect(page.locator("section#promise")).toBeInViewport();
+    await expect(page).toHaveURL(/#promise$/);
+    await expect(page.locator("section#promise")).toBeInViewport({ timeout: 10_000 });
   });
 
   test("has no horizontal scroll at 360px", async ({ page }) => {
