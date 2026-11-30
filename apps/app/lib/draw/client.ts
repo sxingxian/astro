@@ -11,7 +11,7 @@ export interface DeckState {
 
 export interface StartState {
   sessionId: string;
-  status: "picking" | "complete";
+  status: "picking" | "complete" | "deleted";
   decks: DeckState[];
 }
 

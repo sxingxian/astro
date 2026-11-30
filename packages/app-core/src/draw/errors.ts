@@ -15,7 +15,7 @@ export class DrawError extends Error {
   readonly status: number;
   constructor(
     readonly code: DrawErrorCode,
-    readonly details: Record<string, string> = {}
+    readonly details: Record<string, string | boolean> = {}
   ) {
     super(code);
     this.name = "DrawError";

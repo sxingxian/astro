@@ -25,7 +25,7 @@ export interface DeckView {
 export interface StartResult {
   sessionId: string;
   spread: Spread;
-  status: "picking" | "complete";
+  status: "picking" | "complete" | "deleted";
   timeZone: string;
   decks: DeckView[];
 }
@@ -129,7 +129,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; kind?: "daily" | "paid" | "own"; source?: "sealed" | "reader_deck" | "own_deck"; question?: string | null; created_at: string; completed_at: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own"; source?: "sealed" | "reader_deck" | "own_deck"; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -143,7 +143,8 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   source: j.source ?? "sealed",
   question: j.question ?? null,
   createdAt: new Date(j.created_at),
-  completedAt: j.completed_at ? new Date(j.completed_at) : null
+  completedAt: j.completed_at ? new Date(j.completed_at) : null,
+  deletedAt: j.deleted_at ? new Date(j.deleted_at) : null
 });
 
 /**
@@ -159,6 +160,8 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
   const { reversal_rate: rate, guest_daily_cap: cap } = await getSettings(db, ["reversal_rate", "guest_daily_cap"] as const);
   const decks = await Promise.all(STAGES[spread].map(async (s) => ({ stage: s.stage, deck: await createDeck(s.cards, rate) })));
   const finish = (session: SessionRow, rows: DeckRow[]): StartResult => {
+    // A deleted reading keeps the day used, and there's no reading left to send the person to.
+    if (session.status === "deleted") throw new DrawError("daily_limit", { deleted: true, resetsAt: nextLocalMidnight(now, session.timeZone).toISOString() });
     if (session.status === "complete") throw new DrawError("daily_limit", { sessionId: session.id, resetsAt: nextLocalMidnight(now, session.timeZone).toISOString() });
     return startResult(session, rows);
   };
@@ -191,7 +194,7 @@ const sameList = (a: number[], b: number[]) => a.length === b.length && a.every(
 export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: Stage, positions: number[], now: Date = new Date()): Promise<{ cards: DrawnCard[]; status: "picking" | "complete" }> {
   // The reading and its decks in one query.
   const [session] = await getReadingQuery(db, actor, sessionId);
-  if (!session) throw new DrawError("not_found");
+  if (!session || session.status === "deleted") throw new DrawError("not_found");
   const plan = STAGES[session.spread];
   const stageIndex = plan.findIndex((p) => p.stage === stage);
   if (stageIndex < 0) throw new DrawError("wrong_stage");
@@ -256,7 +259,7 @@ export function getReadingQuery(db: AnyDb, actor: Actor, sessionId: string) {
 /** The reading from `getReadingQuery`'s rows; `not_found` if it isn't there (or isn't theirs). */
 export function getReadingShape(rows: (SessionRow & { decks: DeckJson[] })[]): Reading {
   const s = rows[0];
-  if (!s) throw new DrawError("not_found");
+  if (!s || s.status === "deleted") throw new DrawError("not_found");
   const decks = toDecks(s.decks);
   const base: Reading = {
     ...startResult(s, decks),
