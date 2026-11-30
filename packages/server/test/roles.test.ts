@@ -19,7 +19,13 @@ const MATRIX: Record<Action, [boolean, boolean, boolean, boolean]> = {
   // Plan 4 Part 2a (29 Nov): prices are the owner's; orders and refunds are owner and admin.
   "pricing.edit": [true, false, false, false],
   "orders.view": [true, true, false, false],
-  "orders.refund": [true, true, false, false]
+  "orders.refund": [true, true, false, false],
+  // Plan 4 Part 2b (30 Nov): business details, approving readers and payouts are the owner's; admins see readers and assign.
+  "business.edit": [true, false, false, false],
+  "readers.approve": [true, false, false, false],
+  "earnings.pay": [true, false, false, false],
+  "readers.view": [true, true, false, false],
+  "orders.assign": [true, true, false, false]
 };
 const ROLES: Role[] = ["owner", "admin", "moderator", "reader"];
 
@@ -57,5 +63,12 @@ describe("the reader role", () => {
     expect(canRemoveReader("admin", true, false)).toBe(false);
     expect(canRemoveReader("moderator", false, false)).toBe(false);
     expect(canRemoveReader("moderator", true, true) && canRemoveReader("admin", true, true)).toBe(true);
+  });
+});
+
+describe("reader readings access", () => {
+  it("lets admins assign but not approve readers or mark payouts", () => {
+    expect(can("admin", "orders.assign") && can("admin", "readers.view")).toBe(true);
+    expect(can("admin", "readers.approve") || can("admin", "earnings.pay") || can("admin", "business.edit")).toBe(false);
   });
 });

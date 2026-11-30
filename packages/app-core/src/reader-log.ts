@@ -1,7 +1,7 @@
 import { allCards, getCard } from "@astro/cards";
 import { formatDate } from "@astro/copy/dates";
 import { rowsOf, sql, type AnyDb } from "@astro/db";
-import { HttpError } from "@astro/server";
+import { HttpError, noContact } from "@astro/server";
 import { z } from "zod";
 import { readerStatus } from "./readers";
 
@@ -19,7 +19,6 @@ export const LogCards = z.object({
 export type LogCards = z.infer<typeof LogCards>;
 
 // "First name or nickname only": refuse anything that looks like an email address or a phone number.
-const noContact = (s: string) => !/@/.test(s) && !/(\d[\s().-]*){7,}/.test(s);
 
 export const LogInput = z
   .object({

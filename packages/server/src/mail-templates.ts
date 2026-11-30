@@ -85,3 +85,41 @@ export function manualRefundEmail(to: string, d: { amount: string; account: stri
   const lines = [t("email.manual_refund.line1", { amount: d.amount, account: d.account, by: d.by, reason: d.reason, date: formatDay(d.at) }), t("email.manual_refund.line2")];
   return { to, subject: t("email.manual_refund.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
 }
+
+type ReaderMailKind =
+  | "reader_offered"
+  | "reader_digest"
+  | "reader_hold_ending"
+  | "reader_follow_up"
+  | "reader_flagged"
+  | "reader_reassigned"
+  | "follow_up_answered"
+  | "follow_up_delayed"
+  | "payout_marked"
+  | "owner_no_reader"
+  | "owner_follow_up_missed"
+  | "owner_profile_waiting";
+
+/** Reader-reading emails: a heading, two paragraphs and, with a link, a button. None names the question or an email address. */
+function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<string, string>, url?: string): Mail {
+  const title = t(`email.${kind}.title`, values);
+  const lines = [t(`email.${kind}.line1`, values), t(`email.${kind}.line2`, values)];
+  const action = url ? { label: t(`email.${kind}.button` as EmailKey), url } : undefined;
+  return { to, subject: t(`email.${kind}.subject`, values), text: `${title}\n\n${lines.join("\n")}\n${url ? `\n${url}\n` : ""}`, html: layout(t, title, lines, action) };
+}
+
+/** Offers a reader a request. Only the person's first name and the spread; never the question or their email. */
+export const readerOfferedEmail = (to: string, firstName: string, spread: "one" | "three", hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
+  simple(t, to, "reader_offered", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase(), hours: String(hours) }, url);
+export const readerQueueDigestEmail = (to: string, count: number, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_digest", { count: String(count) }, url);
+export const readerHoldEndingEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_hold_ending", {}, url);
+export const readerFollowUpEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_follow_up", {}, url);
+export const readerFlaggedEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_flagged", {}, url);
+export const readerReassignedEmail = (to: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_reassigned", {});
+export const followUpAnsweredEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "follow_up_answered", {}, url);
+export const followUpDelayedEmail = (to: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "follow_up_delayed", {});
+/** `amounts` is already formatted, e.g. "SGD 120.00, USD 40.00". */
+export const payoutMarkedEmail = (to: string, month: string, amounts: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "payout_marked", { month, amounts });
+export const ownerNoReaderEmail = (to: string, readingRef: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_no_reader", { ref: readingRef });
+export const ownerFollowUpMissedEmail = (to: string, readingRef: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_follow_up_missed", { ref: readingRef });
+export const ownerProfileWaitingEmail = (to: string, readerName: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_profile_waiting", { name: readerName });

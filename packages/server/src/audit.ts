@@ -32,7 +32,11 @@ export const AUDIT_ACTIONS = {
   "text.restore": ["kind", "version", "from"],
   "text.rebuild": ["version", "status"],
   "pricing.change": ["product", "spread", "currency", "mode", "from", "to"],
-  "order.refund": ["readingId", "amount", "currency", "reason"]
+  "order.refund": ["readingId", "amount", "currency", "reason"],
+  "reader.approve": ["readerId", "decision"],
+  "reader.lock": ["readerId", "locked"],
+  "order.assign": ["readingId", "readerId"],
+  "payout.mark": ["readerId", "month", "currency", "total"]
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

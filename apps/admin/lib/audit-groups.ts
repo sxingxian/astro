@@ -5,7 +5,7 @@ export const AUDIT_GROUPS = {
   ai: { label: "AI settings", prefixes: ["ai."] },
   team: { label: "Roles and invites", prefixes: ["team.", "reader."] },
   users: { label: "Users", prefixes: ["user."] },
-  money: { label: "Pricing and refunds", prefixes: ["pricing.", "order."] },
+  money: { label: "Pricing, orders and payouts", prefixes: ["pricing.", "order.", "payout."] },
   sign_in: { label: "Sign-ins", prefixes: ["auth."] }
 } as const;
 export type AuditGroup = keyof typeof AUDIT_GROUPS;

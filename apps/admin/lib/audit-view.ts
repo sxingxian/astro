@@ -16,7 +16,18 @@ export const SETTING_LABEL: Record<string, string> = {
   ai_per_person_per_day: "AI readings per person per day",
   ai_max_tokens: "Longest AI reading (tokens)",
   ai_temperature: "AI creativity",
-  ai_timeout_seconds: "Move to the next AI service after (s)"
+  ai_timeout_seconds: "Move to the next AI service after (s)",
+  reader_accept_hours: "Hours a reader has to accept",
+  reader_hold_hours: "Hours a reader may hold a request",
+  reader_deadline_hours: "Hours until a reading is due",
+  follow_up_days: "Days to ask a follow-up",
+  reader_share_percent: "Reader's share (%)",
+  reader_per_person_per_day: "Reader readings per person per day",
+  business_name: "Business name",
+  business_uen: "UEN",
+  business_address: "Business address",
+  dpo_name: "Data protection officer",
+  dpo_email: "Data protection email"
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,6 +115,14 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
       return { what: "Changed a price", details: `${s.product === "reader_reading" ? "Reader reading" : "AI reading"} · ${s.spread === "three" ? "Three pairs" : "One card"}${s.mode ? ` · ${s.mode === "live" ? "Live" : "Test"}` : ""} · ${s.from ? money(String(s.currency), Number(s.from)) : "not set"} → ${money(String(s.currency), Number(s.to))}` };
     case "order.refund":
       return { what: "Refunded an order", details: `${money(String(s.currency), Number(s.amount))} · ${s.reason}` };
+    case "order.assign":
+      return { what: "Assigned a reading to a reader", details: `Reading ${String(s.readingId).slice(0, 8)}` };
+    case "reader.approve":
+      return { what: s.decision === "approve" ? "Approved a reader profile" : "Declined a reader profile change", details: "" };
+    case "reader.lock":
+      return { what: s.locked ? "Required checks for a reader" : "Let a reader choose checks", details: "" };
+    case "payout.mark":
+      return { what: "Marked a payout as paid", details: `${s.month} · ${money(String(s.currency), Number(s.total))}` };
     case "settings.change":
       return { what: "Changed a setting", details: `${SETTING_LABEL[String(s.setting)] ?? s.setting} → ${s.value}` };
     case "ai.service_add":

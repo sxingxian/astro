@@ -22,7 +22,20 @@ export const SETTINGS = {
   ai_reading_on_sale: { schema: z.boolean(), default: false, action: "pricing.edit" },
   reader_reading_on_sale: { schema: z.boolean(), default: false, action: "pricing.edit" },
   // Which Stripe keys and prices sell readings. In test mode only staff can buy (test cards would make them free).
-  stripe_mode: { schema: z.enum(["test", "live"]), default: "test", action: "pricing.edit" }
+  stripe_mode: { schema: z.enum(["test", "live"]), default: "test", action: "pricing.edit" },
+  // Real readers (plan 4 part 2b): timing, the reader's share and a per-person daily limit are the owner's.
+  reader_accept_hours: { schema: z.number().int().min(1).max(72), default: 12, action: "pricing.edit" },
+  reader_hold_hours: { schema: z.number().int().min(1).max(72), default: 24, action: "pricing.edit" },
+  reader_deadline_hours: { schema: z.number().int().min(12).max(168), default: 48, action: "pricing.edit" },
+  follow_up_days: { schema: z.number().int().min(1).max(30), default: 7, action: "pricing.edit" },
+  reader_share_percent: { schema: z.number().int().min(0).max(100), default: 60, action: "pricing.edit" },
+  reader_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 5, action: "pricing.edit" },
+  // Business details shown in the legal pages. Legal pages can't be published while any is empty.
+  business_name: { schema: z.string().trim().max(120), default: "", action: "business.edit" },
+  business_uen: { schema: z.string().trim().max(20), default: "", action: "business.edit" },
+  business_address: { schema: z.string().trim().max(200), default: "", action: "business.edit" },
+  dpo_name: { schema: z.string().trim().max(80), default: "", action: "business.edit" },
+  dpo_email: { schema: z.union([z.literal(""), z.email().max(254)]), default: "", action: "business.edit" }
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown; action: Action }>;
 
 export type SettingKey = keyof typeof SETTINGS;
