@@ -96,12 +96,14 @@ export async function problems(page: Page, width: number): Promise<string[]> {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
     };
-    const buttons = [...main.querySelectorAll(".btn-gold, .btn-ghost")].filter(shown);
+    // An open modal makes the page behind it inert, so check only inside the modal.
+    const scope = main.querySelector("dialog[open]") ?? main;
+    const buttons = [...scope.querySelectorAll(".btn-gold, .btn-ghost")].filter(shown);
     for (const b of buttons) {
       const r = b.getBoundingClientRect();
       if (r.height > 60) out.push(`button wraps: "${b.textContent?.trim()}" (${Math.round(r.height)}px)`);
     }
-    const texts = [...main.querySelectorAll("p, h1, h2, h3, li > span, label")].filter((el) => shown(el) && !buttons.some((b) => b.contains(el) || el.contains(b)));
+    const texts = [...scope.querySelectorAll("p, h1, h2, h3, li > span, label")].filter((el) => shown(el) && !buttons.some((b) => b.contains(el) || el.contains(b)));
     for (const b of buttons) {
       const r = b.getBoundingClientRect();
       for (const el of texts) {
@@ -112,7 +114,7 @@ export async function problems(page: Page, width: number): Promise<string[]> {
       }
     }
     // Text squeezed to one word per line (the old Today cards on a small phone, "Three / pairs" on desktop).
-    for (const el of main.querySelectorAll("p, h1, h2, h3")) {
+    for (const el of scope.querySelectorAll("p, h1, h2, h3")) {
       if (!shown(el)) continue;
       const words = (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;

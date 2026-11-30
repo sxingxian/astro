@@ -7,6 +7,8 @@ import { pairText } from "@astro/meanings";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
+import { ShareButton } from "@/components/share/ShareButton";
+import { sharePositions } from "@/lib/share/input";
 import { postJson } from "@/lib/client";
 import { describe } from "@/lib/draw/describe";
 import { Failed, Loading, useData } from "../data";
@@ -42,6 +44,14 @@ export default function OwnDrawPage() {
     : POSITIONS.flatMap((_, i) => [reading.decks.find((d) => d.stage === "majors")?.cards[i], reading.decks.find((d) => d.stage === "minors")?.cards[i]]).filter((c) => c !== undefined);
   const texts = drawn.map((c) => describe(c.cardId, c.orientation, t, meaningOf));
   const heading = question ?? (reading.spread === "one" ? texts[0]?.title ?? "" : t("app.reading.three_title"));
+
+  const shareLines = reading.spread === "one"
+    ? texts.slice(0, 1).map((x) => x.side.summary)
+    : POSITIONS.flatMap((pos, i) => {
+        const m = texts[i * 2];
+        const c = texts[i * 2 + 1];
+        return m && c ? [pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos).theme] : [];
+      });
 
   async function remove() {
     setBusy(true);
@@ -83,6 +93,13 @@ export default function OwnDrawPage() {
             {[0, 2, 4, 1, 3, 5].map(cardTile)}
           </div>
         )}
+
+        <ShareButton
+          day={reading.localDay}
+          hasQuestion={question !== null}
+          hasLines={shareLines.length > 0}
+          input={{ label: t("app.share.label_own"), date: formatDate(reading.localDay), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")]), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+        />
 
         <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>
         {reading.spread === "one" && texts[0] ? (
