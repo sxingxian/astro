@@ -35,7 +35,7 @@ const saveDraft = (d: Draft) => {
 };
 
 /** Only Stripe's own checkout (or the local stand-in in development) may take the person away to pay. */
-function checkoutUrl(url: unknown): string | null {
+export function checkoutUrl(url: unknown): string | null {
   try {
     const u = new URL(String(url));
     return u.protocol === "https:" || u.hostname === "127.0.0.1" || u.hostname === "localhost" ? u.href : null;
@@ -336,7 +336,7 @@ const Clock = () => (
 );
 
 /** What replaces the pay button when the person can't pay (mockup P2). */
-function AskState({ state, limit, resetsAt, onEdit }: { state: "support" | "paused" | "limit"; limit: number; resetsAt: string; onEdit: () => void }) {
+export function AskState({ state, limit, resetsAt, onEdit }: { state: "support" | "paused" | "limit"; limit: number; resetsAt: string; onEdit: () => void }) {
   const { t, user } = useSession();
   const zone = user?.timeZone ?? "UTC";
   if (state === "support")

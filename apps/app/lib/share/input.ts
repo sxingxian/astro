@@ -1,0 +1,17 @@
+import { getCard } from "@astro/cards";
+import type { Reading } from "@astro/app-core/draw/service";
+import type { ShareInput } from "./layout";
+
+type Positions = ShareInput["positions"];
+const named = (c: { cardId: string; orientation: string }) => ({ name: getCard(c.cardId).name, reversed: c.orientation === "reversed" });
+
+/** The drawn cards in share order: one card, or Past, Present and Future each with its Major and Minor. */
+export function sharePositions(reading: Pick<Reading, "spread" | "decks">, names: [string, string, string]): Positions {
+  if (reading.spread === "one") {
+    const c = reading.decks[0]?.cards[0];
+    return c ? [{ name: null, cards: [named(c)] }] : [];
+  }
+  const majors = reading.decks.find((d) => d.stage === "majors")?.cards ?? [];
+  const minors = reading.decks.find((d) => d.stage === "minors")?.cards ?? [];
+  return names.flatMap((name, i) => (majors[i] && minors[i] ? [{ name, cards: [named(majors[i]!), named(minors[i]!)] }] : []));
+}

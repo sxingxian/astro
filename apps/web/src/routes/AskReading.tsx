@@ -1,3 +1,5 @@
+import { ShareButton } from "@/components/share/ShareButton";
+import { sharePositions } from "@/lib/share/input";
 import { getCard } from "@astro/cards";
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
@@ -167,6 +169,21 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
   return majors.map((m, i) => ({ label: labels[i] ?? "", ...named(m), clarifier: minors[i] ? `${named(minors[i]!).name}${minors[i]!.orientation === "reversed" ? ` · ${t("app.paid.reversed")}` : ""}` : undefined }));
 }
 
+/** The Share button for a delivered paid reading: its question and first paragraph are off until ticked. */
+function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
+  const { t, user } = useSession();
+  if (!view.reading) return null;
+  const verified = view.drawSource !== "own_deck" && view.drawSource !== "reader_deck";
+  return (
+    <ShareButton
+      day={view.reading.localDay}
+      hasQuestion
+      hasLines={Boolean(text)}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone), positions: sharePositions(view.reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")]), question: view.question, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+    />
+  );
+}
+
 function Ready({ view }: { view: PaidView }) {
   const { t, user } = useSession();
   const cards = cardsOf(view, t);
@@ -196,6 +213,7 @@ function Ready({ view }: { view: PaidView }) {
           </li>
         ))}
       </ul>
+      <PaidShare view={view} text={view.draft?.paragraphs[0] ?? null} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={t("app.paid.meta")} className="flex flex-col gap-4">
           {view.draft?.paragraphs.map((p, i) => (
@@ -220,7 +238,9 @@ function Ready({ view }: { view: PaidView }) {
             <li>✓ {t("app.paid.how_check1", { company: view.checkedBy?.checker1 ?? "" })}</li>
             <li>✓ {t("app.paid.how_check2", { company: view.checkedBy?.checker2 ?? "" })}</li>
           </ul>
-          {view.reading ? (
+          {view.drawSource === "own_deck" ? (
+            <p className="m-0 text-sm text-haze">{t("app.paid.drawn_own_deck_self")}</p>
+          ) : view.reading ? (
             <a href={`/reading/${view.reading.sessionId}/verify`} className="text-sm">
               {t("app.paid.verify")} · {(view.reading.decks[0]?.fingerprint ?? "").slice(0, 4)}…{(view.reading.decks[0]?.fingerprint ?? "").slice(-4)}
             </a>
@@ -358,6 +378,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => void 
           </li>
         ))}
       </ul>
+      <PaidShare view={view} text={view.reply?.paragraphs[0] ?? null} />
       {view.pickedBy === "reader" ? (
         <p className="m-0 self-start rounded-xl border border-gold/25 bg-gold/5 px-3 py-2.5 text-sm text-haze">
           {view.drawSource === "reader_deck" ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}

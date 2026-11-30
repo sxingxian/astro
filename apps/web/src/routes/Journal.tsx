@@ -10,7 +10,8 @@ const FILTERS = [
   { key: "all", label: "app.journal.filter_all" },
   { key: "one", label: "app.journal.one" },
   { key: "three", label: "app.journal.three" },
-  { key: "paid", label: "app.journal.paid_filter" }
+  { key: "paid", label: "app.journal.paid_filter" },
+  { key: "own", label: "app.journal.filter_own" }
 ] as const satisfies readonly { key: JournalFilter; label: string }[];
 
 type Waiting = { id: string; spread: "one" | "three"; question: string; status: string; kind: "ai" | "reader" };
@@ -39,7 +40,7 @@ export default function JournalPage() {
   useTitle(t("app.journal.meta"));
   const [sp] = useSearchParams();
   const f = sp.get("filter");
-  const filter: JournalFilter = f === "one" || f === "three" || f === "paid" ? f : "all";
+  const filter: JournalFilter = f === "one" || f === "three" || f === "paid" || f === "own" ? f : "all";
   const cursor = sp.get("cursor");
   const { data, error } = useData<{ items: JournalItem[]; nextCursor: string | null; waiting?: Waiting[] }>(`/api/journal?${new URLSearchParams({ filter, ...(cursor ? { cursor } : {}) })}`);
   if (error) return <Failed error={error} />;
@@ -49,7 +50,10 @@ export default function JournalPage() {
 
   return (
     <div data-page className="flex flex-col gap-5">
-      <h1 className="m-0 font-display text-4xl font-medium">{t("app.journal.title")}</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="m-0 font-display text-4xl font-medium">{t("app.journal.title")}</h1>
+        <a href="/own/new" className="btn-ghost max-sm:w-full">{t("app.journal.log_own")}</a>
+      </div>
       <JournalSwitch current="readings" />
       <nav aria-label={t("app.journal.filter_label")} className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -80,10 +84,10 @@ export default function JournalPage() {
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
           {items.map((it) => (
             <li key={it.id}>
-              <a href={it.paid ? `/ask/${it.paid.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
+              <a href={it.own && !it.paid ? `/own/${it.id}` : it.paid ? `/ask/${it.paid.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
-                  <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.cardNames.join(" · ")}</span>
+                  <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
+                  <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.own?.question ?? it.cardNames.join(" · ")}</span>
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>
                 {it.paid ? <Badge kind={badgeOf(it.paid.status)} t={t} /> : null}

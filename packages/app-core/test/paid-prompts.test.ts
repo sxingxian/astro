@@ -46,3 +46,11 @@ describe("prompts", () => {
     expect(p.user).toContain("Names the Tower, which wasn't drawn.");
   });
 });
+
+describe("own-deck draws", () => {
+  it("tells the writer the person drew the cards from their own deck, only when they did", () => {
+    expect(writerPrompt("q", cards, true).user).toContain("from their own physical deck");
+    expect(writerPrompt("q", cards).user).not.toContain("own physical deck");
+    expect(revisePrompt("q", cards, { paragraphs: ["a"], closing: "b" }, ["x"], true).user).toContain("from their own physical deck");
+  });
+});

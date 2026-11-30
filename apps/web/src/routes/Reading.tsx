@@ -2,6 +2,8 @@ import { CardFace } from "@astro/ui";
 import { useParams } from "react-router";
 import { FlipCard } from "@/components/draw/FlipCard";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
+import { ShareButton } from "@/components/share/ShareButton";
+import { sharePositions } from "@/lib/share/input";
 import { describe } from "@/lib/draw/describe";
 import type { Reading } from "@astro/app-core/draw/service";
 import { ApiError } from "../api";
@@ -27,13 +29,39 @@ export default function ReadingPage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading, note } = data;
+  if (reading.kind === "own") {
+    go(`/own/${reading.sessionId}`, { replace: true });
+    return <Loading />;
+  }
   if (reading.status !== "complete") {
     go(reading.spread === "one" ? "/draw/one" : "/draw/three", { replace: true });
     return <Loading />;
   }
 
+  const names: [string, string, string] = [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
+  const positions = sharePositions(reading, names);
+  // Astro's meaning for each pair (or the one card), for the optional reading line on the image.
+  const shareLines = positions.map((p, i) => {
+    const [a, b] = p.cards.map((_, k) => {
+      const c = reading.spread === "one" ? reading.decks[0]!.cards[0]! : reading.decks.find((d) => d.stage === (k ? "minors" : "majors"))!.cards[i]!;
+      return describe(c.cardId, c.orientation, tr, meaningOf);
+    });
+    if (!a) return "";
+    if (!b) return a.side.summary;
+    return pairText({ meaning: a.meaning, name: a.card.name, reversed: a.reversed }, { meaning: b.meaning, name: b.card.name, reversed: b.reversed }, POSITIONS[i]!).theme;
+  }).filter(Boolean);
+  const share = (
+    <ShareButton
+      day={reading.localDay}
+      hasQuestion={false}
+      hasLines={shareLines.length > 0}
+      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading), positions, question: null, lines: shareLines, verified: true, host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
+    />
+  );
+
   const footer = (
     <div className="flex flex-col gap-4">
+      {share}
       {user ? (
         <>
           <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} />

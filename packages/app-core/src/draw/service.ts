@@ -33,6 +33,8 @@ export interface StartResult {
 export interface Reading extends StartResult {
   localDay: string;
   private: boolean;
+  /** "own" for a draw logged from the person's own deck: no shuffle to verify. */
+  kind: "daily" | "paid" | "own";
   createdAt: string;
   completedAt: string | null;
   /** Present only once the reading is complete. */
@@ -127,7 +129,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; kind?: "daily" | "paid"; source?: "sealed" | "reader_deck"; created_at: string; completed_at: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete"; private: boolean; kind?: "daily" | "paid" | "own"; source?: "sealed" | "reader_deck" | "own_deck"; question?: string | null; created_at: string; completed_at: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -139,6 +141,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   private: j.private,
   kind: j.kind ?? "daily",
   source: j.source ?? "sealed",
+  question: j.question ?? null,
   createdAt: new Date(j.created_at),
   completedAt: j.completed_at ? new Date(j.completed_at) : null
 });
@@ -259,6 +262,7 @@ export function getReadingShape(rows: (SessionRow & { decks: DeckJson[] })[]): R
     ...startResult(s, decks),
     localDay: s.localDay,
     private: s.private,
+    kind: s.kind,
     createdAt: s.createdAt.toISOString(),
     completedAt: s.completedAt ? s.completedAt.toISOString() : null
   };
