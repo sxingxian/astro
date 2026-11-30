@@ -141,7 +141,7 @@ export async function askFollowUp(db: AnyDb, notify: Notify, userId: string, rea
   const pr = schema.paidReading;
   const moved = await db
     .update(pr)
-    .set({ status: "follow_up", followUpQuestion: q, holdUntil: new Date(now.getTime() + hours * 3_600_000), holdWarnedAt: null, checkNotes: null, progressAt: now })
+    .set({ status: "follow_up", followUpQuestion: q, holdUntil: new Date(now.getTime() + hours * 3_600_000), holdWarnedAt: null, checkNotes: null, misses: 0, progressAt: now })
     .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "reader"), eq(pr.status, "ready"), sql`${pr.followUpQuestion} is null`, gt(pr.followUpUntil, now)))
     .returning({ readerId: pr.readerId });
   if (!moved.length) {

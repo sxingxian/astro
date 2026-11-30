@@ -129,4 +129,20 @@ describe("reader desk", () => {
     expect(await code(claim(http, luna.uid, r!.id, NOW))).toBe("409 taken");
     expect((await deskLists(http, luna.uid, NOW)).queue.find((q) => q.id === r!.id)).toBeUndefined();
   });
+
+  it("lets any reader claim an open follow-up, seeing the original reading", async () => {
+    const luna = await reader();
+    const p = await person();
+    await admin`update "user" set name = 'Ana' where id = ${p.uid}`;
+    const [r] = await admin<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day, follow_up_question, hold_until, misses, reply, delivered_at)
+      values (${p.uid}, 'reader', 'one', ${QUESTION}, 'sgd', 2000, 'follow_up', 'live', 'Asia/Singapore', '2026-11-30', 'And after that?', ${new Date(NOW.getTime() + 10 * H)}, 1, '{"paragraphs":["The reading."],"closing":"?"}'::jsonb, ${new Date(NOW.getTime() - 48 * H)}) returning id`;
+    const before = await deskLists(http, luna.uid, NOW);
+    expect(before.queue.find((q) => q.id === r!.id)).toMatchObject({ followUp: true, firstName: "Ana" });
+    expect(JSON.stringify(before.queue)).not.toContain("And after that?");
+    await claim(http, luna.uid, r!.id, NOW);
+    const after = await row(r!.id);
+    expect(after).toMatchObject({ status: "follow_up", reader_id: luna.uid });
+    expect(after.hold_until!.getTime()).toBe(NOW.getTime() + 10 * H);
+    expect((await deskLists(http, luna.uid, NOW)).mine.find((m) => m.id === r!.id)).toMatchObject({ question: QUESTION, followUpQuestion: "And after that?", status: "follow_up" });
+  });
 });

@@ -96,4 +96,14 @@ describe("assigning a reader reading", () => {
     expect((await row(half)).status).toBe("reader_picking");
     for (const s of ["ready", "refunding", "picking", "checking"]) expect(await code(assignReading(db, deps, admin, await reading(s), luna, NOW))).toBe("409 not_assignable");
   });
+
+  it("assigns a follow-up nobody answered, with a fresh hold", async () => {
+    const luna = await reader("Fu");
+    const [r] = await root.$client<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day, follow_up_question, misses)
+      values ('u1', 'reader', 'one', ${QUESTION}, 'sgd', 2000, 'follow_up', 'live', 'Asia/Singapore', '2026-11-30', 'And then?', 2) returning id`;
+    await assignReading(db, deps, owner, r!.id, luna, NOW);
+    const after = await row(r!.id);
+    expect(after).toMatchObject({ status: "follow_up", reader_id: luna });
+    expect(new Date(after.hold_until!).getTime()).toBe(NOW.getTime() + 24 * H);
+  });
 });

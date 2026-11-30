@@ -16,7 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Staff give a reader reading to a reader (or move it to another). The reader must be active: reader role, account
  * on, current guidelines accepted, profile approved. The hold starts again but never runs past the deadline. Only a
- * reading still waiting for or held by a reader can be assigned; a reply being checked or delivered can't.
+ * reading still waiting for or held by a reader, or a follow-up waiting for its answer, can be assigned; a reply
+ * being checked or delivered can't.
  */
 export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, readingId: string, readerId: string, now: Date): Promise<void> {
   if (!can(staff.role, "orders.assign")) throw new HttpError(403, "forbidden");
@@ -40,13 +41,15 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
   const [moved] = rowsOf<{ spread: "one" | "three"; first_name: string }>(
     await db.execute(sql`
       update paid_reading r set
-        status = case when r.picked_by = 'reader' and not exists (select 1 from draw_session ds where ds.id = r.draw_session_id and ds.status = 'complete') then 'reader_picking' else 'claimed' end,
+        status = case when r.status = 'follow_up' then 'follow_up'
+          when r.picked_by = 'reader' and not exists (select 1 from draw_session ds where ds.id = r.draw_session_id and ds.status = 'complete') then 'reader_picking'
+          else 'claimed' end,
         reader_id = ${readerId}, offer_until = null, hold_warned_at = null,
-        hold_until = least(${hold}::timestamptz, coalesce(r.deadline_at, ${hold}::timestamptz)),
+        hold_until = case when r.status = 'follow_up' then ${hold}::timestamptz else least(${hold}::timestamptz, coalesce(r.deadline_at, ${hold}::timestamptz)) end,
         progress_at = ${now.toISOString()}::timestamptz
       from "user" u
       where r.id = ${readingId}::uuid and u.id = r.user_id and r.kind = 'reader'
-        and r.status in ('offered', 'queued', 'claimed', 'reader_picking')
+        and r.status in ('offered', 'queued', 'claimed', 'reader_picking', 'follow_up')
         and r.reader_id is not distinct from ${before.reader_id}
       returning r.spread, split_part(trim(u.name), ' ', 1) as first_name`)
   );

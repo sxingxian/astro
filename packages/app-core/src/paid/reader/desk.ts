@@ -91,10 +91,27 @@ export async function accept(db: AnyDb, readerId: string, readingId: string, now
   await take(db, readerId, readingId, now, sql`status = 'offered' and chosen_reader_id = ${readerId}`);
 }
 
-/** Any active reader takes a request from the open queue. */
+/**
+ * Any active reader takes a request from the open queue: a new request, or a follow-up its reader missed (they
+ * answer it before its deadline, seeing the original reading).
+ */
 export async function claim(db: AnyDb, readerId: string, readingId: string, now: Date): Promise<void> {
   await activeReader(db, readerId);
-  await take(db, readerId, readingId, now, sql`status = 'queued'`);
+  try {
+    await take(db, readerId, readingId, now, sql`status = 'queued'`);
+  } catch (e) {
+    if (!(e instanceof HttpError && e.code === "taken")) throw e;
+    const { reader_hold_hours: hours } = await getSettings(db, ["reader_hold_hours"] as const);
+    const done = rowsOf(
+      await db.execute(sql`
+        update paid_reading set reader_id = ${readerId}, hold_warned_at = null, progress_at = ${now.toISOString()}::timestamptz,
+          hold_until = least(${new Date(now.getTime() + hours * H).toISOString()}::timestamptz, hold_until)
+        where id = ${readingId}::uuid and kind = 'reader' and status = 'follow_up' and reader_id is null and user_id <> ${readerId}
+          and hold_until > ${now.toISOString()}::timestamptz
+        returning id`)
+    );
+    if (!done.length) throw e;
+  }
 }
 
 /** The chosen reader turns an offer down: it goes to the open queue (not a miss). */
@@ -129,6 +146,8 @@ export interface QueueItem {
   spread: "one" | "three";
   pickedBy: "person" | "reader";
   dueAt: string | null;
+  /** A follow-up its reader missed, open to any reader. */
+  followUp: boolean;
 }
 export interface OfferedItem extends QueueItem {
   question: string;
@@ -138,6 +157,7 @@ export interface MineItem extends QueueItem {
   question: string;
   status: string;
   holdUntil: string | null;
+  followUpQuestion: string | null;
 }
 export interface DeskLists {
   offered: OfferedItem[];
@@ -145,30 +165,44 @@ export interface DeskLists {
   mine: MineItem[];
 }
 
-type Row = { id: string; first_name: string; spread: "one" | "three"; picked_by: "person" | "reader"; deadline_at: string | null; question?: string; offer_until?: string | null; status?: string; hold_until?: string | null };
+type Row = {
+  id: string;
+  first_name: string;
+  spread: "one" | "three";
+  picked_by: "person" | "reader";
+  deadline_at: string | null;
+  follow_up: boolean;
+  question?: string;
+  offer_until?: string | null;
+  status?: string;
+  hold_until?: string | null;
+  follow_up_question?: string | null;
+};
 const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
-const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, pickedBy: r.picked_by, dueAt: iso(r.deadline_at) });
+const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, pickedBy: r.picked_by, dueAt: iso(r.follow_up ? r.hold_until : r.deadline_at), followUp: Boolean(r.follow_up) });
 
 /**
  * A reader's desk: requests offered to them, the open queue (first name, spread and due time only: no question
  * until claimed) and what they hold. Never the person's email or full name.
  */
-export async function deskLists(db: AnyDb, readerId: string, _now: Date): Promise<DeskLists> {
+export async function deskLists(db: AnyDb, readerId: string, now: Date): Promise<DeskLists> {
   await activeReader(db, readerId);
   const [offered, queue, mine] = await Promise.all([
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.question, r.offer_until
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, false as follow_up, r.question, r.offer_until
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.status = 'offered' and r.chosen_reader_id = ${readerId} order by r.offer_until limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.hold_until
       from paid_reading r join "user" u on u.id = r.user_id
-      where r.kind = 'reader' and r.status = 'queued' and r.reader_id is null and r.user_id <> ${readerId} order by r.deadline_at nulls last limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.question, r.status, r.hold_until
+      where r.kind = 'reader' and r.reader_id is null and r.user_id <> ${readerId}
+        and (r.status = 'queued' or (r.status = 'follow_up' and r.hold_until > ${now.toISOString()}::timestamptz))
+      order by coalesce(r.hold_until, r.deadline_at) nulls last limit 50`),
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.reader_id = ${readerId} and r.status in ('claimed', 'reader_picking', 'checking', 'follow_up') order by r.deadline_at nulls last limit 50`)
   ]);
   return {
     offered: rowsOf<Row>(offered).map((r) => ({ ...base(r), question: r.question ?? "", offerUntil: iso(r.offer_until) })),
     queue: rowsOf<Row>(queue).map(base),
-    mine: rowsOf<Row>(mine).map((r) => ({ ...base(r), question: r.question ?? "", status: r.status ?? "", holdUntil: iso(r.hold_until) }))
+    mine: rowsOf<Row>(mine).map((r) => ({ ...base(r), question: r.question ?? "", status: r.status ?? "", holdUntil: iso(r.hold_until), followUpQuestion: r.follow_up_question ?? null }))
   };
 }
