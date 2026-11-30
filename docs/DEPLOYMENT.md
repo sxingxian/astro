@@ -710,6 +710,21 @@ A key in the wrong place (a live key in a test setting, or the other way round) 
 
 **Going live:** when §22's "Going live" is done, also enter the four reader prices on the **Live prices** tab → **Save and sync to Stripe**.
 
+## 24. Own deck and sharing
+
+> **Why:** people who draw with their own physical cards can log the draw in Astro (one card or three pairs, up to 20 a day). It goes in their Journal and Patterns, shows Astro's meanings and a place for notes for free, and doesn't use up the free daily draw. They can pay for an AI reading of those same cards, at the same price as any AI reading. Every finished reading also gets **Share this draw**: it makes an image of the cards on the person's phone (Story or Square), with the question and a line from the reading left off unless they tick them. Nothing is uploaded, and the image has no link back to their account.
+
+**Nothing to do before "merge".** No new secrets, queues or scheduled jobs. The database update runs by itself in astro-api's build (§20).
+
+**After the merge** (optional, 1 minute): **Portal → Pricing** (owner), under the selling settings: **Own-deck AI readings per person per day** is 10 to start with. Change it if you like → **Save**. It's separate from the daily limit for Ask.
+
+**Check afterwards** (in test mode, so no money moves; your account needs a portal role to test-buy):
+
+1. In the app, **Journal → Log a draw from my own deck** → **Three pairs**, choose the six cards, type a question → **Save to my Journal**. The draw opens with the cards, Astro's meanings and "Drawn from your own deck, so Astro can't check the shuffle". **Today** still offers today's free draw.
+2. **Journal → Patterns** counts those cards.
+3. On the draw, **Ask AI** → **Pay**, using card **4242 4242 4242 4242**. The reading opens, says "From your own deck", and has no shuffle check. **Portal → Orders and refunds** shows it as **AI · own deck**.
+4. On your phone, open any finished reading → **Share this draw**. Try **Story** and **Square**, then share to a chat. The question isn't on the image until you tick **Include my question**.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.
