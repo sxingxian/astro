@@ -105,10 +105,15 @@ export const drawSession = pgTable(
     timeZone: text("time_zone").notNull(),
     status: text("status", { enum: ["picking", "complete"] }).notNull().default("picking"),
     private: boolean("private").notNull().default(false),
-    /** `daily`: a free daily draw (one per spread per day). `paid`: the cards of a paid question (paid_reading). */
-    kind: text("kind", { enum: ["daily", "paid"] }).notNull().default("daily"),
-    /** Astro's sealed deck, or cards a reader drew from their own physical deck (can't be verified). */
-    source: text("source", { enum: ["sealed", "reader_deck"] }).notNull().default("sealed"),
+    /**
+     * `daily`: a free daily draw (one per spread per day). `paid`: the cards of a paid question (paid_reading).
+     * `own`: cards a person drew from their own physical deck and logged (Plan 5 Part 1).
+     */
+    kind: text("kind", { enum: ["daily", "paid", "own"] }).notNull().default("daily"),
+    /** Astro's sealed deck, or cards drawn from a physical deck by a reader or by the person (can't be verified). */
+    source: text("source", { enum: ["sealed", "reader_deck", "own_deck"] }).notNull().default("sealed"),
+    /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
+    question: text("question"),
     createdAt: ts("created_at").notNull().defaultNow(),
     completedAt: ts("completed_at")
   },
@@ -116,12 +121,14 @@ export const drawSession = pgTable(
     check("draw_session_spread_check", sql`${t.spread} in ('one', 'three')`),
     check("draw_session_status_check", sql`${t.status} in ('picking', 'complete')`),
     check("draw_session_actor_check", sql`(${t.userId} is null) <> (${t.guestHash} is null)`),
-    check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid')`),
-    check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck')`),
+    check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid', 'own')`),
+    check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck', 'own_deck')`),
+    check("draw_session_question_check", sql`${t.question} is null or (${t.kind} = 'own' and char_length(${t.question}) <= 280)`),
     uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
     uniqueIndex("draw_session_guest_day_uq").on(t.guestHash, t.localDay).where(sql`${t.guestHash} is not null`),
     index("draw_session_user_completed_idx").on(t.userId, t.completedAt),
-    index("draw_session_guest_created_idx").on(t.createdAt).where(sql`${t.guestHash} is not null`)
+    index("draw_session_guest_created_idx").on(t.createdAt).where(sql`${t.guestHash} is not null`),
+    index("draw_session_own_day_idx").on(t.userId, t.localDay).where(sql`${t.kind} = 'own'`)
   ]
 );
 

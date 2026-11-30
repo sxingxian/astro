@@ -30,6 +30,8 @@ export const SETTINGS = {
   follow_up_days: { schema: z.number().int().min(1).max(30), default: 7, action: "pricing.edit" },
   reader_share_percent: { schema: z.number().int().min(0).max(100), default: 60, action: "pricing.edit" },
   reader_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 5, action: "pricing.edit" },
+  /** Paid AI readings of own-deck draws per person per local day (Plan 5 Part 1); separate from Ask's limit. */
+  own_ai_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 10, action: "pricing.edit" },
   // Business details shown in the legal pages. Legal pages can't be published while any is empty.
   business_name: { schema: z.string().trim().max(120), default: "", action: "business.edit" },
   business_uen: { schema: z.string().trim().max(20), default: "", action: "business.edit" },
