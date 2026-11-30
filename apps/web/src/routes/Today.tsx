@@ -39,6 +39,7 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
   let action: ReactNode = <a className="btn-gold" href={start.href}>{start.label}</a>;
   let note: string | null = null;
   if (locked) action = <a className="btn-ghost" href={locked.href}>{locked.label}</a>;
+  else if (today?.status === "deleted") action = <p className="m-0 text-sm leading-relaxed text-haze">{t("app.today.deleted")}</p>;
   else if (today?.status === "picking") action = <a className="btn-gold" href={start.href}>{t("app.today.continue")}</a>;
   else if (today?.status === "complete") {
     const next = nextLocalMidnight(new Date(), today.timeZone);
@@ -182,6 +183,10 @@ export default function TodayPage() {
             </aside>
           ) : null}
         </div>
+        <a href="/promise" className="flex min-h-11 items-center gap-1.5 self-start text-[13px] text-haze">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          {t("app.promise.link")}
+        </a>
       </div>
   );
 }

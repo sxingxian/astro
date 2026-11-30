@@ -25,7 +25,8 @@ async function openSheet(page: Page) {
   await page.getByRole("button", { name: "Share this draw" }).click();
   const sheet = page.getByRole("dialog", { name: "Share your draw" });
   const preview = sheet.getByRole("img", { name: "Preview of the image" });
-  await expect(preview).toBeVisible();
+  // Drawing a 1080 px image can take a few seconds when the test machine is busy.
+  await expect(preview).toBeVisible({ timeout: 15_000 });
   // The preview must really load under the page's security policy (images from 'self' and data: only).
   await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
   return sheet;
@@ -47,7 +48,6 @@ test("shares a daily draw privately by default", async ({ page }) => {
 
   await sheet.getByRole("button", { name: "Square" }).click();
   await expect(sheet.getByRole("button", { name: "Square" })).toHaveAttribute("aria-pressed", "true");
-  await page.waitForTimeout(300); // the preview redraws
   const [square] = await Promise.all([page.waitForEvent("download"), sheet.getByRole("button", { name: "Save image" }).click()]);
   expect(await pngSize(await square.path())).toEqual({ width: 1080, height: 1080 });
 
@@ -112,4 +112,24 @@ test("layout rules at 360 and 1280 for the open sheet", async ({ page }) => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     await page.keyboard.press("Escape");
   }
+});
+
+test("counts one share image per image made, with nothing about the person", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); // opens in Story, so Square is a new image
+  await signUpVerified(page, uniqueEmail("share-count"));
+  await drawToday(page);
+  const counts: { body: string | null; cookie: boolean }[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/count/share")) counts.push({ body: r.postData(), cookie: true });
+  });
+  const sheet = await openSheet(page);
+  await Promise.all([page.waitForEvent("download"), sheet.getByRole("button", { name: "Save image" }).click()]);
+  await Promise.all([page.waitForEvent("download"), sheet.getByRole("button", { name: "Save image" }).click()]);
+  await expect.poll(() => counts.length).toBe(1);
+  expect(counts[0]!.body ?? "").toBe("");
+  // A different image (another shape) counts again, and Save hands over the new shape, never the old one.
+  await sheet.getByRole("button", { name: "Square" }).click();
+  const [square] = await Promise.all([page.waitForEvent("download"), sheet.getByRole("button", { name: "Save image" }).click()]);
+  expect(await pngSize(await square.path())).toEqual({ width: 1080, height: 1080 });
+  await expect.poll(() => counts.length).toBe(2);
 });

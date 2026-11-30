@@ -24,6 +24,18 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
+  test("the footer links to the promise", async ({ page }) => {
+    // Reduced motion jumps straight there, so the check doesn't depend on animation frames under load.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+    const link = page.locator("footer").getByRole("link", { name: "Our promise" });
+    await expect(link).toHaveAttribute("href", "#promise");
+    await link.click();
+    await expect(page).toHaveURL(/#promise$/);
+    await expect(page.locator("section#promise")).toBeInViewport({ timeout: 10_000 });
+  });
+
   test("has no horizontal scroll at 360px", async ({ page }) => {
     await page.goto("/");
     const width = await page.evaluate(() => document.documentElement.scrollWidth);

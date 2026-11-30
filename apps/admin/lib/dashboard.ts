@@ -12,6 +12,18 @@ export interface DashboardCounts {
   activePeople: number;
   /** Check-ins with an answer (skipped ones don't count). Notes are never read. */
   checkInsAnswered: number;
+  /** Plan 5: signed-in people with a reading in the range and another on an earlier day within the 7 days before it. */
+  comingBack: number;
+  guestDraws: number;
+  ownLogs: number;
+  /** Plan 5 day totals (no person recorded): share images made, data downloads, readings deleted. */
+  shareImages: number;
+  /** Paid readings past payment, by when they were paid. */
+  paidBought: number;
+  paidAi: number;
+  paidReader: number;
+  downloads: number;
+  deleted: number;
 }
 
 /** Today is the current UTC day; 7 days is the last 7 UTC days including today. One aggregate query. */
@@ -26,6 +38,18 @@ export async function getDashboard(db: Db, range: DashboardRange, now = new Date
       (select count(*)::int from "user" where created_at >= ${since}::timestamptz) as "signUps",
       (select count(*)::int from "user" where created_at >= ${since}::timestamptz and two_factor_enabled) as "signUpsTwoStep",
       (select count(distinct user_id)::int from draw_session where user_id is not null and created_at >= ${since}::timestamptz) as "activePeople",
-      (select count(*)::int from check_in where outcome <> 'skipped' and created_at >= ${since}::timestamptz) as "checkInsAnswered"`);
+      (select count(*)::int from check_in where outcome <> 'skipped' and created_at >= ${since}::timestamptz) as "checkInsAnswered",
+      (select count(distinct a.user_id)::int from draw_session a
+        where a.user_id is not null and a.status = 'complete' and a.completed_at >= ${since}::timestamptz
+          and exists (select 1 from draw_session b where b.user_id = a.user_id and b.status in ('complete', 'deleted')
+            and b.local_day < a.local_day and b.local_day >= a.local_day - 7)) as "comingBack",
+      (select count(*)::int from draw_session where user_id is null and status = 'complete' and completed_at >= ${since}::timestamptz) as "guestDraws",
+      (select count(*)::int from draw_session where kind = 'own' and status = 'complete' and completed_at >= ${since}::timestamptz) as "ownLogs",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired')) as "paidBought",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired') and kind = 'ai') as "paidAi",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired') and kind = 'reader') as "paidReader",
+      (select coalesce(sum(n), 0)::int from daily_count where name = 'share_image' and day >= ${since}::date) as "shareImages",
+      (select coalesce(sum(n), 0)::int from daily_count where name = 'data_download' and day >= ${since}::date) as "downloads",
+      (select coalesce(sum(n), 0)::int from daily_count where name = 'reading_deleted' and day >= ${since}::date) as "deleted"`);
   return r as DashboardCounts;
 }

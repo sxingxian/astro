@@ -27,6 +27,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Active people", value: n(c.activePeople), note: "Signed in and started a reading" },
     { label: "Check-ins answered", value: n(c.checkInsAnswered), note: "Skipped check-ins aren't counted" }
   ];
+  // Plan 5 (growth): totals only, from rows Astro already keeps and day totals with no person in them.
+  const growth = [
+    { label: "Coming back", value: n(c.comingBack), note: "Read again within 7 days of an earlier reading", lead: true },
+    { label: "Guest draws", value: n(c.guestDraws), note: "Today's card without an account" },
+    { label: "Own-deck logs", value: n(c.ownLogs), note: "Draws logged from people's own decks" },
+    { label: "Share images", value: n(c.shareImages), note: "Made with Share or Save" },
+    { label: "Paid readings bought", value: n(c.paidBought), note: `${n(c.paidAi)} AI · ${n(c.paidReader)} reader` },
+    { label: "Data downloads", value: n(c.downloads), note: "From Account → Privacy" },
+    { label: "Readings deleted", value: n(c.deleted), note: "Free readings deleted one by one" }
+  ];
   return (
     <>
       <PageHeader title="Dashboard" lede="Counts use UTC days.">
@@ -47,6 +57,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </section>
         ))}
       </div>
+      <section aria-labelledby="growth-h" className="flex flex-col gap-3 max-w-[1200px]">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="growth-h" className="m-0 text-base font-semibold">Plan 5</h2>
+          <span className="text-[13px] text-muted">Totals only. No person is recorded and nothing comes from outside analytics.</span>
+        </div>
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+          {growth.map((t) => (
+            <section key={t.label} className={`panel p-5 flex flex-col gap-1.5 ${t.lead ? "border-gold/50" : ""}`} aria-label={t.label}>
+              <span className="label">{t.label}</span>
+              <span className="serif text-[40px] leading-none font-semibold">{t.value}</span>
+              <span className="text-[13px] text-muted">{t.note}</span>
+            </section>
+          ))}
+        </div>
+      </section>
       <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] max-w-[1200px] items-start">
         {recent ? (
           <section className="panel p-2" aria-labelledby="recent-h">

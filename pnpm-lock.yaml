@@ -141,6 +141,9 @@ importers:
       '@astro/cards':
         specifier: workspace:*
         version: link:../../packages/cards
+      '@astro/copy':
+        specifier: workspace:*
+        version: link:../../packages/copy
       '@astro/db':
         specifier: workspace:*
         version: link:../../packages/db

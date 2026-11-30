@@ -23,6 +23,7 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
     setError(null);
     const out = await startReading("one", token);
     if (out.kind === "done") return go(`/reading/${out.sessionId}`, { replace: true });
+    if (out.kind === "deleted") return go("/today", { replace: true });
     if (out.kind === "needs-check") return setNeedsCheck(true);
     if (out.kind === "error") return setError(t(out.message));
     if (out.kind === "ready") { setNeedsCheck(false); setState(out.state); }

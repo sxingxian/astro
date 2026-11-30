@@ -14,6 +14,8 @@ import { deskRoutes } from "./routes/desk";
 import { drawRoutes } from "./routes/draw";
 import { stripeRoutes } from "./routes/stripe";
 import { readerRoutes } from "./routes/reader";
+import { countRoutes } from "./routes/counts";
+import { exportRoutes } from "./routes/export";
 import { ownRoutes } from "./routes/own";
 import { maintenance, readRoutes } from "./routes/reads";
 import { writeRoutes } from "./routes/writes";
@@ -62,7 +64,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
 
   // While paused, everything but health, the landing build's wording, the session read and Stripe's webhook (payments
   // already taken must still be confirmed) answers 503.
-  const ALWAYS_ON = new Set(["/api/health", "/api/copy/landing", "/api/session", "/api/stripe/webhook"]);
+  const ALWAYS_ON = new Set(["/api/health", "/api/copy/landing", "/api/promise", "/api/session", "/api/stripe/webhook"]);
   app.use("*", async (c, next) => {
     if (ALWAYS_ON.has(c.req.path)) return next();
     const state = await maintenance(c);
@@ -77,6 +79,8 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
   writeRoutes(app);
   readerRoutes(app);
   ownRoutes(app);
+  exportRoutes(app);
+  countRoutes(app);
   deskRoutes(app);
   readRoutes(app);
 

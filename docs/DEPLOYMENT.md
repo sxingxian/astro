@@ -725,6 +725,22 @@ A key in the wrong place (a live key in a test setting, or the other way round) 
 3. On the draw, **Ask AI** → **Pay**, using card **4242 4242 4242 4242**. The reading opens, says "From your own deck", and has no shuffle check. **Portal → Orders and refunds** shows it as **AI · own deck**.
 4. On your phone, open any finished reading → **Share this draw**. Try **Story** and **Square**, then share to a chat. The question isn't on the image until you tick **Include my question**.
 
+## 25. Trust: your data and the promise
+
+> **Why:** people ask tarot about health, love and money, and apps in this space often keep everything or add ads later. Astro now lets people delete one free reading (its cards, notes and check-in go; that day's free draw stays used), keeps a **Private reading** out of Patterns, their download and share images, and lets them **Download my data** as one file made on their phone. The app shows **The Astro promise**: the same four promises as the landing page, which also gets an "Our promise" link in its footer. The portal dashboard gets **Plan 5** totals. They are counts only: no person is recorded and nothing comes from outside analytics.
+
+**Nothing to do before "merge".** No new secrets, queues or scheduled jobs. The database update runs by itself in astro-api's build (§20).
+
+**Before launch** (with the lawyer): show the promise wording to the lawyer alongside the privacy notice. It lives in **Portal → Text → Landing → "V · The promise"**; change it there if needed → **Publish**. The app picks it up within a minute, and publishing rebuilds the landing page by itself (the deploy hook from §14e).
+
+**Check afterwards:**
+
+1. In the app, draw today's card → **Delete this reading** → **Delete**. Today now says "You deleted today's reading. Your next free draw is tomorrow."
+2. Open another reading → turn on **Private reading**. The **Share this draw** button disappears.
+3. **Account → Privacy → Download my data**. A file named astro-data-(today).json downloads. Tick **Include private readings** to include private ones.
+4. **Account → The Astro promise** shows the four promises.
+5. **Portal → Dashboard** shows the **Plan 5** row. Switch between **Today** and **Last 7 days**.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.

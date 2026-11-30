@@ -11,13 +11,14 @@ export interface DeckState {
 
 export interface StartState {
   sessionId: string;
-  status: "picking" | "complete";
+  status: "picking" | "complete" | "deleted";
   decks: DeckState[];
 }
 
 export type StartOutcome =
   | { kind: "ready"; state: StartState }
   | { kind: "done"; sessionId: string }
+  | { kind: "deleted" }
   | { kind: "needs-check" }
   | { kind: "sign-up" }
   | { kind: "error"; message: "app.draw.guest_limit" | "app.draw.shuffle_failed" };
@@ -26,6 +27,8 @@ export async function startReading(spread: "one" | "three", turnstileToken?: str
   const res = await postJson<StartState & { sessionId?: string }>("/api/draw/start", { spread, timeZone: localTimeZone(), turnstileToken });
   if (res.ok) return res.data.status === "complete" ? { kind: "done", sessionId: res.data.sessionId } : { kind: "ready", state: res.data };
   if (res.status === 409 && res.data.error === "daily_limit" && res.data.sessionId) return { kind: "done", sessionId: res.data.sessionId };
+  // Today's reading was deleted: the day is used and there's nothing to open.
+  if (res.status === 409 && res.data.error === "daily_limit" && (res.data as { deleted?: boolean }).deleted) return { kind: "deleted" };
   if (res.status === 403 && res.data.error === "verification_failed") return { kind: "needs-check" };
   if (res.status === 403 && res.data.error === "guest_spread") return { kind: "sign-up" };
   if (res.status === 429) return { kind: "error", message: "app.draw.guest_limit" };

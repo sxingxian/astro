@@ -103,7 +103,7 @@ export const drawSession = pgTable(
     spread: text("spread", { enum: ["one", "three"] }).notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     timeZone: text("time_zone").notNull(),
-    status: text("status", { enum: ["picking", "complete"] }).notNull().default("picking"),
+    status: text("status", { enum: ["picking", "complete", "deleted"] }).notNull().default("picking"),
     private: boolean("private").notNull().default(false),
     /**
      * `daily`: a free daily draw (one per spread per day). `paid`: the cards of a paid question (paid_reading).
@@ -115,11 +115,13 @@ export const drawSession = pgTable(
     /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
     question: text("question"),
     createdAt: ts("created_at").notNull().defaultNow(),
-    completedAt: ts("completed_at")
+    completedAt: ts("completed_at"),
+    /** Set when the person deleted this free reading: only the day and spread remain, so the day stays used. */
+    deletedAt: ts("deleted_at")
   },
   (t) => [
     check("draw_session_spread_check", sql`${t.spread} in ('one', 'three')`),
-    check("draw_session_status_check", sql`${t.status} in ('picking', 'complete')`),
+    check("draw_session_status_check", sql`${t.status} in ('picking', 'complete', 'deleted')`),
     check("draw_session_actor_check", sql`(${t.userId} is null) <> (${t.guestHash} is null)`),
     check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid', 'own')`),
     check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck', 'own_deck')`),
@@ -631,4 +633,16 @@ export const readerPayout = pgTable(
     check("reader_payout_note_check", sql`${t.note} is null or char_length(${t.note}) <= 200`),
     uniqueIndex("reader_payout_reader_month_uq").on(t.readerId, t.currency, t.month)
   ]
+);
+
+/** Day totals of things Astro doesn't otherwise store (Plan 5 Part 2). A day, a name and a number: never a person. */
+export const COUNT_NAMES = ["share_image", "data_download", "reading_deleted"] as const;
+export const dailyCount = pgTable(
+  "daily_count",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    name: text("name", { enum: COUNT_NAMES }).notNull(),
+    n: integer("n").notNull().default(0)
+  },
+  (t) => [primaryKey({ columns: [t.day, t.name], name: "daily_count_day_name_pk" }), check("daily_count_name_check", inList(t.name, COUNT_NAMES))]
 );

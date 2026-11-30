@@ -1,9 +1,11 @@
+import { deleteReading } from "@astro/app-core/trust";
 import { setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
 import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
 import { and, desc, eq, schema } from "@astro/db";
+import { catalogue, type LandingKey } from "@astro/copy";
 import { isTimeZone } from "@astro/draw";
 import QRCode from "qrcode";
 import { z } from "zod";
@@ -41,6 +43,14 @@ export function writeRoutes(app: App) {
   app.post(
     "/reading/:id/private",
     mutation(z.object({ value: z.boolean() }), (c, { user, body }) => journal(c, () => setPrivate(c.get("db")(), user.uid, c.req.param("id") ?? "", body.value)))
+  );
+
+  // Deletes one saved free reading; the day stays used (Plan 5 Part 2).
+  app.post(
+    "/reading/:id/delete",
+    mutation(z.object({}), async (c, { user }) =>
+      (await deleteReading(c.get("db")(), user.uid, c.req.param("id") ?? "", new Date(c.get("now")()))) === "deleted" ? c.json({ ok: true }) : fail(c, 404, "not_found")
+    )
   );
 
   app.post(
@@ -190,5 +200,22 @@ export function writeRoutes(app: App) {
     c.header("Cache-Control", "public, max-age=60");
     if (!row) return c.body(null, 204);
     return c.json({ version: row.id, overrides: row.snapshot });
+  });
+
+  // The Astro promise in the app (Plan 5 Part 2): the landing page's four promises, so both always say the same.
+  app.get("/promise", async (c) => {
+    const [row] = await c.get("db")()
+      .select({ snapshot: schema.textVersion.snapshot })
+      .from(schema.textVersion)
+      .where(eq(schema.textVersion.kind, "landing"))
+      .orderBy(desc(schema.textVersion.id))
+      .limit(1);
+    const overrides = (row?.snapshot ?? {}) as Record<string, unknown>;
+    const text = (key: LandingKey) => (typeof overrides[key] === "string" ? (overrides[key] as string) : catalogue[key].default);
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({
+      title: text("landing.promise.title"),
+      items: (["one", "two", "three", "four"] as const).map((n) => ({ title: text(`landing.promise.${n}_title`), body: text(`landing.promise.${n}_body`) }))
+    });
   });
 }
