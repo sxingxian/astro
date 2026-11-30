@@ -28,7 +28,7 @@ type Role = "writer" | "checker_1" | "checker_2";
 type Services = Record<Role, { id: string; company: string }>;
 type Checks = Partial<Record<"check_1" | "check_2", { pass: boolean; issues: string[] }>>;
 
-const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { write: "writer", revise: "writer", check_1: "checker_1", check_2: "checker_2" };
+const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { write: "writer", revise: "writer", check_1: "checker_1", check_2: "checker_2", screen_1: "checker_1", screen_2: "checker_2" };
 const MAX_TRIES = 3;
 /** How long a failing service is skipped: a busy or slow one briefly, one out of credit or with a bad key for an hour. */
 const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 60_000, quota: 60 * 60_000, auth: 60 * 60_000, other: 0 };

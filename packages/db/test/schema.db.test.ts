@@ -22,7 +22,7 @@ describe("schema", () => {
     const rows = await sql<{ table_name: string }[]>`select table_name from information_schema.tables where table_schema = 'public'`;
     const names = rows.map((r) => r.table_name).sort();
     expect(names).toEqual(
-      ["account", "ai_role_slot", "ai_service", "app_setting", "audit_log", "check_in", "draw_deck", "draw_session", "guest_day_cap", "guideline_acceptance", "invite", "mail_outbox", "paid_reading", "price", "rate_limit", "reader_log_entry", "reader_role", "reading_note", "role_offer", "session", "staff_role", "stripe_event", "sweep_lease", "text_override", "text_preview", "text_version", "two_factor", "user", "verification"].sort()
+      ["account", "ai_role_slot", "ai_service", "app_setting", "audit_log", "check_in", "draw_deck", "draw_session", "guest_day_cap", "guideline_acceptance", "invite", "mail_outbox", "paid_reading", "price", "rate_limit", "reader_log_entry", "reader_role", "reading_note", "role_offer", "session", "reader_earning", "reader_payout", "reader_profile", "staff_role", "stripe_event", "sweep_lease", "text_override", "text_preview", "text_version", "two_factor", "user", "verification"].sort()
     );
   });
 

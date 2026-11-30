@@ -85,6 +85,13 @@
       "when": 1795992791268,
       "tag": "0011_sweep_lease",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796001213839,
+      "tag": "0012_reader_readings",
+      "breakpoints": true
     }
   ]
 }

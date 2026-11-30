@@ -11,7 +11,7 @@ import { pageStaff } from "@/lib/page";
 export const metadata = { title: "Orders and refunds" };
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<OrderRow["status"], string> = { awaiting_payment: "Not paid", expired: "Checkout closed", picking: "Picking cards", writing: "Being written", ready: "Delivered", refunding: "Refunding", refunded: "Refunded" };
+const STATUS: Record<OrderRow["status"], string> = { awaiting_payment: "Not paid", expired: "Checkout closed", picking: "Picking cards", writing: "Being written", ready: "Delivered", refunding: "Refunding", refunded: "Refunded", offered: "Offered to a reader", queued: "Waiting for a reader", claimed: "With a reader", reader_picking: "Reader picking cards", checking: "Being checked", follow_up: "Follow-up asked", answered: "Answered" };
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.slice(0, 254) || undefined;
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -13,7 +13,7 @@ export interface OrderView {
   currency: string;
   amountMinor: number;
   stripeMode: "test" | "live";
-  status: "awaiting_payment" | "expired" | "picking" | "writing" | "ready" | "refunding" | "refunded";
+  status: string;
   refundReason: string | null;
   problem: { kind: string; at: string } | null;
   createdAt: string;

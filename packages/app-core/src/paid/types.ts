@@ -5,7 +5,7 @@ import type { StripeConfig } from "@astro/server";
 export type StripeFor = (mode: StripeMode) => StripeConfig | null;
 
 /** One queue message: one step of one paid reading (or its refund). */
-export type StepMessage = { readingId: string; step: "write" | "check_1" | "check_2" | "revise" | "refund"; tries: number };
+export type StepMessage = { readingId: string; step: "write" | "check_1" | "check_2" | "revise" | "screen_1" | "screen_2" | "refund"; tries: number };
 
 /** Runs the paid readings sweep, then queues the next one (no cron trigger; see sweepLease). */
 export type SweepMessage = { kind: "sweep" };
