@@ -137,6 +137,12 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
       return { what: "Changed AI roles", details: `${s.companies} companies${s.warning ? " · fragile" : ""}` };
     case "audit.export":
       return { what: "Downloaded the audit log", details: `${s.rows} entries` };
+    case "text.publish":
+      return { what: "Published text", details: `${s.kind} · version ${s.version} · ${s.changes} changes` };
+    case "text.restore":
+      return { what: "Restored text", details: `${s.kind} · version ${s.from} published again as ${s.version}` };
+    case "text.preview":
+      return { what: "Made a 30-minute preview", details: String(s.kind) };
     default:
       return { what: e.action, details: "" };
   }

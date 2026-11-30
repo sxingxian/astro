@@ -1,6 +1,6 @@
 /** The Action filter on the Audit screen: each group is every logged action with these prefixes. */
 export const AUDIT_GROUPS = {
-  text: { label: "Text published", prefixes: ["text."] },
+  text: { label: "Text published or previewed", prefixes: ["text."] },
   settings: { label: "Site settings", prefixes: ["settings."] },
   ai: { label: "AI settings", prefixes: ["ai."] },
   team: { label: "Roles and invites", prefixes: ["team.", "reader."] },

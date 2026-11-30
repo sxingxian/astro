@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = {
   "audit.export": ["rows"],
   "text.publish": ["kind", "version", "changes"],
   "text.restore": ["kind", "version", "from"],
+  "text.preview": ["kind"],
   "text.rebuild": ["version", "status"],
   "pricing.change": ["product", "spread", "currency", "mode", "from", "to"],
   "order.refund": ["readingId", "amount", "currency", "reason"],

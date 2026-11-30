@@ -24,6 +24,8 @@ export interface PublishDeps {
   now: Date;
   /** Writes an audit entry, in the transaction it's given. */
   log: (entry: LogEntry, db: Db) => Promise<void>;
+  /** A fresh authenticator code, when the route needs one: asked for only after the role check passes. */
+  verify?: () => Promise<void>;
 }
 
 const LANDING_GAP_MS = 2 * 60_000;
@@ -165,6 +167,7 @@ export async function rebuildAgain(db: Db, actor: Actor, deps: PublishDeps): Pro
 /** Publishes every draft of a kind as a new version. Landing publishes also rebuild the landing page. */
 export async function publish(db: Db, actor: Actor, kind: TextKind, note: string, deps: PublishDeps) {
   requireKind(actor, kind, "publish");
+  await deps.verify?.();
   const snapshot = await draftSnapshot(db, kind);
   return publishSnapshot(db, actor, kind, snapshot, note, deps, (version) => ({
     action: "text.publish",
@@ -182,6 +185,7 @@ export async function restore(db: Db, actor: Actor, versionId: number, deps: Pub
   const [old] = await db.select({ kind: schema.textVersion.kind, snapshot: schema.textVersion.snapshot }).from(schema.textVersion).where(eq(schema.textVersion.id, versionId));
   if (!old) throw new HttpError(404, "not_found");
   requireKind(actor, old.kind, "publish");
+  await deps.verify?.();
   const snapshot = checkedSnapshot(old.kind, Object.entries(old.snapshot));
   const resetDrafts = async (tx: Db) => {
     await tx.delete(schema.textOverride).where(eq(schema.textOverride.kind, old.kind));
@@ -197,7 +201,7 @@ export async function restore(db: Db, actor: Actor, versionId: number, deps: Pub
 }
 
 /** Saves the current drafts as a preview the app shows for 30 minutes with ?astro-preview=<id>. App wording and meanings only. */
-export async function createPreview(db: Db, actor: Actor, kind: TextKind, now: Date): Promise<{ id: string; expiresAt: Date }> {
+export async function createPreview(db: Db, actor: Actor, kind: TextKind, now: Date, log: (entry: LogEntry) => Promise<void>): Promise<{ id: string; expiresAt: Date }> {
   if (kind === "landing") throw new HttpError(400, "no_preview");
   requireKind(actor, kind, "edit");
   const snapshot = await draftSnapshot(db, kind);
@@ -206,6 +210,8 @@ export async function createPreview(db: Db, actor: Actor, kind: TextKind, now: D
   const expiresAt = new Date(now.getTime() + PREVIEW_MS);
   await db.delete(schema.textPreview).where(sql`${schema.textPreview.expiresAt} < ${now.toISOString()}`);
   await db.insert(schema.textPreview).values({ id, kind, snapshot, expiresAt });
+  // The id is a 30-minute key to unpublished wording, so it stays out of the audit log.
+  await log({ action: "text.preview", entity: "text_preview", summary: { kind } });
   return { id, expiresAt };
 }
 

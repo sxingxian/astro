@@ -12,8 +12,8 @@ const body = z.object({ kind: z.enum(["landing", "app", "meanings", "terms", "pr
 
 /** Publishes a kind's drafts. Card meanings also need a fresh authenticator code (and the owner, checked in publish). */
 export const POST = mutation(body, async ({ request, user, body }) => {
-  if (body.kind === "meanings") await stepUp(user, body.code ?? "");
   const result = await publish(getDb(), user, body.kind, body.note, {
+    verify: body.kind === "meanings" ? () => stepUp(user, body.code ?? "") : undefined,
     fetch,
     hookUrl: getEnv().LANDING_DEPLOY_HOOK_URL,
     now: new Date(),

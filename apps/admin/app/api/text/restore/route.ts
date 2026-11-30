@@ -12,8 +12,8 @@ const body = z.object({ versionId: z.number().int().positive(), code: z.string()
 
 /** Publishes an older version again. Needs a fresh authenticator code. */
 export const POST = mutation(body, async ({ request, user, body }) => {
-  await stepUp(user, body.code);
   const result = await restore(getDb(), user, body.versionId, {
+    verify: () => stepUp(user, body.code),
     fetch,
     hookUrl: getEnv().LANDING_DEPLOY_HOOK_URL,
     now: new Date(),
