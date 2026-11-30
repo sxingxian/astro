@@ -60,7 +60,7 @@ export const app = {
   "app.sign_up.footer_note": { group: "Create account", label: "Note", where: "Under the form", default: "We'll email a link to verify your address. You can turn on 2-step sign-in any time in Account.", max: L },
   "app.sign_up.password": { group: "Create account", label: "Password field", where: "Form", default: "Password", max: S },
   "app.sign_up.confirm_password": { group: "Create account", label: "Confirm password field", where: "Form", default: "Confirm password", max: S },
-  "app.sign_up.agree_before": { group: "Create account", label: "Agreement: start", where: "Checkbox, before the Terms link", default: "I agree to the", max: S },
+  "app.sign_up.agree_before": { group: "Create account", label: "Agreement: start", where: "Checkbox, before the Terms link", default: "I'm 18 or over and agree to the", max: S },
   "app.sign_up.agree_terms": { group: "Create account", label: "Agreement: Terms link", where: "Checkbox", default: "Terms", max: S },
   "app.sign_up.agree_and": { group: "Create account", label: "Agreement: between links", where: "Checkbox", default: "and", max: S },
   "app.sign_up.agree_privacy": { group: "Create account", label: "Agreement: Privacy link", where: "Checkbox", default: "Privacy notice", max: S },
