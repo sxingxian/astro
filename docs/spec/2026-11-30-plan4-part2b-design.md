@@ -64,7 +64,11 @@ A person can pay for a reading written by a real person, as the premium tier bes
 - The person chooses **Any reader** (default) or one of the readers taking requests, shown by display name, short bio and focus. Then they choose a spread and see the reader price from Pricing.
 - Before paying, the person sees: "Usually within 48 hours. If [reader] can't take it within 12 hours, another of our readers will." The numbers come from settings.
 - Checkout, Stripe mode, staff-only test mode, the question screen and the daily limit work as for AI readings. The reader daily limit is its own setting.
-- After payment the person picks their cards from the sealed deck (as Part 2a). The request reaches readers only once the cards are picked. The 7-day auto-pick still applies.
+- **Who picks the cards** (owner, 30 Nov: readers can pick on the person's behalf). On Ask, the person chooses:
+  - **"I'll pick my cards"** (default): after payment they pick from the sealed deck, as in Part 2a. The request reaches readers once the cards are picked, and the 7-day auto-pick still applies.
+  - **"Let my reader pick"**: the request reaches readers straight after payment. The reader who accepts or claims it picks from the same sealed, face-down deck on the Desk, using the same picking screens, before writing.
+  - Either way the deck is sealed at payment, so the shuffle stays verifiable. The Verify page says who picked ("Picked by [reader] for you").
+  - When the reader picks, the overall deadline counts from payment.
 
 ### 5.2 Statuses
 
@@ -73,6 +77,7 @@ Reader readings use the existing statuses where they mean the same thing, plus t
 | Status | Meaning |
 | --- | --- |
 | `offered` | Waiting for the chosen reader to accept, until `offer_until` |
+| `reader_picking` | Held by a reader who is picking the cards (the person chose "Let my reader pick"); counts as part of the hold |
 | `queued` | In the open queue; any reader can claim it |
 | `claimed` | Held by one reader until `hold_until`; the reader is writing |
 | `checking` | The reader sent it with AI screening; the checkers are reviewing |
@@ -101,6 +106,7 @@ Refunding and refunded are as in Part 2a. New refund reasons: `no_reader` (nobod
 
 ### 5.4 Writing the reading
 
+- **Picking first:** when the person chose "Let my reader pick", the claimed request opens on the picking screens (Major Arcana, then the clarifiers for Three pairs). Writing opens once the cards are turned. Picking can't be undone, and releasing after picking keeps the picked cards for the next reader.
 - **What the reader sees:** the person's first name (first word of their name), the question, the spread and the cards in position order, with Astro's meanings beside each card for reference. Never the email or payment details.
 - **The writing form:** one text box per card position (one, or three pairs), plus a closing line. The limits are the same as AI readings (2,000 / 4,000 characters). A draft is kept on the server as the reader types.
 - **Sending:**
@@ -158,28 +164,43 @@ A delivered reading isn't refunded automatically. "Report a problem" goes to the
 - **Desk switches:** "Taking requests" and "Check my replies with AI" (the default for each reply).
 - **Portal → Readers:** owner and admin see each reader's profile, status, misses and lock. The owner approves profiles and sets "Always check with AI", with a code, audited. New readers start locked.
 
-### 5.10 Screens
+### 5.10 Business details in the portal
+
+The legal pages' details are filled in from the portal, not typed into the documents (owner, 30 Nov).
+
+- **Portal → Site settings → Business details** (owner only, code required, audited):
+  - business name, registration number (UEN), registered address;
+  - Data Protection Officer name or role, and email.
+
+  The existing support email is used as it is.
+- **Tokens:** the legal documents in Portal → Text use `{business_name}`, `{business_uen}`, `{business_address}`, `{dpo_name}`, `{dpo_email}`, `{support_email}` and `{effective_date}` (the date the page was published). The app swaps them in when the page is shown.
+- **Unfilled details:** an empty detail shows as "[not set]". Publishing a legal page that uses an empty detail is refused, with a list of what's missing.
+
+### 5.11 Screens
 
 | Screen | Where |
 | --- | --- |
-| Ask: AI or Real reader; Any reader or a reader's profile; the timing note | App |
+| Ask: AI or Real reader; Any reader or a reader's profile; who picks the cards; the timing note | App |
 | Reader profile sheet (from Ask) | App |
 | Progress for a reader reading: waiting for a reader, being written, checking, ready | App |
 | Reading with the reader's name; Ask a follow-up; the follow-up and answer | App |
 | Desk: Offered to you, Open queue, My readings, Earnings, Profile and switches | App (readers) |
+| Desk: picking the cards for the person, when they asked | App (readers) |
 | Desk: writing screen with cards and meanings, draft, check choice, flagged reasons | App (readers) |
+| Site settings: Business details | Portal (owner) |
 | Readers (profiles, approve, lock, misses) | Portal |
 | Earnings and payouts | Portal (owner) |
 | Orders: reader readings with assign or reassign | Portal (owner and admin) |
 | Pricing: reader prices go on sale; reader timing and share settings | Portal (owner) |
 
-### 5.11 Data
+### 5.12 Data
 
 - **`paid_reading`:**
   - `kind = 'reader'`, with new statuses;
   - `chosen_reader_id`, `reader_id`, `offer_until`, `hold_until`, `deadline_at`, `misses`;
   - `reply` (jsonb: paragraphs, closing), `reply_checked` (boolean), `check_notes`;
-  - `follow_up_question`, `follow_up_answer`, `follow_up_until`, `delivered_at`.
+  - `follow_up_question`, `follow_up_answer`, `follow_up_until`, `delivered_at`;
+  - `picked_by` (`person` or `reader`).
 - **`reader_profile`:**
   - `user_id`, `display_name`, `bio`, `focus`;
   - `approved` fields and `pending` fields;
@@ -188,14 +209,15 @@ A delivered reading isn't refunded automatically. "Report a problem" goes to the
 - **`reader_payout`:** reader, currency, month, total, note, `paid_by`, `paid_at`.
 - **Settings:**
   - `reader_accept_hours`, `reader_hold_hours`, `reader_deadline_hours`, `follow_up_days`;
-  - `reader_share_percent`, `reader_per_person_per_day`.
+  - `reader_share_percent`, `reader_per_person_per_day`;
+  - `business_name`, `business_uen`, `business_address`, `dpo_name`, `dpo_email`.
 
   The existing `reader_reading_on_sale` is reused.
 - **Grants:**
   - **`astro_web`:** reads and writes what the app needs.
   - **`astro_admin`:** may see reader readings' status, timing, reader and amount, but not the question, reply or follow-up (as in Part 2a); and may read and write earnings, payouts and profile approval.
 
-### 5.12 Security
+### 5.13 Security
 
 - **Desk access:** every Desk route checks an active reader role and accepted guidelines.
 - **Reader visibility:** a reader can only read requests offered to them, in the open queue, or claimed by them. Queue items show the question only after claiming. Before that, a reader sees the spread, the first name and the time left.
@@ -251,7 +273,9 @@ None beyond Part 2a. Reader prices are set on the existing Pricing screen (Test 
 6. **Profiles:** text only, approved by you, focus tags from a fixed list.
 7. **Email batching:** queue alerts are batched hourly to stay inside Resend's free daily limit.
 8. **Cancelling:** the person can cancel for a full refund until a reader takes the request.
-9. **AI services down:** if no AI service is available for a reply the reader wanted checked, they can send without the check after 30 minutes, unless they're locked to "always check".
+9. **Reader picking:** a reader's pick counts as part of their 24-hour hold. Picked cards stay picked if the request is released or reassigned.
+10. **Business details:** owner only, and publishing a legal page that uses an empty detail is refused.
+11. **AI services down:** if no AI service is available for a reply the reader wanted checked, they can send without the check after 30 minutes, unless they're locked to "always check".
 
 ## 10. Before real money
 
