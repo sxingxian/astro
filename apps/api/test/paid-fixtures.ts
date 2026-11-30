@@ -111,8 +111,31 @@ export async function stripeSignature(payload: string, t = Math.floor(Date.now()
 }
 
 /** A paid reading row waiting for payment, as POST /api/ask leaves it. */
-export async function awaitingReading(uid: string, { spread = "three", currency = "sgd", amount = 700, session = `cs_${Math.random().toString(36).slice(2)}`, status = "awaiting_payment", mode = "live" } = {}) {
-  const [row] = await admin<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, status, stripe_session_id, stripe_mode, time_zone, local_day)
-    values (${uid}, ${spread}, 'What should I focus on?', ${currency}, ${amount}, ${status}, ${session}, ${mode}, 'Asia/Singapore', '2026-11-29') returning id`;
+export async function awaitingReading(
+  uid: string,
+  { spread = "three", currency = "sgd", amount = 700, session = `cs_${Math.random().toString(36).slice(2)}`, status = "awaiting_payment", mode = "live", kind = "ai", pickedBy = "person", chosen = null as string | null, day = "2026-11-29" } = {}
+) {
+  const [row] = await admin<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, status, stripe_session_id, stripe_mode, time_zone, local_day, kind, picked_by, chosen_reader_id)
+    values (${uid}, ${spread}, 'What should I focus on?', ${currency}, ${amount}, ${status}, ${session}, ${mode}, 'Asia/Singapore', ${day}, ${kind}, ${pickedBy}, ${chosen}) returning id`;
   return { id: row!.id, session };
+}
+
+/** Reader readings on sale, with synced reader prices in both modes and currencies. */
+export async function seedReaderSetup({ onSale = true } = {}) {
+  await admin`delete from price where product = 'reader_reading'`;
+  for (const [spread, sgd, usd] of [["one", 2000, 1500], ["three", 3500, 2500]] as const)
+    for (const m of ["test", "live"] as const) {
+      const tag = m === "test" ? "_test" : "";
+      await admin`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('reader_reading', ${spread}, 'sgd', ${m}, ${sgd}, ${`price_r_sgd_${spread}${tag}`}), ('reader_reading', ${spread}, 'usd', ${m}, ${usd}, ${`price_r_usd_${spread}${tag}`})`;
+    }
+  await admin`insert into app_setting (key, value) values ('reader_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
+  await admin`update reader_profile set taking_requests = false`;
+}
+
+/** A reader with a profile: approved and taking requests unless told otherwise. */
+export async function readerWithProfile(person: (o: { reader: boolean }) => Promise<{ uid: string; cookie: string }>, { approved = true, taking = true, name = "Luna" } = {}) {
+  const r = await person({ reader: true });
+  await admin`insert into reader_profile (user_id, display_name, bio, focus, approved_at, taking_requests)
+    values (${r.uid}, ${name}, 'Gentle, practical readings.', ${["love", "career"]}, ${approved ? new Date() : null}, ${taking})`;
+  return r;
 }

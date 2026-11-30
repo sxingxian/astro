@@ -6,6 +6,8 @@ import { getReading, newDecks, type Reading } from "../draw/service";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
+import { handOff, noMail, type Mailer } from "./reader/desk";
+import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import type { Send, StripeFor } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,8 +26,6 @@ export interface AskOptions {
 }
 
 const OPEN_MS = 30 * 60_000;
-/** Readings that count towards the daily limit: paid and not refunded. */
-const COUNTED = ["picking", "writing", "ready", "refunding"] as const;
 
 /** The AI setup can run a reading now: a valid role setup, and three usable companies at this moment. */
 export async function aiReady(db: AnyDb, now: Date): Promise<boolean> {
@@ -36,14 +36,6 @@ export async function aiReady(db: AnyDb, now: Date): Promise<boolean> {
       .from(schema.aiService)
   ]);
   return validateRoles(slots as Slot[], services as RoleService[]).ok && pickServices(slots as Slot[], services as RoleService[], now) !== null;
-}
-
-async function usedToday(db: AnyDb, userId: string, day: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.paidReading)
-    .where(and(eq(schema.paidReading.userId, userId), eq(schema.paidReading.localDay, day), inArray(schema.paidReading.status, [...COUNTED])));
-  return Number(row?.n ?? 0);
 }
 
 /** What the Ask screen shows: the person's currency, the price per spread, and whether they can pay now. */
@@ -58,7 +50,7 @@ export async function askOptions(db: AnyDb, userId: string, country: string | nu
       .select({ spread: schema.price.spread, amountMinor: schema.price.amountMinor, stripePriceId: schema.price.stripePriceId })
       .from(schema.price)
       .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
-    usedToday(db, userId, day),
+    usedToday(db, userId, day, "ai"),
     paidReady ? aiReady(db, now) : Promise.resolve(false),
     mode === "test" ? isStaff(db, userId) : Promise.resolve(true)
   ]);
@@ -69,7 +61,7 @@ export async function askOptions(db: AnyDb, userId: string, country: string | nu
 }
 
 /** Owner, admin or moderator: the people who may buy while Stripe is in test mode. */
-async function isStaff(db: AnyDb, userId: string): Promise<boolean> {
+export async function isStaff(db: AnyDb, userId: string): Promise<boolean> {
   const rows = await db.select({ role: schema.staffRole.role }).from(schema.staffRole).where(and(eq(schema.staffRole.userId, userId), sql`${schema.staffRole.revokedAt} is null`));
   return rows.length > 0;
 }
@@ -81,6 +73,12 @@ export interface CheckoutInput {
   spread: Spread;
   country: string | null;
   tz: string;
+  /** A real reader instead of AI (default AI). */
+  kind?: "ai" | "reader";
+  /** The reader the person chose, or none for anyone. Reader readings only. */
+  readerId?: string | null;
+  /** Who picks the cards. Reader readings only; AI readings are always picked by the person. */
+  pickedBy?: "person" | "reader";
 }
 
 /**
@@ -91,23 +89,39 @@ export interface CheckoutInput {
 export async function startCheckout(
   deps: { db: AnyDb; stripeFor: StripeFor | null; appUrl: string; now: Date },
   input: CheckoutInput
-): Promise<{ url: string } | { refused: "support" | "paused" | "limit" }> {
+): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "reader_unavailable" }> {
   const { db, now } = deps;
   const question = input.question.trim();
   if (screenQuestion(question) === "support") return { refused: "support" };
-  const options = await askOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor);
+  const kind = input.kind ?? "ai";
+  const chosen = kind === "reader" ? (input.readerId ?? null) : null;
+  const pickedBy = kind === "reader" ? (input.pickedBy ?? "person") : "person";
+  const product = kind === "reader" ? "reader_reading" : "ai_reading";
+  const options = kind === "reader" ? await readerOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor, isStaff) : await askOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor);
   if (options.state !== "open") return { refused: options.state };
+  // Checked again here: the reader may have stopped taking requests since the Ask screen loaded.
+  if (chosen && (chosen === input.userId || !(await readerAvailable(db, chosen)))) return { refused: "reader_unavailable" };
   const stripe = deps.stripeFor?.(options.mode);
   if (!stripe) return { refused: "paused" };
   const amount = options.prices[input.spread];
   if (amount === null) return { refused: "paused" };
 
   const open = await db
-    .select({ id: schema.paidReading.id, question: schema.paidReading.question, spread: schema.paidReading.spread, sessionId: schema.paidReading.stripeSessionId, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode })
+    .select({
+      id: schema.paidReading.id,
+      question: schema.paidReading.question,
+      spread: schema.paidReading.spread,
+      sessionId: schema.paidReading.stripeSessionId,
+      currency: schema.paidReading.currency,
+      mode: schema.paidReading.stripeMode,
+      kind: schema.paidReading.kind,
+      pickedBy: schema.paidReading.pickedBy,
+      chosen: schema.paidReading.chosenReaderId
+    })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.userId, input.userId), eq(schema.paidReading.status, "awaiting_payment"), gte(schema.paidReading.createdAt, new Date(now.getTime() - OPEN_MS))));
   for (const o of open) {
-    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode) {
+    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode && o.kind === kind && o.pickedBy === pickedBy && o.chosen === chosen) {
       const reused = await reuse(stripe, o.sessionId);
       if (reused) return { url: reused };
     }
@@ -130,12 +144,12 @@ export async function startCheckout(
     await db
       .select({ id: schema.price.stripePriceId })
       .from(schema.price)
-      .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.spread, input.spread), eq(schema.price.currency, options.currency), eq(schema.price.mode, options.mode)))
+      .where(and(eq(schema.price.product, product), eq(schema.price.spread, input.spread), eq(schema.price.currency, options.currency), eq(schema.price.mode, options.mode)))
   )[0]?.id;
   if (!priceId) return { refused: "paused" };
   const [row] = await db
     .insert(schema.paidReading)
-    .values({ userId: input.userId, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), createdAt: now, progressAt: now })
+    .values({ userId: input.userId, kind, pickedBy, chosenReaderId: chosen, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), createdAt: now, progressAt: now })
     .returning({ id: schema.paidReading.id });
   const id = row!.id;
   const session = await createCheckoutSession(
@@ -181,10 +195,19 @@ export interface PaidSession {
  * `picking` and saves its sealed decks. Acts only on a reading still waiting for payment (or one Astro closed), so
  * Stripe's retries and late events never repeat it. A mismatched amount is refunded at once.
  */
-export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode): Promise<"picking" | "already" | "mismatch" | "missing"> {
+export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode, mail: Mailer = noMail): Promise<"picking" | "routed" | "already" | "mismatch" | "missing"> {
   if (!UUID.test(readingId)) return "missing";
   const [r] = await db
-    .select({ status: schema.paidReading.status, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, spread: schema.paidReading.spread, sessionId: schema.paidReading.stripeSessionId, mode: schema.paidReading.stripeMode })
+    .select({
+      status: schema.paidReading.status,
+      amountMinor: schema.paidReading.amountMinor,
+      currency: schema.paidReading.currency,
+      spread: schema.paidReading.spread,
+      sessionId: schema.paidReading.stripeSessionId,
+      mode: schema.paidReading.stripeMode,
+      kind: schema.paidReading.kind,
+      pickedBy: schema.paidReading.pickedBy
+    })
     .from(schema.paidReading)
     .where(eq(schema.paidReading.id, readingId));
   // A payment counts only in the mode the reading was created in: a test payment never pays a live reading.
@@ -203,6 +226,8 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     }
     return "mismatch";
   }
+  // The reader picks the cards: no sealed decks yet (the reader draws them), the request goes straight to readers.
+  if (r.kind === "reader" && r.pickedBy === "reader") return (await handOff(db, mail, readingId, "awaiting_payment", now, { paymentIntent: pi })) ? "routed" : "already";
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
   const decks = JSON.stringify(await newDecks(r.spread, rate));
   const sid = crypto.randomUUID();
@@ -230,7 +255,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
  * When the person is back from Stripe and the webhook hasn't arrived: asks Stripe about the checkout, at most once
  * every 10 seconds per reading, and applies the same "paid" step.
  */
-export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor; send: Send; now: Date }, readingId: string): Promise<void> {
+export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor; send: Send; now: Date; mail?: Mailer }, readingId: string): Promise<void> {
   const { db, now } = deps;
   const claimed = await db
     .update(schema.paidReading)
@@ -248,7 +273,7 @@ export async function confirmFromStripe(deps: { db: AnyDb; stripeFor: StripeFor;
   const stripe = mode ? deps.stripeFor(mode) : null;
   if (!sessionId || !mode || !stripe) return;
   const s = await retrieveCheckoutSession(stripe, sessionId).catch(() => null);
-  if (s?.payment_status === "paid") await markPaid(db, deps.send, readingId, s, now, mode);
+  if (s?.payment_status === "paid") await markPaid(db, deps.send, readingId, s, now, mode, deps.mail);
 }
 
 /** Stripe closed an unpaid checkout. */
@@ -327,6 +352,11 @@ export async function paidDraw(db: AnyDb, userId: string, id: string): Promise<{
   return r ?? null;
 }
 
+/** Once the person has picked every card: an AI reading starts writing, a reader reading goes to its reader. */
+export async function cardsPicked(db: AnyDb, send: Send, mail: Mailer, readingId: string, now: Date): Promise<boolean> {
+  return (await startWriting(db, send, readingId, now)) || handOff(db, mail, readingId, "picking", now);
+}
+
 /**
  * Once every card is picked: moves the reading to writing (only from picking, so a repeated final pick starts it
  * once) and queues the first step. False if it had already started.
@@ -335,7 +365,7 @@ export async function startWriting(db: AnyDb, send: Send, readingId: string, now
   const moved = await db
     .update(schema.paidReading)
     .set({ status: "writing", step: "write", tries: 0, pickedAt: now, progressAt: now })
-    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking")))
+    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking"), eq(schema.paidReading.kind, "ai")))
     .returning({ id: schema.paidReading.id });
   if (!moved.length) return false;
   await send({ readingId, step: "write", tries: 0 });

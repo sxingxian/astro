@@ -3,7 +3,7 @@ import { eq, schema } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
 import { verifyWebhook } from "@astro/server";
 import type { App } from "../context";
-import { nudge, sendOf } from "./ask";
+import { mailOf, nudge, sendOf } from "./ask";
 
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : null);
@@ -38,7 +38,7 @@ export function stripeRoutes(app: App) {
     const readingId = str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id);
     switch (event.type) {
       case "checkout.session.completed":
-        if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode);
+        if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode, mailOf(c, env));
         break;
       case "checkout.session.expired":
         if (readingId) await markExpired(db, readingId, String(o.id), now);
