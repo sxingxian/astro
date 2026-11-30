@@ -65,3 +65,19 @@ test("reader screens follow the layout rules at 360, 768 and 1280 px", async ({ 
   }
   expect(found).toEqual([]);
 });
+
+test("the longest two-word card titles stay on one line on a small phone", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("layout-title"));
+  await page.goto("/draw/one");
+  await pickCard(page, 20, 78);
+  await page.getByRole("button", { name: "Turn the card" }).click();
+  await page.waitForURL(/\/reading\//);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const found: string[] = [];
+  // Whatever card was drawn, try the widest two-word titles in its heading.
+  for (const title of ["Temperance, reversed", "Judgement, reversed", "Strength, reversed"]) {
+    await page.getByRole("heading", { level: 1 }).evaluate((h, t) => (h.textContent = t), title);
+    for (const p of await problems(page, 360)) found.push(`${title}: ${p}`);
+  }
+  expect(found).toEqual([]);
+});
