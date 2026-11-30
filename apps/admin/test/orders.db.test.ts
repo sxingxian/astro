@@ -78,4 +78,16 @@ describe("orders", () => {
     await expect(getOrder(db, mod, ready)).rejects.toMatchObject({ status: 403 });
     await expect(refundOrder(db, deps, mod, ready, "x", new Date())).rejects.toMatchObject({ status: 403 });
   });
+
+  it("refunds a reader reading at any paid stage and shows who holds it, never the question", async () => {
+    await db.$client`insert into "user" (id, name, email, email_verified) values ('rd1', 'r', 'rd1@example.com', true) on conflict do nothing`;
+    await db.$client`insert into reader_profile (user_id, display_name, approved_at) values ('rd1', 'Luna', now()) on conflict do nothing`;
+    const [r] = await db.$client<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, time_zone, local_day, reader_id, paid_at)
+      values ('u1', 'reader', 'one', ${QUESTION}, 'sgd', 2000, 'claimed', 'Asia/Singapore', '2026-11-30', 'rd1', now()) returning id`;
+    const row = await getOrder(db, admin, r!.id);
+    expect(row).toMatchObject({ kind: "reader", readerName: "Luna", readerId: "rd1", status: "claimed" });
+    expect(JSON.stringify(row)).not.toContain(QUESTION);
+    await refundOrder(db, deps, admin, r!.id, "Reader unwell", new Date());
+    expect((await getOrder(db, admin, r!.id))?.status).toBe("refunding");
+  });
 });

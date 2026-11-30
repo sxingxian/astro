@@ -3,6 +3,8 @@ import { can, type Action, type Role } from "@astro/server";
 const NAV: { href: string; label: string; action: Action }[] = [
   { href: "/", label: "Dashboard", action: "dashboard.view" },
   { href: "/orders", label: "Orders and refunds", action: "orders.view" },
+  { href: "/readers", label: "Readers", action: "readers.view" },
+  { href: "/earnings", label: "Earnings", action: "earnings.pay" },
   { href: "/pricing", label: "Pricing", action: "pricing.edit" },
   { href: "/text", label: "Text", action: "text.edit" },
   { href: "/cards", label: "Card library", action: "meanings.view" },

@@ -23,6 +23,9 @@ export interface OrderRow {
   paidAt: Date | null;
   readyAt: Date | null;
   refundedAt: Date | null;
+  /** Reader readings: the reader's approved name (or their email while it has none), once one holds it. */
+  readerName: string | null;
+  readerId: string | null;
 }
 
 export interface OrderDeps {
@@ -35,7 +38,8 @@ export interface OrderDeps {
 
 type Staff = { id: string; role: Role; email: string };
 const PAGE = 25;
-const REFUNDABLE = ["picking", "writing", "ready"] as const;
+// Paid and not yet refunding: AI readings while picked, written or ready; reader readings at any stage with a reader.
+const REFUNDABLE = ["picking", "writing", "ready", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"] as const;
 
 const p = schema.paidReading;
 const columns = {
@@ -52,7 +56,9 @@ const columns = {
   createdAt: p.createdAt,
   paidAt: p.paidAt,
   readyAt: p.readyAt,
-  refundedAt: p.refundedAt
+  refundedAt: p.refundedAt,
+  readerName: sql<string | null>`(select coalesce(rp.display_name, ru.email) from "user" ru left join reader_profile rp on rp.user_id = ru.id where ru.id = ${p.readerId})`,
+  readerId: p.readerId
 };
 
 function allow(staff: Staff, action: "orders.view" | "orders.refund") {

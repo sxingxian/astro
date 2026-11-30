@@ -20,18 +20,41 @@ export interface OrderView {
   paidAt: string | null;
   readyAt: string | null;
   refundedAt: string | null;
+  kind: "ai" | "reader";
+  readerName: string | null;
+  readerId: string | null;
 }
 
-const REFUNDABLE = new Set(["picking", "writing", "ready"]);
-const REASON: Record<string, string> = { checks_failed: "Didn't pass checks", no_service: "No AI service", unsafe_question: "Unsafe question", stuck: "Stuck", amount_mismatch: "Amount mismatch", manual: "By staff" };
+const REFUNDABLE = new Set(["picking", "writing", "ready", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"]);
+/** Reader readings staff can give to a reader (or move to another). */
+const ASSIGNABLE = new Set(["offered", "queued", "claimed", "reader_picking", "follow_up"]);
+const REASON: Record<string, string> = { checks_failed: "Didn't pass checks", no_service: "No AI service", unsafe_question: "Unsafe question", stuck: "Stuck", amount_mismatch: "Amount mismatch", manual: "By staff", no_reader: "No reader in time", cancelled: "Cancelled while waiting" };
+const ASSIGN_ERRORS: Record<string, string> = { not_a_reader: "That reader can't take requests now (role, guidelines or profile).", not_assignable: "This reading can't be assigned now.", forbidden: "Your role can't assign readings." };
 const ERRORS: Record<string, string> = {
   not_refundable: "This order can't be refunded now. It may already be refunding.",
   queue_not_connected: "Refunds aren't connected yet. Add the astro-readings queue to astro-admin (Deployment guide §22).",
   forbidden: "Your role doesn't allow refunds."
 };
 
-export function OrdersTable({ orders: initial, statusLabels, canRefund }: { orders: OrderView[]; statusLabels: Record<string, string>; canRefund: boolean }) {
+export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssign = false, readers = [] }: { orders: OrderView[]; statusLabels: Record<string, string>; canRefund: boolean; canAssign?: boolean; readers?: { id: string; name: string }[] }) {
   const [orders, setOrders] = useState(initial);
+  const [assigning, setAssigning] = useState<string | null>(null);
+  const [pick, setPick] = useState("");
+  const [assignError, setAssignError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function assign(o: OrderView) {
+    if (!pick) return;
+    setBusy(true);
+    setAssignError(null);
+    const res = await postJson<{ order: OrderView | null }>("/api/orders/assign", { id: o.id, readerId: pick });
+    setBusy(false);
+    if (!res.ok) return setAssignError(ASSIGN_ERRORS[res.data.error ?? ""] ?? "Something went wrong. Try again.");
+    const updated = res.data.order;
+    if (updated) setOrders((list) => list.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
+    setAssigning(null);
+    setPick("");
+  }
   const [target, setTarget] = useState<OrderView | null>(null);
   const [reason, setReason] = useState("");
 
@@ -50,14 +73,29 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund }: { orde
   return (
     <section className="panel p-2" aria-label="Orders">
       <div className="overflow-x-auto">
-        <table className="grid min-w-[820px]">
-          <thead><tr><th scope="col">Ordered</th><th scope="col">Account</th><th scope="col">Reading</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+        <table className="grid min-w-[960px]">
+          <thead><tr><th scope="col">Ordered</th><th scope="col">Account</th><th scope="col">Reading</th><th scope="col">Reader</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {orders.map((o) => (
               <tr key={o.id}>
                 <td className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
                 <td>{o.email}</td>
-                <td>{o.spread === "three" ? "Three pairs" : "One card"}</td>
+                <td>{o.kind === "reader" ? "Real reader · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
+                <td>
+                  {o.kind === "reader" ? (o.readerName ?? <span className="text-muted">Not taken</span>) : <span className="text-muted">AI</span>}
+                  {assigning === o.id ? (
+                    <span className="mt-2 flex flex-wrap items-center gap-2">
+                      <label className="sr-only" htmlFor={`assign-${o.id}`}>Reader</label>
+                      <select id={`assign-${o.id}`} className="input max-w-[200px]" value={pick} onChange={(e) => setPick(e.target.value)}>
+                        <option value="">Choose a reader</option>
+                        {readers.filter((r) => r.id !== o.readerId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                      </select>
+                      <button type="button" className="btn btn-gold" disabled={!pick || busy} onClick={() => void assign(o)}>Assign</button>
+                      <button type="button" className="btn" onClick={() => { setAssigning(null); setAssignError(null); }}>Cancel</button>
+                      {assignError ? <span role="alert" className="block w-full text-xs text-[#E26D6D]">{assignError}</span> : null}
+                    </span>
+                  ) : null}
+                </td>
                 <td className="whitespace-nowrap">
                   {money(o.currency, o.amountMinor)}
                   {o.stripeMode === "test" ? <span className="ml-2 rounded-full border border-gold/40 px-2 py-0.5 text-xs text-gold">Test</span> : null}
@@ -68,11 +106,16 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund }: { orde
                   {o.problem ? <span className="block text-xs text-[#E2B96D]">Problem reported</span> : null}
                 </td>
                 <td className="text-right">
-                  {canRefund && REFUNDABLE.has(o.status) ? <button type="button" className="btn" onClick={() => setTarget(o)}>Refund</button> : null}
+                  <span className="flex justify-end gap-2">
+                    {canAssign && o.kind === "reader" && ASSIGNABLE.has(o.status) && assigning !== o.id ? (
+                      <button type="button" className="btn" onClick={() => { setAssigning(o.id); setPick(""); setAssignError(null); }}>{o.readerId ? "Reassign" : "Assign"}</button>
+                    ) : null}
+                    {canRefund && REFUNDABLE.has(o.status) ? <button type="button" className="btn" onClick={() => setTarget(o)}>Refund</button> : null}
+                  </span>
                 </td>
               </tr>
             ))}
-            {orders.length === 0 ? <tr><td colSpan={6} className="text-muted">No orders match.</td></tr> : null}
+            {orders.length === 0 ? <tr><td colSpan={7} className="text-muted">No orders match.</td></tr> : null}
           </tbody>
         </table>
       </div>

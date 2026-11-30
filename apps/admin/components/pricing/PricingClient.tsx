@@ -33,27 +33,52 @@ const ERRORS: Record<string, string> = {
   forbidden: "Only the owner can change prices."
 };
 
-export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, mode: initialMode, connected }: { prices: PriceView[]; onSale: boolean; limit: number; mode: Mode; connected: Record<Mode, boolean> }) {
+/** Real readers: selling, timing and the reader's share. All owner-only, saved with a code. */
+export interface ReaderSettings {
+  reader_reading_on_sale: boolean;
+  reader_per_person_per_day: number;
+  reader_accept_hours: number;
+  reader_hold_hours: number;
+  reader_deadline_hours: number;
+  follow_up_days: number;
+  reader_share_percent: number;
+}
+const READER_FIELDS: { key: Exclude<keyof ReaderSettings, "reader_reading_on_sale">; label: string; hint: string; min: number; max: number }[] = [
+  { key: "reader_per_person_per_day", label: "Reader readings per person per day", hint: "0 to 50. Refunded readings don't count.", min: 0, max: 50 },
+  { key: "reader_accept_hours", label: "Hours a chosen reader has to accept", hint: "1 to 72. Then it goes to the open queue.", min: 1, max: 72 },
+  { key: "reader_hold_hours", label: "Hours a reader may hold a request", hint: "1 to 72, never past the deadline.", min: 1, max: 72 },
+  { key: "reader_deadline_hours", label: "Hours until a reading is due", hint: "12 to 168. Not delivered by then: refunded in full.", min: 12, max: 168 },
+  { key: "follow_up_days", label: "Days to ask the one follow-up", hint: "1 to 30, from delivery.", min: 1, max: 30 },
+  { key: "reader_share_percent", label: "Reader's share (%)", hint: "0 to 100. Applies to readings delivered after a change.", min: 0, max: 100 }
+];
+
+export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, mode: initialMode, connected, readerSettings }: { prices: PriceView[]; onSale: boolean; limit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings }) {
   const [prices, setPrices] = useState(initial);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<Mode>(initialMode);
   const ai = prices.filter((p) => p.product === "ai_reading" && p.mode === view);
+  const reader = prices.filter((p) => p.product === "reader_reading" && p.mode === view);
   const stripeConnected = connected[view];
-  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(initial.filter((p) => p.product === "ai_reading").map((p) => [key(p), toText(p.pendingMinor ?? p.amountMinor)])));
+  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(initial.map((p) => [key(p), toText(p.pendingMinor ?? p.amountMinor)])));
+  const [rs, setRs] = useState(() => Object.fromEntries(READER_FIELDS.map((f) => [f.key, String(readerSettings[f.key])])) as Record<string, string>);
+  const [readerOnSale, setReaderOnSale] = useState(readerSettings.reader_reading_on_sale);
+  const [readerSaved, setReaderSaved] = useState({ onSale: readerSettings.reader_reading_on_sale, rs });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | null>(null);
+  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | null>(null);
   const other: Mode = mode === "test" ? "live" : "test";
   const [onSale, setOnSale] = useState(initialOnSale);
   const [limit, setLimit] = useState(String(initialLimit));
   const [saved, setSaved] = useState({ onSale: initialOnSale, limit: String(initialLimit) });
 
-  const changes = ai.flatMap((p) => {
+  const changesFor = (rows: PriceView[]) => rows.flatMap((p) => {
     const amount = toMinor(draft[key(p)] ?? "");
     const dirty = amount !== null && (amount !== p.amountMinor || p.syncError || !p.stripePriceId);
     return dirty ? [{ product: p.product, spread: p.spread, currency: p.currency, mode: p.mode, amountMinor: amount }] : [];
   });
-  const invalid = ai.some((p) => (draft[key(p)] ?? "") !== "" && toMinor(draft[key(p)] ?? "") === null);
+  const [priceTab, setPriceTab] = useState<"ai_reading" | "reader_reading">("ai_reading");
+  const changes = changesFor(priceTab === "ai_reading" ? ai : reader);
+  const invalidIn = (rows: PriceView[]) => rows.some((p) => (draft[key(p)] ?? "") !== "" && toMinor(draft[key(p)] ?? "") === null);
   const sellingChanged = onSale !== saved.onSale || limit !== saved.limit;
 
   async function savePrices(code: string): Promise<string | null> {
@@ -63,6 +88,21 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     setPrices(res.data.prices);
     setError(res.data.failed ? `${res.data.failed} ${res.data.failed === 1 ? "price" : "prices"} couldn't be synced. The old price keeps selling. Try again.` : null);
     setNotice(res.data.saved ? `Saved and synced ${res.data.saved} ${res.data.saved === 1 ? "price" : "prices"}. The owner has been emailed.` : null);
+    return null;
+  }
+
+  async function saveReader(code: string): Promise<string | null> {
+    const values: Record<string, unknown> = { reader_reading_on_sale: readerOnSale };
+    for (const f of READER_FIELDS) {
+      const n = Number(rs[f.key]);
+      if (!Number.isInteger(n) || n < f.min || n > f.max) return `range_${f.key}`;
+      values[f.key] = n;
+    }
+    const res = await postJson("/api/settings", { values, code });
+    if (!res.ok) return res.data.error ?? "server_error";
+    setAsking(null);
+    setReaderSaved({ onSale: readerOnSale, rs });
+    setNotice("Saved.");
     return null;
   }
 
@@ -88,6 +128,43 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   }
 
   const sellable = prices.filter((p) => p.product === "ai_reading" && p.mode === mode).every((p) => p.stripePriceId);
+  const readerSellable = prices.filter((p) => p.product === "reader_reading" && p.mode === mode).every((p) => p.stripePriceId);
+  const readerChanged = readerOnSale !== readerSaved.onSale || READER_FIELDS.some((f) => rs[f.key] !== readerSaved.rs[f.key]);
+  const priceTable = (rows: PriceView[], product: "ai_reading" | "reader_reading") => (
+    <>
+      <div className="overflow-x-auto">
+        <table className="grid min-w-[620px]">
+          <thead><tr><th scope="col">Spread</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={key(p)}>
+                <td>{SPREAD[p.spread]}</td>
+                <td className="text-haze">{CURRENCY[p.currency]}</td>
+                <td>
+                  <label className="sr-only" htmlFor={key(p)}>{`${SPREAD[p.spread]} price in ${p.currency.toUpperCase()}`}</label>
+                  <input id={key(p)} inputMode="decimal" className="input max-w-[140px]" placeholder="0.00" value={draft[key(p)] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [key(p)]: e.target.value }))} />
+                </td>
+                <td>
+                  {p.syncError ? (
+                    <span className="text-[#E26D6D]">Not synced · {p.amountMinor !== null ? `${money(p.currency, p.amountMinor)} still selling` : "not on sale"}</span>
+                  ) : p.stripePriceId ? (
+                    <span className="text-[#7CC4A4]">Synced</span>
+                  ) : (
+                    <span className="text-muted">Not set</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <FormError message={invalidIn(rows) ? "Enter amounts like 4.00." : error} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn btn-gold" disabled={!stripeConnected || invalidIn(rows) || changesFor(rows).length === 0} onClick={() => (setPriceTab(product), setAsking("prices"))}>Save and sync to Stripe</button>
+        <span className="text-xs text-muted">Asks for your code. Each price must be 0.50 to 999,999.99 (Stripe's limits).</span>
+      </div>
+    </>
+  );
   return (
     <div className="flex max-w-[960px] flex-col gap-5">
       {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
@@ -120,41 +197,11 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           </div>
         </div>
         {!stripeConnected ? <p role="alert" className="m-0 rounded-xl border border-[rgba(226,109,109,.35)] px-4 py-3 text-sm">{`The ${MODE[view]} Stripe key isn't set on astro-admin yet (STRIPE_${view.toUpperCase()}_PRICES_KEY, Deployment guide §22).`}</p> : null}
-        <div className="overflow-x-auto">
-          <table className="grid min-w-[620px]">
-            <thead><tr><th scope="col">Spread</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
-            <tbody>
-              {ai.map((p) => (
-                <tr key={key(p)}>
-                  <td>{SPREAD[p.spread]}</td>
-                  <td className="text-haze">{CURRENCY[p.currency]}</td>
-                  <td>
-                    <label className="sr-only" htmlFor={key(p)}>{`${SPREAD[p.spread]} price in ${p.currency.toUpperCase()}`}</label>
-                    <input id={key(p)} inputMode="decimal" className="input max-w-[140px]" placeholder="0.00" value={draft[key(p)] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [key(p)]: e.target.value }))} />
-                  </td>
-                  <td>
-                    {p.syncError ? (
-                      <span className="text-[#E26D6D]">Not synced · {p.amountMinor !== null ? `${money(p.currency, p.amountMinor)} still selling` : "not on sale"}</span>
-                    ) : p.stripePriceId ? (
-                      <span className="text-[#7CC4A4]">Synced</span>
-                    ) : (
-                      <span className="text-muted">Not set</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <FormError message={invalid ? "Enter amounts like 4.00." : error} />
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-gold" disabled={!stripeConnected || invalid || changes.length === 0} onClick={() => setAsking("prices")}>Save and sync to Stripe</button>
-          <span className="text-xs text-muted">Asks for your code. Each price must be 0.50 to 999,999.99 (Stripe's limits).</span>
-        </div>
+        {priceTable(ai, "ai_reading")}
       </section>
 
       <section className="panel flex flex-col gap-4 p-5" aria-labelledby="sell-h">
-        <h2 id="sell-h" className="m-0 text-base font-semibold">Selling</h2>
+        <h2 id="sell-h" className="m-0 text-base font-semibold">AI readings: selling</h2>
         <div className="flex min-h-11 items-center justify-between gap-3">
           <span className="text-sm">AI readings on sale{sellable ? "" : ` (set all four ${MODE[mode]} prices first)`}</span>
           <button type="button" role="switch" aria-checked={onSale} aria-label="AI readings on sale" disabled={!sellable && !onSale} onClick={() => setOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${onSale ? "border-gold bg-gold" : "border-gold/40 bg-transparent"}`}>
@@ -171,10 +218,44 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         </div>
       </section>
 
-      <section className="panel flex flex-col gap-2 p-5 opacity-70" aria-labelledby="reader-h">
-        <h2 id="reader-h" className="m-0 text-base font-semibold">Readings by a real reader</h2>
-        <p className="m-0 text-sm text-haze">Coming in Part 2b. Prices are set here once reader readings open.</p>
+      <section className="panel flex flex-col gap-4 p-5" aria-labelledby="reader-h">
+        <div className="flex flex-col gap-1">
+          <h2 id="reader-h" className="m-0 text-base font-semibold">Readings by a real reader · {MODE[view]} prices</h2>
+          <p className="m-0 text-sm text-haze">Same price whichever reader the person chooses. Switch Test and Live with the tabs above.</p>
+        </div>
+        {priceTable(reader, "reader_reading")}
       </section>
+
+      <section className="panel flex flex-col gap-4 p-5" aria-labelledby="reader-sell-h">
+        <h2 id="reader-sell-h" className="m-0 text-base font-semibold">Real readers: selling, timing and share</h2>
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-sm">Reader readings on sale{readerSellable ? "" : ` (set all four ${MODE[mode]} reader prices first)`}</span>
+          <button type="button" role="switch" aria-checked={readerOnSale} aria-label="Reader readings on sale" disabled={!readerSellable && !readerOnSale} onClick={() => setReaderOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${readerOnSale ? "border-gold bg-gold" : "border-gold/40 bg-transparent"}`}>
+            <span className={`absolute left-0.5 top-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${readerOnSale ? "translate-x-5 bg-night" : "bg-moon"}`} />
+          </button>
+        </div>
+        <p className="m-0 text-xs text-muted">Readers who are approved and taking requests are listed on Ask. With none, reader readings show as paused.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {READER_FIELDS.map((f) => (
+            <div key={f.key} className="field">
+              <label htmlFor={f.key}>{f.label}</label>
+              <input id={f.key} inputMode="numeric" className="input" value={rs[f.key] ?? ""} onChange={(e) => setRs((v) => ({ ...v, [f.key]: e.target.value }))} />
+              <span className="text-xs text-muted">{f.hint}</span>
+            </div>
+          ))}
+        </div>
+        <div>
+          <button type="button" className="btn btn-gold" disabled={!readerChanged} onClick={() => setAsking("reader")}>Save</button>
+        </div>
+      </section>
+      <StepUpDialog
+        open={asking === "reader"}
+        description={<>Save the real reader settings? {readerOnSale !== readerSaved.onSale ? (readerOnSale ? "Reader readings go on sale now." : "Reader readings stop selling now.") : null}</>}
+        confirmLabel="Save"
+        onConfirm={saveReader}
+        onCancel={() => setAsking(null)}
+        messages={{ ...ERRORS, ...Object.fromEntries(READER_FIELDS.map((f) => [`range_${f.key}`, `${f.label}: a whole number from ${f.min} to ${f.max}.`])) }}
+      />
 
       <StepUpDialog
         open={asking === "mode"}
@@ -187,7 +268,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
       />
       <StepUpDialog
         open={asking === "prices"}
-        description={<>Save {changes.length} {MODE[view]} {changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
+        description={<>Save {changes.length} {MODE[view]} {priceTab === "reader_reading" ? "reader " : ""}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
         confirmLabel="Save and sync"
         onConfirm={savePrices}
         onCancel={() => setAsking(null)}
