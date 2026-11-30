@@ -12,9 +12,9 @@ export default async function PortalLayout({ children }: { children: React.React
   if (!staff) redirect("/sign-in");
   if (!staff.twoFactorEnabled) redirect("/setup-2fa");
   return (
-    <div className="min-h-screen flex flex-wrap">
+    <div className="min-h-screen lg:flex">
       <Sidebar items={navFor(staff.role)} email={staff.email} role={staff.role} />
-      <div className="flex-[999_1_560px] min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col">
         <main id="main" tabIndex={-1} className="px-8 py-7 flex flex-col gap-5 outline-none max-sm:px-4">{children}</main>
       </div>
     </div>
