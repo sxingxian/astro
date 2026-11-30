@@ -13,11 +13,23 @@ const FILTERS = [
   { key: "paid", label: "app.journal.paid_filter" }
 ] as const satisfies readonly { key: JournalFilter; label: string }[];
 
-type Waiting = { id: string; spread: "one" | "three"; question: string };
+type Waiting = { id: string; spread: "one" | "three"; question: string; status: string; kind: "ai" | "reader" };
 type T = ReturnType<typeof useSession>["t"];
 
 /** A paid reading's status in the list (mockup P6). */
-function Badge({ kind, t }: { kind: "ready" | "writing" | "refunding" | "refunded" | "pick"; t: T }) {
+type BadgeKind = "ready" | "writing" | "refunding" | "refunded" | "pick" | "waiting" | "with_reader" | "follow_up";
+
+/** The badge for a paid reading's status, AI or real reader. */
+function badgeOf(status: string): BadgeKind {
+  if (status === "ready" || status === "answered") return "ready";
+  if (status === "refunded" || status === "refunding" || status === "follow_up") return status;
+  if (status === "picking") return "pick";
+  if (status === "offered" || status === "queued") return "waiting";
+  if (status === "claimed" || status === "reader_picking" || status === "checking") return "with_reader";
+  return "writing";
+}
+
+function Badge({ kind, t }: { kind: BadgeKind; t: T }) {
   const tone = kind === "ready" ? "border-ok/35 bg-ok/10 text-ok" : kind === "refunded" || kind === "refunding" ? "border-gold/35 bg-gold/10 text-gold" : kind === "pick" ? "border-gold/45 text-moon" : "border-haze/35 text-haze";
   return <span className={`flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs ${tone}`}>{t(`app.journal.badge_${kind}`)}</span>;
 }
@@ -50,12 +62,12 @@ export default function JournalPage() {
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
             {waiting.map((w) => (
               <li key={w.id}>
-                <a href={`/ask/${w.id}/pick`} className="panel flex h-full items-center gap-3.5 border-gold/40 p-3.5 text-moon no-underline">
+                <a href={w.status === "picking" ? `/ask/${w.id}/pick` : `/ask/${w.id}`} className="panel flex h-full items-center gap-3.5 border-gold/40 p-3.5 text-moon no-underline">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-xs text-muted">{t("app.journal.ai_reading")} · {w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
+                    <span className="text-xs text-muted">{w.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · {w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
                     <span className="truncate font-display text-xl leading-tight">{w.question}</span>
                   </div>
-                  <Badge kind="pick" t={t} />
+                  <Badge kind={badgeOf(w.status)} t={t} />
                 </a>
               </li>
             ))}
@@ -70,11 +82,11 @@ export default function JournalPage() {
             <li key={it.id}>
               <a href={it.paid ? `/ask/${it.paid.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.paid ? `${t("app.journal.ai_reading")} · ` : ""}{it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
+                  <span className="text-xs text-muted">{formatDate(it.localDay)} · {it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{it.spread === "one" ? t("app.journal.one") : t("app.journal.three")}{it.private ? t("app.journal.private_suffix") : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.cardNames.join(" · ")}</span>
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>
-                {it.paid ? <Badge kind={it.paid.status === "ready" ? "ready" : it.paid.status === "refunded" ? "refunded" : it.paid.status === "refunding" ? "refunding" : "writing"} t={t} /> : null}
+                {it.paid ? <Badge kind={badgeOf(it.paid.status)} t={t} /> : null}
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#8C88A6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             </li>

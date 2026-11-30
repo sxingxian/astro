@@ -4,6 +4,7 @@ import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
 import { listReadingsQuery, listReadingsShape, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
 import { loadLegalWithDetails } from "@astro/app-core/legal-tokens";
+import { drawnByQuery, drawnByShape } from "@astro/app-core/paid/reader/checkout";
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
 import { readerStatusQuery, readerStatusShape } from "@astro/app-core/readers";
@@ -123,9 +124,10 @@ export function readRoutes(app: App) {
       if (!actor) return fail(c, 404, "not_found");
       const db = c.get("db")();
       const id = c.req.param("id");
-      if (!w) return c.json({ reading: getReadingShape(await getReadingQuery(db, actor, id)), note: null });
-      const [reading, note] = await runBatch(db, [getReadingQuery(db, actor, id), noteQuery(db, w.uid, id)] as const);
-      return c.json({ reading: getReadingShape(reading), note: note[0]?.body ?? null });
+      if (!w) return c.json({ reading: getReadingShape(await getReadingQuery(db, actor, id)), note: null, drawnBy: null });
+      const [reading, note, drawnBy] = await runBatch(db, [getReadingQuery(db, actor, id), noteQuery(db, w.uid, id), drawnByQuery(db, w.uid, id)] as const);
+      // A reader who drew for the person: Verify says who, and that a physical deck can't be checked.
+      return c.json({ reading: getReadingShape(reading), note: note[0]?.body ?? null, drawnBy: drawnByShape(drawnBy) });
     } catch (e) {
       return failure(c, e);
     }

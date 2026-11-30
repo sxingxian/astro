@@ -80,3 +80,18 @@ export async function readerOptions(db: AnyDb, userId: string, country: string |
     resetsAt: nextLocalMidnight(now, tz).toISOString()
   };
 }
+
+/** For a draw a reader made for the person: the reader's approved name and whether it came from their own deck. */
+export function drawnByQuery(db: AnyDb, userId: string, sessionId: string) {
+  const pr = schema.paidReading;
+  return db
+    .select({ name: schema.readerProfile.displayName, approved: schema.readerProfile.approvedAt, source: schema.drawSession.source })
+    .from(pr)
+    .innerJoin(schema.drawSession, eq(schema.drawSession.id, pr.drawSessionId))
+    .leftJoin(schema.readerProfile, eq(schema.readerProfile.userId, pr.readerId))
+    .where(and(eq(pr.drawSessionId, sessionId), eq(pr.userId, userId), eq(pr.kind, "reader"), eq(pr.pickedBy, "reader")))
+    .limit(1);
+}
+
+export const drawnByShape = (rows: { name: string | null; approved: Date | null; source: "sealed" | "reader_deck" }[]): { name: string | null; ownDeck: boolean } | null =>
+  rows[0] ? { name: rows[0].approved ? rows[0].name : null, ownDeck: rows[0].source === "reader_deck" } : null;

@@ -17,7 +17,7 @@ interface TodayData {
   due: (Omit<DueCheckIn, "completedAt"> & { completedAt: string })[];
   recent: JournalItem[];
   /** The oldest paid question still waiting for its cards or being written. */
-  paid: { id: string; status: "picking" | "writing"; question: string; spread: "one" | "three" } | null;
+  paid: { id: string; status: string; question: string; spread: "one" | "three"; kind?: "ai" | "reader" } | null;
 }
 
 // Ported from apps/app/app/today/page.tsx (same markup); data from GET /api/today.
@@ -94,7 +94,7 @@ export default function TodayPage() {
               <section aria-labelledby="paid-h" className="panel flex flex-col gap-3 border-gold/45 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
                 <span className="eyebrow">{t("app.today.paid_eyebrow", { spread: t(data.paid.spread === "one" ? "app.ask.spread_one" : "app.ask.spread_three") })}</span>
                 <h2 id="paid-h" className="m-0 font-display text-2xl font-medium leading-tight lg:text-[28px]">“{data.paid.question}”</h2>
-                <p className="m-0 text-[15px] leading-relaxed text-haze">{data.paid.status === "picking" ? t("app.today.paid_picking") : t("app.today.paid_writing")}</p>
+                <p className="m-0 text-[15px] leading-relaxed text-haze">{data.paid.status === "picking" ? t("app.today.paid_picking") : data.paid.kind === "reader" ? t("app.today.paid_reader") : t("app.today.paid_writing")}</p>
                 <div className="actions">
                   {data.paid.status === "picking" ? (
                     <a href={`/ask/${data.paid.id}/pick`} className="btn-gold">{t("app.today.paid_pick_button")}</a>

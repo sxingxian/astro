@@ -1,4 +1,5 @@
 import type { AskOptions } from "@astro/app-core/paid/checkout";
+import type { ReaderOptions } from "@astro/app-core/paid/reader/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
 import { postJson } from "@/lib/client";
 import { useEffect, useState } from "react";
@@ -7,17 +8,25 @@ import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 
 const DRAFT = "astro.ask.draft";
-type Refused = "support" | "paused" | "limit" | "verify" | "failed" | null;
+type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | null;
+type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader" };
+const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 
-const readDraft = (): { question: string; spread: "one" | "three" } => {
+const readDraft = (): Draft => {
   try {
-    const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as { question?: unknown; spread?: unknown } | null;
-    return { question: typeof d?.question === "string" ? d.question.slice(0, 280) : "", spread: d?.spread === "one" ? "one" : "three" };
+    const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Record<string, unknown> | null;
+    return {
+      question: typeof d?.question === "string" ? d.question.slice(0, 280) : "",
+      spread: d?.spread === "one" ? "one" : "three",
+      kind: d?.kind === "reader" ? "reader" : "ai",
+      readerId: typeof d?.readerId === "string" && d.readerId.length <= 64 ? d.readerId : null,
+      pickedBy: d?.pickedBy === "reader" ? "reader" : "person"
+    };
   } catch {
-    return { question: "", spread: "three" };
+    return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person" };
   }
 };
-const saveDraft = (d: { question: string; spread: string }) => {
+const saveDraft = (d: Draft) => {
   try {
     sessionStorage.setItem(DRAFT, JSON.stringify(d));
   } catch {
@@ -78,31 +87,41 @@ function AskForm() {
   const { t, user } = useSession();
   const [sp] = useSearchParams();
   const cancelled = sp.get("cancelled") === "1";
-  const { data, error } = useData<AskOptions>("/api/ask/options");
+  const ai = useData<AskOptions>("/api/ask/options");
+  const readers = useData<ReaderOptions>("/api/ask/options?kind=reader");
   const [draft, setDraft] = useState(readDraft);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused>(null);
   useEffect(() => saveDraft(draft), [draft]);
-  if (error) return <Failed error={error} />;
-  if (!data) return <Loading />;
+  if (ai.error) return <Failed error={ai.error} />;
+  if (!ai.data) return <Loading />;
+  const reader = readers.data;
+  const isReader = draft.kind === "reader" && reader !== null;
+  const data: AskOptions | ReaderOptions = isReader ? reader : ai.data;
+  // A chosen reader who's no longer listed (stopped taking requests) falls back to any reader.
+  const chosen = isReader && draft.readerId && reader.readers.some((r) => r.id === draft.readerId) ? draft.readerId : null;
 
   // Paused, limit and support replace the pay button; a failed attempt shows a message above it, so it can be retried.
-  const state: Refused = refused === "verify" || refused === "failed" ? null : (refused ?? (data.state === "open" ? null : data.state));
+  const soft = refused === "verify" || refused === "failed" || refused === "reader_unavailable";
+  const state: Refused = soft ? null : (refused ?? (data.state === "open" ? null : data.state));
   const price = data.prices[draft.spread];
   const priceText = price === null ? "" : formatMoney(price, data.currency);
   const question = draft.question.trim();
   const canPay = !busy && !state && question.length > 0 && price !== null;
+  const hours = reader ? String(reader.deadlineHours) : "48";
 
   async function pay() {
     if (!canPay) return;
     if (!user?.emailVerified) return setRefused("verify");
     setBusy(true);
-    const res = await postJson<{ url: string }>("/api/ask", { question, spread: draft.spread });
+    const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy: draft.pickedBy } : { question, spread: draft.spread };
+    const res = await postJson<{ url: string }>("/api/ask", body);
     const url = res.ok ? checkoutUrl(res.data.url) : null;
     if (url) return window.location.assign(url);
     setBusy(false);
     const code = (res.data as { error?: string }).error;
-    setRefused(code === "support" || code === "paused" || code === "limit" ? code : code === "email_not_verified" ? "verify" : "failed");
+    if (code === "reader_unavailable") setDraft((d) => ({ ...d, readerId: null }));
+    setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" ? code : code === "email_not_verified" ? "verify" : "failed");
   }
 
   const spreadButton = (s: "one" | "three") => {
@@ -131,15 +150,15 @@ function AskForm() {
           {t("app.ask.test_mode")}
         </p>
       ) : null}
-      {refused === "verify" || refused === "failed" ? (
+      {soft ? (
         <p role="alert" className="m-0 text-sm text-error">
-          {refused === "verify" ? t("app.ask.verify_email") : t("app.common.went_wrong")}
+          {refused === "verify" ? t("app.ask.verify_email") : refused === "reader_unavailable" ? t("app.ask.reader_unavailable") : t("app.common.went_wrong")}
         </p>
       ) : null}
       <button type="button" className="btn-gold" disabled={!canPay} onClick={() => void pay()} aria-busy={busy || undefined}>
-        {busy ? t("app.ask.paying") : t("app.ask.pay", { price: priceText })}
+        {busy ? t("app.ask.paying") : isReader && draft.pickedBy === "reader" ? t("app.ask.pay_only", { price: priceText }) : t("app.ask.pay", { price: priceText })}
       </button>
-      <p className="m-0 text-center text-xs leading-relaxed text-muted lg:text-left">{t("app.ask.pay_note")}</p>
+      <p className="m-0 text-center text-xs leading-relaxed text-muted lg:text-left">{isReader ? t("app.ask.reader_privacy") : t("app.ask.pay_note")}</p>
     </div>
   );
 
@@ -178,25 +197,44 @@ function AskForm() {
           </div>
           <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
             <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>
-            <div className="flex flex-col gap-2 rounded-2xl border border-gold p-4 shadow-[inset_0_0_0_1px_#D8B46A]">
-              <span className="font-display text-2xl">{t("app.ask.ai_title")}</span>
-              <span className="text-sm leading-relaxed text-haze">{t("app.ask.ai_text")}</span>
-              <span className="flex flex-wrap gap-1.5">
-                {(["app.ask.ai_chip_pick", "app.ask.ai_chip_checked", "app.ask.ai_chip_time"] as const).map((k) => (
-                  <span key={k} className="rounded-full border border-gold/20 px-2.5 py-0.5 text-xs text-haze">
-                    {t(k)}
-                  </span>
-                ))}
-              </span>
-            </div>
-            <div className="flex flex-col gap-2 rounded-2xl border border-gold/25 p-4 opacity-55" aria-disabled="true">
-              <span className="flex items-center justify-between gap-3">
-                <span className="font-display text-2xl">{t("app.ask.reader_title")}</span>
-                <span className="rounded-full border border-gold/20 px-2.5 py-0.5 text-xs text-haze">{t("app.ask.soon")}</span>
-              </span>
-              <span className="text-sm leading-relaxed text-haze">{t("app.ask.reader_text")}</span>
-            </div>
+            <Choice name="who" on={!isReader} onSelect={() => (setDraft((d) => ({ ...d, kind: "ai" })), setRefused(null))} title={t("app.ask.ai_title")} aside={t("app.ask.ai_time")}>
+              {!isReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ask.ai_text")}</span> : null}
+            </Choice>
+            <Choice
+              name="who"
+              on={isReader}
+              disabled={!reader}
+              onSelect={() => (setDraft((d) => ({ ...d, kind: "reader" })), setRefused(null))}
+              title={t("app.ask.reader_title")}
+              aside={reader?.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours })}
+            >
+              {isReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ask.reader_choice_text")}</span> : null}
+            </Choice>
           </fieldset>
+          {isReader && reader.readers.length ? (
+            <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+              <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.which_reader")}</legend>
+              <ReaderButton on={chosen === null} onClick={() => setDraft((d) => ({ ...d, readerId: null }))} mark={<Star />} name={t("app.ask.any_reader")} text={t("app.ask.any_reader_text")} focus={[]} />
+              {reader.readers.map((r) => (
+                <ReaderButton key={r.id} on={chosen === r.id} onClick={() => (setDraft((d) => ({ ...d, readerId: r.id })), setRefused(null))} mark={r.displayName.slice(0, 1).toUpperCase()} name={r.displayName} text={r.bio} focus={r.focus} />
+              ))}
+              <span className="text-xs text-muted">{t("app.ask.readers_note")}</span>
+            </fieldset>
+          ) : null}
+          {isReader ? (
+            <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+              <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.who_picks")}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <Choice name="pick" compact on={draft.pickedBy === "person"} onSelect={() => setDraft((d) => ({ ...d, pickedBy: "person" }))} title={t("app.ask.i_pick")}>
+                  <span className="text-xs leading-relaxed text-haze">{t("app.ask.i_pick_text")}</span>
+                </Choice>
+                <Choice name="pick" compact on={draft.pickedBy === "reader"} onSelect={() => setDraft((d) => ({ ...d, pickedBy: "reader" }))} title={t("app.ask.reader_picks")}>
+                  <span className="text-xs leading-relaxed text-haze">{t("app.ask.reader_picks_text")}</span>
+                </Choice>
+              </div>
+              <span className="text-xs text-muted">{t("app.ask.picks_note")}</span>
+            </fieldset>
+          ) : null}
           <div className="flex flex-col gap-2">
             <span id="ask-spread" className="text-sm font-medium text-haze">
               {t("app.ask.spread_label")}
@@ -207,6 +245,12 @@ function AskForm() {
             </div>
             <span className="text-xs text-muted">{t("app.ask.currency_note")}</span>
           </div>
+          {isReader ? (
+            <p className="m-0 flex gap-2.5 rounded-xl border border-gold/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">
+              <Clock />
+              <span>{t("app.ask.reader_timing", { hours })}</span>
+            </p>
+          ) : null}
           <div className="lg:hidden">{payArea}</div>
         </section>
         <aside aria-labelledby="ask-sum" className="panel flex flex-col gap-4 border-gold/40 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
@@ -215,9 +259,9 @@ function AskForm() {
           </h2>
           <dl className="m-0 hidden lg:block">
             {[
-              [t("app.ask.summary_by"), t("app.ask.summary_by_ai")],
+              [t("app.ask.summary_by"), isReader ? (reader.readers.find((r) => r.id === chosen)?.displayName ?? t("app.ask.summary_by_reader")) : t("app.ask.summary_by_ai")],
               [t("app.ask.summary_spread"), t(draft.spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
-              [t("app.ask.summary_time"), t("app.ask.summary_time_value")],
+              [t("app.ask.summary_time"), isReader ? t("app.ask.summary_reader_time", { hours }) : t("app.ask.summary_time_value")],
               [t("app.ask.summary_price"), priceText]
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 border-b border-gold/10 py-2.5 text-sm last:border-0">
@@ -234,6 +278,62 @@ function AskForm() {
     </div>
   );
 }
+
+/** One option of a radio group, drawn as a card (mockup R1). The input stays in the page for keyboards and readers. */
+function Choice({ name, on, onSelect, title, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
+  return (
+    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-gold shadow-[inset_0_0_0_1px_#D8B46A]" : "border-gold/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold`}>
+      <input type="radio" name={name} checked={on} disabled={disabled} onChange={onSelect} className="sr-only" />
+      <span className="flex items-baseline justify-between gap-3">
+        <span className={compact ? "text-[15px] font-semibold" : "font-display text-2xl"}>{title}</span>
+        {aside ? <span className="text-right text-sm text-haze">{aside}</span> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+/** A reader to choose (or "any reader"). The bio is the owner-approved text, shown as plain text. */
+function ReaderButton({ on, onClick, mark, name, text, focus }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; text: string; focus: string[] }) {
+  const { t } = useSession();
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${on ? "border-gold shadow-[inset_0_0_0_1px_#D8B46A]" : "border-gold/20"}`}
+    >
+      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-gold text-night" : "bg-[#2A2350] text-gold"}`}>
+        {mark}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="font-semibold">{name}</span>
+        {text ? <span className="text-[13px] leading-relaxed text-haze">{text}</span> : null}
+        {focus.length ? (
+          <span className="flex flex-wrap gap-1.5">
+            {focus.filter((f): f is (typeof FOCUS)[number] => (FOCUS as readonly string[]).includes(f)).map((f) => (
+              <span key={f} className="rounded-full border border-gold/20 px-2.5 py-0.5 text-xs text-haze">
+                {t(`app.reader.focus_${f}`)}
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+const Star = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+  </svg>
+);
+const Clock = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="mt-px flex-none">
+    <circle cx="12" cy="12" r="9" fill="none" stroke="#B9B4CF" strokeWidth="1.6" />
+    <path d="M12 7v5l3 2" fill="none" stroke="#B9B4CF" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);
 
 /** What replaces the pay button when the person can't pay (mockup P2). */
 function AskState({ state, limit, resetsAt, onEdit }: { state: "support" | "paused" | "limit"; limit: number; resetsAt: string; onEdit: () => void }) {
