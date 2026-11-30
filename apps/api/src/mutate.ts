@@ -32,11 +32,8 @@ export function mutation<S extends z.ZodType>(schema: S, handler: (c: C, x: { us
 /** Maps known errors to safe JSON. Nothing here carries a deck order, orientation, salt or query value. */
 export function failure(c: C, e: unknown): Response {
   if (e instanceof DrawError) return c.json({ error: e.code, ...e.details }, e.status as never);
-  // A refusal naming the box it's about (contact details in a reply), never the text in it.
-  if (e instanceof HttpError) {
-    const box = (e as unknown as { box?: unknown }).box;
-    return fail(c, e.status, e.code, typeof box === "string" ? { box } : undefined);
-  }
+  // Details name a box or what's missing (contact details in a reply), never the text in it.
+  if (e instanceof HttpError) return fail(c, e.status, e.code, e.details);
   if (e instanceof APIError) return fail(c, e.statusCode, e.body?.code ? String(e.body.code).toLowerCase() : "request_failed", { message: e.body?.message });
   if ((e as { name?: string })?.name === "ZodError") return fail(c, 400, "invalid_input");
   throw e;

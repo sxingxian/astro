@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A reply refused for contact details, naming the box that holds them ("paragraph_2", "closing"). */
 export class ContactDetailsError extends HttpError {
   constructor(readonly box: string) {
-    super(422, "contact_details");
+    super(422, "contact_details", { box });
   }
 }
 

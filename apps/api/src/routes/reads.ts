@@ -3,7 +3,7 @@ import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
 import { listReadingsQuery, listReadingsShape, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
-import { loadLegalPage } from "@astro/app-core/legal";
+import { loadLegalWithDetails } from "@astro/app-core/legal-tokens";
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
 import { readerStatusQuery, readerStatusShape } from "@astro/app-core/readers";
@@ -168,6 +168,6 @@ export function readRoutes(app: App) {
   app.get("/legal/:kind", async (c) => {
     const kind = c.req.param("kind");
     if (kind !== "terms" && kind !== "privacy" && kind !== "guidelines") return fail(c, 404, "not_found"); // guidelines: public, for invitees
-    return c.json(await loadLegalPage(c.get("db")(), kind, previewOf(c)));
+    return c.json(await loadLegalWithDetails(c.get("db")(), kind, previewOf(c), new Date(c.get("now")())));
   });
 }

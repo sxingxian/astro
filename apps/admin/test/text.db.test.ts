@@ -125,6 +125,22 @@ describe("legal documents", () => {
   });
 });
 
+describe("business details in legal pages", () => {
+  const legal = (text: string) => JSON.stringify({ v: 1, blocks: [{ t: "p", c: [{ t: "text", text }] }] });
+  it("refuses to publish a legal page that uses an empty detail, listing what's missing", async () => {
+    await db.$client`insert into app_setting (key, value) values ('business_name', '"Midnight Poetry Studio"'::jsonb) on conflict (key) do update set value = excluded.value`;
+    await saveDraft(db, admin, "legal.privacy", legal("{business_name}, UEN {business_uen}. Effective {effective_date}."));
+    const refused = await publish(db, admin, "privacy", "", deps()).then(
+      () => null,
+      (e: { status: number; code: string; details?: unknown }) => e
+    );
+    expect(refused).toMatchObject({ status: 409, code: "missing_details", details: { missing: ["business_uen"] } });
+    await db.$client`insert into app_setting (key, value) values ('business_uen', '"202612345A"'::jsonb) on conflict (key) do update set value = excluded.value`;
+    const ok = await publish(db, admin, "privacy", "", deps());
+    expect(ok.version).toBeGreaterThan(0);
+  });
+});
+
 describe("restore and preview", () => {
   it("restoring publishes the old snapshot as a new version", async () => {
     const [old] = await db.$client<{ id: number }[]>`select id from text_version where kind = 'app' order by id limit 1`;
