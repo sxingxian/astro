@@ -99,7 +99,7 @@ export function readRoutes(app: App) {
     const w = await who(c);
     if (!w) return signedOut(c);
     const f = c.req.query("filter");
-    const filter = f === "one" || f === "three" || f === "paid" ? f : "all";
+    const filter = f === "one" || f === "three" || f === "paid" || f === "own" ? f : "all";
     const db = c.get("db")();
     const cursor = c.req.query("cursor") ?? undefined;
     const [list, waiting] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter, cursor }), waitingPaidQuery(db, w.uid)] as const);

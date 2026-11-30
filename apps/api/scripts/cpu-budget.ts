@@ -322,6 +322,13 @@ try {
     await check("POST /api/reader/log (reader)", { method: "POST", path: "/api/reader/log", cookie: reader.cookie, body: () => entry }, (r) => r.status === 200, budget);
     await check("/api/reader/log (reader)", { path: "/api/reader/log", cookie: reader.cookie }, (r) => r.status === 200, budget);
     await check("/api/offer (no offer)", { path: "/api/offer", cookie }, (r) => r.status === 200, budget);
+    // Own-deck draws (Plan 5 Part 1): logging seals two decks' fingerprints; reading batches four queries.
+    const pairs = ["the-chariot", "eight-of-wands", "the-hermit", "four-of-swords", "strength", "queen-of-cups"].map((card, i) => ({ card, reversed: i === 4 }));
+    const own = { spread: "three", positions: pairs, question: "What should I focus on?" };
+    await check("POST /api/own (log a draw)", async () => ({ method: "POST", path: "/api/own", cookie: (await freshPerson()).cookie, body: () => own }), (r) => r.status === 200, budget);
+    const logged = await call({ method: "POST", path: "/api/own", cookie: withPass, body: () => own });
+    const ownId = ((await logged.json()) as { id: string }).id;
+    await check("/api/own/:id (with pass)", { path: `/api/own/${ownId}`, cookie: withPass }, (r) => r.status === 200, budget);
     await check("POST /api/reading/:id/note (with pass)", { method: "POST", path: `/api/reading/${sessionId}/note`, cookie: withPass, body: () => ({ body: `Note ${Math.random()}` }) }, (r) => r.status === 200, budget);
     // Returns today's three-card reading in progress after the first call (start_draw takes the lock each time).
     await check("POST /api/draw/start (today's reading again)", { method: "POST", path: "/api/draw/start", cookie: withPass, body: () => ({ spread: "three" }) }, (r) => r.status === 200, budget * 2);

@@ -93,5 +93,5 @@ export function drawnByQuery(db: AnyDb, userId: string, sessionId: string) {
     .limit(1);
 }
 
-export const drawnByShape = (rows: { name: string | null; approved: Date | null; source: "sealed" | "reader_deck" }[]): { name: string | null; ownDeck: boolean } | null =>
+export const drawnByShape = (rows: { name: string | null; approved: Date | null; source: "sealed" | "reader_deck" | "own_deck" }[]): { name: string | null; ownDeck: boolean } | null =>
   rows[0] ? { name: rows[0].approved ? rows[0].name : null, ownDeck: rows[0].source === "reader_deck" } : null;
