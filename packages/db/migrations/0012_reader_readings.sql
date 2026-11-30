@@ -103,7 +103,7 @@ BEGIN
     GRANT SELECT, UPDATE ON reader_profile TO astro_admin;
     GRANT SELECT, UPDATE (payout_id) ON reader_earning TO astro_admin;
     GRANT SELECT, INSERT ON reader_payout TO astro_admin;
-    GRANT SELECT (source) ON draw_session TO astro_admin;
+    GRANT SELECT (id, source) ON draw_session TO astro_admin;
   END IF;
 END
 $$;

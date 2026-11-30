@@ -88,6 +88,12 @@ describe("assigning a reader reading", () => {
     const id = await reading("queued", { pickedBy: "reader" });
     await assignReading(db, deps, admin, id, luna, NOW);
     expect((await row(id)).status).toBe("reader_picking");
+    // A draw a previous reader left half done still needs picking.
+    const half = await reading("queued", { pickedBy: "reader" });
+    const [ds] = await root.$client<{ id: string }[]>`insert into draw_session (user_id, spread, local_day, time_zone, status, kind) values ('u1', 'one', '2026-11-30', 'Asia/Singapore', 'picking', 'paid') returning id`;
+    await root.$client`update paid_reading set draw_session_id = ${ds!.id} where id = ${half}`;
+    await assignReading(db, deps, admin, half, luna, NOW);
+    expect((await row(half)).status).toBe("reader_picking");
     for (const s of ["ready", "refunding", "picking", "checking"]) expect(await code(assignReading(db, deps, admin, await reading(s), luna, NOW))).toBe("409 not_assignable");
   });
 });

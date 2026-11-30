@@ -64,8 +64,8 @@ export async function handOff(db: AnyDb, notify: Notify, readingId: string, from
 }
 
 /**
- * One compare-and-set that gives a reading to a reader: `reader_picking` when the reader still has to draw the
- * cards, otherwise `claimed`, held for `reader_hold_hours` but never past the deadline. Zero rows means another
+ * One compare-and-set that gives a reading to a reader: `reader_picking` while the reader still has cards to draw
+ * (none yet, or a draw a previous reader left half done), otherwise `claimed`, held for `reader_hold_hours` but never past the deadline. Zero rows means another
  * reader (or a change of state) got there first.
  */
 async function take(db: AnyDb, readerId: string, readingId: string, now: Date, from: SQL): Promise<void> {
@@ -75,7 +75,7 @@ async function take(db: AnyDb, readerId: string, readingId: string, now: Date, f
   const done = rowsOf(
     await db.execute(sql`
       update paid_reading set
-        status = case when picked_by = 'reader' and draw_session_id is null then 'reader_picking' else 'claimed' end,
+        status = case when picked_by = 'reader' and not exists (select 1 from draw_session ds where ds.id = draw_session_id and ds.status = 'complete') then 'reader_picking' else 'claimed' end,
         reader_id = ${readerId}, offer_until = null, hold_warned_at = null,
         hold_until = least(${hold}::timestamptz, coalesce(deadline_at, ${hold}::timestamptz)),
         progress_at = ${now.toISOString()}::timestamptz

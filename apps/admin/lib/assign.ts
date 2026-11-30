@@ -40,7 +40,7 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
   const [moved] = rowsOf<{ spread: "one" | "three"; first_name: string }>(
     await db.execute(sql`
       update paid_reading r set
-        status = case when r.picked_by = 'reader' and r.draw_session_id is null then 'reader_picking' else 'claimed' end,
+        status = case when r.picked_by = 'reader' and not exists (select 1 from draw_session ds where ds.id = r.draw_session_id and ds.status = 'complete') then 'reader_picking' else 'claimed' end,
         reader_id = ${readerId}, offer_until = null, hold_warned_at = null,
         hold_until = least(${hold}::timestamptz, coalesce(r.deadline_at, ${hold}::timestamptz)),
         progress_at = ${now.toISOString()}::timestamptz
