@@ -29,7 +29,8 @@
 @layer components {
   .skip-link { position: absolute; left: 16px; top: -100px; z-index: 50; padding: 12px 18px; border-radius: 999px; background: var(--astro-gold); color: var(--astro-night); font-weight: 600; text-decoration: none; }
   .skip-link:focus { top: 16px; }
-  .serif { font-family: var(--font-display); }
+  /* Lining figures: the display face's old-style 0 and 1 read as the letters O and I. */
+  .serif { font-family: var(--font-display); font-variant-numeric: lining-nums; }
   .panel { background: #14142A; border: 1px solid rgba(216, 180, 106, 0.16); border-radius: 16px; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px;
@@ -51,10 +52,30 @@
   .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(216, 180, 106, 0.5); color: #D8B46A; }
   .nav a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #B9B4CF; text-decoration: none; font-size: 14px; }
   .nav a[aria-current="page"] { background: #2A2350; color: var(--astro-moon); font-weight: 600; }
+  /* The phone menu: a panel from the left over a dimmed page. */
+  .menu-panel { margin: 0; padding: 0; width: min(300px, 86vw); max-width: none; height: 100dvh; max-height: none; border: 0; border-right: 1px solid rgba(216, 180, 106, 0.2); background: #0F0F1E; color: var(--astro-moon); }
+  .menu-panel::backdrop { background: rgba(5, 5, 12, 0.7); }
+  .menu-panel[open] { animation: menu-in 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @keyframes menu-in { from { transform: translateX(-24px); opacity: 0; } }
   .error { color: #F0A0A0; font-size: 14px; }
   table.grid { width: 100%; border-collapse: collapse; }
   table.grid th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #8C88A6; font-weight: 500; text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(216, 180, 106, 0.12); }
   table.grid td { padding: 12px; border-bottom: 1px solid rgba(216, 180, 106, 0.08); font-size: 14px; vertical-align: middle; }
+  /* Below 640 px a .stack table shows each row as a card: every cell on its own line, labelled from data-label. */
+  @media (max-width: 639px) {
+    table.stack, table.stack tbody, table.stack tr { display: block; }
+    table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    table.stack tr { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-bottom: 1px solid rgba(216, 180, 106, 0.12); }
+    /* The label floats left and the cell's content (however many pieces) flows on the right as one block. */
+    table.stack td, table.stack tbody th { display: block; padding: 0; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal; }
+    table.stack td::before { content: attr(data-label); float: left; max-width: 45%; margin-right: 16px; padding-top: 2px; text-align: left; color: #8C88A6; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+    table.stack td:not([data-label])::before { content: none; }
+    table.stack td .input { display: inline-block; vertical-align: middle; }
+    table.stack td.actions { padding-top: 4px; }
+    table.stack td > .flex { justify-content: flex-end; }
+    table.stack td[colspan] { text-align: left; }
+    table.stack tbody th { text-align: left; font-weight: 600; }
+  }
 }
 
 
@@ -89,4 +110,5 @@
 @media (prefers-reduced-motion: reduce) {
   .btn { transition: none; }
   .btn:active { transform: none; }
+  .menu-panel[open] { animation: none; }
 }

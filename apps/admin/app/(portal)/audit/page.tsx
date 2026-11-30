@@ -27,17 +27,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <AuditFilters query={query} people={people.map((p) => ({ id: p.id, email: p.email }))} />
       <section className="panel p-2" aria-label="Audit entries">
         <div className="overflow-x-auto">
-          <table className="grid min-w-[760px]">
+          <table className="grid stack sm:min-w-[760px]">
             <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Details</th></tr></thead>
             <tbody>
               {entries.map((e) => {
                 const d = describe(e);
                 return (
                   <tr key={e.id}>
-                    <td className="whitespace-nowrap"><LocalTime iso={e.at.toISOString()} /></td>
-                    <td>{who(e, staff.id)}</td>
-                    <td>{d.what}</td>
-                    <td className="text-muted">{d.details}</td>
+                    <td data-label="When" className="whitespace-nowrap"><LocalTime iso={e.at.toISOString()} /></td>
+                    <td data-label="Who">{who(e, staff.id)}</td>
+                    <td data-label="What">{d.what}</td>
+                    <td data-label="Details" className="text-muted">{d.details}</td>
                   </tr>
                 );
               })}

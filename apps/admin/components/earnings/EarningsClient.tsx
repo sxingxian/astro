@@ -38,25 +38,26 @@ export function EarningsClient({ month, rows: initial }: { month: string; rows: 
   return (
     <div className="flex max-w-[1080px] flex-col gap-4">
       <nav aria-label="Month" className="flex items-center gap-3">
-        <Link className="btn" href={`/earnings?month=${shift(month, -1)}`}>← {monthName(shift(month, -1))}</Link>
-        <span className="font-semibold">{monthName(month)}</span>
-        <Link className="btn" href={`/earnings?month=${shift(month, 1)}`}>{monthName(shift(month, 1))} →</Link>
+        {/* Just the month on the arrows, so all three fit on one line on a phone; the year is in the middle. */}
+        <Link className="btn whitespace-nowrap" href={`/earnings?month=${shift(month, -1)}`} aria-label={`Earlier: ${monthName(shift(month, -1))}`}>← {monthName(shift(month, -1)).split(" ")[0]}</Link>
+        <span className="font-semibold whitespace-nowrap">{monthName(month)}</span>
+        <Link className="btn whitespace-nowrap" href={`/earnings?month=${shift(month, 1)}`} aria-label={`Later: ${monthName(shift(month, 1))}`}>{monthName(shift(month, 1)).split(" ")[0]} →</Link>
       </nav>
       {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
       <section className="panel p-2" aria-label="Earnings">
         <div className="overflow-x-auto">
-          <table className="grid min-w-[820px]">
+          <table className="grid stack sm:min-w-[820px]">
             <thead><tr><th scope="col">Reader</th><th scope="col">Currency</th><th scope="col">Earned</th><th scope="col">Refunded</th><th scope="col">To pay (incl. earlier unpaid)</th><th scope="col">Paid</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={`${r.readerId}/${r.currency}`}>
-                  <td>{r.name ?? r.email}</td>
-                  <td className="text-haze">{r.currency.toUpperCase()}</td>
-                  <td>{money(r.currency, r.earned)}</td>
-                  <td className={r.reversed ? "text-[#E2B96D]" : "text-muted"}>{money(r.currency, r.reversed)}</td>
-                  <td className={r.toPay < 0 ? "text-[#E2B96D]" : ""}>{money(r.currency, r.toPay)}{r.toPay < 0 ? <span className="block text-xs text-muted">Carries to next payout</span> : null}</td>
-                  <td>{r.payout ? <>{money(r.currency, r.payout.total)}{r.payout.note ? <span className="block text-xs text-muted">{r.payout.note}</span> : null}</> : <span className="text-muted">Not yet</span>}</td>
-                  <td className="text-right">{readers.includes(r) && rows.some((x) => x.readerId === r.readerId && x.toPay > 0) ? <button type="button" className="btn" onClick={() => setTarget(r)}>Mark paid</button> : null}</td>
+                  <td data-label="Reader">{r.name ?? r.email}</td>
+                  <td data-label="Currency" className="text-haze">{r.currency.toUpperCase()}</td>
+                  <td data-label="Earned">{money(r.currency, r.earned)}</td>
+                  <td data-label="Refunded" className={r.reversed ? "text-[#E2B96D]" : "text-muted"}>{money(r.currency, r.reversed)}</td>
+                  <td data-label="To pay" className={r.toPay < 0 ? "text-[#E2B96D]" : ""}>{money(r.currency, r.toPay)}{r.toPay < 0 ? <span className="block text-xs text-muted">Carries to next payout</span> : null}</td>
+                  <td data-label="Paid">{r.payout ? <>{money(r.currency, r.payout.total)}{r.payout.note ? <span className="block text-xs text-muted">{r.payout.note}</span> : null}</> : <span className="text-muted">Not yet</span>}</td>
+                  <td className="actions text-right">{readers.includes(r) && rows.some((x) => x.readerId === r.readerId && x.toPay > 0) ? <button type="button" className="btn" onClick={() => setTarget(r)}>Mark paid</button> : null}</td>
                 </tr>
               ))}
               {rows.length === 0 ? <tr><td colSpan={7} className="text-muted">No earnings this month.</td></tr> : null}

@@ -41,6 +41,7 @@ interface Offer {
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin", moderator: "Moderator", reader: "Reader" };
 
+const MATRIX_ROLES = ["Owner", "Admin", "Moderator", "Reader (app)"];
 const MATRIX: [string, string, string, string, string][] = [
   ["Card meanings", "Edit", "View", "—", "View"],
   ["Other text, site settings", "Edit", "Edit", "—", "—"],
@@ -125,22 +126,22 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
         <section className="panel p-2" aria-labelledby="people-h">
           <h2 id="people-h" className="m-0 px-3 pt-3 pb-1 text-base font-semibold">People</h2>
           <div className="overflow-x-auto">
-            <table className="grid min-w-[680px]">
+            <table className="grid stack sm:min-w-[680px]">
               <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">2-step</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {members.map((m) => (
                   <tr key={m.userId}>
-                    <td>{m.email}{m.userId === me.id ? <><br /><span className="text-xs text-muted">You</span></> : null}</td>
-                    <td>
+                    <td data-label="Person">{m.email}{m.userId === me.id ? <><br /><span className="text-xs text-muted">You</span></> : null}</td>
+                    <td data-label="Role">
                       <div className="flex gap-1.5 flex-wrap">
                         {m.role ? <Badge kind={m.role === "owner" ? "owner" : "role"}>{ROLE_LABEL[m.role]}</Badge> : null}
                         {m.reader ? <Badge kind="role">{m.role ? "+ Reader" : "Reader"}</Badge> : null}
                         {!m.role && !m.reader ? <Badge kind="none">No role</Badge> : null}
                       </div>
                     </td>
-                    <td>{m.formerReader ? "Reader log locked" : "Active"}</td>
-                    <td className={m.twoFactorEnabled ? "text-ok" : "text-muted"}>{m.twoFactorEnabled ? "On" : "Not yet"}</td>
-                    <td>
+                    <td data-label="Status">{m.formerReader ? "Reader log locked" : "Active"}</td>
+                    <td data-label="2-step" className={m.twoFactorEnabled ? "text-ok" : "text-muted"}>{m.twoFactorEnabled ? "On" : "Not yet"}</td>
+                    <td className="actions">
                       <div className="flex gap-2 justify-end flex-wrap items-center">
                         {m.canManage ? (
                           <>
@@ -211,13 +212,13 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
         <section className="panel p-5 flex flex-col gap-3" aria-labelledby="matrix-h">
           <h2 id="matrix-h" className="m-0 text-base font-semibold">What each role can do</h2>
           <div className="overflow-x-auto">
-            <table className="grid min-w-[640px]">
+            <table className="grid stack sm:min-w-[640px]">
               <thead><tr><th scope="col"><span className="sr-only">Permission</span></th><th scope="col">Owner</th><th scope="col">Admin</th><th scope="col">Moderator</th><th scope="col">Reader (app)</th></tr></thead>
               <tbody>
                 {MATRIX.map(([what, ...cells]) => (
                   <tr key={what}>
                     <th scope="row" className="!normal-case !tracking-normal !text-sm !text-moon">{what}</th>
-                    {cells.map((c, i) => <td key={i} className={c === "—" ? "text-muted" : ""}>{c}</td>)}
+                    {cells.map((c, i) => <td key={i} data-label={MATRIX_ROLES[i]} className={c === "—" ? "text-muted" : ""}>{c}</td>)}
                   </tr>
                 ))}
               </tbody>
