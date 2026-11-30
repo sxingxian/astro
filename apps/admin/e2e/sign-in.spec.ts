@@ -68,7 +68,7 @@ test("staff with an authenticator sign in with a code and see their menu", async
   const menu = page.getByRole("navigation", { name: "Admin" });
   await expect(menu.getByRole("link", { name: "Users" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "AI settings" })).toHaveCount(0);
-  await expect(page.getByText(s.email)).toBeVisible();
+  await expect(page.getByRole("complementary").getByText(s.email)).toBeVisible(); // the phone menu holds a hidden copy
 });
 
 test("an app session cookie never opens the portal", async ({ page, context, baseURL }) => {

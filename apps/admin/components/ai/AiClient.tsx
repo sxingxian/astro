@@ -283,19 +283,19 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
           </form>
         ) : null}
         <div className="overflow-x-auto">
-          <table className="grid min-w-[820px]">
+          <table className="grid stack sm:min-w-[820px]">
             <thead><tr><th scope="col">Service</th><th scope="col">Company</th><th scope="col">Model</th><th scope="col">Key</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {services.map((s) => {
                 const st = status(s, live[s.id]);
                 return (
                   <tr key={s.id}>
-                    <td>{s.name}{s.baseUrl ? <><br /><span className="text-xs text-muted">Other service · {s.baseUrl}</span></> : null}</td>
-                    <td>{s.company}</td>
-                    <td className="break-all">{s.model}</td>
-                    <td className="font-mono text-gold">{s.keyLast4 ? `••••${s.keyLast4}` : "No key"}</td>
-                    <td className={st.tone}>{st.text}{st.detail ? <><br /><span className="text-xs text-muted break-all">{st.detail}</span></> : null}</td>
-                    <td>
+                    <td data-label="Service">{s.name}{s.baseUrl ? <><br /><span className="text-xs text-muted">Other service · {s.baseUrl}</span></> : null}</td>
+                    <td data-label="Company">{s.company}</td>
+                    <td data-label="Model" className="break-all">{s.model}</td>
+                    <td data-label="Key" className="font-mono text-gold">{s.keyLast4 ? `••••${s.keyLast4}` : "No key"}</td>
+                    <td data-label="Status" className={st.tone}>{st.text}{st.detail ? <><br /><span className="text-xs text-muted break-all">{st.detail}</span></> : null}</td>
+                    <td className="actions">
                       <div className="flex gap-2 justify-end">
                         <button type="button" className="btn min-h-9" onClick={() => test(s.id)}>Test</button>
                         <button type="button" className="btn min-h-9" onClick={() => setReplacing({ id: s.id, key: "" })}>Replace key</button>

@@ -73,15 +73,15 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
   return (
     <section className="panel p-2" aria-label="Orders">
       <div className="overflow-x-auto">
-        <table className="grid min-w-[960px]">
+        <table className="grid stack sm:min-w-[960px]">
           <thead><tr><th scope="col">Ordered</th><th scope="col">Account</th><th scope="col">Reading</th><th scope="col">Reader</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {orders.map((o) => (
               <tr key={o.id}>
-                <td className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
-                <td>{o.email}</td>
-                <td>{o.kind === "reader" ? "Real reader · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
-                <td>
+                <td data-label="Ordered" className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
+                <td data-label="Account">{o.email}</td>
+                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
+                <td data-label="Reader">
                   {o.kind === "reader" ? (o.readerName ?? <span className="text-muted">Not taken</span>) : <span className="text-muted">AI</span>}
                   {assigning === o.id ? (
                     <span className="mt-2 flex flex-wrap items-center gap-2">
@@ -96,16 +96,16 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
                     </span>
                   ) : null}
                 </td>
-                <td className="whitespace-nowrap">
+                <td data-label="Amount" className="whitespace-nowrap">
                   {money(o.currency, o.amountMinor)}
                   {o.stripeMode === "test" ? <span className="ml-2 rounded-full border border-gold/40 px-2 py-0.5 text-xs text-gold">Test</span> : null}
                 </td>
-                <td>
+                <td data-label="Status">
                   {statusLabels[o.status] ?? o.status}
                   {o.refundReason ? <span className="block text-xs text-muted">{REASON[o.refundReason] ?? o.refundReason}</span> : null}
                   {o.problem ? <span className="block text-xs text-[#E2B96D]">Problem reported</span> : null}
                 </td>
-                <td className="text-right">
+                <td className="actions text-right">
                   <span className="flex justify-end gap-2">
                     {canAssign && o.kind === "reader" && ASSIGNABLE.has(o.status) && assigning !== o.id ? (
                       <button type="button" className="btn" onClick={() => { setAssigning(o.id); setPick(""); setAssignError(null); }}>{o.readerId ? "Reassign" : "Assign"}</button>

@@ -133,18 +133,18 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const priceTable = (rows: PriceView[], product: "ai_reading" | "reader_reading") => (
     <>
       <div className="overflow-x-auto">
-        <table className="grid min-w-[620px]">
+        <table className="grid stack sm:min-w-[620px]">
           <thead><tr><th scope="col">Spread</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
           <tbody>
             {rows.map((p) => (
               <tr key={key(p)}>
-                <td>{SPREAD[p.spread]}</td>
-                <td className="text-haze">{CURRENCY[p.currency]}</td>
-                <td>
+                <td data-label="Spread">{SPREAD[p.spread]}</td>
+                <td data-label="Currency" className="text-haze">{CURRENCY[p.currency]}</td>
+                <td data-label="Price">
                   <label className="sr-only" htmlFor={key(p)}>{`${SPREAD[p.spread]} price in ${p.currency.toUpperCase()}`}</label>
                   <input id={key(p)} inputMode="decimal" className="input max-w-[140px]" placeholder="0.00" value={draft[key(p)] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [key(p)]: e.target.value }))} />
                 </td>
-                <td>
+                <td data-label="Stripe">
                   {p.syncError ? (
                     <span className="text-[#E26D6D]">Not synced · {p.amountMinor !== null ? `${money(p.currency, p.amountMinor)} still selling` : "not on sale"}</span>
                   ) : p.stripePriceId ? (
