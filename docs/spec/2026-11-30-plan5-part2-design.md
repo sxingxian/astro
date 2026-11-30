@@ -99,14 +99,9 @@ Migration 0015:
 ### 5.5 The Astro promise (screen T1)
 
 - In the app: `/promise`, linked from Account (above Privacy) and a small link at the bottom of Today ("The Astro promise"). Guests can open it.
-- On the landing page: a section "The Astro promise" above the footer, and a footer link to it. Same wording, from the same copy keys.
-- Default wording (owner edits in the portal; lawyer to check, section 6):
-  - "Today's card is free, every day, for good."
-  - "No ads, and no ad or tracking scripts."
-  - "Your readings aren't sold or shared. AI services get your question and cards, never your name or email."
-  - "Download or delete your data whenever you like."
-  - "Paid readings have a fixed price, and you're refunded if they aren't delivered."
-- Each line links to where it's true where that helps ("Download or delete" → Account → Privacy).
+- On the landing page: the existing promise chapter, plus a footer link to it.
+- Wording (owner, 30 Nov: "existing four"): the app page shows the landing page's existing promise section, "Four things we'll never change" (Your daily card is free, forever · No ads, no trackers · Shuffles you can verify · Your readings stay yours), from the same copy keys (Portal → Text → Landing → "V · The promise"), so the app and the landing page never disagree. The landing section already exists; Part 2 adds a footer link to it.
+- "Your readings stay yours" links to Account → Privacy.
 
 ### 5.6 Portal counts (screen T4)
 
