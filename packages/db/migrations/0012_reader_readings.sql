@@ -107,3 +107,49 @@ BEGIN
   END IF;
 END
 $$;
+--> statement-breakpoint
+-- A reader leaving (giving up the role, removed in the portal, or deleting their account): their requests go back
+-- to readers at once, with no miss counted. Before delivery: an offer or a held request returns to the queue (their
+-- draft dropped). After delivery: a follow-up opens to any reader. One function, so the portal's login can release
+-- requests without being able to read or write what's in them.
+CREATE OR REPLACE FUNCTION release_reader_requests(p_reader_id text) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  n integer := 0;
+  m integer;
+BEGIN
+  UPDATE paid_reading SET status = 'queued', offer_until = NULL, progress_at = now()
+    WHERE kind = 'reader' AND status = 'offered' AND chosen_reader_id = p_reader_id AND reader_id IS NULL;
+  GET DIAGNOSTICS m = ROW_COUNT; n := n + m;
+  UPDATE paid_reading SET status = 'queued', reader_id = NULL, hold_until = NULL, hold_warned_at = NULL, reply_draft = NULL,
+      check_notes = NULL, step = NULL, tries = 0, progress_at = now()
+    WHERE kind = 'reader' AND reader_id = p_reader_id AND (status IN ('claimed', 'reader_picking') OR (status = 'checking' AND reply IS NULL));
+  GET DIAGNOSTICS m = ROW_COUNT; n := n + m;
+  UPDATE paid_reading SET status = 'follow_up', reader_id = NULL, hold_warned_at = NULL, follow_up_draft = NULL,
+      check_notes = NULL, step = NULL, tries = 0, progress_at = now()
+    WHERE kind = 'reader' AND reader_id = p_reader_id AND (status = 'follow_up' OR (status = 'checking' AND reply IS NOT NULL));
+  GET DIAGNOSTICS m = ROW_COUNT; n := n + m;
+  RETURN n;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION give_up_reader_role(p_user_id text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  UPDATE reader_role SET revoked_at = now() WHERE user_id = p_user_id AND revoked_at IS NULL;
+  PERFORM release_reader_requests(p_user_id);
+END
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION release_reader_requests(text) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION give_up_reader_role(text) FROM PUBLIC;--> statement-breakpoint
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'astro_web') THEN
+    GRANT EXECUTE ON FUNCTION release_reader_requests(text), give_up_reader_role(text) TO astro_web;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'astro_admin') THEN
+    GRANT EXECUTE ON FUNCTION release_reader_requests(text) TO astro_admin;
+  END IF;
+END
+$$;

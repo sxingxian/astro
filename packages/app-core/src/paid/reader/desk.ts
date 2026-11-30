@@ -206,3 +206,21 @@ export async function deskLists(db: AnyDb, readerId: string, now: Date): Promise
     mine: rowsOf<Row>(mine).map((r) => ({ ...base(r), question: r.question ?? "", status: r.status ?? "", holdUntil: iso(r.hold_until), followUpQuestion: r.follow_up_question ?? null }))
   };
 }
+
+/** A reader leaving (role given up or removed, account deleted): their requests go back to readers at once. */
+export async function releaseAllFor(db: AnyDb, readerId: string, _now: Date): Promise<number> {
+  const [r] = rowsOf<{ n: number }>(await db.execute(sql`select release_reader_requests(${readerId}) as n`));
+  return Number(r?.n ?? 0);
+}
+
+/** "Taking requests" on or off. Turning it off sends offers waiting for this reader to the queue; held work stays. */
+export async function setTaking(db: AnyDb, readerId: string, taking: boolean, now: Date): Promise<void> {
+  await activeReader(db, readerId);
+  await db.update(schema.readerProfile).set({ takingRequests: taking, updatedAt: now }).where(eq(schema.readerProfile.userId, readerId));
+  if (taking) return;
+  const pr = schema.paidReading;
+  await db
+    .update(pr)
+    .set({ status: "queued", offerUntil: null, progressAt: now })
+    .where(and(eq(pr.kind, "reader"), eq(pr.status, "offered"), eq(pr.chosenReaderId, readerId), sql`${pr.readerId} is null`));
+}

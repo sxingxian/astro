@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { localDay, nextLocalMidnight } from "@astro/draw";
-import { createCheckoutSession, expireCheckoutSession, getSettings, retrieveCheckoutSession, pickServices, StripeError, validateRoles, type RoleService, type Slot, type StripeConfig } from "@astro/server";
+import { createCheckoutSession, expireCheckoutSession, getSettings, HttpError, retrieveCheckoutSession, pickServices, StripeError, validateRoles, type RoleService, type Slot, type StripeConfig } from "@astro/server";
 import type { StripeMode } from "@astro/db/schema";
 import { getReading, newDecks, type Reading } from "../draw/service";
 import { currencyFor, type Currency } from "./money";
@@ -377,14 +377,36 @@ export async function startWriting(db: AnyDb, send: Send, readingId: string, now
 
 /* ---------- After the reading ---------- */
 
-/** True while one of the person's paid readings is being picked, written or refunded (deleting would strand it). */
+/**
+ * True while one of the person's paid readings is still on its way: being picked, written, refunded, or with a reader
+ * (waiting, held, checked, or answering the follow-up). Deleting the account would strand it.
+ */
 export async function paidInProgress(db: AnyDb, userId: string): Promise<boolean> {
   const rows = await db
     .select({ id: schema.paidReading.id })
     .from(schema.paidReading)
-    .where(and(eq(schema.paidReading.userId, userId), inArray(schema.paidReading.status, ["picking", "writing", "refunding"])))
+    .where(and(eq(schema.paidReading.userId, userId), inArray(schema.paidReading.status, ["picking", "writing", "refunding", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up"])))
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * The person cancels a reader reading no reader has taken yet (offered or queued): a full refund. One
+ * compare-and-set, so a reader claiming at the same moment and a cancel can't both win.
+ */
+export async function cancelWaiting(db: AnyDb, send: Send, userId: string, readingId: string, now: Date): Promise<void> {
+  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  const pr = schema.paidReading;
+  const moved = await db
+    .update(pr)
+    .set({ status: "refunding", refundReason: "cancelled", offerUntil: null, step: null, progressAt: now })
+    .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "reader"), inArray(pr.status, ["offered", "queued"]), sql`${pr.readerId} is null`))
+    .returning({ id: pr.id });
+  if (!moved.length) {
+    const [mine] = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.id, readingId), eq(pr.userId, userId)));
+    throw new HttpError(mine ? 409 : 404, mine ? "taken" : "not_found");
+  }
+  await send({ readingId, step: "refund", tries: 0 });
 }
 
 export type ProblemKind = "not_my_question" | "wrong_cards" | "upsetting" | "other";

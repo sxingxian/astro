@@ -110,4 +110,19 @@ describe("adding and removing the reader role", () => {
     expect(team.members.find((m) => m.userId === "u2")).toMatchObject({ role: null, reader: false, formerReader: true });
     await expect(removeReader(db, admin, "u2")).rejects.toThrow(/not_found/);
   });
+
+  it("returns a removed reader's requests to the queue, as the portal's own login", async () => {
+    const portal = createDb(url!.replace("migrator:migrator", "astro_admin:astro_admin"));
+    try {
+      await db.$client`insert into "user" (id, name, email, email_verified) values ('u9', 'r', 'u9@example.com', true)`;
+      await db.$client`insert into reader_role (user_id) values ('u9')`;
+      const [r] = await db.$client<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day, reader_id, hold_until)
+        values ('u2', 'reader', 'one', 'Q?', 'sgd', 2000, 'claimed', 'live', 'Asia/Singapore', '2026-11-30', 'u9', now() + interval '3 hours') returning id`;
+      await removeReader(portal, admin, "u9");
+      const [after] = await db.$client<{ status: string; reader_id: string | null }[]>`select status, reader_id from paid_reading where id = ${r!.id}`;
+      expect(after).toEqual({ status: "queued", reader_id: null });
+    } finally {
+      await portal.$client.end();
+    }
+  });
 });
