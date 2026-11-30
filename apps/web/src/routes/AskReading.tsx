@@ -11,8 +11,11 @@ import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 
 const POLL_MS = 2_000;
+/** A real reader takes hours, not seconds: their progress is asked for less often. */
+const READER_POLL_MS = 20_000;
 const POLL_FOR_MS = 10 * 60_000;
-const LIVE = new Set(["awaiting_payment", "writing", "refunding"]);
+const LIVE = new Set(["awaiting_payment", "writing", "refunding", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up"]);
+const WITH_READER = new Set(["offered", "queued", "claimed", "reader_picking", "checking"]);
 
 /** A paid reading (mockups P3, P4, P5, A5, D2, D3): confirming, being written, ready, refunded or closed. */
 export default function AskReadingPage() {
@@ -29,12 +32,16 @@ export default function AskReadingPage() {
   useEffect(() => {
     if (!view || !LIVE.has(view.status)) return;
     const started = Date.now();
-    const timer = setInterval(() => {
-      if (Date.now() - started > POLL_FOR_MS) return clearInterval(timer);
-      api<PaidView>(path).then(setLive, () => undefined);
-    }, POLL_MS);
+    const timer = setInterval(
+      () => {
+        if (Date.now() - started > POLL_FOR_MS) return clearInterval(timer);
+        api<PaidView>(path).then(setLive, () => undefined);
+      },
+      view.kind === "reader" && view.status !== "awaiting_payment" && view.status !== "refunding" ? READER_POLL_MS : POLL_MS
+    );
     return () => clearInterval(timer);
-  }, [path, view?.status]);
+  }, [path, view?.status, view?.kind]);
+  const reload = () => api<PaidView>(path).then(setLive, () => undefined);
   useEffect(() => {
     if (view?.status === "picking") go(`/ask/${view.id}/pick`, { replace: true });
   }, [view?.status, view?.id]);
@@ -43,6 +50,8 @@ export default function AskReadingPage() {
   if (!view || view.status === "picking") return <Loading />;
   if (view.status === "awaiting_payment") return <Confirming view={view} />;
   if (view.status === "writing") return <Progress view={view} />;
+  if (view.kind === "reader" && WITH_READER.has(view.status)) return <ReaderProgress view={view} onChange={reload} />;
+  if (view.kind === "reader" && (view.status === "ready" || view.status === "follow_up" || view.status === "answered")) return <ReaderReady view={view} onChange={reload} />;
   if (view.status === "ready") return <Ready view={view} />;
   if (view.status === "expired") return <Closed />;
   return <Refunded view={view} />;
@@ -220,6 +229,225 @@ function Ready({ view }: { view: PaidView }) {
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.disclaimer")}</p>
     </div>
+  );
+}
+
+/* ---------- Real reader readings (mockups R2, R3) ---------- */
+
+/** "Wed, 02 Dec 2026, 09:42" in the person's time zone. */
+function when(iso: string, zone: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(d);
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(d);
+  return `${day}, ${formatDate(iso, zone)}, ${time}`;
+}
+const timeOf = (iso: string, zone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(iso));
+
+function Steps({ label, steps }: { label: string; steps: Step[] }) {
+  return (
+    <ol aria-label={label} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-gold/15 bg-ink/85 p-5">
+      {steps.map((st) => (
+        <li key={st.key} className={`flex items-start gap-3.5 ${st.state === "later" ? "opacity-50" : ""}`} aria-current={st.state === "now" ? "step" : undefined}>
+          <span aria-hidden="true" className={`flex size-8 flex-none items-center justify-center rounded-full ${st.state === "done" ? "bg-ok" : st.state === "now" ? "border-2 border-gold" : "border border-dashed border-muted"}`}>
+            {st.state === "done" ? (
+              <svg width="16" height="16" viewBox="0 0 24 24">
+                <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0B0B14" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            ) : null}
+          </span>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[15px] font-medium">{st.title}</span>
+            {st.note ? <span className="text-xs leading-snug text-muted">{st.note}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Waiting for a reader, with them, or being checked (R2). Cancel while no reader has taken it. */
+function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => void }) {
+  const { t, user } = useSession();
+  const zone = user?.timeZone ?? "UTC";
+  const name = view.readerName ?? t("app.paid.reader_fallback");
+  const s = view.status;
+  const taken = s === "claimed" || s === "reader_picking" || s === "checking";
+  const drawn = view.pickedBy === "person" || s === "claimed" || s === "checking";
+  const picked = view.reading?.completedAt;
+  const steps: Step[] = [
+    view.pickedBy === "person"
+      ? { key: "cards", title: t("app.paid.step_picked"), note: picked ? t("app.paid.step_picked_note", { time: timeOf(picked, zone) }) : "", state: "done" }
+      : { key: "cards", title: t("app.paid.step_reader_draws"), note: drawn ? "" : t("app.paid.step_reader_draws_note"), state: drawn ? "done" : s === "reader_picking" ? "now" : "later" },
+    taken
+      ? { key: "reader", title: t("app.paid.step_taken", { name }), note: "", state: "done" }
+      : s === "offered"
+        ? { key: "reader", title: t("app.paid.step_offered", { name }), note: view.offerUntil ? t("app.paid.step_offered_note", { time: timeOf(view.offerUntil, zone) }) : "", state: "now" }
+        : { key: "reader", title: t("app.paid.step_queued"), note: t("app.paid.step_queued_note"), state: "now" },
+    s === "checking"
+      ? { key: "write", title: t("app.paid.step_being_checked"), note: t("app.paid.step_being_checked_note"), state: "now" }
+      : { key: "write", title: t("app.paid.step_being_written"), note: t("app.paid.step_being_written_note"), state: s === "claimed" ? "now" : "later" },
+    { key: "ready", title: t("app.paid.step_ready_to_read"), note: "", state: "later" }
+  ];
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<"taken" | "failed" | null>(null);
+  async function cancel() {
+    setBusy(true);
+    setNote(null);
+    const res = await postJson(`/api/ask/${encodeURIComponent(view.id)}/cancel`, {});
+    setBusy(false);
+    if (!res.ok) setNote(res.status === 409 ? "taken" : "failed");
+    onChange();
+  }
+  return (
+    <div data-page className="mx-auto flex max-w-xl flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread) })}</span>
+        <h1 className="m-0 font-display text-[30px] font-medium leading-tight">“{view.question}”</h1>
+      </div>
+      <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread) })} steps={steps} />
+      {view.deadlineAt ? (
+        <p className="m-0 text-sm leading-relaxed text-haze">
+          {t("app.paid.expected", { when: when(view.deadlineAt, zone) })}
+        </p>
+      ) : null}
+      {view.canCancel ? (
+        <div className="flex flex-col gap-2.5 rounded-[14px] border border-dashed border-gold/30 p-4">
+          <span className="text-sm leading-relaxed text-haze">{t("app.paid.cancel_text")}</span>
+          <button type="button" className="btn-ghost" disabled={busy} aria-busy={busy || undefined} onClick={() => void cancel()}>
+            {t("app.paid.cancel_button", { price: formatMoney(view.amount, view.currency) })}
+          </button>
+        </div>
+      ) : null}
+      {note ? (
+        <p role="alert" className="m-0 text-sm text-error">
+          {note === "taken" ? t("app.paid.cancel_taken") : t("app.common.went_wrong")}
+        </p>
+      ) : null}
+      <a href="/journal" className="text-center text-sm">
+        {t("app.paid.back_journal")}
+      </a>
+    </div>
+  );
+}
+
+/** A real reader's reading (R3): the reply, who drew the cards, and the one follow-up. */
+function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => void }) {
+  const { t, user } = useSession();
+  const cards = cardsOf(view, t);
+  const name = view.readerName ?? t("app.paid.reader_fallback");
+  const day = formatDate(view.createdAt, user?.timeZone);
+  return (
+    <div data-page className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <span className="eyebrow">
+          {t("app.paid.read_by", { name })} · {day} · {spreadName(t, view.spread)}
+        </span>
+        <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
+      </div>
+      <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
+        {cards.map((c, i) => (
+          <li key={i} className="flex flex-col items-center gap-1.5">
+            {c.label ? <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{c.label}</span> : null}
+            <span className={`flex h-[156px] w-24 items-end justify-center rounded-[10px] border border-gold bg-[linear-gradient(180deg,#EDE6D6,#D9CFB8)] p-2 text-center text-night lg:h-[168px] lg:w-[104px] ${c.reversed ? "rotate-180" : ""}`}>
+              <span className={`font-display text-[17px] leading-none ${c.reversed ? "rotate-180" : ""}`}>{c.name}</span>
+            </span>
+            <span className="max-w-28 text-center text-[11px] text-haze">
+              {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
+              {c.clarifier ? `+ ${c.clarifier}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {view.pickedBy === "reader" ? (
+        <p className="m-0 self-start rounded-xl border border-gold/25 bg-gold/5 px-3 py-2.5 text-sm text-haze">
+          {view.drawSource === "reader_deck" ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}
+        </p>
+      ) : null}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section aria-label={t("app.paid.read_by", { name })} className="flex flex-col gap-4">
+          {view.reply?.paragraphs.map((p, i) => (
+            <p key={i} className="m-0 whitespace-pre-line text-[15px] leading-[1.7] text-[#E3DCCB] lg:text-base">
+              {p}
+            </p>
+          ))}
+          {view.reply ? (
+            <p className="m-0 font-display text-[21px] italic leading-snug text-gold lg:text-[23px]">
+              <span className="sr-only">{t("app.paid.closing_label")}: </span>
+              {view.reply.closing}
+            </p>
+          ) : null}
+        </section>
+        <aside className="flex flex-col gap-4">
+          <FollowUp view={view} name={name} onChange={onChange} />
+          <div className="flex justify-between gap-3 text-sm">
+            {view.reading && view.drawSource !== "reader_deck" ? <a href={`/reading/${view.reading.sessionId}/verify`}>{t("app.paid.verify")}</a> : <span />}
+          </div>
+          <Report view={view} />
+        </aside>
+      </div>
+      <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.reader_disclaimer")}</p>
+    </div>
+  );
+}
+
+/** The one follow-up: ask it (within the window), wait for it, or read the answer. */
+function FollowUp({ view, name, onChange }: { view: PaidView; name: string; onChange: () => void }) {
+  const { t, user } = useSession();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"support" | "contact" | "closed" | "failed" | null>(null);
+  const f = view.followUp;
+  if (!f) return null;
+  const box = "panel flex flex-col gap-2.5 p-4";
+  if (f.question)
+    return (
+      <section aria-labelledby="fu-h" className={box}>
+        <h2 id="fu-h" className="m-0 text-base font-semibold">
+          {t("app.paid.fu_asked")}
+        </h2>
+        <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-moon">{f.question}</p>
+        {f.answer ? (
+          <>
+            <h3 className="m-0 mt-2 text-sm font-semibold text-gold">{t("app.paid.fu_answer", { name })}</h3>
+            <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed text-[#E3DCCB]">{f.answer}</p>
+          </>
+        ) : (
+          <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.fu_waiting", { name })}</p>
+        )}
+      </section>
+    );
+  const open = view.status === "ready" && f.until !== null && new Date(f.until).getTime() > Date.now();
+  if (!open) return <p className="m-0 text-sm text-muted">{t("app.paid.fu_closed")}</p>;
+  async function send() {
+    const q = text.trim();
+    if (!q) return;
+    setBusy(true);
+    setError(null);
+    const res = await postJson(`/api/ask/${encodeURIComponent(view.id)}/follow-up`, { question: q });
+    setBusy(false);
+    if (res.ok) return onChange();
+    const code = (res.data as { error?: string }).error;
+    setError(code === "support" ? "support" : code === "contact_details" ? "contact" : code === "closed" ? "closed" : "failed");
+  }
+  return (
+    <form aria-labelledby="fu-h" className="flex flex-col gap-2.5 rounded-2xl border border-gold bg-ink p-4" onSubmit={(e) => (e.preventDefault(), void send())}>
+      <h2 id="fu-h" className="m-0 text-base font-semibold">
+        {t("app.paid.fu_title", { name })}
+      </h2>
+      <span className="text-[13px] leading-relaxed text-haze">{t("app.paid.fu_text", { date: formatDate(f.until!, user?.timeZone) })}</span>
+      <label htmlFor="fu-q" className="sr-only">
+        {t("app.paid.fu_label")}
+      </label>
+      <textarea id="fu-q" className="input min-h-24 resize-none" rows={3} maxLength={500} placeholder={t("app.paid.fu_placeholder")} value={text} onChange={(e) => (setText(e.target.value), setError(null))} />
+      {error ? (
+        <p role="alert" className="m-0 text-sm text-error">
+          {error === "support" ? t("app.paid.fu_support") : error === "contact" ? t("app.paid.fu_contact") : error === "closed" ? t("app.paid.fu_closed") : t("app.common.went_wrong")}
+        </p>
+      ) : null}
+      <button type="submit" className="btn-gold" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
+        {t("app.paid.fu_send")}
+      </button>
+    </form>
   );
 }
 

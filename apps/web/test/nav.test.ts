@@ -21,6 +21,11 @@ describe("appPath()", () => {
     expect(appPath("/api/reader/log/export", ORIGIN)).toBeNull();
     expect(appPath("/invite/abc", ORIGIN)).toBeNull();
     expect(appPath("/desk/log/a/b", ORIGIN)).toBeNull();
+  });
+
+  it("opens the reader's request, drawing, earnings and profile screens in place", () => {
+    for (const p of ["/desk/9f0c2b1e-0000-4000-8000-000000000001", "/desk/9f0c2b1e-0000-4000-8000-000000000001/pick", "/desk/earnings", "/desk/profile"]) expect(appPath(p, ORIGIN), p).toBe(p);
+    for (const p of ["/desk/not-an-id", "/desk/9f0c2b1e-0000-4000-8000-000000000001/other", "/desk/earnings/x"]) expect(appPath(p, ORIGIN), p).toBeNull();
     expect(appPath("/nope", ORIGIN)).toBeNull();
     expect(appPath("/reading", ORIGIN)).toBeNull();
     expect(appPath("mailto:hi@example.com", ORIGIN)).toBeNull();

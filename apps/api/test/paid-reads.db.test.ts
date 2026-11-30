@@ -65,7 +65,7 @@ describe("paid readings on Today and in the Journal", () => {
     const waiting = await paid(p.uid, p.cookie, false);
     await paid(p.uid, p.cookie, true);
     const today = (await (await get("/api/today", p.cookie)).json()) as { paid: { id: string; status: string; question: string; spread: string } | null };
-    expect(today.paid).toEqual({ id: waiting, status: "picking", question: "What should I focus on?", spread: "one" });
+    expect(today.paid).toEqual({ id: waiting, status: "picking", question: "What should I focus on?", spread: "one", kind: "ai" });
   });
 
   it("lists paid readings in the Journal with their status, filters them, and lists the ones waiting for cards apart", async () => {
@@ -79,7 +79,7 @@ describe("paid readings on Today and in the Journal", () => {
     });
     const all = (await (await get("/api/journal", p.cookie)).json()) as { items: { paid?: { id: string; status: string; question: string } }[]; waiting: { id: string }[] };
     expect(all.items).toHaveLength(2);
-    expect(all.items.filter((i) => i.paid).map((i) => i.paid)).toEqual([{ id: done, status: "ready", question: "What should I focus on?" }]);
+    expect(all.items.filter((i) => i.paid).map((i) => i.paid)).toEqual([{ id: done, status: "ready", question: "What should I focus on?", kind: "ai" }]);
     expect(all.waiting.map((w) => w.id)).toEqual([waiting]);
     const paidOnly = (await (await get("/api/journal?filter=paid", p.cookie)).json()) as { items: { paid?: unknown }[] };
     expect(paidOnly.items).toHaveLength(1);
@@ -103,6 +103,20 @@ describe("reporting a problem", () => {
   });
 });
 
+describe("reader readings in the Journal and on Today", () => {
+  it("lists a reader reading whose reader hasn't drawn yet, with its kind, and shows it on Today", async () => {
+    const p = await member();
+    const [r] = await admin<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day, picked_by, paid_at)
+      values (${p.uid}, 'reader', 'three', 'Will the move go well?', 'sgd', 3500, 'queued', 'live', 'Asia/Singapore', '2026-11-30', 'reader', now()) returning id`;
+    const journal = (await (await get("/api/journal", p.cookie)).json()) as { waiting: { id: string; kind: string; status: string }[] };
+    expect(journal.waiting).toEqual([expect.objectContaining({ id: r!.id, kind: "reader", status: "queued" })]);
+    const today = (await (await get("/api/today", p.cookie)).json()) as { paid: { id: string; kind: string } | null };
+    expect(today.paid).toMatchObject({ id: r!.id, kind: "reader" });
+    await admin`update paid_reading set status = 'ready' where id = ${r!.id}`;
+    expect(((await (await get("/api/journal", p.cookie)).json()) as { waiting: unknown[] }).waiting).toEqual([]);
+  });
+});
+
 describe("deleting an account", () => {
   it("refuses to delete an account while a paid reading is in progress, and allows it once the reading is ready or refunded", async () => {
     const p = await member();
@@ -114,5 +128,26 @@ describe("deleting an account", () => {
     await admin`update paid_reading set status = 'ready' where id = ${id}`;
     const ok = await post("/api/account/delete", { password: PASSWORD, confirm: "DELETE" }, p.cookie);
     expect(ok.status).toBe(200);
+  });
+
+  it("refuses while a reader reading is waiting for a reader", async () => {
+    const p = await member();
+    await admin`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day)
+      values (${p.uid}, 'reader', 'one', 'Q?', 'sgd', 2000, 'queued', 'live', 'Asia/Singapore', '2026-11-30')`;
+    const refused = await post("/api/account/delete", { password: PASSWORD, confirm: "DELETE" }, p.cookie);
+    expect(refused.status).toBe(409);
+  });
+
+  it("returns a deleting reader's requests to the queue before the account goes", async () => {
+    const r = await member();
+    await admin`insert into reader_role (user_id, granted_by) values (${r.uid}, ${r.uid})`;
+    const asker = await person();
+    const [q] = await admin<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day, reader_id, hold_until, deadline_at)
+      values (${asker.uid}, 'reader', 'one', 'Q?', 'sgd', 2000, 'claimed', 'live', 'Asia/Singapore', '2026-11-30', ${r.uid}, now() + interval '5 hours', now() + interval '20 hours') returning id`;
+    const ok = await post("/api/account/delete", { password: PASSWORD, confirm: "DELETE" }, r.cookie);
+    expect(ok.status).toBe(200);
+    expect((await admin`select 1 from "user" where id = ${r.uid}`).length).toBe(0);
+    const [after] = await admin<{ status: string; reader_id: string | null; hold_until: Date | null }[]>`select status, reader_id, hold_until from paid_reading where id = ${q!.id}`;
+    expect(after).toEqual({ status: "queued", reader_id: null, hold_until: null });
   });
 });

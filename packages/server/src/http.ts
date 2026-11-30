@@ -15,7 +15,9 @@ export function withCookies(res: Response, from?: Headers | null): Response {
 export class HttpError extends Error {
   constructor(
     readonly status: number,
-    readonly code: string
+    readonly code: string,
+    /** Safe extra fields for the answer (field names, a list of what's missing), never user content. */
+    readonly details?: Record<string, unknown>
   ) {
     super(code);
   }
@@ -50,7 +52,7 @@ export function createMutation<U>({ allowedOrigin, getUser }: MutationConfig<U>)
         return await handler({ request, user, body: parsed.data });
       } catch (e) {
         if (e instanceof ForbiddenOrigin) return forbidden();
-        if (e instanceof HttpError) return fail(e.status, e.code);
+        if (e instanceof HttpError) return fail(e.status, e.code, e.details);
         if (e instanceof APIError) return fail(e.statusCode, e.body?.code ? String(e.body.code).toLowerCase() : "request_failed", { message: e.body?.message });
         // The kind only: a failed query's message carries its values.
         console.error("route failed", e instanceof Error ? e.name : "error");

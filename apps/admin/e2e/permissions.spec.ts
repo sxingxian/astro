@@ -11,7 +11,11 @@ const ROUTES: { path: string; body: Record<string, unknown>; deny: ("admin" | "m
   { path: "/admin/api/readers/offer", body: { userId: "nobody", reader: true, portalRole: null, code: "000000" }, deny: ["moderator"] },
   { path: "/admin/api/readers/revoke-offer", body: { offerId: crypto.randomUUID(), code: "000000" }, deny: ["moderator"] },
   { path: "/admin/api/readers/add-self", body: { code: "000000" }, deny: ["moderator"] },
-  { path: "/admin/api/readers/remove", body: { userId: "nobody", code: "000000" }, deny: ["moderator"] }
+  { path: "/admin/api/readers/remove", body: { userId: "nobody", code: "000000" }, deny: ["moderator"] },
+  { path: "/admin/api/readers/approve", body: { readerId: "nobody", decision: "approve" }, deny: ["admin", "moderator"] },
+  { path: "/admin/api/readers/lock", body: { readerId: "nobody", locked: true }, deny: ["admin", "moderator"] },
+  { path: "/admin/api/earnings/mark-paid", body: { readerId: "nobody", month: "2026-11-01", code: "000000" }, deny: ["admin", "moderator"] },
+  { path: "/admin/api/orders/assign", body: { id: crypto.randomUUID(), readerId: "nobody" }, deny: ["moderator"] }
 ];
 
 for (const role of ["admin", "moderator"] as const) {

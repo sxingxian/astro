@@ -686,6 +686,30 @@ If a later change makes a Worker use another shared package, its Include list gr
 
 A key in the wrong place (a live key in a test setting, or the other way round) is refused, and that mode stays off.
 
+## 23. Readings by real readers
+
+> **Why:** people can pay for a reading written by a real reader you trust, instead of the AI. They choose a reader (or "Any reader"), and either pick their own cards or let the reader pick them, from the sealed deck or the reader's own deck. They can ask one follow-up. Every payment ends with a delivered reading or a full refund. Readers see what they've earned in the app; you pay them yourself each month (bank transfer, PayNow) and mark it paid in the portal.
+
+**Nothing to do before "merge".** This needs no new secrets, queues or scheduled jobs: it uses the `astro-readings` queue and the Stripe keys from §22. The database update runs by itself in astro-api's build (§20).
+
+**After the merge**, in the browser (about 15 minutes, plus waiting for readers):
+
+1. **Portal → Site settings → Business details** (owner): fill in all five (business name, UEN, business address, data protection officer, data protection email) → **Save**. Legal pages fill these in where they say `{business_name}` and so on, and the portal won't publish a legal page that uses a detail you've left empty.
+2. **Portal → Team and roles** (owner or admin): offer the reader role to each person you trust (**Send offer** → your code). They get an email and the role starts once they accept and turn on an authenticator. To read yourself too, use **Add reader role** on your own row.
+3. Each reader accepts the offer, agrees to the reader guidelines, and fills in their profile on **Desk → Profile** in the app. Their profile waits for you: **Portal → Readers → Approve** (owner). Until it's approved, nobody can choose them. Here you can also turn **Always check** on for a reader, so their replies are always checked with AI before they're sent.
+4. **Portal → Pricing** (owner), under **Readings by a real reader**: enter the four reader prices (One card and Three pairs, in SGD and USD) on the **Test prices** tab → **Save and sync to Stripe** → your code. Each row should say **Synced**. Then, under **Real readers: selling, timing and share**, check the times (hours a chosen reader has to accept, hours a reader may hold a request, days to ask the follow-up) and the reader's share → **Save**.
+5. Same section: turn **Reader readings on sale** on → **Save**. Ask now offers **A real reader** whenever at least one approved reader is taking requests.
+
+**Check afterwards** (in test mode, so no money moves; your account needs a portal role to test-buy):
+
+1. With a second account set up as a reader and taking requests: in the app, **Ask → A real reader**, choose that reader, pay with card **4242 4242 4242 4242** and pick your cards. The reader gets an email; on **Desk** they **Accept**, write and **Send reading**. You get an email, and the reading opens with **Ask one follow-up**.
+2. Ask a second one and **Cancel and refund** while it's still waiting: it shows **Refunded** in **Portal → Orders and refunds**.
+3. **Portal → Orders and refunds**: a waiting reader request has **Assign**, to hand it to a reader yourself.
+
+**Each month:** **Portal → Earnings** shows what each reader earned (live mode only; test readings and your own readings earn nothing). After you've paid a reader outside Astro, **Mark paid** → an optional note (such as the transfer reference) → your code. They're emailed. Refunds after a payout are taken off their next one.
+
+**Going live:** when §22's "Going live" is done, also enter the four reader prices on the **Live prices** tab → **Save and sync to Stripe**.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.

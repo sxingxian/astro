@@ -41,3 +41,45 @@ describe("email templates", () => {
     expect(manualRefundEmail("o@example.com", { amount: "US$ 3.00", account: "p@example.com", by: "a@example.com", reason: "Problem reported by the person", at }).text).toContain("a@example.com refunded US$ 3.00 to p@example.com on 29 Nov 2026. Reason: Problem reported by the person.");
   });
 });
+
+import * as m from "../src/mail-templates";
+
+describe("reader reading emails", () => {
+  const to = "r@example.com";
+  const url = "https://astroapp.test/desk";
+  const all = () => [
+    m.readerOfferedEmail(to, "Mei", "three", 12, url),
+    m.readerQueueDigestEmail(to, 3, url),
+    m.readerHoldEndingEmail(to, url),
+    m.readerFollowUpEmail(to, url),
+    m.readerFlaggedEmail(to, url),
+    m.readerReassignedEmail(to),
+    m.readerAssignedEmail(to, "Mei", "one", url),
+    m.readerReadyEmail(to, "three", new Date("2026-11-30T12:00:00Z"), url),
+    m.followUpAnsweredEmail(to, url),
+    m.followUpDelayedEmail(to),
+    m.payoutMarkedEmail(to, "Nov 2026", "SGD 120.00, USD 40.00"),
+    m.ownerNoReaderEmail(to, "R-1A2B"),
+    m.ownerFollowUpMissedEmail(to, "R-1A2B"),
+    m.ownerProfileWaitingEmail(to, "Luna")
+  ];
+
+  it("never puts the question or an email address in reader emails", () => {
+    for (const mail of all()) {
+      expect(mail.to).toBe(to);
+      expect(mail.subject.length).toBeGreaterThan(0);
+      expect(`${mail.subject}${mail.text}${mail.html}`, mail.subject).not.toContain("@");
+    }
+  });
+
+  it("names only the person's first name and the timing in an offer", () => {
+    const o = m.readerOfferedEmail(to, "Mei", "three", 12, url);
+    expect(o.text).toContain("Mei");
+    expect(o.text).toContain("12");
+    expect(o.text).toContain(url);
+  });
+
+  it("escapes names in HTML", () => {
+    expect(m.ownerProfileWaitingEmail(to, "<b>x</b>").html).not.toContain("<b>x</b>");
+  });
+});

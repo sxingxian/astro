@@ -160,3 +160,40 @@ export async function seedPaidSetup({ onSale = true, mode = "live" as "test" | "
 export async function aiMode(mode: "pass" | "flag_once" | "flag_always" | "decline") {
   await fetch(`${AI_FAKE}/mode`, { method: "POST", body: JSON.stringify({ mode }) });
 }
+
+/** Reader readings on sale: reader prices in both modes and currencies (synced on the stand-in Stripe). */
+export async function seedReaderSetup({ onSale = true } = {}) {
+  await sql`delete from price where product = 'reader_reading'`;
+  const amounts: Record<string, number> = {};
+  for (const [spread, sgd, usd] of [["one", 2000, 1500], ["three", 3500, 2500]] as const)
+    for (const m of ["test", "live"] as const) {
+      const tag = m === "test" ? "_test" : "";
+      await sql`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('reader_reading', ${spread}, 'sgd', ${m}, ${sgd}, ${`price_sgd_reader_${spread}${tag}`}), ('reader_reading', ${spread}, 'usd', ${m}, ${usd}, ${`price_usd_reader_${spread}${tag}`})`;
+      Object.assign(amounts, { [`price_sgd_reader_${spread}${tag}`]: sgd, [`price_usd_reader_${spread}${tag}`]: usd });
+    }
+  await sql`insert into app_setting (key, value) values ('reader_reading_on_sale', ${JSON.stringify(onSale)}::jsonb) on conflict (key) do update set value = excluded.value`;
+  // Earlier tests' readers stop taking requests, so each test sees only its own.
+  await sql`update reader_profile set taking_requests = false`;
+  await fetch(`${STRIPE_FAKE}/v1/test/amounts`, { method: "POST", body: JSON.stringify(amounts) });
+}
+
+/** A signed-in reader in their own browser context: approved profile, taking requests, guidelines accepted. */
+export async function readerAccount(browser: Browser, name: string, { locked = false } = {}) {
+  const context = await newVisitor(browser);
+  const page = await context.newPage();
+  const email = uniqueEmail(`reader-${name.toLowerCase()}`);
+  await signUpVerified(page, email);
+  const [u] = await sql<{ id: string }[]>`select id from "user" where email = ${email}`;
+  const owner = await ownerId();
+  await sql`insert into reader_role (user_id, granted_by) values (${u!.id}, ${owner})`;
+  await sql`insert into guideline_acceptance (user_id, version) select ${u!.id}, coalesce(max(id), 0) from text_version where kind = 'guidelines'`;
+  await sql`insert into reader_profile (user_id, display_name, bio, focus, approved_at, approved_by, taking_requests, check_locked)
+    values (${u!.id}, ${name}, 'Plain, kind readings.', ${["love", "career"]}, now(), ${owner}, true, ${locked})`;
+  return { context, page, email, id: u!.id };
+}
+
+/** Runs the 5-minute sweep now: marks it due, then any paid activity (opening a paid reading) starts it. */
+export async function sweepNow(page: Page, readingId: string) {
+  await sql`update sweep_lease set next_at = now() - interval '2 minutes'`;
+  await page.request.get(`/api/ask/${readingId}`);
+}

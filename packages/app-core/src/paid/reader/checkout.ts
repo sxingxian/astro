@@ -1,0 +1,97 @@
+import { and, eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
+import { localDay, nextLocalMidnight } from "@astro/draw";
+import { getSettings } from "@astro/server";
+import type { StripeMode } from "@astro/db/schema";
+import { currencyFor, type Currency } from "../money";
+import type { StripeFor } from "../types";
+
+export interface ReaderCard {
+  id: string;
+  displayName: string;
+  bio: string;
+  focus: string[];
+}
+
+export interface ReaderOptions {
+  currency: Currency;
+  prices: { one: number | null; three: number | null };
+  state: "open" | "paused" | "limit";
+  mode: StripeMode;
+  /** Approved readers taking requests now (never the person themselves). */
+  readers: ReaderCard[];
+  acceptHours: number;
+  deadlineHours: number;
+  limit: number;
+  resetsAt: string;
+}
+
+/** A reader who can take requests: still holds the reader role, account on, profile approved and named, taking requests. */
+const AVAILABLE = sql`p.approved_at is not null and p.display_name is not null and p.taking_requests
+  and exists (select 1 from reader_role rr where rr.user_id = p.user_id and rr.revoked_at is null)
+  and exists (select 1 from "user" u where u.id = p.user_id and u.disabled_at is null)`;
+
+export async function availableReaders(db: AnyDb, exceptUserId: string): Promise<ReaderCard[]> {
+  const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[] }>(
+    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
+  );
+  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [] }));
+}
+
+export async function readerAvailable(db: AnyDb, readerId: string): Promise<boolean> {
+  return rowsOf(await db.execute(sql`select 1 from reader_profile p where p.user_id = ${readerId} and ${AVAILABLE}`)).length > 0;
+}
+
+/** Paid readings of one kind that count towards today's limit: paid and not refunded. */
+export async function usedToday(db: AnyDb, userId: string, day: string, kind: "ai" | "reader"): Promise<number> {
+  const pr = schema.paidReading;
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(pr)
+    .where(and(eq(pr.userId, userId), eq(pr.localDay, day), eq(pr.kind, kind), sql`${pr.status} not in ('awaiting_payment', 'expired', 'refunded')`));
+  return Number(row?.n ?? 0);
+}
+
+/** What the Ask screen shows for a real reader: prices, timing, the readers to choose from, and whether they can pay now. */
+export async function readerOptions(db: AnyDb, userId: string, country: string | null, tz: string, now: Date, stripeFor: StripeFor | null, isStaff: (db: AnyDb, userId: string) => Promise<boolean>): Promise<ReaderOptions> {
+  const currency = currencyFor(country);
+  const s = await getSettings(db, ["stripe_mode", "reader_reading_on_sale", "reader_per_person_per_day", "reader_accept_hours", "reader_deadline_hours"] as const);
+  const mode = s.stripe_mode;
+  const [prices, used, readers, staff] = await Promise.all([
+    db
+      .select({ spread: schema.price.spread, amountMinor: schema.price.amountMinor, stripePriceId: schema.price.stripePriceId })
+      .from(schema.price)
+      .where(and(eq(schema.price.product, "reader_reading"), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
+    usedToday(db, userId, localDay(now, tz), "reader"),
+    availableReaders(db, userId),
+    mode === "test" ? isStaff(db, userId) : Promise.resolve(true)
+  ]);
+  const priceOf = (sp: "one" | "three") => prices.find((p) => p.spread === sp && p.stripePriceId)?.amountMinor ?? null;
+  const open = Boolean(stripeFor?.(mode)) && staff && s.reader_reading_on_sale && readers.length > 0 && (priceOf("one") !== null || priceOf("three") !== null);
+  const limit = s.reader_per_person_per_day;
+  return {
+    currency,
+    prices: { one: priceOf("one"), three: priceOf("three") },
+    state: !open ? "paused" : used >= limit ? "limit" : "open",
+    mode,
+    readers: open ? readers : [],
+    acceptHours: s.reader_accept_hours,
+    deadlineHours: s.reader_deadline_hours,
+    limit,
+    resetsAt: nextLocalMidnight(now, tz).toISOString()
+  };
+}
+
+/** For a draw a reader made for the person: the reader's approved name and whether it came from their own deck. */
+export function drawnByQuery(db: AnyDb, userId: string, sessionId: string) {
+  const pr = schema.paidReading;
+  return db
+    .select({ name: schema.readerProfile.displayName, approved: schema.readerProfile.approvedAt, source: schema.drawSession.source })
+    .from(pr)
+    .innerJoin(schema.drawSession, eq(schema.drawSession.id, pr.drawSessionId))
+    .leftJoin(schema.readerProfile, eq(schema.readerProfile.userId, pr.readerId))
+    .where(and(eq(pr.drawSessionId, sessionId), eq(pr.userId, userId), eq(pr.kind, "reader"), eq(pr.pickedBy, "reader")))
+    .limit(1);
+}
+
+export const drawnByShape = (rows: { name: string | null; approved: Date | null; source: "sealed" | "reader_deck" }[]): { name: string | null; ownDeck: boolean } | null =>
+  rows[0] ? { name: rows[0].approved ? rows[0].name : null, ownDeck: rows[0].source === "reader_deck" } : null;

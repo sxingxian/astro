@@ -3,6 +3,7 @@ import { catalogue, entriesFor, fill, isCopyKey, validateOverride, type CopyEntr
 import { and, desc, eq, schema, sql, type Db } from "@astro/db";
 import { fieldText, getMeaning, MEANING_FIELDS, type MeaningField } from "@astro/meanings";
 import { can, defaultEmailT, HttpError, type AuditEntry, type EmailT, type Role } from "@astro/server";
+import { requireLegalDetails } from "./business";
 
 export type TextKind = "landing" | "app" | "meanings" | LegalKind;
 /** Each legal page is published on its own. */
@@ -129,6 +130,7 @@ async function publishSnapshot(
   entry: (version: number) => LogEntry,
   alsoInTx?: (tx: Db) => Promise<void>
 ) {
+  await requireLegalDetails(db, kind, snapshot, deps.now);
   const version = await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as Db;
     if (kind === "landing") await takeLandingSlot(tx, deps.now);

@@ -20,7 +20,10 @@ export function dataPath(to: string): string | null {
   const q = u.searchParams;
   if (p === "/today") return "/api/today";
   if (p === "/account") return "/api/account";
-  if (p === "/desk") return "/api/desk";
+  if (p === "/desk" || p === "/desk/profile") return "/api/desk";
+  if (p === "/desk/earnings") return "/api/desk/earnings";
+  const desk = /^\/desk\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/pick)?$/.exec(p);
+  if (desk) return `/api/desk/${desk[1]}`;
   if (p === "/invite") return "/api/invite";
   if (p === "/offer") return "/api/offer";
   if (p === "/ask") return "/api/ask/options";
@@ -52,7 +55,9 @@ export function dataPath(to: string): string | null {
 }
 
 export function skeletonFor(pathname: string): Skeleton {
-  if (pathname === "/journal" || pathname === "/desk/log") return "list";
+  if (pathname === "/journal" || pathname === "/desk/log" || pathname === "/desk/earnings") return "list";
+  if (/^\/desk\/[0-9a-f-]{36}$/.test(pathname)) return "reading";
+  if (pathname === "/desk/profile") return "form";
   if (/^\/ask\/[^/]+$/.test(pathname)) return "reading";
   if (pathname === "/ask") return "form";
   if (pathname.startsWith("/reading/")) return "reading";

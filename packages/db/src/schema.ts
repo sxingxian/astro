@@ -107,6 +107,8 @@ export const drawSession = pgTable(
     private: boolean("private").notNull().default(false),
     /** `daily`: a free daily draw (one per spread per day). `paid`: the cards of a paid question (paid_reading). */
     kind: text("kind", { enum: ["daily", "paid"] }).notNull().default("daily"),
+    /** Astro's sealed deck, or cards a reader drew from their own physical deck (can't be verified). */
+    source: text("source", { enum: ["sealed", "reader_deck"] }).notNull().default("sealed"),
     createdAt: ts("created_at").notNull().defaultNow(),
     completedAt: ts("completed_at")
   },
@@ -115,6 +117,7 @@ export const drawSession = pgTable(
     check("draw_session_status_check", sql`${t.status} in ('picking', 'complete')`),
     check("draw_session_actor_check", sql`(${t.userId} is null) <> (${t.guestHash} is null)`),
     check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid')`),
+    check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck')`),
     uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
     uniqueIndex("draw_session_guest_day_uq").on(t.guestHash, t.localDay).where(sql`${t.guestHash} is not null`),
     index("draw_session_user_completed_idx").on(t.userId, t.completedAt),
@@ -407,9 +410,11 @@ export const textPreview = pgTable(
 
 /* ---------- Paid readings (Plan 4 Part 2a) ---------- */
 
-export const PAID_STATUSES = ["awaiting_payment", "expired", "picking", "writing", "ready", "refunding", "refunded"] as const;
-export const PAID_STEPS = ["write", "check_1", "check_2", "revise"] as const;
-export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual"] as const;
+export const PAID_STATUSES = ["awaiting_payment", "expired", "picking", "writing", "ready", "refunding", "refunded", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"] as const;
+export const PAID_STEPS = ["write", "check_1", "check_2", "revise", "screen_1", "screen_2"] as const;
+export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual", "no_reader", "cancelled"] as const;
+/** What a reader says they focus on (profile tags). */
+export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 export const CURRENCIES = ["sgd", "usd"] as const;
 export const PRODUCTS = ["ai_reading", "reader_reading"] as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
@@ -463,7 +468,27 @@ export const paidReading = pgTable(
     readyAt: ts("ready_at"),
     refundedAt: ts("refunded_at"),
     progressAt: ts("progress_at").notNull().defaultNow(),
-    confirmCheckedAt: ts("confirm_checked_at")
+    confirmCheckedAt: ts("confirm_checked_at"),
+    // Reader readings (Part 2b). The reader never sees the person's email; the portal never sees question, reply or follow-up.
+    chosenReaderId: text("chosen_reader_id").references(() => user.id, { onDelete: "set null" }),
+    readerId: text("reader_id").references(() => user.id, { onDelete: "set null" }),
+    pickedBy: text("picked_by", { enum: ["person", "reader"] }).notNull().default("person"),
+    offerUntil: ts("offer_until"),
+    holdUntil: ts("hold_until"),
+    holdWarnedAt: ts("hold_warned_at"),
+    deadlineAt: ts("deadline_at"),
+    deliveredAt: ts("delivered_at"),
+    followUpUntil: ts("follow_up_until"),
+    misses: smallint("misses").notNull().default(0),
+    /** The delivered reply: { paragraphs, closing }. */
+    reply: jsonb("reply"),
+    replyDraft: jsonb("reply_draft"),
+    replyChecked: boolean("reply_checked"),
+    /** The checkers' notes on the last send, or { kind: "no_service" }. */
+    checkNotes: jsonb("check_notes"),
+    followUpQuestion: text("follow_up_question"),
+    followUpAnswer: text("follow_up_answer"),
+    followUpDraft: text("follow_up_draft")
   },
   (t) => [
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
@@ -475,6 +500,10 @@ export const paidReading = pgTable(
     check("paid_reading_refund_reason_check", sql`${t.refundReason} is null or ${inList(t.refundReason, REFUND_REASONS)}`),
     check("paid_reading_question_check", sql`char_length(${t.question}) between 1 and 280`),
     check("paid_reading_amount_check", sql`${t.amountMinor} >= 1`),
+    check("paid_reading_picked_by_check", sql`${t.pickedBy} in ('person', 'reader')`),
+    check("paid_reading_follow_up_question_check", sql`${t.followUpQuestion} is null or char_length(${t.followUpQuestion}) between 1 and 500`),
+    check("paid_reading_follow_up_answer_check", sql`${t.followUpAnswer} is null or char_length(${t.followUpAnswer}) between 1 and 2000`),
+    index("paid_reading_kind_status_idx").on(t.kind, t.status, t.createdAt),
     index("paid_reading_user_created_idx").on(t.userId, t.createdAt.desc()),
     index("paid_reading_status_progress_idx").on(t.status, t.progressAt)
   ]
@@ -524,4 +553,75 @@ export const sweepLease = pgTable(
     nextAt: timestamp("next_at", { withTimezone: true }).notNull()
   },
   (t) => [check("sweep_lease_one_row", sql`${t.id} = 1`)]
+);
+
+/** A reader's public profile. Changes wait in the pending fields until the owner approves them. */
+export const readerProfile = pgTable(
+  "reader_profile",
+  {
+    userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+    displayName: text("display_name"),
+    bio: text("bio"),
+    focus: text("focus").array().notNull().default(sql`'{}'::text[]`),
+    pendingDisplayName: text("pending_display_name"),
+    pendingBio: text("pending_bio"),
+    pendingFocus: text("pending_focus").array(),
+    approvedAt: ts("approved_at"),
+    approvedBy: text("approved_by").references(() => user.id, { onDelete: "set null" }),
+    takingRequests: boolean("taking_requests").notNull().default(false),
+    checkDefault: boolean("check_default").notNull().default(true),
+    /** New readers start locked to "always check"; only the owner unlocks. */
+    checkLocked: boolean("check_locked").notNull().default(true),
+    /** When this reader was last emailed about new queued requests. */
+    digestAt: ts("digest_at"),
+    updatedAt: ts("updated_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("reader_profile_display_name_check", sql`${t.displayName} is null or char_length(${t.displayName}) between 2 and 40`),
+    check("reader_profile_bio_check", sql`${t.bio} is null or char_length(${t.bio}) <= 300`),
+    check("reader_profile_pending_name_check", sql`${t.pendingDisplayName} is null or char_length(${t.pendingDisplayName}) between 2 and 40`),
+    check("reader_profile_pending_bio_check", sql`${t.pendingBio} is null or char_length(${t.pendingBio}) <= 300`)
+  ]
+);
+
+/** What a reader earned (or had taken back) for one reading. */
+export const readerEarning = pgTable(
+  "reader_earning",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    readingId: uuid("reading_id").references(() => paidReading.id, { onDelete: "set null" }),
+    readerId: text("reader_id").references(() => user.id, { onDelete: "set null" }),
+    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    kind: text("kind", { enum: ["earned", "reversed"] }).notNull(),
+    month: date("month", { mode: "string" }).notNull(),
+    payoutId: uuid("payout_id").references(() => readerPayout.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("reader_earning_kind_check", sql`${t.kind} in ('earned', 'reversed')`),
+    check("reader_earning_currency_check", inList(t.currency, CURRENCIES)),
+    uniqueIndex("reader_earning_reading_kind_uq").on(t.readingId, t.kind),
+    index("reader_earning_reader_month_idx").on(t.readerId, t.month)
+  ]
+);
+
+/** A payout the owner made outside Astro and marked paid. */
+export const readerPayout = pgTable(
+  "reader_payout",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    readerId: text("reader_id").references(() => user.id, { onDelete: "set null" }),
+    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    month: date("month", { mode: "string" }).notNull(),
+    totalMinor: integer("total_minor").notNull(),
+    note: text("note"),
+    paidBy: text("paid_by").references(() => user.id, { onDelete: "set null" }),
+    paidAt: ts("paid_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("reader_payout_currency_check", inList(t.currency, CURRENCIES)),
+    check("reader_payout_note_check", sql`${t.note} is null or char_length(${t.note}) <= 200`),
+    uniqueIndex("reader_payout_reader_month_uq").on(t.readerId, t.currency, t.month)
+  ]
 );

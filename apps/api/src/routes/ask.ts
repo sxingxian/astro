@@ -1,5 +1,9 @@
 import { pick } from "@astro/app-core/draw/service";
-import { askOptions, confirmFromStripe, getPaidReading, paidDraw, reportProblem, startCheckout, startWriting } from "@astro/app-core/paid/checkout";
+import { createMailer } from "@astro/app-core/mail";
+import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
+import { askFollowUp } from "@astro/app-core/paid/reader/reply";
+import { readerOptions } from "@astro/app-core/paid/reader/checkout";
+import type { Notify } from "@astro/app-core/paid/reader/desk";
 import { nudgeSweep } from "@astro/app-core/paid/sweep";
 import type { Send, StripeFor } from "@astro/app-core/paid/types";
 import { z } from "zod";
@@ -23,15 +27,27 @@ export async function nudge(c: C, env: Env): Promise<void> {
   );
 }
 
-export const sendOf = (env: Env): Send => async (m) => {
-  if (env.paid) await env.paid.readings.send(m);
+/** Sends email from a request (reader offers and the like). A failed send is logged, never shown to the person. */
+export const notifyOf = (c: C, env: Env): Notify => {
+  const mailer = createMailer({ driver: env.MAIL_DRIVER, from: env.EMAIL_FROM, apiKey: env.RESEND_API_KEY, db: c.get("db")() });
+  return { mail: async (m) => void (await mailer.send(m).catch(() => console.error("astro-api: email not sent"))), appUrl: env.APP_URL };
+};
+
+export const sendOf = (env: Env): Send => async (m, opts) => {
+  if (env.paid) await env.paid.readings.send(m, opts);
 };
 
 const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(3) });
 
 const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
 
-const askBody = z.object({ question: z.string().trim().min(1).max(280), spread: z.enum(["one", "three"]) });
+const askBody = z.object({
+  question: z.string().trim().min(1).max(280),
+  spread: z.enum(["one", "three"]),
+  kind: z.enum(["ai", "reader"]).default("ai"),
+  readerId: z.string().min(1).max(64).nullish(),
+  pickedBy: z.enum(["person", "reader"]).default("person")
+});
 
 /** Paid questions: the Ask screen's options, and starting a checkout. */
 export function askRoutes(app: App) {
@@ -39,7 +55,8 @@ export function askRoutes(app: App) {
     const w = await who(c);
     if (!w) return fail(c, 401, "signed_out");
     const env = c.get("env");
-    return c.json(await askOptions(c.get("db")(), w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, env)));
+    const args = [c.get("db")(), w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, env)] as const;
+    return c.json(c.req.query("kind") === "reader" ? await readerOptions(...args, isStaff) : await askOptions(...args));
   });
 
   app.get("/ask/:id", async (c) => {
@@ -52,7 +69,7 @@ export function askRoutes(app: App) {
     if (!view) return fail(c, 404, "not_found");
     const stripeFor = stripeOf(c, env);
     if (view.status === "awaiting_payment" && stripeFor) {
-      await confirmFromStripe({ db, stripeFor, send: sendOf(env), now: new Date(c.get("now")()) }, id);
+      await confirmFromStripe({ db, stripeFor, send: sendOf(env), notify: notifyOf(c, env), now: new Date(c.get("now")()) }, id);
       view = (await getPaidReading(db, w.uid, id)) ?? view;
     }
     if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
@@ -71,11 +88,33 @@ export function askRoutes(app: App) {
       const now = new Date(c.get("now")());
       try {
         const out = await pick(db, { kind: "user", userId: user.uid, timeZone: r.timeZone }, r.drawSessionId, body.stage, body.positions, now);
-        if (out.status === "complete") await startWriting(db, sendOf(c.get("env")), id, now);
+        if (out.status === "complete") await cardsPicked(db, sendOf(c.get("env")), notifyOf(c, c.get("env")), id, now);
         return c.json(out);
       } catch (e) {
         return failure(c, e);
       }
+    })
+  );
+
+  // A reader reading no reader has taken yet: cancel for a full refund.
+  app.post(
+    "/ask/:id/cancel",
+    mutation(z.object({}), async (c, { user }) => {
+      const env = c.get("env");
+      await cancelWaiting(c.get("db")(), sendOf(env), user.uid, c.req.param("id") ?? "", new Date(c.get("now")()));
+      await nudge(c, env);
+      return c.json({ ok: true });
+    })
+  );
+
+  // The one follow-up question on a delivered reader reading.
+  app.post(
+    "/ask/:id/follow-up",
+    mutation(z.object({ question: z.string().trim().min(1).max(500) }), async (c, { user, body }) => {
+      const env = c.get("env");
+      await askFollowUp(c.get("db")(), notifyOf(c, env), user.uid, c.req.param("id") ?? "", body.question, new Date(c.get("now")()));
+      await nudge(c, env);
+      return c.json({ ok: true });
     })
   );
 
@@ -95,7 +134,7 @@ export function askRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz }
+        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

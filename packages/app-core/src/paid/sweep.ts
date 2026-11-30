@@ -1,7 +1,9 @@
 import { and, asc, eq, gte, inArray, isNull, lt, lte, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import { pick } from "../draw/service";
-import { startWriting } from "./checkout";
+import { cardsPicked } from "./checkout";
+import { readerSweep, type ReaderSweepResult } from "./reader/sweep";
 import type { PipelineDeps } from "./pipeline";
+import { noNotify, type Notify } from "./reader/desk";
 import type { Send, StepMessage } from "./types";
 
 const MIN = 60_000;
@@ -13,8 +15,12 @@ export const SWEEP_MAX = 20;
  * refunds a reading with no progress for 15 minutes, retries a refund Stripe hasn't taken after 10 minutes, and picks
  * the cards for a reading left unpicked for 7 days.
  */
-export async function sweep(deps: Pick<PipelineDeps, "db" | "send" | "sendMany">, now: Date): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number }> {
+export async function sweep(
+  deps: Pick<PipelineDeps, "db" | "send" | "sendMany" | "mail" | "appUrl">,
+  now: Date
+): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number; readers: ReaderSweepResult }> {
   const { db, send, sendMany } = deps;
+  const notify = { mail: deps.mail, appUrl: deps.appUrl };
   const at = (ms: number) => new Date(now.getTime() - ms);
   const pr = schema.paidReading;
   let left = SWEEP_MAX;
@@ -29,6 +35,7 @@ export async function sweep(deps: Pick<PipelineDeps, "db" | "send" | "sendMany">
 
   const expired = await bulk(and(eq(pr.status, "awaiting_payment"), lt(pr.createdAt, at(60 * MIN))), { status: "expired", progressAt: now }, pr.createdAt);
   const stuck = await bulk(and(eq(pr.status, "writing"), lt(pr.progressAt, at(15 * MIN))), { status: "refunding", refundReason: "stuck", step: null, progressAt: now });
+  // Refunds that never reached Stripe, of either kind.
   const lost = await bulk(and(eq(pr.status, "refunding"), isNull(pr.refundId), lt(pr.progressAt, at(10 * MIN))), { progressAt: now });
   // A quiet step is sent again as it stands (same step and try): the step's compare-and-set ignores a duplicate.
   const quiet = await bulk(and(eq(pr.status, "writing"), lt(pr.progressAt, at(3 * MIN)), gte(pr.progressAt, at(15 * MIN))), { progressAt: now });
@@ -41,9 +48,11 @@ export async function sweep(deps: Pick<PipelineDeps, "db" | "send" | "sendMany">
   let autoPicked = 0;
   if (left > 0) {
     const unpicked = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.status, "picking"), lt(pr.paidAt, at(7 * 24 * 60 * MIN)))).orderBy(asc(pr.paidAt)).limit(left);
-    for (const r of unpicked) if (await autoPick(db, send, r.id, now)) autoPicked += 1;
+    for (const r of unpicked) if (await autoPick(db, send, r.id, now, notify)) autoPicked += 1;
+    left -= unpicked.length;
   }
-  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked };
+  const readers = await readerSweep({ db, sendMany, mail: deps.mail, appUrl: deps.appUrl }, now, left);
+  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked, readers };
 }
 
 /** A random position not picked yet. */
@@ -55,7 +64,7 @@ function randomUnpicked(size: number, taken: Set<number>): number {
 }
 
 /** Picks the remaining cards at random for a reading left unpicked, then starts writing. */
-export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Date): Promise<boolean> {
+export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Date, notify: Notify = noNotify): Promise<boolean> {
   const [r] = await db
     .select({ userId: schema.paidReading.userId, sessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone, spread: schema.paidReading.spread })
     .from(schema.paidReading)
@@ -72,7 +81,8 @@ export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Da
     const out = await pick(db, actor, r.sessionId, stage, [...taken], now);
     if (out.status === "complete") break;
   }
-  return startWriting(db, send, readingId, now);
+  // An AI reading starts writing; a reader reading goes to its reader or the queue.
+  return cardsPicked(db, send, notify, readingId, now);
 }
 
 /** How often the sweep runs: each sweep queues the next this many seconds later. */

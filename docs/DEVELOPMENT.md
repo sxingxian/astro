@@ -21,7 +21,7 @@ cp apps/admin/.dev.vars.example apps/admin/.dev.vars # portal: outbox mail, AI g
 pnpm --filter @astro/admin preview                   # admin portal on http://127.0.0.1:8791/admin
 ```
 
-The app's local stack also starts a stand-in Stripe on 127.0.0.1:8798 (opening its checkout page pays; `?cancel=1` cancels; refunds post `charge.refunded` back) and a stand-in AI gateway on 127.0.0.1:8799 (`POST /mode` with `pass`, `flag_once`, `flag_always` or `decline`). The paid-reading browser tests (`apps/app/e2e/ask.spec.ts`) seed services and prices with `seedPaidSetup()`. The portal's e2e uses 8799 too, so run the two suites one after the other.
+The app's local stack also starts a stand-in Stripe on 127.0.0.1:8798 (opening its checkout page pays; `?cancel=1` cancels; refunds post `charge.refunded` back) and a stand-in AI gateway on 127.0.0.1:8799 (`POST /mode` with `pass`, `flag_once`, `flag_always` or `decline`). The paid-reading browser tests (`apps/app/e2e/ask.spec.ts`) seed services and prices with `seedPaidSetup()`. The portal's e2e uses 8799 too, so run the two suites one after the other. The portal's e2e serves the last build of `apps/admin`, so run `pnpm --filter @astro/admin build` first after changing it (a new route otherwise answers 404).
 
 The first local owner: sign up in the app, then `insert into staff_role (user_id, role) select id, 'owner' from "user" where email = '…';`. The portal's e2e starts its own AI gateway stub on 127.0.0.1:8799 (`apps/admin/e2e/ai-stub.ts`).
 

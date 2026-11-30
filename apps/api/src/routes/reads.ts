@@ -3,7 +3,8 @@ import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
 import { listReadingsQuery, listReadingsShape, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
-import { loadLegalPage } from "@astro/app-core/legal";
+import { loadLegalWithDetails } from "@astro/app-core/legal-tokens";
+import { drawnByQuery, drawnByShape } from "@astro/app-core/paid/reader/checkout";
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
 import { readerStatusQuery, readerStatusShape } from "@astro/app-core/readers";
@@ -103,7 +104,7 @@ export function readRoutes(app: App) {
     const cursor = c.req.query("cursor") ?? undefined;
     const [list, waiting] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter, cursor }), waitingPaidQuery(db, w.uid)] as const);
     // Readings waiting for their cards are listed above the first page only.
-    return c.json({ ...listReadingsShape(list), waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question })) });
+    return c.json({ ...listReadingsShape(list), waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question, status: r.status, kind: r.kind })) });
   });
 
   app.get("/patterns", async (c) => {
@@ -123,9 +124,10 @@ export function readRoutes(app: App) {
       if (!actor) return fail(c, 404, "not_found");
       const db = c.get("db")();
       const id = c.req.param("id");
-      if (!w) return c.json({ reading: getReadingShape(await getReadingQuery(db, actor, id)), note: null });
-      const [reading, note] = await runBatch(db, [getReadingQuery(db, actor, id), noteQuery(db, w.uid, id)] as const);
-      return c.json({ reading: getReadingShape(reading), note: note[0]?.body ?? null });
+      if (!w) return c.json({ reading: getReadingShape(await getReadingQuery(db, actor, id)), note: null, drawnBy: null });
+      const [reading, note, drawnBy] = await runBatch(db, [getReadingQuery(db, actor, id), noteQuery(db, w.uid, id), drawnByQuery(db, w.uid, id)] as const);
+      // A reader who drew for the person: Verify says who, and that a physical deck can't be checked.
+      return c.json({ reading: getReadingShape(reading), note: note[0]?.body ?? null, drawnBy: drawnByShape(drawnBy) });
     } catch (e) {
       return failure(c, e);
     }
@@ -168,6 +170,6 @@ export function readRoutes(app: App) {
   app.get("/legal/:kind", async (c) => {
     const kind = c.req.param("kind");
     if (kind !== "terms" && kind !== "privacy" && kind !== "guidelines") return fail(c, 404, "not_found"); // guidelines: public, for invitees
-    return c.json(await loadLegalPage(c.get("db")(), kind, previewOf(c)));
+    return c.json(await loadLegalWithDetails(c.get("db")(), kind, previewOf(c), new Date(c.get("now")())));
   });
 }

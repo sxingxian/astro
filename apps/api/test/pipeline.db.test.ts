@@ -5,31 +5,7 @@ import { resetAndMigrate } from "@astro/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { admin, closeAll, dbUrl, env, freshIp, http, person } from "./helpers";
-import { awaitingReading, fakeQueue, fakeStripe, MASTER, paidEnv, seedPaidSetup, stripeSignature } from "./paid-fixtures";
-
-type Reply = { status?: number; text?: string };
-type Script = { writer: Reply[]; checker_1: Reply[]; checker_2: Reply[]; fallback?: Reply[] };
-const DRAFT = JSON.stringify({ paragraphs: ["The Star behind you says hope.", "The Magician says you have the tools.", "The Chariot reversed says pace yourself."], closing: "What skill will you grow?" });
-const PASS = JSON.stringify({ pass: true, issues: [] });
-const FAIL = JSON.stringify({ pass: false, issues: ["Names the Tower, which wasn't drawn."] });
-
-/** A stand-in AI gateway: each provider's path answers for one role, in order. Records every request body. */
-function fakeAi(script: Script) {
-  const bodies: { path: string; body: string }[] = [];
-  const next = (k: keyof Script) => script[k]?.shift() ?? { text: PASS };
-  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(String(input));
-    bodies.push({ path: url.pathname, body: String(init?.body ?? "") });
-    const p = url.pathname;
-    const role: keyof Script = p.includes("/anthropic/") ? "writer" : p.includes("/openai/") ? "checker_1" : p.includes("google-ai-studio") ? "checker_2" : "fallback";
-    const r = next(role);
-    if (r.status && r.status !== 200) return new Response("busy", { status: r.status });
-    const text = r.text ?? PASS;
-    const json = role === "writer" ? { content: [{ type: "text", text }] } : role === "checker_2" ? { candidates: [{ content: { parts: [{ text }] } }] } : { choices: [{ message: { content: text } }] };
-    return new Response(JSON.stringify(json), { status: 200 });
-  }) as typeof globalThis.fetch;
-  return { fetch, bodies };
-}
+import { awaitingReading, DRAFT, FAIL, fakeAi, fakeQueue, fakeStripe, MASTER, paidEnv, PASS, seedPaidSetup, stripeSignature } from "./paid-fixtures";
 
 let queue = fakeQueue();
 const mails: { to: string; subject: string }[] = [];

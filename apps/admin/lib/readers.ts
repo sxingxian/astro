@@ -1,4 +1,4 @@
-import { and, eq, isNull, schema, type Db } from "@astro/db";
+import { and, eq, isNull, schema, sql, type Db } from "@astro/db";
 import { canGrant, canOfferReader, canRemoveReader, HttpError, INVITE_HOURS, roleOfferEmail, type EmailT, type Mail } from "@astro/server";
 import type { Actor } from "./team";
 
@@ -80,5 +80,7 @@ export async function removeReader(db: Db, actor: Actor, userId: string): Promis
   if (!t || !t.reader) throw new HttpError(404, "not_found");
   if (!canRemoveReader(actor.role, t.staffRole !== null, userId === actor.id)) throw new HttpError(403, "forbidden_role");
   await db.update(schema.readerRole).set({ revokedAt: new Date() }).where(and(eq(schema.readerRole.userId, userId), isNull(schema.readerRole.revokedAt)));
+  // Their requests go back to other readers at once (a database function: the portal can't see what's in them).
+  await db.execute(sql`select release_reader_requests(${userId})`);
   return { email: t.email };
 }

@@ -28,6 +28,10 @@ const Reading = lazy(() => import("./routes/Reading"));
 const Today = lazy(() => import("./routes/Today"));
 const Verify = lazy(() => import("./routes/Verify"));
 const Desk = lazy(() => import("./routes/Desk"));
+const DeskWrite = lazy(() => import("./routes/DeskWrite"));
+const DeskPick = lazy(() => import("./routes/DeskPick"));
+const DeskEarnings = lazy(() => import("./routes/DeskEarnings"));
+const DeskProfile = lazy(() => import("./routes/DeskProfile"));
 const Log = lazy(() => import("./routes/Log"));
 const LogEntry = lazy(() => import("./routes/LogEntry"));
 const Invite = lazy(() => import("./routes/Invite"));
@@ -173,6 +177,10 @@ export const router = createBrowserRouter([
           { path: "/desk/log", element: <Log />, handle: { tab: "desk", back: () => "/desk", title: "app.log.meta" } satisfies Screen },
           { path: "/desk/log/new", element: <LogEntry />, handle: { tab: "desk", back: () => "/desk/log", title: "app.log.new_title" } satisfies Screen },
           { path: "/desk/log/:id", element: <LogEntry />, handle: { tab: "desk", back: () => "/desk/log", title: "app.log.edit_title" } satisfies Screen },
+          { path: "/desk/earnings", element: <DeskEarnings />, handle: { tab: "desk", back: () => "/desk", title: "app.desk.earnings_meta" } satisfies Screen },
+          { path: "/desk/profile", element: <DeskProfile />, handle: { tab: "desk", back: () => "/desk", title: "app.desk.profile_meta" } satisfies Screen },
+          { path: "/desk/:id", element: <DeskWrite />, handle: { tab: "desk", back: () => "/desk", title: "app.desk.write_meta" } satisfies Screen },
+          { path: "/desk/:id/pick", element: <DeskPick />, handle: { tab: "desk", back: (p) => `/desk/${encodeURIComponent(p.id ?? "")}`, title: "app.desk.write_meta" } satisfies Screen },
           { path: "/invite", element: <Invite /> },
           { path: "/offer", element: <Offer /> },
           { path: "*", element: <Failed error={new ApiError(404, "not_found")} /> }

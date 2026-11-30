@@ -13,7 +13,7 @@ export default function VerifyPage() {
   const { id = "" } = useParams();
   const { t } = useSession();
   useTitle(t("app.verify.meta"));
-  const { data, error } = useData<{ reading: Reading }>(`/api/reading/${encodeURIComponent(id)}`);
+  const { data, error } = useData<{ reading: Reading; drawnBy?: { name: string | null; ownDeck: boolean } | null }>(`/api/reading/${encodeURIComponent(id)}`);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading } = data;
@@ -22,6 +22,8 @@ export default function VerifyPage() {
     return <Loading />;
   }
   const reveal = reading.reveal;
+  const drawnBy = data.drawnBy ?? null;
+  const name = drawnBy?.name ?? t("app.paid.reader_fallback");
 
   return (
       <div data-page className="flex flex-col gap-6">
@@ -30,14 +32,20 @@ export default function VerifyPage() {
           <h1 className="m-0 font-display text-4xl font-medium lg:text-5xl">{t("app.verify.title")}</h1>
           <p className="m-0 leading-relaxed text-haze">{t("app.verify.lede")}</p>
         </div>
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2">
+        {drawnBy ? (
+          <p role="note" className="m-0 max-w-[720px] rounded-xl border border-gold/25 bg-gold/5 px-4 py-3 text-sm leading-relaxed">
+            {drawnBy.ownDeck ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}
+          </p>
+        ) : null}
+        {/* A physical deck has no shuffle to check: only the note above. */}
+        {drawnBy?.ownDeck ? null : <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2">
           {reveal.map((r) => {
             const deck = reading.decks.find((d) => d.stage === r.stage);
             if (!deck) return null;
             return <VerifyCheck key={r.stage} title={t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => getCard(cid).name)} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
           })}
-        </div>
-        <p className="m-0 text-xs text-muted">{t("app.verify.footnote")}</p>
+        </div>}
+        {drawnBy?.ownDeck ? null : <p className="m-0 text-xs text-muted">{t("app.verify.footnote")}</p>}
       </div>
   );
 }

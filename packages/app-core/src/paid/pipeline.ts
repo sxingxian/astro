@@ -1,9 +1,8 @@
-import { getCard } from "@astro/cards";
 import { and, eq, schema, type AnyDb } from "@astro/db";
-import { applyOverrides, getMeaning, pairText } from "@astro/meanings";
-import { decryptKey, generate, pickServices, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
-import { liveSnapshot } from "../copy";
-import { checker1Prompt, checker2Prompt, revisePrompt, writerPrompt, type DrawnForPrompt } from "./prompts";
+import { decryptKey, generate, pickServices, readerFlaggedEmail, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
+import { drawnCards } from "./cards";
+import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
+import { deliver, deliverAnswer } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
@@ -28,7 +27,7 @@ type Role = "writer" | "checker_1" | "checker_2";
 type Services = Record<Role, { id: string; company: string }>;
 type Checks = Partial<Record<"check_1" | "check_2", { pass: boolean; issues: string[] }>>;
 
-const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { write: "writer", revise: "writer", check_1: "checker_1", check_2: "checker_2" };
+const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { write: "writer", revise: "writer", check_1: "checker_1", check_2: "checker_2", screen_1: "checker_1", screen_2: "checker_2" };
 const MAX_TRIES = 3;
 /** How long a failing service is skipped: a busy or slow one briefly, one out of credit or with a bad key for an hour. */
 const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 60_000, quota: 60 * 60_000, auth: 60 * 60_000, other: 0 };
@@ -40,6 +39,7 @@ const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 
  */
 export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   if (msg.step === "refund") return performRefund({ db: deps.db, stripeFor: deps.stripeFor, mail: deps.mail, appUrl: deps.appUrl, now: deps.now }, msg.readingId);
+  if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
   const [r] = await db
     .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email })
@@ -110,6 +110,86 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   }
 }
 
+/** How long a reply waits for an AI service before it goes back to the reader (spec §12). */
+const SCREEN_WAIT_MS = 30 * 60_000;
+/** While no AI service can screen, the step is tried again this often. */
+const SCREEN_RETRY_S = 300;
+
+/**
+ * Screening a real reader's reply: checker 1, then checker 2, from two companies. They flag; they never rewrite. A
+ * flag sends the reply back to the reader with the checkers' notes. With no usable service the step waits and
+ * retries; after 30 minutes the reply goes back to the reader, who may then send it unchecked unless locked.
+ */
+async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
+  const { db } = deps;
+  const pr = schema.paidReading;
+  const [r] = await db
+    .select({
+      id: pr.id,
+      status: pr.status,
+      step: pr.step,
+      tries: pr.tries,
+      spread: pr.spread,
+      question: pr.question,
+      services: pr.services,
+      delivered: pr.reply,
+      draft: pr.replyDraft,
+      followUpQuestion: pr.followUpQuestion,
+      followUpDraft: pr.followUpDraft,
+      drawSessionId: pr.drawSessionId,
+      readerEmail: schema.user.email
+    })
+    .from(pr)
+    .innerJoin(schema.user, eq(schema.user.id, pr.readerId))
+    .where(eq(pr.id, msg.readingId));
+  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId) return;
+  // A delivered reading with a follow-up being checked: screen the answer; otherwise the reply itself.
+  const followUp = r.delivered && r.followUpQuestion ? { question: r.followUpQuestion, answer: r.followUpDraft ?? "" } : null;
+  const reply = (followUp ? r.delivered : r.draft) as Draft | null;
+  if (!reply || (followUp && !followUp.answer)) return;
+  const now = deps.now();
+  const since = msg.since ?? now.getTime();
+  const at = and(eq(pr.id, r.id), eq(pr.status, "checking"), eq(pr.step, msg.step as never), eq(pr.tries, msg.tries));
+  const save = async (changes: Partial<typeof pr.$inferInsert>) => (await db.update(pr).set({ ...changes, progressAt: now }).where(at).returning({ id: pr.id })).length > 0;
+  const backToReader = (checkNotes: unknown) => save({ status: followUp ? "follow_up" : "claimed", step: null, tries: 0, checkNotes });
+  const unavailable = async () => {
+    if (now.getTime() - since >= SCREEN_WAIT_MS) return void (await backToReader({ kind: "no_service" }));
+    if (await save({ tries: msg.tries + 1 })) await deps.send({ readingId: r.id, step: msg.step, tries: msg.tries + 1, since }, { delaySeconds: SCREEN_RETRY_S });
+  };
+
+  let services = r.services as Services | null;
+  if (!services) {
+    services = await choose(db, now);
+    if (!services) return unavailable();
+    await db.update(pr).set({ services }).where(at);
+  }
+  const role = ROLE_OF[msg.step];
+  const cards = await drawnCards(db, r.drawSessionId, r.spread);
+  const svc = await serviceRow(db, services[role].id);
+  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined)) : ({ ok: false, failure: "other", error: "missing service" } as const);
+  const check = out.ok ? parseCheck(out.text) : null;
+  if (!check) {
+    if (!out.ok && svc) await coolDown(db, svc.id, out.failure, now);
+    // Up to three quick tries on the next company's service; after that, only the slow retry.
+    const swapped = msg.tries + 1 < MAX_TRIES ? await fallback(db, services, role, now) : null;
+    if (!swapped) return unavailable();
+    if (await save({ tries: msg.tries + 1, services: swapped })) await deps.send({ readingId: r.id, step: msg.step, tries: msg.tries + 1, since });
+    return;
+  }
+  if (!check.pass) {
+    if (await backToReader({ kind: "flagged", issues: check.issues })) {
+      await deps.mail(readerFlaggedEmail(r.readerEmail, `${deps.appUrl}/desk`)).catch(() => console.error("astro-api: flagged email not sent", r.id));
+    }
+    return;
+  }
+  if (msg.step === "screen_1") {
+    if (await save({ step: "screen_2", tries: 0 })) await deps.send({ readingId: r.id, step: "screen_2", tries: 0, since });
+    return;
+  }
+  const notify = { mail: deps.mail, appUrl: deps.appUrl };
+  await (followUp ? deliverAnswer({ db, notify }, r.id, now, { screenTries: msg.tries }) : deliver({ db, notify }, r.id, now, { screenTries: msg.tries }));
+}
+
 /** Saves a step's result, only if the reading is still at this message's step and try. */
 async function advance(db: AnyDb, id: string, msg: StepMessage, changes: Partial<typeof schema.paidReading.$inferInsert>, now: Date): Promise<boolean> {
   const moved = await db
@@ -170,40 +250,3 @@ async function call(deps: PipelineDeps, s: NonNullable<Awaited<ReturnType<typeof
   // Paid readings need room for three paragraphs and a closing question, whatever the connection test used.
   return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs, maxTokens: Math.max(s.maxTokens, 1200), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt);
 }
-
-/** The cards picked for a reading, with Astro's published meaning for each (as the reading page shows them). */
-async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "three"): Promise<DrawnForPrompt[]> {
-  const [decks, overrides] = await Promise.all([
-    db.select({ stage: schema.drawDeck.stage, order: schema.drawDeck.order, orientations: schema.drawDeck.orientations, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, sessionId)),
-    // Always the newest published meanings (one small read per step): a publish applies to the next step at once.
-    liveSnapshot(db, "meanings", false)
-  ]);
-  const picked = (stage: string) => {
-    const d = decks.find((x) => x.stage === stage);
-    return (d?.picks ?? []).map((p) => ({ cardId: d!.order[p]!, reversed: d!.orientations[p] === "reversed" }));
-  };
-  const meaningOf = (id: string) => applyOverrides(getMeaning(id), overrides);
-  const orientation = (rev: boolean) => (rev ? "reversed" : "upright") as "upright" | "reversed";
-  if (spread === "one") {
-    return picked("single").map((c) => {
-      const m = meaningOf(c.cardId);
-      const side = c.reversed ? m.reversed : m.upright;
-      return { position: "single", role: "card", cardId: c.cardId, name: getCard(c.cardId).name, orientation: orientation(c.reversed), meaning: [side.summary, ...side.body].join(" ") };
-    });
-  }
-  const majors = picked("majors");
-  const minors = picked("minors");
-  const positions = ["past", "present", "future"] as const;
-  return positions.flatMap((position, i) => {
-    const mj = majors[i];
-    const mn = minors[i];
-    if (!mj || !mn) return [];
-    const pair = pairText({ meaning: meaningOf(mj.cardId), name: getCard(mj.cardId).name, reversed: mj.reversed }, { meaning: meaningOf(mn.cardId), name: getCard(mn.cardId).name, reversed: mn.reversed }, position);
-    return [
-      { position, role: "major" as const, cardId: mj.cardId, name: getCard(mj.cardId).name, orientation: orientation(mj.reversed), meaning: pair.theme },
-      { position, role: "clarifier" as const, cardId: mn.cardId, name: getCard(mn.cardId).name, orientation: orientation(mn.reversed), meaning: pair.clarifier }
-    ];
-  });
-}
-
-

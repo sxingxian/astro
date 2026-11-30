@@ -21,7 +21,7 @@ export function mutation<S extends z.ZodType>(schema: S, handler: (c: C, x: { us
       const user = await (opts.fresh ? whoFresh(c) : who(c));
       if (!user) return fail(c, 401, "signed_out");
       const parsed = schema.safeParse(await c.req.json().catch(() => null));
-      if (!parsed.success) return fail(c, 400, "invalid_input");
+      if (!parsed.success) return fail(c, 400, "invalid_input", { fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? "")))].filter(Boolean) });
       return await handler(c, { user, body: parsed.data });
     } catch (e) {
       return failure(c, e);
@@ -32,7 +32,8 @@ export function mutation<S extends z.ZodType>(schema: S, handler: (c: C, x: { us
 /** Maps known errors to safe JSON. Nothing here carries a deck order, orientation, salt or query value. */
 export function failure(c: C, e: unknown): Response {
   if (e instanceof DrawError) return c.json({ error: e.code, ...e.details }, e.status as never);
-  if (e instanceof HttpError) return fail(c, e.status, e.code);
+  // Details name a box or what's missing (contact details in a reply), never the text in it.
+  if (e instanceof HttpError) return fail(c, e.status, e.code, e.details);
   if (e instanceof APIError) return fail(c, e.statusCode, e.body?.code ? String(e.body.code).toLowerCase() : "request_failed", { message: e.body?.message });
   if ((e as { name?: string })?.name === "ZodError") return fail(c, 400, "invalid_input");
   throw e;

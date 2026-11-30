@@ -20,7 +20,7 @@ export interface JournalItem {
   note: string | null;
   private: boolean;
   /** A paid question's reading: its status and question. Opens at /ask/{id}. */
-  paid?: { id: string; status: string; question: string };
+  paid?: { id: string; status: string; question: string; kind: "ai" | "reader" };
 }
 
 export const NOTE_MAX = 2000;
@@ -50,6 +50,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
       paidId: schema.paidReading.id,
       paidStatus: schema.paidReading.status,
       paidQuestion: schema.paidReading.question,
+      paidKind: schema.paidReading.kind,
       deck: sql<ListDeck | null>`(select json_build_object('order', d."order", 'orientations', d.orientations, 'picks', d.picks) from draw_deck d
         where d.session_id = ${s.id} and d.stage in ('single', 'majors') limit 1)`
     })
@@ -69,7 +70,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { id: string; localDay: string; spread: "one" | "three"; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null };
+type ListRow = { id: string; localDay: string; spread: "one" | "three"; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);
@@ -78,7 +79,7 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
     const cardNames = (deck?.picks ?? []).map((p) => `${getCard(deck!.order[p] as string).name}${deck!.orientations[p] === "reversed" ? ", reversed" : ""}`);
     const note = r.note?.trim() ? r.note.trim() : null;
     const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
-    return r.paidId ? { ...item, paid: { id: r.paidId, status: r.paidStatus ?? "", question: r.paidQuestion ?? "" } } : item;
+    return r.paidId ? { ...item, paid: { id: r.paidId, status: r.paidStatus ?? "", question: r.paidQuestion ?? "", kind: r.paidKind ?? "ai" } } : item;
   });
   const last = page.at(-1);
   return { items, nextCursor: rows.length > limit && last?.completedAt ? encodeCursor(new Date(last.completedAt), last.id) : null };
@@ -132,14 +133,38 @@ export async function setPrivate(db: AnyDb, userId: string, sessionId: string, v
   await db.update(schema.drawSession).set({ private: value }).where(eq(schema.drawSession.id, sessionId));
 }
 
-/** Paid readings waiting for their cards (no completed draw yet), oldest first: shown above the Journal's list. */
+/** A reader reading still with its reader (waiting, held, drawing or being checked). */
+const WITH_READER = ["offered", "queued", "claimed", "reader_picking", "checking"] as const;
+
+/**
+ * Paid readings with no finished draw to list yet, oldest first: shown above the Journal's list. Readings waiting
+ * for the person's cards, and reader readings whose reader hasn't drawn yet.
+ */
 export function waitingPaidQuery(db: AnyDb, userId: string) {
   const p = schema.paidReading;
-  return db.select({ id: p.id, spread: p.spread, question: p.question, paidAt: p.paidAt }).from(p).where(and(eq(p.userId, userId), eq(p.status, "picking"))).orderBy(p.paidAt).limit(10);
+  return db
+    .select({ id: p.id, spread: p.spread, question: p.question, paidAt: p.paidAt, status: p.status, kind: p.kind })
+    .from(p)
+    .where(
+      and(
+        eq(p.userId, userId),
+        or(
+          eq(p.status, "picking"),
+          and(eq(p.kind, "reader"), inArray(p.status, [...WITH_READER]), sql`not exists (select 1 from draw_session ds where ds.id = ${p.drawSessionId} and ds.status = 'complete')`)
+        )
+      )
+    )
+    .orderBy(p.paidAt)
+    .limit(10);
 }
 
-/** The oldest paid reading still waiting for cards or being written: shown on Today. */
+/** The oldest paid reading still on its way (cards to pick, being written, or with a reader): shown on Today. */
 export function unfinishedPaidQuery(db: AnyDb, userId: string) {
   const p = schema.paidReading;
-  return db.select({ id: p.id, status: p.status, question: p.question, spread: p.spread }).from(p).where(and(eq(p.userId, userId), inArray(p.status, ["picking", "writing"]))).orderBy(p.createdAt).limit(1);
+  return db
+    .select({ id: p.id, status: p.status, question: p.question, spread: p.spread, kind: p.kind })
+    .from(p)
+    .where(and(eq(p.userId, userId), inArray(p.status, ["picking", "writing", ...WITH_READER])))
+    .orderBy(p.createdAt)
+    .limit(1);
 }
