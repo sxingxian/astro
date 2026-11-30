@@ -128,6 +128,15 @@ describe("My log", () => {
     const [row] = await admin<{ keys: string; rows: string }[]>`select (select string_agg(k, ',') from jsonb_object_keys(summary) k) as keys, summary->>'rows' as rows from audit_log where actor_id = ${r.uid} and action = 'reader.log_export'`;
     expect(row).toEqual({ keys: "rows", rows: "1" }); // nothing from the log itself
   });
+
+  it("refuses a download started from another site, and audits nothing for it", async () => {
+    const r = await person({ reader: true });
+    await call("POST", "/api/reader/log", r.cookie, entry());
+    for (const site of ["cross-site", "same-site"]) expect((await call("GET", "/api/reader/log/export", r.cookie, undefined, { "sec-fetch-site": site })).status).toBe(403);
+    const [n] = await admin<{ n: string }[]>`select count(*) as n from audit_log where actor_id = ${r.uid} and action = 'reader.log_export'`;
+    expect(n?.n).toBe("0");
+    for (const site of ["same-origin", "none"]) expect((await call("GET", "/api/reader/log/export", r.cookie, undefined, { "sec-fetch-site": site })).status).toBe(200);
+  });
 });
 
 describe("giving up the reader role", () => {

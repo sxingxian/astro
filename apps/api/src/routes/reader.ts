@@ -44,10 +44,15 @@ export function readerRoutes(app: App) {
     })
   );
 
-  /** The log as a CSV download. The audit log records only that it happened and how many rows. */
+  /**
+   * The log as a CSV download. The audit log records only that it happened and how many rows. A download is a plain
+   * link (no Origin header), so another site starting it is told apart by Sec-Fetch-Site; browsers that send none pass.
+   */
   app.get(
     "/reader/log/export",
     safe(async (c) => {
+      const site = c.req.header("sec-fetch-site");
+      if (site && site !== "same-origin" && site !== "none") return fail(c, 403, "forbidden");
       const w = await who(c);
       if (!w) return signedOut(c);
       const db = c.get("db")();
