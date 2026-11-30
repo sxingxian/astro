@@ -14,6 +14,7 @@ import { deskRoutes } from "./routes/desk";
 import { drawRoutes } from "./routes/draw";
 import { stripeRoutes } from "./routes/stripe";
 import { readerRoutes } from "./routes/reader";
+import { countRoutes } from "./routes/counts";
 import { exportRoutes } from "./routes/export";
 import { ownRoutes } from "./routes/own";
 import { maintenance, readRoutes } from "./routes/reads";
@@ -79,6 +80,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
   readerRoutes(app);
   ownRoutes(app);
   exportRoutes(app);
+  countRoutes(app);
   deskRoutes(app);
   readRoutes(app);
 

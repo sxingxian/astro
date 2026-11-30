@@ -118,3 +118,18 @@ describe("the promise", () => {
     expect(again.items[1]!.title).toBe("No ads. Ever.");
   });
 });
+
+describe("counting share images", () => {
+  const count = (headers: Record<string, string>) => app.request("/api/count/share", { method: "POST", headers }, env);
+  it("adds one for a member or a guest from the app, and nobody else", async () => {
+    const before = await total("share_image");
+    const p = await person();
+    expect((await count({ origin: env.APP_URL, cookie: p.cookie })).status).toBe(204);
+    const guestRes = await send("/api/draw/start", { spread: "one", timeZone: "Asia/Singapore" }, "");
+    const guest = /(astro_guest=[^;]+)/.exec(guestRes.headers.get("set-cookie") ?? "")![1]!;
+    expect((await count({ origin: env.APP_URL, cookie: guest })).status).toBe(204);
+    expect((await count({ origin: "https://evil.example", cookie: p.cookie })).status).toBe(403);
+    expect((await count({ origin: env.APP_URL })).status).toBe(401);
+    expect(await total("share_image")).toBe(before + 2);
+  });
+});

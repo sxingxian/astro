@@ -16,7 +16,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
   const [shape, setShape] = useState<ShareShape>("story");
   const [question, setQuestion] = useState(false);
   const [lines, setLines] = useState(false);
-  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
+  const [made, setImage] = useState<{ blob: Blob; url: string; key: string } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +35,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
   useEffect(() => {
     if (!open) return;
     let live = true;
+    const key = `${shape}|${question && hasQuestion}|${lines && hasLines}`;
     // The preview is a data: URL, which the page's security policy allows for images (blob: is not allowed).
     renderShare(shareLayout(input, { shape, question: question && hasQuestion, lines: lines && hasLines }, canvasMeasure()))
       .then(async (blob) => {
@@ -44,7 +45,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
           r.onerror = () => reject(r.error);
           r.readAsDataURL(blob);
         });
-        if (live) setImage({ blob, url });
+        if (live) setImage({ blob, url, key });
       })
       .catch(() => live && setStatus(t("app.common.went_wrong")));
     return () => {
@@ -53,9 +54,21 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
     // input is rebuilt by the parent on each render; its content only changes with the page's data.
   }, [open, shape, question, lines, hasQuestion, hasLines]);
 
+  // The image for the options on screen now; until it's made, Save and Share wait, so they never hand over an older one.
+  const image = made && made.key === `${shape}|${question && hasQuestion}|${lines && hasLines}` ? made : null;
+
+  // One count per image made (a day total with nothing about the person), however often it's saved or shared.
+  const counted = useRef<string | null>(null);
+  function count() {
+    if (!image || counted.current === image.url) return;
+    counted.current = image.url;
+    void fetch("/api/count/share", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  }
+
   async function share() {
     if (!image) return;
     const out = await shareImage(image.blob, fileName);
+    if (out !== "cancelled") count();
     setStatus(out === "copied" ? t("app.share.copied") : out === "saved" ? t("app.share.saved") : null);
   }
 
@@ -100,7 +113,12 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
         <p className="m-0 text-xs leading-relaxed text-muted">{t("app.share.private_note")}</p>
         <p role="status" className="m-0 min-h-5 text-sm text-ok">{status}</p>
         <div className="flex gap-2.5">
-          <button type="button" className="btn-ghost flex-1" disabled={!image} onClick={() => image && (saveBlob(image.blob, fileName), setStatus(t("app.share.saved")))}>
+          <button type="button" className="btn-ghost flex-1" disabled={!image} onClick={() => {
+            if (!image) return;
+            saveBlob(image.blob, fileName);
+            count();
+            setStatus(t("app.share.saved"));
+          }}>
             {t("app.share.save")}
           </button>
           <button type="button" className="btn-gold flex-[1.4]" disabled={!image} onClick={share}>
