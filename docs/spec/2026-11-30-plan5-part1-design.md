@@ -1,6 +1,6 @@
 # Plan 5 Part 1: your own deck, and sharing a draw
 
-Status: draft for the owner's approval, 30 Nov 2026. Mockups: canvas page "Plan 5 · Own deck and sharing (30 Nov)", screens S1–S4 (sharing) and U1–U3 (own deck), https://claude.ai/artifact/BFRgaSVWbDGULjyxKX9gC9#page-p5.
+Status: draft for the owner's approval, 30 Nov 2026 (updated after the owner's review: multiple AI readings per own-deck draw, up to 10 a day; Share… always shown). Mockups: canvas page "Plan 5 · Own deck and sharing (30 Nov)", screens S1–S4 (sharing) and U1–U3 (own deck), https://claude.ai/artifact/BFRgaSVWbDGULjyxKX9gC9#page-p5.
 
 ## 1. Intent
 
@@ -70,7 +70,8 @@ Migration 0014:
 - `draw_session.kind` gains `'own'`; `draw_session.source` gains `'own_deck'`. Check constraints widened to match.
 - `draw_session.question text` (nullable; only for `kind = 'own'`; at most 280 characters, checked in the database and the app).
 - An index for counting a person's own-deck draws per day: `(user_id, local_day) where kind = 'own'`.
-- `paid_reading`: at most one live AI reading per own-deck draw. A partial unique index on `draw_session_id` where the reading isn't refunded. A refunded reading frees the draw for another try.
+- `paid_reading`: an own-deck draw can have any number of AI readings (owner, 30 Nov), so `draw_session_id` is not unique for them. Each paid AI reading of an own-deck draw links to that draw.
+- A new setting, own-deck AI readings per person per day: default 10, editable in Portal → Pricing (0 to 50), counted like the existing per-person limit (refunded readings don't count).
 - Grants: astro_web gets only what the new columns need; nothing new for astro_admin beyond what Orders already reads.
 
 Cards are stored the way readers' own-deck draws are: one `draw_deck` row per stage (`single`, or `majors` and `minors`), `order` = the cards drawn in position order, `orientations` to match, `picks` = 0..n, a salt and fingerprint computed as today (kept so existing code paths don't need a special case; never shown for an own-deck draw).
@@ -86,15 +87,16 @@ Notes use the existing `reading_note` table.
 - "Save to my Journal" saves the draw with `kind = 'own'`, `source = 'own_deck'`, `status = 'complete'`, today's local day in the person's time zone.
 - Limit: 20 own-deck draws per account per local day (my call; see §9). The 21st gets a clear message.
 - The saved draw (U2) shows the "From my own deck" label and date, the question, the cards, then: the Ask AI box, "Share this draw", the person's notes (editable), and Astro's meaning for each card from the published card meanings. The footer says Astro can't check the shuffle.
-- Delete: an own-deck draw can be deleted while no AI reading is attached or in progress (a refunded one doesn't count). After an AI reading is delivered, it stays.
+- Delete: an own-deck draw can be deleted while no AI reading is attached or in progress (a refunded one doesn't count). Once it has a delivered AI reading, it stays.
 - Journal: own-deck draws appear in date order with the label, and the Journal filter gains "Own deck". The "Paid" filter shows every draw with a paid reading, so an own-deck draw with an AI reading appears under both. A draw marked private stays out of Patterns, as today.
 - Patterns: own-deck draws count, through the existing query (it already reads every complete draw that isn't private).
 
 ### 5.3 Paid AI reading of an own-deck draw (screen U3)
 
 - "Ask AI · [price]" on the draw opens U3: the cards (fixed), the question (prefilled from the draw, editable, required, 280 characters), the price for that spread in the person's currency, and Pay.
-- Checkout is the existing AI checkout (`kind = 'ai'`) with the own-deck draw attached: the paid reading's `draw_session_id` is the own-deck draw. It is refused unless the draw is the person's own, complete, `kind = 'own'`, and has no live AI reading.
-- The existing per-person daily limit for AI readings applies.
+- Checkout is the existing AI checkout (`kind = 'ai'`) with the own-deck draw attached: the paid reading's `draw_session_id` is the own-deck draw. It is refused unless the draw is the person's own, complete and `kind = 'own'`.
+- A person can ask as many times as they pay for, on the same draw or different ones, up to 10 own-deck AI readings a day (owner, 30 Nov; the setting above). The 11th is refused with a clear message before payment.
+- On the draw, each AI reading appears under the cards, newest first, with its question.
 - After payment the cards are already there, so the reading goes straight to writing (no picking step). Everything after that is unchanged: one writer, two checkers, one revision, automatic full refund if it still fails or no service can complete it.
 - The writer's prompt says the cards were drawn by the person from their own deck (as readers' own-deck readings already do). The reading page shows "From my own deck" instead of the shuffle check.
 - Prices, Stripe test/live mode, refunds, emails and Orders in the portal are unchanged; Orders shows the reading as an AI reading with an "Own deck" note.
@@ -106,14 +108,19 @@ Notes use the existing `reading_note` table.
   - Shape: **Story** (1080 × 1920) or **Square** (1080 × 1080). Default Story on phones, Square on desktop.
   - "Include my question" (off by default; shown only when the draw has a question).
   - "Include a line from the reading" (off by default): for daily draws the first sentence of each position's meaning; for paid readings the first sentence of the reading's opening part. Shown only when there is text.
-  - "Save image" and "Share…".
+  - "Save image" and "Share…", both always shown (owner, 30 Nov).
 - The image is drawn with the canvas 2D API in the browser:
   - Astro mark and name at the top; a label ("Today's card", "Three pairs", "From my own deck", "AI reading" or "Read by a real reader") with the date.
   - The cards in position, reversed cards turned upside down, card names under them.
   - The question and reading line only if ticked, wrapped and cut to fit with an ellipsis.
   - At the bottom: "A fair shuffle you can check" for Astro's own shuffles only (never for own-deck draws), then "Draw your own card, free" and the app's address.
   - Fonts: the app's existing fonts, loaded before drawing so the first image isn't in a fallback font.
-- Share: when the browser can share files (`navigator.canShare({ files })`), Share… opens the phone's own share menu with the PNG. Otherwise Share… is hidden and Save image downloads the PNG. The image is rendered as soon as the sheet opens and again whenever a choice changes, so the Share tap calls `navigator.share` straight away (iOS refuses a share that isn't directly inside the tap).
+- Share…, in this order of what the browser supports:
+  1. It can share files (`navigator.canShare({ files })`, most phones): the phone's own share menu opens with the PNG.
+  2. It can copy images (`navigator.clipboard.write` with an image, most desktop browsers): the image is copied and the sheet says "Image copied. Paste it into a post or chat."
+  3. Neither: the PNG downloads and the sheet says "Saved. Attach it to a post or chat."
+- Save image always downloads the PNG.
+- The image is rendered as soon as the sheet opens and again whenever a choice changes, so the Share tap calls `navigator.share` straight away (iOS refuses a share that isn't directly inside the tap).
 - Nothing is sent to the server: no upload, no link, no count. File name: `astro-<date>.png`.
 - The sheet works with the keyboard and screen readers (a real dialog, labelled controls, focus returned on close). Reduced motion: no sheet animation.
 - Card art: until real art exists, faces are drawn in the placeholder style (name, numeral). When art arrives it must be served from the app's own address so the canvas isn't blocked from exporting.
@@ -134,8 +141,8 @@ Nothing to set up. The database update runs in astro-api's build. A short DEPLOY
 
 - Database: the new kind and source, the question limit, the one-live-AI-reading index (a refunded reading frees it), grants.
 - API: log a draw (valid spreads; wrong arcana for a space, duplicate cards, unknown cards, too-long question and hidden characters refused), the 20-a-day limit, ownership on read, notes, delete (refused with an AI reading attached), Journal filter, Patterns counting, the free daily draw still available after logging.
-- Paid: checkout for an own-deck draw (refused for someone else's draw, an incomplete draw, a daily draw, or one with a live reading), straight to writing after payment, refund frees the draw, prompt includes the own-deck note.
-- Share: the image builder as pure functions (layout, text wrapping and cutting, which lines appear for each tick), and a browser test that opens the sheet, checks both ticks start off, and saves a PNG of the right size.
+- Paid: checkout for an own-deck draw (refused for someone else's draw, an incomplete draw or a daily draw), a second and third reading on the same draw, the 10-a-day limit (refunded ones don't count), straight to writing after payment, prompt includes the own-deck note.
+- Share: the image builder as pure functions (layout, text wrapping and cutting, which lines appear for each tick), and a browser test that opens the sheet, checks both ticks start off, saves a PNG of the right size, and checks Share… falls back to copying or saving where file sharing isn't available.
 - Browser tests at 360 and 1280 px for U1–U3 and the sheet; the CPU check script covers the new routes.
 
 ## 8. Left to the builder
@@ -150,7 +157,7 @@ Nothing to set up. The database update runs in astro-api's build. A short DEPLOY
 - Up to 20 own-deck draws a day per account, to stop misuse.
 - Own-deck draws use the same two spreads as Astro's, so Patterns and the AI reading work the same.
 - Cards can't be edited after saving; delete and log again (only while no AI reading is attached).
-- One AI reading per own-deck draw (another only after a refund).
 - Own-deck draws get no 7-day check-in.
 - Share defaults to Story on phones and Square on desktop.
-- Share… is hidden where the browser can't share files; Save image always works.
+- The 10-a-day limit is its own setting, separate from the limit on AI readings in Ask, so neither eats into the other.
+- Where the browser can't share files, Share… copies the image, or saves it if copying isn't possible.
