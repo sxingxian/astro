@@ -66,8 +66,11 @@ A person can pay for a reading written by a real person, as the premium tier bes
 - Checkout, Stripe mode, staff-only test mode, the question screen and the daily limit work as for AI readings. The reader daily limit is its own setting.
 - **Who picks the cards** (owner, 30 Nov: readers can pick on the person's behalf). On Ask, the person chooses:
   - **"I'll pick my cards"** (default): after payment they pick from the sealed deck, as in Part 2a. The request reaches readers once the cards are picked, and the 7-day auto-pick still applies.
-  - **"Let my reader pick"**: the request reaches readers straight after payment. The reader who accepts or claims it picks from the same sealed, face-down deck on the Desk, using the same picking screens, before writing.
-  - Either way the deck is sealed at payment, so the shuffle stays verifiable. The Verify page says who picked ("Picked by [reader] for you").
+  - **"Let my reader pick"**: the request reaches readers straight after payment. The reader who accepts or claims it draws on the Desk before writing, in one of two ways (owner, 30 Nov):
+    - **Astro's sealed deck:** the same face-down deck and picking screens as the person would use.
+    - **Their own physical deck:** the reader records each position's card and whether it's upright or reversed, using the card chooser from My log.
+  - The deck is sealed at payment either way. A sealed-deck draw stays verifiable, and the Verify page says who picked ("Picked by [reader] for you").
+  - **Physical draws are labelled:** Astro can't verify a physical draw, so the reading says "Drawn by [reader] from their own deck", and the Verify page explains that this draw can't be checked. Ask tells the person before paying that their reader may use their own deck.
   - When the reader picks, the overall deadline counts from payment.
 
 ### 5.2 Statuses
@@ -106,7 +109,10 @@ Refunding and refunded are as in Part 2a. New refund reasons: `no_reader` (nobod
 
 ### 5.4 Writing the reading
 
-- **Picking first:** when the person chose "Let my reader pick", the claimed request opens on the picking screens (Major Arcana, then the clarifiers for Three pairs). Writing opens once the cards are turned. Picking can't be undone, and releasing after picking keeps the picked cards for the next reader.
+- **Picking first:** when the person chose "Let my reader pick", the claimed request opens on the draw screen, with a switch between "Astro's sealed deck" and "My own deck".
+  - **Sealed deck:** the picking screens (Major Arcana, then the clarifiers for Three pairs).
+  - **Own deck:** one row per position, each opening the My log card chooser (search, suit, upright or reversed). Each card can be used once. In Three pairs, positions take a Major Arcana card and clarifiers a Minor Arcana card, as in Astro's own Three pairs. One card can be any of the 78.
+  - Writing opens once the cards are confirmed. They can't be changed after that, and releasing after picking keeps the cards for the next reader.
 - **What the reader sees:** the person's first name (first word of their name), the question, the spread and the cards in position order, with Astro's meanings beside each card for reference. Never the email or payment details.
 - **The writing form:** one text box per card position (one, or three pairs), plus a closing line. The limits are the same as AI readings (2,000 / 4,000 characters). A draft is kept on the server as the reader types.
 - **Sending:**
@@ -200,7 +206,7 @@ The legal pages' details are filled in from the portal, not typed into the docum
   - `chosen_reader_id`, `reader_id`, `offer_until`, `hold_until`, `deadline_at`, `misses`;
   - `reply` (jsonb: paragraphs, closing), `reply_checked` (boolean), `check_notes`;
   - `follow_up_question`, `follow_up_answer`, `follow_up_until`, `delivered_at`;
-  - `picked_by` (`person` or `reader`).
+  - `picked_by` (`person` or `reader`) and `draw_source` (`sealed` or `reader_deck`); a physical draw's cards are stored on the draw session marked as reader-recorded, so Verify can tell them apart.
 - **`reader_profile`:**
   - `user_id`, `display_name`, `bio`, `focus`;
   - `approved` fields and `pending` fields;
@@ -274,8 +280,9 @@ None beyond Part 2a. Reader prices are set on the existing Pricing screen (Test 
 7. **Email batching:** queue alerts are batched hourly to stay inside Resend's free daily limit.
 8. **Cancelling:** the person can cancel for a full refund until a reader takes the request.
 9. **Reader picking:** a reader's pick counts as part of their 24-hour hold. Picked cards stay picked if the request is released or reassigned.
-10. **Business details:** owner only, and publishing a legal page that uses an empty detail is refused.
-11. **AI services down:** if no AI service is available for a reply the reader wanted checked, they can send without the check after 30 minutes, unless they're locked to "always check".
+10. **Physical deck:** disclosed on Ask ("may use their own deck") rather than a separate opt-in for the person, and labelled on the reading and Verify page. Reversals in a physical draw are as the reader records them; Astro's reversal rate applies only to its sealed deck.
+11. **Business details:** owner only, and publishing a legal page that uses an empty detail is refused.
+12. **AI services down:** if no AI service is available for a reply the reader wanted checked, they can send without the check after 30 minutes, unless they're locked to "always check".
 
 ## 10. Before real money
 
