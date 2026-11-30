@@ -20,7 +20,7 @@ export default async function EarningsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Earnings" lede="What each reader earned, net of refunds, in each currency. Pay them outside Astro, then mark the month paid: the reader is emailed." />
-      <EarningsClient month={month} rows={await monthEarnings(getDb(), staff, month)} />
+      <EarningsClient key={month} month={month} rows={await monthEarnings(getDb(), staff, month)} />
     </>
   );
 }

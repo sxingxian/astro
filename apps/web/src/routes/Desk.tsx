@@ -186,7 +186,7 @@ function Lists({ lists }: { lists: DeskLists }) {
             <div key={o.id} className={`${item} border-gold`}>
               <div className="flex justify-between gap-3">
                 <span className="font-semibold">{title(o)}</span>
-                <span className="text-sm font-semibold text-[#E8A87C]">{t("app.desk.accept_within", { time: timeLeft(o.offerUntil) })}</span>
+                <span className="whitespace-nowrap text-sm font-semibold text-[#E8A87C]">{t("app.desk.accept_within", { time: timeLeft(o.offerUntil) })}</span>
               </div>
               <span className="text-sm text-haze">{t("app.desk.offered_note")}</span>
               <div className="grid grid-cols-2 gap-2.5">
@@ -208,7 +208,7 @@ function Lists({ lists }: { lists: DeskLists }) {
           <div key={q.id} className={item}>
             <div className="flex justify-between gap-3">
               <span className="font-semibold">{title(q)}</span>
-              <span className="text-sm text-muted">{t("app.desk.due_in", { time: timeLeft(q.dueAt) })}</span>
+              <span className="whitespace-nowrap text-sm text-muted">{t("app.desk.due_in", { time: timeLeft(q.dueAt) })}</span>
             </div>
             <button type="button" className="btn-ghost" disabled={busy !== null} aria-busy={busy === `claim-${q.id}` || undefined} onClick={() => void act(q.id, "claim")}>
               {t("app.desk.claim")}
@@ -223,7 +223,7 @@ function Lists({ lists }: { lists: DeskLists }) {
           <a key={m.id} href={`/desk/${m.id}`} className={`${item} text-moon no-underline`}>
             <div className="flex justify-between gap-3">
               <span className="font-semibold">{title(m)}</span>
-              <span className="text-sm font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(m.holdUntil) })}</span>
+              <span className="whitespace-nowrap text-sm font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(m.holdUntil) })}</span>
             </div>
             <span className={`truncate text-sm ${m.flagged ? "text-[#E8A87C]" : "text-haze"}`}>
               {m.flagged ? t("app.desk.flagged_item") : m.status === "reader_picking" ? t("app.desk.picking_item") : m.status === "checking" ? t("app.desk.checking_item") : m.followUpQuestion ? `“${m.followUpQuestion}”` : `“${m.question}”`}

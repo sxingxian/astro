@@ -716,7 +716,7 @@ export const app = {
   "app.ask.support_other_link": { group: "Ask", label: "Support: find a helpline", where: "Support links", default: "Find a helpline", max: S },
   "app.ask.support_edit": { group: "Ask", label: "Can't read: button", where: "Ask, for a question that needs support", default: "Ask something else", max: S },
   "app.ask.verify_email": { group: "Ask", label: "Email not confirmed", where: "Ask form", default: "Confirm your email first. We sent you a link when you signed up.", max: M },
-  "app.paid.meta": { group: "Paid reading", label: "Page title", where: "Browser tab", default: "Your AI reading", max: S },
+  "app.paid.meta": { group: "Paid reading", label: "Page title", where: "Browser tab and phone top bar", default: "Your reading", max: S },
   "app.paid.confirming_title": { group: "Paid reading", label: "Confirming: heading", where: "Back from Stripe", default: "Confirming your payment…", max: M },
   "app.paid.confirming_text": { group: "Paid reading", label: "Confirming: text", where: "Back from Stripe", default: "This usually takes a few seconds. Then your deck is shuffled and sealed, and you pick your cards.", max: L },
   "app.paid.row_question": { group: "Paid reading", label: "Row: question", where: "Summary rows", default: "Question", max: 20 },

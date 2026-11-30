@@ -37,7 +37,7 @@ function ProfileForm({ data }: { data: DeskData }) {
   return (
     <div data-page className="flex max-w-xl flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <a href="/desk" className="text-sm">← {t("app.desk.back")}</a>
+        <a href="/desk" className="hidden text-sm lg:inline">← {t("app.desk.back")}</a>
         <h1 className="m-0 font-display text-4xl font-medium">{t("app.desk.profile_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.profile_note")}</p>
       </div>

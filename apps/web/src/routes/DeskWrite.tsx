@@ -36,7 +36,8 @@ export default function DeskWritePage() {
   return (
     <div data-page className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <a href="/desk" className="text-sm">
+        {/* On a phone the top bar's back arrow does this. */}
+        <a href="/desk" className="hidden text-sm lg:inline">
           ← {t("app.desk.back")}
         </a>
         {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
@@ -316,7 +317,8 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
         </button>
         <Release view={view} />
       </form>
-      <div className="flex flex-col gap-4 lg:sticky lg:top-6">{view.cards.length ? <Cards cards={view.cards} t={t} /> : null}</div>
+      {/* The cards come first on a phone, so the reader sees them before writing. */}
+      <div className="order-first flex flex-col gap-4 lg:sticky lg:top-6 lg:order-none">{view.cards.length ? <Cards cards={view.cards} t={t} /> : null}</div>
     </div>
   );
 }
@@ -358,7 +360,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           {t("app.desk.fu_send")}
         </button>
       </form>
-      <div className="flex flex-col gap-4">
+      <div className="order-first flex flex-col gap-4 lg:order-none">
         {view.reply ? (
           <section aria-labelledby="sent-h" className="panel flex flex-col gap-2 p-4">
             <h2 id="sent-h" className="m-0 text-sm font-semibold text-haze">{t("app.desk.fu_your_reading")}</h2>

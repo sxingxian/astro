@@ -5,6 +5,9 @@ import { liveSnapshot } from "../copy";
 import type { DrawnForPrompt } from "./prompts";
 
 /** The cards picked for a reading, with Astro's published meaning for each (as the reading page shows them). */
+/** A meaning's short summary ends with a full stop before the longer text follows it. */
+const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
 export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "three"): Promise<DrawnForPrompt[]> {
   const [decks, overrides] = await Promise.all([
     db.select({ stage: schema.drawDeck.stage, order: schema.drawDeck.order, orientations: schema.drawDeck.orientations, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, sessionId)),
@@ -21,7 +24,7 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     return picked("single").map((c) => {
       const m = meaningOf(c.cardId);
       const side = c.reversed ? m.reversed : m.upright;
-      return { position: "single", role: "card", cardId: c.cardId, name: getCard(c.cardId).name, orientation: orientation(c.reversed), meaning: [side.summary, ...side.body].join(" ") };
+      return { position: "single", role: "card", cardId: c.cardId, name: getCard(c.cardId).name, orientation: orientation(c.reversed), meaning: [sentence(side.summary), ...side.body].join(" ") };
     });
   }
   const majors = picked("majors");

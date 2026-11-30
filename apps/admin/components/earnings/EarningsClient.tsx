@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { formatDate } from "@astro/copy/dates";
 import { useState } from "react";
 import { StepUpDialog } from "../StepUpDialog";
@@ -37,9 +38,9 @@ export function EarningsClient({ month, rows: initial }: { month: string; rows: 
   return (
     <div className="flex max-w-[1080px] flex-col gap-4">
       <nav aria-label="Month" className="flex items-center gap-3">
-        <a className="btn" href={`/earnings?month=${shift(month, -1)}`}>← {monthName(shift(month, -1))}</a>
+        <Link className="btn" href={`/earnings?month=${shift(month, -1)}`}>← {monthName(shift(month, -1))}</Link>
         <span className="font-semibold">{monthName(month)}</span>
-        <a className="btn" href={`/earnings?month=${shift(month, 1)}`}>{monthName(shift(month, 1))} →</a>
+        <Link className="btn" href={`/earnings?month=${shift(month, 1)}`}>{monthName(shift(month, 1))} →</Link>
       </nav>
       {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
       <section className="panel p-2" aria-label="Earnings">

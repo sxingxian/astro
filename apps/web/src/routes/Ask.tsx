@@ -272,7 +272,7 @@ function AskForm() {
           </dl>
           <div className="hidden lg:block">{payArea}</div>
           <p className="m-0 text-xs leading-relaxed text-haze">{t("app.ask.safety")}</p>
-          <p className="m-0 text-xs leading-relaxed text-muted">{t("app.ask.privacy")}</p>
+          {isReader ? null : <p className="m-0 text-xs leading-relaxed text-muted">{t("app.ask.privacy")}</p>}
         </aside>
       </div>
     </div>
