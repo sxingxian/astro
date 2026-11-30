@@ -42,4 +42,9 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
   });
 }
 
-
+/** True when a draw was logged from the person's own deck (the writer is told so). */
+export async function isOwnDeck(db: AnyDb, sessionId: string | null): Promise<boolean> {
+  if (!sessionId) return false;
+  const [row] = await db.select({ kind: schema.drawSession.kind }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId));
+  return row?.kind === "own";
+}

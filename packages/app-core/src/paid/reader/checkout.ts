@@ -42,12 +42,25 @@ export async function readerAvailable(db: AnyDb, readerId: string): Promise<bool
 }
 
 /** Paid readings of one kind that count towards today's limit: paid and not refunded. */
-export async function usedToday(db: AnyDb, userId: string, day: string, kind: "ai" | "reader"): Promise<number> {
+/**
+ * Paid readings the person has today that count toward a daily limit (refunded and unpaid ones don't). `ai` is Ask's
+ * AI readings; `own` is AI readings of own-deck draws, which have their own limit (Plan 5 Part 1).
+ */
+export async function usedToday(db: AnyDb, userId: string, day: string, kind: "ai" | "reader" | "own"): Promise<number> {
   const pr = schema.paidReading;
+  const ownDeck = sql`exists (select 1 from draw_session d where d.id = ${pr.drawSessionId} and d.kind = 'own')`;
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(pr)
-    .where(and(eq(pr.userId, userId), eq(pr.localDay, day), eq(pr.kind, kind), sql`${pr.status} not in ('awaiting_payment', 'expired', 'refunded')`));
+    .where(
+      and(
+        eq(pr.userId, userId),
+        eq(pr.localDay, day),
+        eq(pr.kind, kind === "reader" ? "reader" : "ai"),
+        kind === "own" ? ownDeck : kind === "ai" ? sql`not ${ownDeck}` : undefined,
+        sql`${pr.status} not in ('awaiting_payment', 'expired', 'refunded')`
+      )
+    );
   return Number(row?.n ?? 0);
 }
 

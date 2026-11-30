@@ -37,14 +37,18 @@ const WRITER = [
   DRAFT_SHAPE
 ].join("\n\n");
 
-export function writerPrompt(question: string, cards: DrawnForPrompt[]): { system: string; user: string } {
-  return { system: WRITER, user: `Question: ${question}\n\nCards drawn:\n${cardList(cards, true)}` };
+/** Said to the writer when the person drew the cards themselves (Plan 5 Part 1). */
+const OWN_DECK = "The person drew these cards themselves, from their own physical deck.";
+const drawn = (cards: DrawnForPrompt[], ownDeck: boolean) => `${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}`;
+
+export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false): { system: string; user: string } {
+  return { system: WRITER, user: `Question: ${question}\n\n${drawn(cards, ownDeck)}` };
 }
 
-export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: Draft, issues: string[]): { system: string; user: string } {
+export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: Draft, issues: string[], ownDeck = false): { system: string; user: string } {
   return {
     system: WRITER,
-    user: `Question: ${question}\n\nCards drawn:\n${cardList(cards, true)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
+    user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
   };
 }
 

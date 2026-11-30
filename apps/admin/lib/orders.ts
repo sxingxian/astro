@@ -26,6 +26,8 @@ export interface OrderRow {
   /** Reader readings: the reader's approved name (or their email while it has none), once one holds it. */
   readerName: string | null;
   readerId: string | null;
+  /** An AI reading of a draw the person logged from their own deck. */
+  ownDeck: boolean;
 }
 
 export interface OrderDeps {
@@ -58,7 +60,8 @@ const columns = {
   readyAt: p.readyAt,
   refundedAt: p.refundedAt,
   readerName: sql<string | null>`(select coalesce(rp.display_name, ru.email) from "user" ru left join reader_profile rp on rp.user_id = ru.id where ru.id = ${p.readerId})`,
-  readerId: p.readerId
+  readerId: p.readerId,
+  ownDeck: sql<boolean>`exists (select 1 from draw_session d where d.id = ${p.drawSessionId} and d.source = 'own_deck')`
 };
 
 function allow(staff: Staff, action: "orders.view" | "orders.refund") {

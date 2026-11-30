@@ -73,6 +73,15 @@ describe("orders", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("marks an AI reading of an own-deck draw, and only that one", async () => {
+    const [d] = await db.$client<{ id: string }[]>`insert into draw_session (user_id, spread, local_day, time_zone, status, kind, source, completed_at)
+      values ('u1', 'three', '2026-11-30', 'Asia/Singapore', 'complete', 'own', 'own_deck', now()) returning id`;
+    const [r] = await db.$client<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, time_zone, local_day, draw_session_id, paid_at)
+      values ('u1', 'ai', 'three', ${QUESTION}, 'sgd', 800, 'ready', 'Asia/Singapore', '2026-11-30', ${d!.id}, now()) returning id`;
+    expect(await getOrder(db, admin, r!.id)).toMatchObject({ kind: "ai", ownDeck: true });
+    expect(await getOrder(db, admin, ready)).toMatchObject({ ownDeck: false });
+  });
+
   it("refuses a moderator on both screens", async () => {
     await expect(listOrders(db, mod, {})).rejects.toMatchObject({ status: 403 });
     await expect(getOrder(db, mod, ready)).rejects.toMatchObject({ status: 403 });

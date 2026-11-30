@@ -1,6 +1,6 @@
 import { and, eq, schema, type AnyDb } from "@astro/db";
 import { decryptKey, generate, pickServices, readerFlaggedEmail, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
-import { drawnCards } from "./cards";
+import { drawnCards, isOwnDeck } from "./cards";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
 import { deliver, deliverAnswer } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
@@ -62,11 +62,12 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   const cards = await drawnCards(db, r.drawSessionId, r.spread);
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
+  const ownDeck = (msg.step === "write" || msg.step === "revise") && (await isOwnDeck(db, r.drawSessionId));
   const prompt =
     msg.step === "write"
-      ? writerPrompt(r.question, cards)
+      ? writerPrompt(r.question, cards, ownDeck)
       : msg.step === "revise"
-        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])])
+        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck)
         : msg.step === "check_1"
           ? checker1Prompt(cards, draft!)
           : checker2Prompt(cards, draft!);

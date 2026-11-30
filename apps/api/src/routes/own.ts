@@ -1,8 +1,11 @@
 import { NOTE_MAX } from "@astro/app-core/journal";
 import { deleteOwnDraw, logOwnDraw, ownDraw } from "@astro/app-core/own";
+import { askOptions, startCheckout } from "@astro/app-core/paid/checkout";
+import { and, eq, schema } from "@astro/db";
 import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
+import { countryOf, nudge, stripeOf } from "./ask";
 
 const logBody = z.object({
   spread: z.enum(["one", "three"]),
@@ -28,8 +31,12 @@ export function ownRoutes(app: App) {
     try {
       const w = await who(c);
       if (!w) return fail(c, 401, "signed_out");
-      const view = await ownDraw(c.get("db")(), w.uid, c.req.param("id"));
-      return view ? c.json(view) : fail(c, 404, "not_found");
+      const db = c.get("db")();
+      const view = await ownDraw(db, w.uid, c.req.param("id"));
+      if (!view) return fail(c, 404, "not_found");
+      // Price and whether an AI reading can be bought now, with own-deck readings' own daily limit.
+      const options = await askOptions(db, w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, c.get("env")), "own");
+      return c.json({ ...view, options });
     } catch (e) {
       return failure(c, e);
     }
@@ -40,6 +47,28 @@ export function ownRoutes(app: App) {
     mutation(z.object({}), async (c, { user }) => {
       const out = await deleteOwnDraw(c.get("db")(), user.uid, c.req.param("id") ?? "");
       return out === "deleted" ? c.json({ ok: true }) : out === "in_use" ? fail(c, 409, "in_use") : fail(c, 404, "not_found");
+    })
+  );
+
+  // A paid AI reading of the draw: the cards are already drawn, so its spread is the draw's, never the request's.
+  app.post(
+    "/own/:id/checkout",
+    mutation(z.object({ question: z.string().trim().min(1).max(280) }), async (c, { user, body }) => {
+      if (!user.emailVerified) return fail(c, 403, "email_not_verified");
+      const id = c.req.param("id") ?? "";
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(c, 404, "not_found");
+      const db = c.get("db")();
+      const s = schema.drawSession;
+      const [draw] = await db.select({ spread: s.spread }).from(s).where(and(eq(s.id, id), eq(s.userId, user.uid), eq(s.kind, "own"), eq(s.status, "complete")));
+      if (!draw) return fail(c, 404, "not_found");
+      const env = c.get("env");
+      const out = await startCheckout(
+        { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
+        { userId: user.uid, email: user.email, question: body.question, spread: draw.spread, country: countryOf(c), tz: user.tz, kind: "ai", ownDrawId: id }
+      );
+      if (!("url" in out)) return fail(c, 422, out.refused);
+      await nudge(c, env);
+      return c.json(out);
     })
   );
 }

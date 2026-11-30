@@ -23,6 +23,8 @@ export interface OrderView {
   kind: "ai" | "reader";
   readerName: string | null;
   readerId: string | null;
+  /** An AI reading of a draw logged from the person's own deck. */
+  ownDeck?: boolean;
 }
 
 const REFUNDABLE = new Set(["picking", "writing", "ready", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"]);
@@ -80,7 +82,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
               <tr key={o.id}>
                 <td data-label="Ordered" className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
                 <td data-label="Account">{o.email}</td>
-                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
+                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : o.ownDeck ? "AI · own deck · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
                 <td data-label="Reader">
                   {o.kind === "reader" ? (o.readerName ?? <span className="text-muted">Not taken</span>) : <span className="text-muted">AI</span>}
                   {assigning === o.id ? (

@@ -52,7 +52,7 @@ const READER_FIELDS: { key: Exclude<keyof ReaderSettings, "reader_reading_on_sal
   { key: "reader_share_percent", label: "Reader's share (%)", hint: "0 to 100. Applies to readings delivered after a change.", min: 0, max: 100 }
 ];
 
-export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, mode: initialMode, connected, readerSettings }: { prices: PriceView[]; onSale: boolean; limit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings }) {
+export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings }) {
   const [prices, setPrices] = useState(initial);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<Mode>(initialMode);
@@ -69,7 +69,8 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const other: Mode = mode === "test" ? "live" : "test";
   const [onSale, setOnSale] = useState(initialOnSale);
   const [limit, setLimit] = useState(String(initialLimit));
-  const [saved, setSaved] = useState({ onSale: initialOnSale, limit: String(initialLimit) });
+  const [ownLimit, setOwnLimit] = useState(String(initialOwnLimit));
+  const [saved, setSaved] = useState({ onSale: initialOnSale, limit: String(initialLimit), ownLimit: String(initialOwnLimit) });
 
   const changesFor = (rows: PriceView[]) => rows.flatMap((p) => {
     const amount = toMinor(draft[key(p)] ?? "");
@@ -79,7 +80,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const [priceTab, setPriceTab] = useState<"ai_reading" | "reader_reading">("ai_reading");
   const changes = changesFor(priceTab === "ai_reading" ? ai : reader);
   const invalidIn = (rows: PriceView[]) => rows.some((p) => (draft[key(p)] ?? "") !== "" && toMinor(draft[key(p)] ?? "") === null);
-  const sellingChanged = onSale !== saved.onSale || limit !== saved.limit;
+  const sellingChanged = onSale !== saved.onSale || limit !== saved.limit || ownLimit !== saved.ownLimit;
 
   async function savePrices(code: string): Promise<string | null> {
     const res = await postJson<{ prices: PriceView[]; saved: number; failed: number }>("/api/pricing", { changes, code });
@@ -118,11 +119,12 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
 
   async function saveSelling(code: string): Promise<string | null> {
     const n = Number(limit);
-    if (!Number.isInteger(n) || n < 0 || n > 50) return "limit_range";
-    const res = await postJson("/api/settings", { values: { ai_reading_on_sale: onSale, ai_per_person_per_day: n }, code });
+    const own = Number(ownLimit);
+    if (![n, own].every((x) => Number.isInteger(x) && x >= 0 && x <= 50)) return "limit_range";
+    const res = await postJson("/api/settings", { values: { ai_reading_on_sale: onSale, ai_per_person_per_day: n, own_ai_per_person_per_day: own }, code });
     if (!res.ok) return res.data.error ?? "server_error";
     setAsking(null);
-    setSaved({ onSale, limit: String(n) });
+    setSaved({ onSale, limit: String(n), ownLimit: String(own) });
     setNotice("Saved.");
     return null;
   }
@@ -213,6 +215,11 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           <input id="limit" inputMode="numeric" className="input" value={limit} onChange={(e) => setLimit(e.target.value)} />
           <span className="text-xs text-muted">0 to 50. Refunded readings don't count.</span>
         </div>
+        <div className="field max-w-[260px]">
+          <label htmlFor="own-limit">Own-deck AI readings per person per day</label>
+          <input id="own-limit" inputMode="numeric" className="input" value={ownLimit} onChange={(e) => setOwnLimit(e.target.value)} />
+          <span className="text-xs text-muted">0 to 50. AI readings of draws people log from their own deck; counted apart from the paid questions above.</span>
+        </div>
         <div>
           <button type="button" className="btn btn-gold" disabled={!sellingChanged} onClick={() => setAsking("selling")}>Save</button>
         </div>
@@ -280,7 +287,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         confirmLabel="Save"
         onConfirm={saveSelling}
         onCancel={() => setAsking(null)}
-        messages={{ ...ERRORS, limit_range: "Paid questions per day must be a whole number from 0 to 50." }}
+        messages={{ ...ERRORS, limit_range: "Each daily limit must be a whole number from 0 to 50." }}
       />
     </div>
   );
