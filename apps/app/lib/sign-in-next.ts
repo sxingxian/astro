@@ -1,5 +1,5 @@
 // Screens only a signed-in person can open. A signed-out visit goes straight to sign-in, then back here.
-const SIGNED_IN: readonly RegExp[] = [/^\/journal(\/patterns)?$/, /^\/ask\/[^/]+(\/pick)?$/, /^\/account$/, /^\/check-in\/[^/]+$/, /^\/desk(\/log(\/[^/]+)?)?$/];
+const SIGNED_IN: readonly RegExp[] = [/^\/journal(\/patterns)?$/, /^\/ask\/[^/]+(\/pick)?$/, /^\/account$/, /^\/check-in\/[^/]+$/, /^\/desk(\/(log(\/[^/]+)?|earnings|profile|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/pick)?))?$/];
 
 export const needsSignIn = (path: string) => SIGNED_IN.some((re) => re.test(path));
 

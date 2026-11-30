@@ -89,6 +89,10 @@ describe("reader replies", () => {
     expect((await row(r.id)).reply_draft).toEqual(REPLY);
     expect(await code(saveDraft(http, nova.uid, r.id, REPLY, new Date(now)))).toBe("404 not_found");
     expect(await code(saveDraft(http, luna.uid, r.id, { paragraphs: ["x".repeat(1_201)], closing: "y" }, new Date(now)))).toBe("422 bad_reply");
+    // A draft can be half written: empty boxes are kept, only the limits apply.
+    await saveDraft(http, luna.uid, r.id, { paragraphs: ["Started.", "", ""], closing: "" }, new Date(now));
+    expect((await row(r.id)).reply_draft).toEqual({ paragraphs: ["Started.", "", ""], closing: "" });
+    expect(await code(saveDraft(http, luna.uid, r.id, { paragraphs: Array(7).fill("x"), closing: "" }, new Date(now)))).toBe("422 bad_reply");
   });
 
   it("delivers at once without a check, and through two checkers with one", async () => {

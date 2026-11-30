@@ -1,0 +1,405 @@
+import { getCard } from "@astro/cards";
+import type { DeskRequest } from "@astro/app-core/paid/reader/desk";
+import type { DrawnForPrompt } from "@astro/app-core/paid/prompts";
+import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
+import { postJson } from "@/lib/client";
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "react-router";
+import { api } from "../api";
+import { Failed, Loading, useData } from "../data";
+import { go } from "../nav";
+import { useSession, useTitle } from "../session";
+import { spreadOf, timeLeft } from "./Desk";
+
+type T = ReturnType<typeof useSession>["t"];
+type Draft = { paragraphs: string[]; closing: string };
+const SAVE_EVERY_MS = 5_000;
+const POSITIONS = ["app.draw.past", "app.draw.present", "app.draw.future"] as const;
+
+/** One request on the reader's Desk: offered, cards to draw, writing, being checked, or the follow-up (R4c, R5). */
+export default function DeskWritePage() {
+  const { t } = useSession();
+  useTitle(t("app.desk.write_meta"));
+  const { id = "" } = useParams();
+  const path = `/api/desk/${encodeURIComponent(id)}`;
+  const { data, error } = useData<DeskRequest>(path);
+  const [live, setLive] = useState<DeskRequest | null>(null);
+  const view = live ?? data;
+  const reload = () => api<DeskRequest>(path).then(setLive, () => go("/desk", { replace: true }));
+  if (error?.status === 404) {
+    go("/desk", { replace: true });
+    return <Loading />;
+  }
+  if (error) return <Failed error={error} />;
+  if (!view) return <Loading />;
+
+  return (
+    <div data-page className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <a href="/desk" className="text-sm">
+          ← {t("app.desk.back")}
+        </a>
+        {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="eyebrow">
+          {view.firstName} · {spreadOf(t, view.spread)}
+        </span>
+        <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">“{view.question}”</h1>
+      </div>
+      {view.status === "offered" ? <Offered view={view} onDone={reload} /> : null}
+      {view.status === "reader_picking" ? <Draw view={view} onDone={reload} /> : null}
+      {view.status === "claimed" ? <Write view={view} onSent={reload} /> : null}
+      {view.status === "checking" ? <p role="status" className="m-0 panel p-4 text-sm leading-relaxed">{t("app.desk.sent_checking")}</p> : null}
+      {view.status === "follow_up" ? <Answer view={view} onSent={reload} /> : null}
+    </div>
+  );
+}
+
+function Offered({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
+  const { t } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  async function act(verb: "accept" | "pass") {
+    setBusy(true);
+    const res = await postJson(`/api/desk/${encodeURIComponent(view.id)}/${verb}`, {});
+    setBusy(false);
+    if (res.ok) return verb === "accept" ? onDone() : go("/desk", { replace: true });
+    setNote(res.status === 409 ? t("app.desk.taken") : t("app.common.went_wrong"));
+  }
+  return (
+    <section className="panel flex flex-col gap-3 border-gold p-5">
+      <span className="text-sm text-haze">{t("app.desk.offered_note")}</span>
+      <span className="text-sm font-semibold text-[#E8A87C]">{t("app.desk.accept_within", { time: timeLeft(view.offerUntil) })}</span>
+      {note ? <p role="alert" className="m-0 text-sm text-error">{note}</p> : null}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" className="btn-gold" disabled={busy} onClick={() => void act("accept")}>{t("app.desk.accept")}</button>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={() => void act("pass")}>{t("app.desk.pass")}</button>
+      </div>
+    </section>
+  );
+}
+
+/** Drawing for the person (R4b, R4c): Astro's sealed deck, or the reader's own deck recorded card by card. */
+function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
+  const { t } = useSession();
+  const started = view.deck.some((d) => d.picks.length > 0);
+  const [from, setFrom] = useState<"sealed" | "own">("sealed");
+  // Three pairs: Major, clarifier, Major, clarifier, Major, clarifier. One card: any card.
+  const slots: ("major" | "minor" | null)[] = view.spread === "one" ? [null] : ["major", "minor", "major", "minor", "major", "minor"];
+  const [cards, setCards] = useState<(CardPick | null)[]>(slots.map(() => null));
+  const [open, setOpen] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const taken = new Set(cards.filter((c, i): c is CardPick => c !== null && i !== open).map((c) => c.id));
+  async function useCards() {
+    if (cards.some((c) => !c)) return;
+    setBusy(true);
+    setFailed(false);
+    const res = await postJson(`/api/desk/${encodeURIComponent(view.id)}/own-deck`, { positions: cards.map((c) => ({ card: c!.id, reversed: c!.reversed })) });
+    setBusy(false);
+    if (res.ok) return onDone();
+    setFailed(true);
+  }
+  const slotLabel = (i: number) => (slots[i] === null ? t("app.desk.own_card") : slots[i] === "major" ? t("app.desk.own_major") : t("app.desk.own_clarifier"));
+  const emptyLabel = (i: number) => (slots[i] === null ? t("app.desk.choose_any") : slots[i] === "major" ? t("app.desk.choose_major") : t("app.desk.choose_minor"));
+  return (
+    <section aria-labelledby="draw-h" className="flex max-w-xl flex-col gap-4">
+      <h2 id="draw-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.draw_title", { name: view.firstName })}</h2>
+      {started ? null : (
+        <div role="radiogroup" aria-label={t("app.desk.draw_from")} className="grid grid-cols-2 gap-1 rounded-full border border-gold/20 bg-night p-1">
+          {(["sealed", "own"] as const).map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={from === f} onClick={() => setFrom(f)} className={`min-h-11 rounded-full text-sm ${from === f ? "bg-[#2A2350] font-semibold text-moon" : "text-haze"}`}>
+              {f === "sealed" ? t("app.desk.sealed") : t("app.desk.own")}
+            </button>
+          ))}
+        </div>
+      )}
+      {from === "sealed" || started ? (
+        <div className="panel flex flex-col gap-3 p-5">
+          <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.sealed_text")}</p>
+          <div className="actions">
+            <a className="btn-gold" href={`/desk/${view.id}/pick`}>{t("app.desk.sealed_open")}</a>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.own_text")}</p>
+          {(view.spread === "one" ? [[0]] : [[0, 1], [2, 3], [4, 5]]).map((group, g) => (
+            <div key={g} className="flex flex-col gap-2">
+              {view.spread === "three" ? <h3 className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{t(POSITIONS[g]!)}</h3> : null}
+              {group.map((i) => {
+                const c = cards[i];
+                return (
+                  <button key={i} type="button" onClick={() => setOpen(i)} className={`flex min-h-14 items-center gap-3 rounded-[14px] border bg-ink px-3.5 py-2.5 text-left text-moon ${c ? "border-gold/25" : "border-dashed border-gold/40"}`}>
+                    <span className="flex flex-1 flex-col gap-0.5">
+                      <span className={c ? "font-semibold" : "font-semibold text-gold"}>{c ? getCard(c.id).name : emptyLabel(i)}</span>
+                      {c ? <span className={`text-xs ${c.reversed ? "text-[#E8A87C]" : "text-muted"}`}>{slotLabel(i)} · {c.reversed ? t("app.desk.reversed") : t("app.desk.upright")}</span> : null}
+                    </span>
+                    {c ? <span className="text-xs text-gold">{t("app.desk.change")}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <p className="m-0 flex gap-2.5 rounded-xl border border-gold/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">{t("app.desk.own_note")}</p>
+          {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.common.went_wrong")}</p> : null}
+          <button type="button" className="btn-gold" disabled={busy || cards.some((c) => !c)} aria-busy={busy || undefined} onClick={() => void useCards()}>
+            {t("app.desk.own_use")}
+          </button>
+          <span className="text-center text-xs text-muted">{t("app.desk.own_final")}</span>
+          <CardChooser
+            open={open !== null}
+            context={open !== null ? slotLabel(open) : ""}
+            only={open !== null ? slots[open]! : null}
+            initial={open !== null ? cards[open]! : null}
+            taken={taken}
+            onChoose={(p) => (setCards((cs) => cs.map((c, i) => (i === open ? p : c))), setOpen(null))}
+            onClose={() => setOpen(null)}
+          />
+        </>
+      )}
+      <Release view={view} />
+    </section>
+  );
+}
+
+/** The cards with Astro's meanings; for Three pairs, grouped by position. */
+function Cards({ cards, t }: { cards: DrawnForPrompt[]; t: T }) {
+  const groups = cards.reduce<DrawnForPrompt[][]>((g, c) => {
+    const last = g[g.length - 1];
+    if (last && last[0]!.position === c.position && c.position !== "single") last.push(c);
+    else g.push([c]);
+    return g;
+  }, []);
+  return (
+    <section aria-labelledby="cards-h" className="panel flex flex-col gap-3 p-4">
+      <h2 id="cards-h" className="m-0 text-sm font-semibold text-haze">{t("app.desk.cards_title")}</h2>
+      {groups.map((g, i) => (
+        <div key={i} className="flex flex-col gap-1.5 border-b border-gold/10 pb-3 last:border-0 last:pb-0">
+          {g[0]!.position !== "single" ? <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{t(POSITIONS[["past", "present", "future"].indexOf(g[0]!.position)]!)}</span> : null}
+          {g.map((c) => (
+            <p key={c.cardId} className="m-0 text-[13px] leading-relaxed text-haze">
+              <strong className="text-moon">{c.name}</strong>
+              {c.orientation === "reversed" ? `, ${t("app.desk.reversed")}` : ""}. <span className="text-muted">{t("app.desk.meaning")}:</span> {c.meaning}
+            </p>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The checkers' notes on a reply they sent back, or that the checks weren't available. */
+function Notes({ view, t }: { view: DeskRequest; t: T }) {
+  const n = view.checkNotes as { kind?: string; issues?: string[] } | null;
+  if (n?.kind === "flagged")
+    return (
+      <div role="alert" className="flex flex-col gap-1.5 rounded-xl border border-[#E8A87C]/45 bg-[#E8A87C]/10 p-3.5">
+        <span className="font-semibold text-[#E8A87C]">{t("app.desk.flagged_title")}</span>
+        <ul className="m-0 flex flex-col gap-1 pl-4 text-[13px] leading-relaxed">
+          {(n.issues ?? []).map((i, k) => (
+            <li key={k}>{i}</li>
+          ))}
+        </ul>
+        <span className="text-xs text-muted">{t("app.desk.flagged_hint")}</span>
+      </div>
+    );
+  if (n?.kind === "no_service")
+    return (
+      <div role="status" className="flex flex-col gap-1.5 rounded-xl border border-gold/30 bg-gold/10 p-3.5">
+        <span className="font-semibold">{t("app.desk.no_service_title")}</span>
+        <span className="text-[13px] leading-relaxed text-haze">{view.locked ? t("app.desk.no_service_locked") : t("app.desk.no_service_text")}</span>
+      </div>
+    );
+  return null;
+}
+
+/** Saves the draft at most every 5 seconds while the reader types. */
+function useAutosave(url: string, draft: Draft, enabled: boolean) {
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const last = useRef(0);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) return void (first.current = false);
+    if (!enabled) return;
+    const wait = Math.max(0, SAVE_EVERY_MS - (Date.now() - last.current));
+    const timer = setTimeout(async () => {
+      last.current = Date.now();
+      setState("saving");
+      const res = await postJson(url, draft, {}, "PUT");
+      setState(res.ok ? "saved" : "failed");
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [url, draft, enabled]);
+  return state;
+}
+
+function CheckBox({ view, check, setCheck, t }: { view: DeskRequest; check: boolean; setCheck: (v: boolean) => void; t: T }) {
+  return (
+    <fieldset className="m-0 flex flex-col gap-2.5 rounded-[14px] border border-gold/20 p-3.5">
+      <legend className="px-1.5 text-sm text-haze">{t("app.desk.before_send")}</legend>
+      <label className="flex items-start gap-2.5 text-sm leading-snug">
+        <input type="checkbox" className="mt-0.5 size-[18px] accent-[#D8B46A]" checked={view.locked || check} disabled={view.locked} onChange={(e) => setCheck(e.target.checked)} />
+        {view.locked ? t("app.desk.check_locked_label") : t("app.desk.check")}
+      </label>
+      <span className="text-xs leading-relaxed text-muted">{t("app.desk.no_contact")}</span>
+    </fieldset>
+  );
+}
+
+/** Writing the reply (R5): a paragraph per position, the closing line, autosaved; then sent, checked or not. */
+function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
+  const { t } = useSession();
+  const three = view.spread === "three";
+  const start: Draft = view.draft ?? { paragraphs: three ? ["", "", ""] : [""], closing: "" };
+  const [draft, setDraft] = useState<Draft>(start);
+  const [check, setCheck] = useState(view.checkDefault);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ code: string; box?: string } | null>(null);
+  const saved = useAutosave(`/api/desk/${encodeURIComponent(view.id)}/draft`, draft, !busy);
+  const max = three ? 4_000 : 2_000;
+  const used = draft.paragraphs.reduce((n, p) => n + p.length, 0) + draft.closing.length;
+  const complete = draft.paragraphs.every((p) => p.trim()) && draft.closing.trim().length > 0 && used <= max;
+  const edit = (i: number, v: string) => (setDraft((d) => ({ ...d, paragraphs: d.paragraphs.map((p, k) => (k === i ? v : p)) })), setProblem(null));
+  async function send() {
+    setBusy(true);
+    setProblem(null);
+    const res = await postJson<{ status: string }>(`/api/desk/${encodeURIComponent(view.id)}/send`, { ...draft, check });
+    setBusy(false);
+    if (res.ok) return onSent();
+    const d = res.data as { error?: string; box?: string };
+    setProblem({ code: d.error ?? "failed", box: d.box });
+  }
+  const flaggedBox = (box: string) => problem?.code === "contact_details" && problem.box === box;
+  const pairs = three ? [0, 1, 2].map((i) => view.cards.filter((c) => c.position === ["past", "present", "future"][i])) : [];
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void send())}>
+        <span className="text-xs text-muted" aria-live="polite">
+          {saved === "saving" ? t("app.desk.saving") : saved === "saved" ? t("app.desk.saved") : saved === "failed" ? t("app.common.went_wrong") : ""}
+        </span>
+        <Notes view={view} t={t} />
+        {draft.paragraphs.map((p, i) => {
+          const label = three ? t(POSITIONS[i]!) : t("app.desk.paragraph", { n: String(i + 1) });
+          const pair = pairs[i];
+          return (
+            <div key={i} className="flex flex-col gap-1.5">
+              <label htmlFor={`p${i}`} className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+                {label}
+              </label>
+              {pair?.length ? <span className="text-xs leading-relaxed text-haze">{pair.map((c) => c.name).join(" with ")}</span> : null}
+              <textarea id={`p${i}`} className={`input min-h-28 resize-y ${flaggedBox(`paragraph_${i + 1}`) ? "border-[#E8A87C]" : ""}`} maxLength={1_200} value={p} onChange={(e) => edit(i, e.target.value)} aria-describedby={flaggedBox(`paragraph_${i + 1}`) ? "contact-note" : undefined} />
+            </div>
+          );
+        })}
+        {!three && draft.paragraphs.length < 6 ? (
+          <button type="button" className="btn-ghost self-start" onClick={() => setDraft((d) => ({ ...d, paragraphs: [...d.paragraphs, ""] }))}>
+            {t("app.desk.add_paragraph")}
+          </button>
+        ) : null}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="closing" className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+            {t("app.desk.closing")}
+          </label>
+          <input id="closing" className={`input ${flaggedBox("closing") ? "border-[#E8A87C]" : ""}`} maxLength={300} value={draft.closing} onChange={(e) => (setDraft((d) => ({ ...d, closing: e.target.value })), setProblem(null))} />
+          <span className={`text-right text-xs ${used > max ? "text-error" : "text-muted"}`}>{t("app.desk.count", { n: used.toLocaleString("en-GB"), max: max.toLocaleString("en-GB") })}</span>
+        </div>
+        <CheckBox view={view} check={check} setCheck={setCheck} t={t} />
+        {problem ? (
+          <p id="contact-note" role="alert" className="m-0 text-sm text-error">
+            {problem.code === "contact_details" ? t("app.desk.contact_in") : problem.code === "not_held" ? t("app.desk.not_held") : t("app.common.went_wrong")}
+          </p>
+        ) : null}
+        <button type="submit" className="btn-gold" disabled={busy || !complete} aria-busy={busy || undefined}>
+          {t("app.desk.send")}
+        </button>
+        <Release view={view} />
+      </form>
+      <div className="flex flex-col gap-4 lg:sticky lg:top-6">{view.cards.length ? <Cards cards={view.cards} t={t} /> : null}</div>
+    </div>
+  );
+}
+
+/** Answering the person's one follow-up, with the same checks as the reply. */
+function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
+  const { t } = useSession();
+  const [text, setText] = useState(view.followUp?.draft ?? "");
+  const [check, setCheck] = useState(view.checkDefault);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function send() {
+    setBusy(true);
+    setProblem(null);
+    const res = await postJson(`/api/desk/${encodeURIComponent(view.id)}/follow-up`, { answer: text, check });
+    setBusy(false);
+    if (res.ok) return onSent();
+    setProblem((res.data as { error?: string }).error ?? "failed");
+  }
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void send())}>
+        <Notes view={view} t={t} />
+        <section className="panel flex flex-col gap-2 border-gold p-4">
+          <h2 className="m-0 text-base font-semibold">{t("app.desk.fu_title", { name: view.firstName })}</h2>
+          <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{view.followUp?.question}</p>
+        </section>
+        <label htmlFor="answer" className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+          {t("app.desk.fu_answer")}
+        </label>
+        <textarea id="answer" className="input min-h-32 resize-y" maxLength={2_000} value={text} onChange={(e) => (setText(e.target.value), setProblem(null))} />
+        <CheckBox view={view} check={check} setCheck={setCheck} t={t} />
+        {problem ? (
+          <p role="alert" className="m-0 text-sm text-error">
+            {problem === "contact_details" ? t("app.desk.contact_in") : problem === "not_held" ? t("app.desk.not_held") : t("app.common.went_wrong")}
+          </p>
+        ) : null}
+        <button type="submit" className="btn-gold" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
+          {t("app.desk.fu_send")}
+        </button>
+      </form>
+      <div className="flex flex-col gap-4">
+        {view.reply ? (
+          <section aria-labelledby="sent-h" className="panel flex flex-col gap-2 p-4">
+            <h2 id="sent-h" className="m-0 text-sm font-semibold text-haze">{t("app.desk.fu_your_reading")}</h2>
+            {view.reply.paragraphs.map((p, i) => (
+              <p key={i} className="m-0 whitespace-pre-line text-[13px] leading-relaxed text-haze">{p}</p>
+            ))}
+            <p className="m-0 font-display text-lg italic text-gold">{view.reply.closing}</p>
+          </section>
+        ) : null}
+        {view.cards.length ? <Cards cards={view.cards} t={t} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Giving a held request back to the queue: asks once more first (it counts as a missed hold). */
+function Release({ view }: { view: DeskRequest }) {
+  const { t } = useSession();
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function release() {
+    setBusy(true);
+    // Whatever the answer (already gone back, or released now), the Desk shows where it stands.
+    await postJson(`/api/desk/${encodeURIComponent(view.id)}/release`, {});
+    setBusy(false);
+    go("/desk", { replace: true });
+  }
+  if (!sure)
+    return (
+      <button type="button" className="self-start text-sm text-haze underline" onClick={() => setSure(true)}>
+        {t("app.desk.release")}
+      </button>
+    );
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-dashed border-gold/30 p-3.5">
+      <span className="text-sm text-haze">{t("app.desk.release_note")}</span>
+      <div className="actions">
+        <button type="button" className="btn-ghost" disabled={busy} onClick={() => void release()}>
+          {t("app.desk.release")}
+        </button>
+      </div>
+    </div>
+  );
+}

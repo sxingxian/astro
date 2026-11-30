@@ -161,6 +161,8 @@ export interface MineItem extends QueueItem {
   status: string;
   holdUntil: string | null;
   followUpQuestion: string | null;
+  /** The checkers sent the reply back: their notes are on the request. */
+  flagged: boolean;
 }
 export interface DeskLists {
   offered: OfferedItem[];
@@ -180,6 +182,7 @@ type Row = {
   status?: string;
   hold_until?: string | null;
   follow_up_question?: string | null;
+  flagged?: boolean;
 };
 const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
 const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, pickedBy: r.picked_by, dueAt: iso(r.follow_up ? r.hold_until : r.deadline_at), followUp: Boolean(r.follow_up) });
@@ -199,14 +202,14 @@ export async function deskLists(db: AnyDb, readerId: string, now: Date): Promise
       where r.kind = 'reader' and r.reader_id is null and r.user_id <> ${readerId}
         and (r.status = 'queued' or (r.status = 'follow_up' and r.hold_until > ${now.toISOString()}::timestamptz))
       order by coalesce(r.hold_until, r.deadline_at) nulls last limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question, coalesce(r.check_notes->>'kind' = 'flagged', false) as flagged
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.reader_id = ${readerId} and r.status in ('claimed', 'reader_picking', 'checking', 'follow_up') order by r.deadline_at nulls last limit 50`)
   ]);
   return {
     offered: rowsOf<Row>(offered).map((r) => ({ ...base(r), question: r.question ?? "", offerUntil: iso(r.offer_until) })),
     queue: rowsOf<Row>(queue).map(base),
-    mine: rowsOf<Row>(mine).map((r) => ({ ...base(r), question: r.question ?? "", status: r.status ?? "", holdUntil: iso(r.hold_until), followUpQuestion: r.follow_up_question ?? null }))
+    mine: rowsOf<Row>(mine).map((r) => ({ ...base(r), question: r.question ?? "", status: r.status ?? "", holdUntil: iso(r.hold_until), followUpQuestion: r.follow_up_question ?? null, flagged: Boolean(r.flagged) }))
   };
 }
 

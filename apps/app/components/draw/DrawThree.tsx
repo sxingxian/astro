@@ -37,11 +37,11 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
     if (!state || selected.length !== 3) return;
     setBusy(true);
     setError(null);
-    const ok = paid ? await pickPaidCards(paid.readingId, stage, selected) : await pickCards(state.sessionId, stage, selected);
+    const ok = paid ? await pickPaidCards(paid.readingId, stage, selected, paid.pickUrl) : await pickCards(state.sessionId, stage, selected);
     setBusy(false);
     if (!ok) return setError(t("app.draw.failed"));
     if (stage === "majors") { setStage("minors"); setSelected([]); return; }
-    go(paid ? `/ask/${paid.readingId}` : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
+    go(paid ? (paid.doneUrl ?? `/ask/${paid.readingId}`) : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
   }
 
   const majorsDeck = state?.decks.find((d) => d.stage === "majors");
@@ -60,8 +60,8 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
           <>
             <FormError message={error} />
             <button type="button" className="btn-gold lg:self-start lg:px-10" disabled={selected.length !== 3 || busy} onClick={() => void next()}>{stage === "majors" ? t("app.draw.next_clarifiers") : t("app.draw.turn_six")}</button>
-            {majorsDeck ? <FingerprintText fingerprint={majorsDeck.fingerprint} label={t("app.draw.majors_fingerprint")} /> : null}
-            {minorsDeck ? <FingerprintText fingerprint={minorsDeck.fingerprint} label={t("app.draw.minors_fingerprint")} /> : null}
+            {majorsDeck?.fingerprint ? <FingerprintText fingerprint={majorsDeck.fingerprint} label={t("app.draw.majors_fingerprint")} /> : null}
+            {minorsDeck?.fingerprint ? <FingerprintText fingerprint={minorsDeck.fingerprint} label={t("app.draw.minors_fingerprint")} /> : null}
             <p className="m-0 text-xs text-muted">{t("app.draw.three_note")}</p>
           </>
         ) : (

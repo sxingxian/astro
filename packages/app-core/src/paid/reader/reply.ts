@@ -41,10 +41,21 @@ async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: D
   return r.spread;
 }
 
+/** Work in progress: up to 6 paragraphs and a closing, any of them still empty, within the same length limits. */
+function validDraft(draft: unknown, spread: "one" | "three"): Draft {
+  const d = draft as { paragraphs?: unknown; closing?: unknown } | null;
+  const paragraphs = Array.isArray(d?.paragraphs) ? d.paragraphs : null;
+  const closing = typeof d?.closing === "string" ? d.closing : null;
+  if (!paragraphs || paragraphs.length < 1 || paragraphs.length > 6 || closing === null || closing.length > 300) throw new HttpError(422, "bad_reply");
+  if (!paragraphs.every((p): p is string => typeof p === "string" && p.length <= 1_200)) throw new HttpError(422, "bad_reply");
+  if (paragraphs.reduce((n, p) => n + p.length, 0) + closing.length > (spread === "one" ? 2_000 : 4_000)) throw new HttpError(422, "bad_reply");
+  return { paragraphs, closing };
+}
+
 /** Saves the reader's work in progress. Only the reader holding the request, while they hold it. */
 export async function saveDraft(db: AnyDb, readerId: string, readingId: string, draft: unknown, now: Date): Promise<void> {
   const spread = await heldSpread(db, readerId, readingId, now);
-  const reply = validReply(draft, spread);
+  const reply = validDraft(draft, spread);
   const pr = schema.paidReading;
   const saved = await db
     .update(pr)

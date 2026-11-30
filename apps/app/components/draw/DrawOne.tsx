@@ -35,8 +35,8 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
   async function turn() {
     if (!state || selected.length !== 1) return;
     setBusy(true);
-    const ok = paid ? await pickPaidCards(paid.readingId, "single", selected) : await pickCards(state.sessionId, "single", selected);
-    if (ok) return go(paid ? `/ask/${paid.readingId}` : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
+    const ok = paid ? await pickPaidCards(paid.readingId, "single", selected, paid.pickUrl) : await pickCards(state.sessionId, "single", selected);
+    if (ok) return go(paid ? (paid.doneUrl ?? `/ask/${paid.readingId}`) : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
     setBusy(false);
     setError(t("app.draw.failed"));
   }
@@ -59,7 +59,8 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
             <p className="m-0 text-sm text-haze" aria-live="polite">{selected.length ? t("app.draw.chosen_one") : t("app.draw.chosen_none")}</p>
             <FormError message={error} />
             <button type="button" className="btn-gold lg:self-start lg:px-10" disabled={selected.length !== 1 || busy} onClick={() => void turn()}>{t("app.draw.turn")}</button>
-            <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} />
+            {/* A reader's first pick seals the deck, so there's no fingerprint to show before it. */}
+            {deck.fingerprint ? <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} /> : null}
             {paid ? null : <p className="m-0 text-xs text-muted">{t("app.draw.one_note")}</p>}
           </>
         ) : (

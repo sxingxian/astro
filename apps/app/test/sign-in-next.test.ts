@@ -3,7 +3,7 @@ import { needsSignIn, nextFrom, signInFor } from "../lib/sign-in-next";
 
 describe("screens that need sign-in", () => {
   it("names the signed-in-only screens", () => {
-    for (const p of ["/journal", "/journal/patterns", "/account", "/check-in/abc", "/desk", "/desk/log", "/desk/log/new", "/desk/log/x1", "/ask/r1", "/ask/r1/pick"]) expect(needsSignIn(p), p).toBe(true);
+    for (const p of ["/journal", "/journal/patterns", "/account", "/check-in/abc", "/desk", "/desk/log", "/desk/log/new", "/desk/log/x1", "/ask/r1", "/ask/r1/pick", "/desk/9f0c2b1e-0000-4000-8000-000000000001", "/desk/9f0c2b1e-0000-4000-8000-000000000001/pick", "/desk/earnings", "/desk/profile"]) expect(needsSignIn(p), p).toBe(true);
   });
   it("leaves screens guests can open", () => {
     for (const p of ["/today", "/ask", "/draw/one", "/draw/three", "/reading/abc", "/terms", "/sign-in", "/invite", "/offer"]) expect(needsSignIn(p), p).toBe(false);

@@ -14,6 +14,10 @@ describe("dataPath", () => {
     expect(dataPath("/desk/log")).toBe("/api/reader/log");
     expect(dataPath("/desk/log?after=x%20y")).toBe("/api/reader/log?after=x%20y");
     expect(dataPath("/desk/log/abc")).toBe("/api/reader/log/abc");
+    expect(dataPath("/desk/9f0c2b1e-0000-4000-8000-000000000001")).toBe("/api/desk/9f0c2b1e-0000-4000-8000-000000000001");
+    expect(dataPath("/desk/9f0c2b1e-0000-4000-8000-000000000001/pick")).toBe("/api/desk/9f0c2b1e-0000-4000-8000-000000000001");
+    expect(dataPath("/desk/earnings")).toBe("/api/desk/earnings");
+    expect(dataPath("/desk/profile")).toBe("/api/desk");
     expect(dataPath("/reading/r%201")).toBe("/api/reading/r%201");
     expect(dataPath("/reading/r1/verify")).toBe("/api/reading/r1");
     expect(dataPath("/check-in/c1")).toBe("/api/check-in/c1");
@@ -44,6 +48,10 @@ describe("skeletonFor", () => {
     expect(skeletonFor("/account")).toBe("form");
     expect(skeletonFor("/check-in/c1")).toBe("form");
     expect(skeletonFor("/desk/log/abc")).toBe("form");
+    expect(skeletonFor("/desk/9f0c2b1e-0000-4000-8000-000000000001")).toBe("reading");
+    expect(skeletonFor("/desk/9f0c2b1e-0000-4000-8000-000000000001/pick")).toBe("cards");
+    expect(skeletonFor("/desk/earnings")).toBe("list");
+    expect(skeletonFor("/desk/profile")).toBe("form");
     expect(skeletonFor("/terms")).toBe("text");
     expect(skeletonFor("/ask")).toBe("form");
     expect(skeletonFor("/ask/r1")).toBe("reading");
