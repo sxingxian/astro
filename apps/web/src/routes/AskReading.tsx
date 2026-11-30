@@ -220,7 +220,9 @@ function Ready({ view }: { view: PaidView }) {
             <li>✓ {t("app.paid.how_check1", { company: view.checkedBy?.checker1 ?? "" })}</li>
             <li>✓ {t("app.paid.how_check2", { company: view.checkedBy?.checker2 ?? "" })}</li>
           </ul>
-          {view.reading ? (
+          {view.drawSource === "own_deck" ? (
+            <p className="m-0 text-sm text-haze">{t("app.paid.drawn_own_deck_self")}</p>
+          ) : view.reading ? (
             <a href={`/reading/${view.reading.sessionId}/verify`} className="text-sm">
               {t("app.paid.verify")} · {(view.reading.decks[0]?.fingerprint ?? "").slice(0, 4)}…{(view.reading.decks[0]?.fingerprint ?? "").slice(-4)}
             </a>

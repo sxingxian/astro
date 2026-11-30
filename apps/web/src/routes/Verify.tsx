@@ -17,6 +17,10 @@ export default function VerifyPage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading } = data;
+  if (reading.kind === "own") {
+    go(`/own/${reading.sessionId}`, { replace: true }); // a physical shuffle can't be checked
+    return <Loading />;
+  }
   if (!reading.reveal) {
     go(`/reading/${id}`, { replace: true });
     return <Loading />;

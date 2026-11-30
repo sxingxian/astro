@@ -27,6 +27,10 @@ export default function ReadingPage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading, note } = data;
+  if (reading.kind === "own") {
+    go(`/own/${reading.sessionId}`, { replace: true });
+    return <Loading />;
+  }
   if (reading.status !== "complete") {
     go(reading.spread === "one" ? "/draw/one" : "/draw/three", { replace: true });
     return <Loading />;

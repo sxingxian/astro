@@ -34,6 +34,9 @@ const DeskEarnings = lazy(() => import("./routes/DeskEarnings"));
 const DeskProfile = lazy(() => import("./routes/DeskProfile"));
 const Log = lazy(() => import("./routes/Log"));
 const LogEntry = lazy(() => import("./routes/LogEntry"));
+const OwnLog = lazy(() => import("./routes/OwnLog"));
+const OwnDraw = lazy(() => import("./routes/OwnDraw"));
+const OwnAsk = lazy(() => import("./routes/OwnAsk"));
 const Invite = lazy(() => import("./routes/Invite"));
 const Offer = lazy(() => import("./routes/Offer"));
 const SignInPage = lazy(() => import("./routes/Auth").then((m) => ({ default: m.SignInPage })));
@@ -168,6 +171,9 @@ export const router = createBrowserRouter([
           { path: "/reading/:id/verify", element: <Verify />, handle: { tab: (u) => (u ? "journal" : "today"), back: reading, title: "app.verify.meta" } satisfies Screen },
           { path: "/journal", element: <Journal />, handle: { tab: "journal" } satisfies Screen },
           { path: "/journal/patterns", element: <Patterns />, handle: { tab: "patterns" } satisfies Screen },
+          { path: "/own/new", element: <OwnLog />, handle: { tab: "journal", back: () => "/journal", title: "app.own.log_meta" } satisfies Screen },
+          { path: "/own/:id", element: <OwnDraw />, handle: { tab: "journal", back: () => "/journal", title: "app.journal.title" } satisfies Screen },
+          { path: "/own/:id/ask", element: <OwnAsk />, handle: { tab: "journal", back: (p) => `/own/${encodeURIComponent(p.id ?? "")}`, title: "app.journal.ai_reading" } satisfies Screen },
           { path: "/account", element: <Account />, handle: { tab: "account" } satisfies Screen },
           { path: "/check-in/:id", element: <CheckIn />, handle: { tab: "today", back: () => "/today", title: "app.check_in.meta" } satisfies Screen },
           { path: "/terms", element: <Legal page="terms" />, handle: { back: () => "/today", title: "app.legal.terms_meta" } satisfies Screen },

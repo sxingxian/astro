@@ -143,7 +143,7 @@ export default function TodayPage() {
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#D8B46A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             ) : null}
-            {user ? null : <p className="m-0 text-sm text-muted">{t("app.today.guest_note")}</p>}
+            {user ? <a href="/own/new" className="self-start text-sm">{t("app.today.log_own")}</a> : <p className="m-0 text-sm text-muted">{t("app.today.guest_note")}</p>}
             {footer}
           </div>
 
@@ -169,7 +169,7 @@ export default function TodayPage() {
                 <h2 id="recent-h" className="m-0 mb-2 text-base font-semibold">{t("app.today.recent_title")}</h2>
                 {recent.length ? (
                   recent.map((r) => (
-                    <a key={r.id} href={`/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-gold/10 py-3 text-moon no-underline">
+                    <a key={r.id} href={r.own ? `/own/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-gold/10 py-3 text-moon no-underline">
                       <span className="text-sm">{r.cardNames.join(" · ")}</span>
                       <span className="text-xs text-muted">{formatDate(r.localDay)} · {r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
                     </a>

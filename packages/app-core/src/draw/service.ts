@@ -33,6 +33,8 @@ export interface StartResult {
 export interface Reading extends StartResult {
   localDay: string;
   private: boolean;
+  /** "own" for a draw logged from the person's own deck: no shuffle to verify. */
+  kind: "daily" | "paid" | "own";
   createdAt: string;
   completedAt: string | null;
   /** Present only once the reading is complete. */
@@ -260,6 +262,7 @@ export function getReadingShape(rows: (SessionRow & { decks: DeckJson[] })[]): R
     ...startResult(s, decks),
     localDay: s.localDay,
     private: s.private,
+    kind: s.kind,
     createdAt: s.createdAt.toISOString(),
     completedAt: s.completedAt ? s.completedAt.toISOString() : null
   };
