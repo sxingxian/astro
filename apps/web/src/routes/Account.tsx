@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
+import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle, type T } from "../session";
@@ -77,7 +78,11 @@ export default function AccountPage() {
       <SignOutButton />
 
       <Group id="privacy" title={t("app.account.privacy")}>
-        <DeleteAccount />
+        <DownloadData />
+        <div className="flex flex-col gap-3 border-t border-gold/10 pt-4">
+          <p className="m-0 text-sm leading-relaxed text-haze">{t("app.privacy.delete_account_body")}</p>
+          <DeleteAccount />
+        </div>
       </Group>
     </div>
   );

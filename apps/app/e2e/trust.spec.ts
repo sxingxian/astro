@@ -86,3 +86,26 @@ test("delete confirm layout at 360 and 1280", async ({ page }) => {
     await page.getByRole("button", { name: "Cancel" }).click();
   }
 });
+
+test("downloads my data as one file; private readings only when ticked", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("export"));
+  const id = await drawToday(page);
+  await page.getByRole("switch").check();
+  await page.goto("/account");
+  const save = page.getByRole("button", { name: "Download my data" });
+  const read = async () => {
+    const [dl] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    expect(dl.suggestedFilename()).toMatch(/^astro-data-\d{4}-\d{2}-\d{2}\.json$/);
+    const { readFile } = await import("node:fs/promises");
+    return JSON.parse(await readFile(await dl.path(), "utf8")) as { about: string; account: { email: string }; readings: { private: boolean; cards: { name: string }[] }[]; paid: unknown[] };
+  };
+  const without = await read();
+  expect(without.account.email).toMatch(/^export-/);
+  expect(without.readings).toEqual([]);
+  await page.getByLabel("Include private readings").check();
+  const withPrivate = await read();
+  expect(withPrivate.readings).toHaveLength(1);
+  expect(withPrivate.readings[0]!.private).toBe(true);
+  expect(withPrivate.readings[0]!.cards[0]!.name).toBeTruthy();
+  expect(JSON.stringify(withPrivate)).not.toContain(id);
+});

@@ -930,4 +930,11 @@ export const app = {
   "app.privacy.delete_confirm": { group: "Privacy", label: "Delete question", where: "After pressing delete", default: "Delete this reading? Its cards, notes and check-in go too. This can't be undone.", max: M },
   "app.privacy.delete_yes": { group: "Privacy", label: "Delete confirm button", where: "After pressing delete", default: "Delete", max: 20 },
   "app.today.deleted": { group: "Privacy", label: "Today: reading deleted", where: "Today, in place of the draw button", default: "You deleted today's reading. Your next free draw is tomorrow.", max: M },
+  "app.privacy.download": { group: "Privacy", label: "Download: title and button", where: "Account \u2192 Privacy", default: "Download my data", max: S },
+  "app.privacy.download_body": { group: "Privacy", label: "Download: what's in it", where: "Account \u2192 Privacy", default: "Your readings, notes, check-ins and paid readings, as one file.", max: M },
+  "app.privacy.include_private": { group: "Privacy", label: "Download: private tick", where: "Account \u2192 Privacy", default: "Include private readings", max: S },
+  "app.privacy.downloading": { group: "Privacy", label: "Download: progress", where: "Account \u2192 Privacy, while downloading", default: "Getting your data\u2026 {n} readings so far", max: M },
+  "app.privacy.download_note": { group: "Privacy", label: "Download: where it goes", where: "Account \u2192 Privacy", default: "The file is made on your phone and saved as {file}.", max: M },
+  "app.privacy.download_failed": { group: "Privacy", label: "Download: failed", where: "Account \u2192 Privacy", default: "Couldn't get everything. Try again.", max: M },
+  "app.privacy.delete_account_body": { group: "Privacy", label: "Delete account: note", where: "Account \u2192 Privacy", default: "Delete your account and everything in it.", max: M },
 } as const satisfies Record<`app.${string}`, EntrySpec>;

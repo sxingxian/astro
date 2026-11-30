@@ -1,3 +1,4 @@
+import { saveBlob } from "../save";
 import { fitText, sans, serif, type shareLayout } from "./layout";
 
 type Layout = ReturnType<typeof shareLayout>;
@@ -88,19 +89,6 @@ export function canvasMeasure(): (text: string, font: string) => number {
   };
 }
 
-/** Downloads the image through a temporary object link. */
-export function saveImage(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.rel = "noopener";
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /** Shares the image: the system share sheet with the file, else the clipboard, else a download. */
 export async function shareImage(blob: Blob, fileName: string): Promise<"shared" | "copied" | "saved" | "cancelled"> {
   const file = new File([blob], fileName, { type: "image/png" });
@@ -117,7 +105,7 @@ export async function shareImage(blob: Blob, fileName: string): Promise<"shared"
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     return "copied";
   } catch {
-    saveImage(blob, fileName);
+    saveBlob(blob, fileName);
     return "saved";
   }
 }

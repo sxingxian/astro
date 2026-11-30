@@ -84,7 +84,8 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
   rows
     .map((d) => ({ sessionId: d.session_id, stage: d.stage, order: d.order, orientations: d.orientations, salt: d.salt, fingerprint: d.fingerprint, picks: d.picks ?? [] }))
     .sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
-const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson };
+/** A draw_session row with its decks, for `getReadingShape` (also used by the data download). */
+export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson };
 
 function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
   return { sessionId: s.id, spread: s.spread, status: s.status, timeZone: s.timeZone, decks: decks.map(deckView) };

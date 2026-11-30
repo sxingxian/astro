@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { shareLayout, type ShareInput, type ShareShape } from "@/lib/share/layout";
-import { canvasMeasure, renderShare, saveImage, shareImage } from "@/lib/share/render";
+import { saveBlob } from "@/lib/save";
+import { canvasMeasure, renderShare, shareImage } from "@/lib/share/render";
 import { useT } from "../CopyProvider";
 
 /**
@@ -99,7 +100,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
         <p className="m-0 text-xs leading-relaxed text-muted">{t("app.share.private_note")}</p>
         <p role="status" className="m-0 min-h-5 text-sm text-ok">{status}</p>
         <div className="flex gap-2.5">
-          <button type="button" className="btn-ghost flex-1" disabled={!image} onClick={() => image && (saveImage(image.blob, fileName), setStatus(t("app.share.saved")))}>
+          <button type="button" className="btn-ghost flex-1" disabled={!image} onClick={() => image && (saveBlob(image.blob, fileName), setStatus(t("app.share.saved")))}>
             {t("app.share.save")}
           </button>
           <button type="button" className="btn-gold flex-[1.4]" disabled={!image} onClick={share}>

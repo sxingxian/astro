@@ -329,6 +329,8 @@ try {
     const logged = await call({ method: "POST", path: "/api/own", cookie: withPass, body: () => own });
     const ownId = ((await logged.json()) as { id: string }).id;
     await check("/api/own/:id (with pass)", { path: `/api/own/${ownId}`, cookie: withPass }, (r) => r.status === 200, budget);
+    await check("/api/export readings (with pass)", { path: "/api/export?part=readings&private=1", cookie: withPass }, (r) => r.status === 200, budget);
+    await check("/api/export paid (with pass)", { path: "/api/export?part=paid", cookie: withPass }, (r) => r.status === 200, budget);
     await check("POST /api/reading/:id/note (with pass)", { method: "POST", path: `/api/reading/${sessionId}/note`, cookie: withPass, body: () => ({ body: `Note ${Math.random()}` }) }, (r) => r.status === 200, budget);
     // Returns today's three-card reading in progress after the first call (start_draw takes the lock each time).
     await check("POST /api/draw/start (today's reading again)", { method: "POST", path: "/api/draw/start", cookie: withPass, body: () => ({ spread: "three" }) }, (r) => r.status === 200, budget * 2);
