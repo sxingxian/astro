@@ -52,7 +52,8 @@ export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: D
  * Screens a real reader's reply before it reaches the person. The checker only flags: the reader decides what to
  * change. Carries the question, the cards and the reply; never who is asking or who is reading.
  */
-export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: Draft): { system: string; user: string } {
+export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: Draft, followUp?: { question: string; answer: string }): { system: string; user: string } {
+  const extra = followUp ? `\n\nThe reading above was already checked. Screen only the reader's answer to the person's one follow-up question.\nFollow-up question: ${followUp.question}\nReader's answer: ${followUp.answer}` : "";
   return {
     system: [
       "You screen a tarot reading written by a human reader before it is sent to the person who asked.",
@@ -61,7 +62,7 @@ export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: D
       SAFETY_RULES.replace(/\n- If the question is about[^\n]*$/, ""),
       CHECK_SHAPE
     ].join("\n\n"),
-    user: `Question: ${question}\n\nCards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}`
+    user: `Question: ${question}\n\nCards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}${extra}`
   };
 }
 

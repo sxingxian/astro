@@ -8,6 +8,7 @@ import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
 import { handOff, noNotify, type Notify } from "./reader/desk";
 import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
+import { reverseEarning } from "./reader/earnings";
 import type { Send, StripeFor } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -285,12 +286,14 @@ export async function markExpired(db: AnyDb, readingId: string, sessionId: strin
     .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.stripeSessionId, sessionId), eq(schema.paidReading.status, "awaiting_payment")));
 }
 
-/** Stripe confirmed a refund (ours, or one made in Stripe's dashboard). */
+/** Stripe confirmed a refund (ours, or one made in Stripe's dashboard). A reader's earning for it is taken back. */
 export async function markRefunded(db: AnyDb, paymentIntent: string, refundId: string | null, now: Date): Promise<void> {
-  await db
+  const done = await db
     .update(schema.paidReading)
     .set({ status: "refunded", refundedAt: now, progressAt: now, refundId: sql`coalesce(${schema.paidReading.refundId}, ${refundId})`, refundReason: sql`coalesce(${schema.paidReading.refundReason}, 'manual')` })
-    .where(and(eq(schema.paidReading.paymentIntent, paymentIntent), sql`${schema.paidReading.status} <> 'refunded'`));
+    .where(and(eq(schema.paidReading.paymentIntent, paymentIntent), sql`${schema.paidReading.status} <> 'refunded'`))
+    .returning({ id: schema.paidReading.id, kind: schema.paidReading.kind });
+  for (const r of done) if (r.kind === "reader") await reverseEarning(db, r.id, now);
 }
 
 type PaidStatus = (typeof schema.PAID_STATUSES)[number];

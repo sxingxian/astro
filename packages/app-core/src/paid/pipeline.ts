@@ -4,7 +4,7 @@ import { applyOverrides, getMeaning, pairText } from "@astro/meanings";
 import { decryptKey, generate, pickServices, readerFlaggedEmail, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
 import { liveSnapshot } from "../copy";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt, type DrawnForPrompt } from "./prompts";
-import { deliver } from "./reader/reply";
+import { deliver, deliverAnswer } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
@@ -126,16 +126,34 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   const { db } = deps;
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ id: pr.id, status: pr.status, step: pr.step, tries: pr.tries, spread: pr.spread, question: pr.question, services: pr.services, reply: pr.replyDraft, drawSessionId: pr.drawSessionId, readerEmail: schema.user.email })
+    .select({
+      id: pr.id,
+      status: pr.status,
+      step: pr.step,
+      tries: pr.tries,
+      spread: pr.spread,
+      question: pr.question,
+      services: pr.services,
+      delivered: pr.reply,
+      draft: pr.replyDraft,
+      followUpQuestion: pr.followUpQuestion,
+      followUpDraft: pr.followUpDraft,
+      drawSessionId: pr.drawSessionId,
+      readerEmail: schema.user.email
+    })
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.readerId))
     .where(eq(pr.id, msg.readingId));
-  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId || !r.reply) return;
+  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId) return;
+  // A delivered reading with a follow-up being checked: screen the answer; otherwise the reply itself.
+  const followUp = r.delivered && r.followUpQuestion ? { question: r.followUpQuestion, answer: r.followUpDraft ?? "" } : null;
+  const reply = (followUp ? r.delivered : r.draft) as Draft | null;
+  if (!reply || (followUp && !followUp.answer)) return;
   const now = deps.now();
   const since = msg.since ?? now.getTime();
   const at = and(eq(pr.id, r.id), eq(pr.status, "checking"), eq(pr.step, msg.step as never), eq(pr.tries, msg.tries));
   const save = async (changes: Partial<typeof pr.$inferInsert>) => (await db.update(pr).set({ ...changes, progressAt: now }).where(at).returning({ id: pr.id })).length > 0;
-  const backToReader = (checkNotes: unknown) => save({ status: "claimed", step: null, tries: 0, checkNotes });
+  const backToReader = (checkNotes: unknown) => save({ status: followUp ? "follow_up" : "claimed", step: null, tries: 0, checkNotes });
   const unavailable = async () => {
     if (now.getTime() - since >= SCREEN_WAIT_MS) return void (await backToReader({ kind: "no_service" }));
     if (await save({ tries: msg.tries + 1 })) await deps.send({ readingId: r.id, step: msg.step, tries: msg.tries + 1, since }, { delaySeconds: SCREEN_RETRY_S });
@@ -150,7 +168,7 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   const role = ROLE_OF[msg.step];
   const cards = await drawnCards(db, r.drawSessionId, r.spread);
   const svc = await serviceRow(db, services[role].id);
-  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, r.reply as Draft)) : ({ ok: false, failure: "other", error: "missing service" } as const);
+  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined)) : ({ ok: false, failure: "other", error: "missing service" } as const);
   const check = out.ok ? parseCheck(out.text) : null;
   if (!check) {
     if (!out.ok && svc) await coolDown(db, svc.id, out.failure, now);
@@ -170,7 +188,8 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
     if (await save({ step: "screen_2", tries: 0 })) await deps.send({ readingId: r.id, step: "screen_2", tries: 0, since });
     return;
   }
-  await deliver({ db, notify: { mail: deps.mail, appUrl: deps.appUrl } }, r.id, now, { screenTries: msg.tries });
+  const notify = { mail: deps.mail, appUrl: deps.appUrl };
+  await (followUp ? deliverAnswer({ db, notify }, r.id, now, { screenTries: msg.tries }) : deliver({ db, notify }, r.id, now, { screenTries: msg.tries }));
 }
 
 /** Saves a step's result, only if the reading is still at this message's step and try. */

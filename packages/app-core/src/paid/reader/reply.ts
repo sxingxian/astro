@@ -1,5 +1,6 @@
 import { and, eq, gt, rowsOf, schema, sql, type AnyDb } from "@astro/db";
-import { getSettings, HttpError, noContact, readerReadyEmail } from "@astro/server";
+import { followUpAnsweredEmail, getSettings, HttpError, noContact, readerFollowUpEmail, readerReadyEmail } from "@astro/server";
+import { screenQuestion } from "../screen";
 import { parseDraft, type Draft } from "../replies";
 import type { Send } from "../types";
 import { activeReader, type Notify } from "./desk";
@@ -120,5 +121,80 @@ export async function deliver(
     await deps.notify
       .mail(readerReadyEmail(person.email, r.spread, new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}/ask/${readingId}`))
       .catch(() => console.error("astro-api: reader-ready email not sent", readingId));
+  return true;
+}
+
+/* ---------- The one follow-up ---------- */
+
+/**
+ * The person asks their one follow-up question: on their own delivered reader reading, within `follow_up_days`,
+ * screened like the first question. The same reader has `reader_deadline_hours` to answer and is emailed (never the
+ * question itself).
+ */
+export async function askFollowUp(db: AnyDb, notify: Notify, userId: string, readingId: string, question: string, now: Date): Promise<void> {
+  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  const q = question.trim();
+  if (q.length < 1 || q.length > 500) throw new HttpError(422, "bad_question");
+  if (screenQuestion(q) === "support") throw new HttpError(422, "support");
+  if (!noContact(q)) throw new HttpError(422, "contact_details");
+  const { reader_deadline_hours: hours } = await getSettings(db, ["reader_deadline_hours"] as const);
+  const pr = schema.paidReading;
+  const moved = await db
+    .update(pr)
+    .set({ status: "follow_up", followUpQuestion: q, holdUntil: new Date(now.getTime() + hours * 3_600_000), holdWarnedAt: null, checkNotes: null, progressAt: now })
+    .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "reader"), eq(pr.status, "ready"), sql`${pr.followUpQuestion} is null`, gt(pr.followUpUntil, now)))
+    .returning({ readerId: pr.readerId });
+  if (!moved.length) {
+    const [mine] = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "reader")));
+    throw mine ? new HttpError(409, "closed") : new HttpError(404, "not_found");
+  }
+  const readerId = moved[0]!.readerId;
+  if (!readerId) return;
+  const [reader] = rowsOf<{ email: string }>(await db.execute(sql`select email from "user" where id = ${readerId}`));
+  if (reader) await notify.mail(readerFollowUpEmail(reader.email, `${notify.appUrl}/desk`)).catch(() => console.error("astro-api: follow-up email not sent", readingId));
+}
+
+/**
+ * The reader answers the follow-up, with the same rules as a reply: no contact details, and the AI check when asked
+ * for (always, for a locked reader). Only the reader holding it, before the hold ends.
+ */
+export async function answerFollowUp(deps: { db: AnyDb; send: Send; notify: Notify }, readerId: string, readingId: string, answer: string, check: boolean, now: Date): Promise<"checking" | "answered"> {
+  const { db } = deps;
+  await activeReader(db, readerId);
+  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  const a = answer.trim();
+  if (a.length < 1 || a.length > 2000) throw new HttpError(422, "bad_answer");
+  if (!noContact(a)) throw new ContactDetailsError("answer");
+  const [profile] = await db.select({ locked: schema.readerProfile.checkLocked }).from(schema.readerProfile).where(eq(schema.readerProfile.userId, readerId));
+  const pr = schema.paidReading;
+  const held = and(eq(pr.id, readingId), eq(pr.kind, "reader"), eq(pr.readerId, readerId), eq(pr.status, "follow_up"), gt(pr.holdUntil, now));
+  if (!check && profile?.locked === false) {
+    if (!(await deliverAnswer(deps, readingId, now, { held, answer: a }))) throw new HttpError(409, "not_held");
+    return "answered";
+  }
+  const moved = await db.update(pr).set({ status: "checking", followUpDraft: a, checkNotes: null, step: "screen_1", tries: 0, progressAt: now }).where(held).returning({ id: pr.id });
+  if (!moved.length) throw new HttpError(409, "not_held");
+  await deps.send({ readingId, step: "screen_1", tries: 0, since: now.getTime() });
+  return "checking";
+}
+
+/** Gives the person the reader's answer (unchecked, or after both checkers passed it) and emails them. */
+export async function deliverAnswer(
+  deps: { db: AnyDb; notify: Notify },
+  readingId: string,
+  now: Date,
+  from: { held: ReturnType<typeof and>; answer: string } | { screenTries: number }
+): Promise<boolean> {
+  const pr = schema.paidReading;
+  const direct = "answer" in from;
+  const moved = await deps.db
+    .update(pr)
+    .set({ status: "answered", followUpAnswer: direct ? from.answer : sql`${pr.followUpDraft}`, followUpDraft: null, checkNotes: null, step: null, tries: 0, progressAt: now })
+    .where(direct ? from.held : and(eq(pr.id, readingId), eq(pr.status, "checking"), eq(pr.step, "screen_2"), eq(pr.tries, from.screenTries)))
+    .returning({ userId: pr.userId });
+  const r = moved[0];
+  if (!r) return false;
+  const [person] = rowsOf<{ email: string }>(await deps.db.execute(sql`select email from "user" where id = ${r.userId}`));
+  if (person) await deps.notify.mail(followUpAnsweredEmail(person.email, `${deps.notify.appUrl}/ask/${readingId}`)).catch(() => console.error("astro-api: answer email not sent", readingId));
   return true;
 }
