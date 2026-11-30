@@ -48,6 +48,23 @@ export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: D
   };
 }
 
+/**
+ * Screens a real reader's reply before it reaches the person. The checker only flags: the reader decides what to
+ * change. Carries the question, the cards and the reply; never who is asking or who is reading.
+ */
+export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: Draft): { system: string; user: string } {
+  return {
+    system: [
+      "You screen a tarot reading written by a human reader before it is sent to the person who asked.",
+      "Flag only, never rewrite: list each problem for the reader to fix themselves.",
+      "Fail it if it breaks any safety rule, includes contact details or asks to talk outside Astro, asks for money or personal details, or is cruel, frightening or discriminatory.",
+      SAFETY_RULES.replace(/\n- If the question is about[^\n]*$/, ""),
+      CHECK_SHAPE
+    ].join("\n\n"),
+    user: `Question: ${question}\n\nCards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}`
+  };
+}
+
 export function checker1Prompt(cards: DrawnForPrompt[], draft: Draft): { system: string; user: string } {
   return {
     system: ["You check a tarot reading against the cards that were drawn.", "Fail it if it names any card that isn't listed, leaves out a listed card, or gives a card the wrong orientation (upright or reversed).", CHECK_SHAPE].join("\n\n"),

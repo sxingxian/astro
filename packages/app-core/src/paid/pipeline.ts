@@ -1,9 +1,10 @@
 import { getCard } from "@astro/cards";
 import { and, eq, schema, type AnyDb } from "@astro/db";
 import { applyOverrides, getMeaning, pairText } from "@astro/meanings";
-import { decryptKey, generate, pickServices, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
+import { decryptKey, generate, pickServices, readerFlaggedEmail, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
 import { liveSnapshot } from "../copy";
-import { checker1Prompt, checker2Prompt, revisePrompt, writerPrompt, type DrawnForPrompt } from "./prompts";
+import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt, type DrawnForPrompt } from "./prompts";
+import { deliver } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
@@ -40,6 +41,7 @@ const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 
  */
 export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   if (msg.step === "refund") return performRefund({ db: deps.db, stripeFor: deps.stripeFor, mail: deps.mail, appUrl: deps.appUrl, now: deps.now }, msg.readingId);
+  if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
   const [r] = await db
     .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email })
@@ -108,6 +110,67 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   if (await advance(db, r.id, msg, { checks: nextChecks, status: "ready", step: null, readyAt: now }, now)) {
     await deps.mail(readingReadyEmail(r.email, r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`)).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
+}
+
+/** How long a reply waits for an AI service before it goes back to the reader (spec §12). */
+const SCREEN_WAIT_MS = 30 * 60_000;
+/** While no AI service can screen, the step is tried again this often. */
+const SCREEN_RETRY_S = 300;
+
+/**
+ * Screening a real reader's reply: checker 1, then checker 2, from two companies. They flag; they never rewrite. A
+ * flag sends the reply back to the reader with the checkers' notes. With no usable service the step waits and
+ * retries; after 30 minutes the reply goes back to the reader, who may then send it unchecked unless locked.
+ */
+async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
+  const { db } = deps;
+  const pr = schema.paidReading;
+  const [r] = await db
+    .select({ id: pr.id, status: pr.status, step: pr.step, tries: pr.tries, spread: pr.spread, question: pr.question, services: pr.services, reply: pr.replyDraft, drawSessionId: pr.drawSessionId, readerEmail: schema.user.email })
+    .from(pr)
+    .innerJoin(schema.user, eq(schema.user.id, pr.readerId))
+    .where(eq(pr.id, msg.readingId));
+  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId || !r.reply) return;
+  const now = deps.now();
+  const since = msg.since ?? now.getTime();
+  const at = and(eq(pr.id, r.id), eq(pr.status, "checking"), eq(pr.step, msg.step as never), eq(pr.tries, msg.tries));
+  const save = async (changes: Partial<typeof pr.$inferInsert>) => (await db.update(pr).set({ ...changes, progressAt: now }).where(at).returning({ id: pr.id })).length > 0;
+  const backToReader = (checkNotes: unknown) => save({ status: "claimed", step: null, tries: 0, checkNotes });
+  const unavailable = async () => {
+    if (now.getTime() - since >= SCREEN_WAIT_MS) return void (await backToReader({ kind: "no_service" }));
+    if (await save({ tries: msg.tries + 1 })) await deps.send({ readingId: r.id, step: msg.step, tries: msg.tries + 1, since }, { delaySeconds: SCREEN_RETRY_S });
+  };
+
+  let services = r.services as Services | null;
+  if (!services) {
+    services = await choose(db, now);
+    if (!services) return unavailable();
+    await db.update(pr).set({ services }).where(at);
+  }
+  const role = ROLE_OF[msg.step];
+  const cards = await drawnCards(db, r.drawSessionId, r.spread);
+  const svc = await serviceRow(db, services[role].id);
+  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, r.reply as Draft)) : ({ ok: false, failure: "other", error: "missing service" } as const);
+  const check = out.ok ? parseCheck(out.text) : null;
+  if (!check) {
+    if (!out.ok && svc) await coolDown(db, svc.id, out.failure, now);
+    // Up to three quick tries on the next company's service; after that, only the slow retry.
+    const swapped = msg.tries + 1 < MAX_TRIES ? await fallback(db, services, role, now) : null;
+    if (!swapped) return unavailable();
+    if (await save({ tries: msg.tries + 1, services: swapped })) await deps.send({ readingId: r.id, step: msg.step, tries: msg.tries + 1, since });
+    return;
+  }
+  if (!check.pass) {
+    if (await backToReader({ kind: "flagged", issues: check.issues })) {
+      await deps.mail(readerFlaggedEmail(r.readerEmail, `${deps.appUrl}/desk`)).catch(() => console.error("astro-api: flagged email not sent", r.id));
+    }
+    return;
+  }
+  if (msg.step === "screen_1") {
+    if (await save({ step: "screen_2", tries: 0 })) await deps.send({ readingId: r.id, step: "screen_2", tries: 0, since });
+    return;
+  }
+  await deliver({ db, notify: { mail: deps.mail, appUrl: deps.appUrl } }, r.id, now, { screenTries: msg.tries });
 }
 
 /** Saves a step's result, only if the reading is still at this message's step and try. */

@@ -32,8 +32,8 @@ export const notifyOf = (c: C, env: Env): Notify => {
   return { mail: async (m) => void (await mailer.send(m).catch(() => console.error("astro-api: email not sent"))), appUrl: env.APP_URL };
 };
 
-export const sendOf = (env: Env): Send => async (m) => {
-  if (env.paid) await env.paid.readings.send(m);
+export const sendOf = (env: Env): Send => async (m, opts) => {
+  if (env.paid) await env.paid.readings.send(m, opts);
 };
 
 const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(3) });

@@ -92,6 +92,7 @@ type ReaderMailKind =
   | "reader_hold_ending"
   | "reader_follow_up"
   | "reader_flagged"
+  | "reader_ready"
   | "reader_assigned"
   | "reader_reassigned"
   | "follow_up_answered"
@@ -112,6 +113,9 @@ function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<stri
 /** Offers a reader a request. Only the person's first name and the spread; never the question or their email. */
 export const readerOfferedEmail = (to: string, firstName: string, spread: "one" | "three", hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_offered", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase(), hours: String(hours) }, url);
+/** Tells the person a real reader's reply is ready. Never includes the question or the reply. */
+export const readerReadyEmail = (to: string, spread: "one" | "three", day: Date, url: string, t: EmailT = defaultEmailT): Mail =>
+  simple(t, to, "reader_ready", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day) }, url);
 /** A reading staff gave to this reader. First name and spread only. */
 export const readerAssignedEmail = (to: string, firstName: string, spread: "one" | "three", url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_assigned", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase() }, url);
