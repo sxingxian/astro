@@ -11,15 +11,22 @@ const RUN_MAX = 20_000;
 const HREF_MAX = 500;
 // Control and invisible characters are the point of this pattern.
 // eslint-disable-next-line no-control-regex
-const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/;
+const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/u;
 
-/** Web and mail links only; anything else (javascript:, data:, relative) is refused. */
+const HIDDEN = new RegExp(INVISIBLE.source, "gu");
+/** The text without the characters a document refuses: what pasting from a word processor or chat often brings along. */
+export const stripHidden = (text: string): string => text.replace(HIDDEN, "");
+
+/**
+ * Secure web links and mail links only; anything else (http:, javascript:, data:, relative) is refused, and so is a
+ * web address with a user part (https://astro.example@evil.example reads as one site but opens another).
+ */
 export function safeHref(href: string): string | null {
   const h = href.trim();
-  if (/^https?:\/\/[^\s]+$/i.test(h)) {
+  if (/^https:\/\/[^\s]+$/i.test(h)) {
     try {
       const u = new URL(h);
-      return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+      return u.protocol === "https:" && !u.username && !u.password ? u.toString() : null;
     } catch {
       return null;
     }

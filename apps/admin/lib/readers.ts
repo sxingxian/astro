@@ -30,9 +30,9 @@ export function mayOffer(actor: Pick<Actor, "role">, targetIsStaff: boolean, o: 
 
 /**
  * Offers an existing account the reader role, a portal role, or both. Valid for 72 hours, and replaces any earlier
- * pending offer to that account. Nothing changes until they accept in the app (accept_role_offer, migration 0006).
+ * pending offer to that account (one the actor could have withdrawn; `replaced` names them for the audit log). Nothing changes until they accept in the app (accept_role_offer, migration 0006).
  */
-export async function offerRole(db: Db, actor: Actor, input: { userId: string; reader: boolean; portalRole: PortalOffer }, now: Date, deps: OfferDeps): Promise<{ offerId: string; expiresAt: Date; email: string }> {
+export async function offerRole(db: Db, actor: Actor, input: { userId: string; reader: boolean; portalRole: PortalOffer }, now: Date, deps: OfferDeps): Promise<{ offerId: string; expiresAt: Date; email: string; replaced: { id: string; reader: boolean; portalRole: PortalOffer }[] }> {
   if (!input.reader && !input.portalRole) throw new HttpError(400, "invalid_input");
   if (input.userId === actor.id) throw new HttpError(403, "self");
   const t = await holder(db, input.userId);
@@ -42,12 +42,17 @@ export async function offerRole(db: Db, actor: Actor, input: { userId: string; r
   if (input.portalRole && t.reader && actor.role !== "owner") throw new HttpError(403, "forbidden_role");
   if ((input.portalRole && t.staffRole) || (input.reader && t.reader)) throw new HttpError(409, "has_role");
   const expiresAt = new Date(now.getTime() + INVITE_HOURS * 3600_000);
-  const [row] = await db.transaction(async (tx) => {
-    await tx.update(schema.roleOffer).set({ revokedAt: now }).where(and(eq(schema.roleOffer.userId, input.userId), isNull(schema.roleOffer.acceptedAt), isNull(schema.roleOffer.revokedAt)));
-    return tx.insert(schema.roleOffer).values({ userId: input.userId, reader: input.reader, portalRole: input.portalRole, offeredBy: actor.id, expiresAt }).returning({ id: schema.roleOffer.id });
+  const pending = and(eq(schema.roleOffer.userId, input.userId), isNull(schema.roleOffer.acceptedAt), isNull(schema.roleOffer.revokedAt));
+  const { row, replaced } = await db.transaction(async (tx) => {
+    // A new offer withdraws the pending one, so it may only replace an offer this actor could have withdrawn.
+    const earlier = await tx.select({ id: schema.roleOffer.id, reader: schema.roleOffer.reader, portalRole: schema.roleOffer.portalRole }).from(schema.roleOffer).where(pending).for("update");
+    if (earlier.some((o) => !mayOffer(actor, t.staffRole !== null, o))) throw new HttpError(409, "offer_pending");
+    await tx.update(schema.roleOffer).set({ revokedAt: now }).where(pending);
+    const [created] = await tx.insert(schema.roleOffer).values({ userId: input.userId, reader: input.reader, portalRole: input.portalRole, offeredBy: actor.id, expiresAt }).returning({ id: schema.roleOffer.id });
+    return { row: created!, replaced: earlier };
   });
   await deps.sendMail(roleOfferEmail(t.email, input, `${deps.appUrl}/offer`, expiresAt, deps.emailT));
-  return { offerId: row!.id, expiresAt, email: t.email };
+  return { offerId: row.id, expiresAt, email: t.email, replaced };
 }
 
 /** Withdraws a pending offer the actor could have sent. */

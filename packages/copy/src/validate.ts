@@ -11,9 +11,10 @@ export function placeholdersIn(text: string): string[] {
 const CONTROL = /[\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F]/;
 // Characters that can hide or reorder text: C1 controls, zero-width marks, line/paragraph separators,
 // bidirectional embeddings, overrides and isolates, word joiners and the byte-order mark.
-const INVISIBLE = /[\u0080-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/;
+const INVISIBLE = /[\u0080-\u009F\u061C\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/u;
 // A web address: links in emails come only from Astro's own {placeholders}.
-const WEB_ADDRESS = /https?:\/\/|www\.|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/i;
+// In any script, with the full-width dots some keyboards type (пример.рф, 例え。テスト).
+const WEB_ADDRESS = /https?:\/\/|www\.|(?<![\p{L}\p{N}_-])[\p{L}\p{N}-]+([.。．｡][\p{L}\p{N}-]+)*[.。．｡]\p{L}{2,}(?![\p{L}\p{N}])/iu;
 
 /**
  * Whether an override can replace an entry's default. Markup is allowed as plain text: every surface renders

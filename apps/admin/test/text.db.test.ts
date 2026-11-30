@@ -94,8 +94,13 @@ describe("publish", () => {
     const r = await publish(db, admin, "app", "", deps());
     expect(r.rebuild).toBeNull();
     expect(calls).toHaveLength(0);
-    await expect(publish(db, admin, "meanings", "", deps())).rejects.toThrow(/forbidden/);
-    const m = await publish(db, owner, "meanings", "", deps());
+    let asked = 0;
+    const verify = async () => void asked++;
+    // The authenticator code is asked for only once the role allows the publish, so a refused try never uses it up.
+    await expect(publish(db, admin, "meanings", "", deps({ verify }))).rejects.toThrow(/forbidden/);
+    expect(asked).toBe(0);
+    const m = await publish(db, owner, "meanings", "", deps({ verify }));
+    expect(asked).toBe(1);
     const [v] = await db.$client<{ snapshot: Record<string, string> }[]>`select snapshot from text_version where id = ${m.version}`;
     expect(v?.snapshot).toEqual({ "the-star.upright.summary": "Hope returns." });
   });
@@ -119,7 +124,9 @@ describe("legal documents", () => {
     expect(Object.keys(v!.snapshot)).toEqual(["legal.terms"]);
     const [after] = await db.$client<{ n: number }[]>`select count(*)::int as n from text_version where kind = 'app'`;
     expect(after!.n).toBe(before!.n);
-    const p = await createPreview(db, admin, "privacy", clock);
+    const logged: { action: string; summary?: unknown }[] = [];
+    const p = await createPreview(db, admin, "privacy", clock, async (e) => void logged.push(e));
+    expect(logged).toEqual([expect.objectContaining({ action: "text.preview", entity: "text_preview", summary: { kind: "privacy" } })]);
     const [pv] = await db.$client<{ snapshot: Record<string, string> }[]>`select snapshot from text_preview where id = ${p.id}`;
     expect(Object.keys(pv!.snapshot)).toEqual(["legal.privacy"]);
   });
@@ -150,7 +157,9 @@ describe("restore and preview", () => {
     expect(r.version).toBe(newer.version + 1);
     const [a, b] = await db.$client<{ snapshot: unknown }[]>`select snapshot from text_version where id in (${old!.id}, ${r.version}) order by id`;
     expect(b?.snapshot).toEqual(a?.snapshot);
-    await expect(restore(db, admin, (await db.$client<{ id: number }[]>`select id from text_version where kind = 'meanings' limit 1`)[0]!.id, deps())).rejects.toThrow(/forbidden/);
+    let asked = 0;
+    await expect(restore(db, admin, (await db.$client<{ id: number }[]>`select id from text_version where kind = 'meanings' limit 1`)[0]!.id, deps({ verify: async () => void asked++ }))).rejects.toThrow(/forbidden/);
+    expect(asked).toBe(0);
   });
 
   it("restoring also resets that kind's drafts, so the next publish doesn't bring back what was undone", async () => {
@@ -185,12 +194,12 @@ describe("restore and preview", () => {
 
   it("a preview holds the current drafts for 30 minutes under an unguessable id", async () => {
     await saveDraft(db, admin, "app.today.title", "Changed again");
-    const { id, expiresAt } = await createPreview(db, admin, "app", clock);
+    const { id, expiresAt } = await createPreview(db, admin, "app", clock, async () => {});
     expect(id).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(expiresAt.getTime() - clock.getTime()).toBe(30 * 60_000);
     const [p] = await db.$client<{ snapshot: Record<string, string> }[]>`select snapshot from text_preview where id = ${id}`;
     expect(p?.snapshot["app.today.title"]).toBe("Changed again");
-    await expect(createPreview(db, admin, "landing", clock)).rejects.toThrow(/no_preview/);
+    await expect(createPreview(db, admin, "landing", clock, async () => {})).rejects.toThrow(/no_preview/);
   });
 
   it("portal emails use the published wording", async () => {

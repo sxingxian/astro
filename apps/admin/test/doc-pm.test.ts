@@ -21,6 +21,11 @@ describe("doc-pm", () => {
     expect(pmToDoc(docToPm(sample))).toEqual(sample);
   });
 
+  it("strips hidden characters that pasted text often carries", () => {
+    const pm: PMNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ter​ms­ of⁠ use\u{E0041}﻿" }, { type: "text", text: "​" }] }] };
+    expect(pmToDoc(pm)).toEqual({ v: 1, blocks: [{ t: "p", c: [{ t: "text", text: "Ter" + "ms­ of use" }] }] });
+  });
+
   it("drops what the saved format can't hold", () => {
     const pm: PMNode = {
       type: "doc",

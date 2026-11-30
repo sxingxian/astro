@@ -28,9 +28,9 @@ export const ACCEPT_REASONS: ReadonlySet<string> = new Set<AcceptReason>(["inval
  * checks, with the invite row locked, that the invite is unused, unexpired and unrevoked, for this person's email,
  * that they have 2-step sign-in on and no role yet, then grants the role. The app's database user can't write roles
  * any other way. `guidelines` is the reader-guidelines version the person read (migration 0006): a reader invite is
- * refused with `guidelines_changed` unless it is the newest; 0 means the built-in default.
+ * refused with `guidelines_changed` unless it is the newest; 0 means the built-in default, -1 that none was shown.
  */
-export async function acceptInvite(db: AnyDb, { token, userId, guidelines = 0 }: { token: string; userId: string; guidelines?: number }): Promise<AcceptResult> {
+export async function acceptInvite(db: AnyDb, { token, userId, guidelines }: { token: string; userId: string; guidelines: number }): Promise<AcceptResult> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return { ok: false, reason: "invalid" };
   const hash = await hashInviteToken(token);
   const [row] = rowsOf<{ r: string }>(await db.execute(sql`select accept_invite(${Buffer.from(hash)}, ${userId}, ${guidelines}) as r`));

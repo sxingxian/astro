@@ -60,6 +60,14 @@ describe("offerRole", () => {
     expect(rows[1]).toMatchObject({ id: r.offerId, revoked_at: null, reader: true, portal_role: "moderator" });
   });
 
+  it("won't let an admin replace a pending offer they couldn't have sent, and names what a replacement withdraws", async () => {
+    const ownersOffer = (await offers("u1")).at(-1)!; // reader + moderator, from the owner
+    await expect(offerRole(db, admin, { userId: "u1", reader: true, portalRole: null }, now, deps)).rejects.toThrow(/offer_pending/);
+    expect((await offers("u1")).at(-1)).toMatchObject({ id: ownersOffer.id, revoked_at: null });
+    const r = await offerRole(db, owner, { userId: "u1", reader: true, portalRole: "moderator" }, now, deps);
+    expect(r.replaced).toEqual([{ id: ownersOffer.id, reader: true, portalRole: "moderator" }]);
+  });
+
   it("refuses moderators, self-offers and roles already held", async () => {
     await expect(offerRole(db, mod, { userId: "u2", reader: true, portalRole: null }, now, deps)).rejects.toThrow(/forbidden_role/);
     await expect(offerRole(db, owner, { userId: "o1", reader: true, portalRole: null }, now, deps)).rejects.toThrow(/self/);

@@ -1,4 +1,4 @@
-import { safeHref, type Block, type Doc, type Inline } from "@astro/copy";
+import { safeHref, stripHidden, type Block, type Doc, type Inline } from "@astro/copy";
 
 /** The editor's JSON (Tiptap/ProseMirror), as much of it as these converters read. */
 export interface PMNode {
@@ -38,7 +38,7 @@ export const docToPm = (doc: Doc): PMNode => ({ type: "doc", content: doc.blocks
 
 // ---------------------------------------------------------------- editor → saved format
 
-/** Text runs of a node. Unsafe links lose their link; hard breaks become spaces; anything else is dropped. */
+/** Text runs of a node. Hidden characters are stripped; unsafe links lose their link; hard breaks become spaces; anything else is dropped. */
 function inlinesOf(node: PMNode): Inline[] {
   const out: Inline[] = [];
   for (const n of node.content ?? []) {
@@ -46,8 +46,9 @@ function inlinesOf(node: PMNode): Inline[] {
       out.push({ t: "text", text: " " });
       continue;
     }
-    if (n.type !== "text" || !n.text) continue;
-    const r: Inline = { t: "text", text: n.text };
+    const text = n.type === "text" && n.text ? stripHidden(n.text) : "";
+    if (!text) continue;
+    const r: Inline = { t: "text", text };
     for (const m of n.marks ?? []) {
       if (m.type === "bold") r.b = true;
       if (m.type === "italic") r.i = true;

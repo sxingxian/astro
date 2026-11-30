@@ -94,7 +94,7 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
     case "reader.offer":
       return { what: "Offered a role", details: `${offered(s)} · ${s.email} · expires ${day(s.expiresAt)}` };
     case "reader.revoke_offer":
-      return { what: "Withdrew an offer", details: `${offered(s)} · ${s.email}` };
+      return { what: "Withdrew an offer", details: `${offered(s)} · ${s.email}${s.replacedBy ? " · replaced by a new offer" : ""}` };
     case "reader.add":
       return { what: "Added the reader role", details: String(s.email) };
     case "reader.remove":
@@ -137,6 +137,12 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
       return { what: "Changed AI roles", details: `${s.companies} companies${s.warning ? " · fragile" : ""}` };
     case "audit.export":
       return { what: "Downloaded the audit log", details: `${s.rows} entries` };
+    case "text.publish":
+      return { what: "Published text", details: `${s.kind} · version ${s.version} · ${s.changes} changes` };
+    case "text.restore":
+      return { what: "Restored text", details: `${s.kind} · version ${s.from} published again as ${s.version}` };
+    case "text.preview":
+      return { what: "Made a 30-minute preview", details: String(s.kind) };
     default:
       return { what: e.action, details: "" };
   }

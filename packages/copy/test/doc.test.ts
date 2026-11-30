@@ -42,4 +42,18 @@ describe("safeHref", () => {
     expect(safeHref("mailto:hi@example.com")).toBe("mailto:hi@example.com");
     expect(safeHref("javascript:x")).toBeNull();
   });
+  it("refuses plain http and addresses with a user part", () => {
+    expect(safeHref("http://example.com/a")).toBeNull();
+    expect(safeHref("https://astro.example@evil.example/")).toBeNull();
+    expect(safeHref("https://user:pass@evil.example/")).toBeNull();
+  });
+});
+
+describe("hidden characters in documents", () => {
+  it("refuses the Arabic letter mark and tag characters", () => {
+    for (const c of ["\u061C", "\u{E0041}"]) {
+      const json = JSON.stringify({ v: 1, blocks: [{ t: "p", c: [{ t: "text", text: `a${c}b` }] }] });
+      expect(parseDoc(json)).toEqual({ ok: false, reason: "doc_invalid" });
+    }
+  });
 });
