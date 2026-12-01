@@ -4,14 +4,20 @@ export type Check = { pass: boolean; issues: string[] };
 
 const LIMIT = { one: 2_000, three: 4_000 } as const;
 
-/** The JSON inside a reply, with a surrounding Markdown code fence removed. */
+/**
+ * The JSON inside a reply, with a surrounding Markdown code fence removed. Smaller models sometimes add a sentence
+ * around it, so failing that, the text from the first "{" to the last "}" is tried.
+ */
 function jsonOf(text: string): unknown {
   const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  try {
-    return JSON.parse(t);
-  } catch {
-    return null;
+  for (const candidate of [t, t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)]) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // try the next
+    }
   }
+  return null;
 }
 
 const str = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;

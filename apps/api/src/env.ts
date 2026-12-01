@@ -1,6 +1,7 @@
 import { parseEnv, type AppVars } from "@astro/app-core/env";
 import type { QueueMessage } from "@astro/app-core/paid/types";
 import type { StripeMode } from "@astro/db/schema";
+import type { WorkersAi } from "@astro/server";
 
 /** What the data Worker is given: the app's vars and secrets, plus its own. */
 export interface RawEnv extends Record<string, unknown> {
@@ -21,6 +22,8 @@ export interface RawEnv extends Record<string, unknown> {
   AI_KEY_ENCRYPTION_KEY?: string;
   AI_GATEWAY_URL?: string;
   READINGS?: Queue<QueueMessage>;
+  /** Workers AI (wrangler "ai" binding): services of that type run through it, with no key. */
+  AI?: WorkersAi;
 }
 
 /** Paid readings' settings. Present only when every one is set; otherwise the Ask screen says "paused". */

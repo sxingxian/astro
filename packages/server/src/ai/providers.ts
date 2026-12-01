@@ -3,6 +3,14 @@ import type { schema } from "@astro/db";
 export type Provider = (typeof schema.AI_PROVIDERS)[number];
 export type Failure = "timeout" | "server" | "quota" | "auth" | "other";
 
+/**
+ * Cloudflare's Workers AI binding (env.AI on both Workers): only the call Astro makes. It needs no key and no
+ * address; the Worker's own Cloudflare account pays, from its free daily allowance.
+ */
+export interface WorkersAi {
+  run(model: string, inputs: Record<string, unknown>, options?: { gateway?: { id: string } }): Promise<unknown>;
+}
+
 export interface ProviderService {
   provider: Provider;
   model: string;
@@ -42,6 +50,8 @@ function request(s: ProviderService, key: string, gatewayUrl: string, a: Ask): {
       };
     case "openai_compatible":
       return { url: `${(s.baseUrl ?? "").replace(/\/$/, "")}/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_tokens: a.maxTokens, ...temp, messages: chat, ...(a.json ? { response_format: { type: "json_object" } } : {}) } };
+    case "workers_ai":
+      throw new Error("Workers AI is called through its binding, not over the web");
     default:
       throw new Error(`unknown provider ${String(s.provider)}`);
   }
@@ -54,6 +64,12 @@ function textOf(provider: Provider, body: unknown): string | null {
     choices?: { message?: { content?: string } }[];
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };
+  if (provider === "workers_ai") {
+    const w = body as { response?: unknown; choices?: { message?: { content?: string } }[] } | null;
+    const r = w?.response ?? w?.choices?.[0]?.message?.content;
+    const text = typeof r === "string" ? r : r && typeof r === "object" ? JSON.stringify(r) : null;
+    return text && text.trim() ? text : null;
+  }
   const t = provider === "anthropic" ? b.content?.find((c) => typeof c.text === "string")?.text : provider === "gemini" ? b.candidates?.[0]?.content?.parts?.[0]?.text : b.choices?.[0]?.message?.content;
   return typeof t === "string" && t.trim() ? t : null;
 }
@@ -85,14 +101,54 @@ export function redact(text: string, key: string): string {
 }
 
 /** One tiny request to check the address, model and key work. The error, if any, is short and never holds the key. */
-export async function testService(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure }> {
-  const r = await send(s, key, fetchFn, gatewayUrl, TEST);
+export async function testService(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, ai?: WorkersAi): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure }> {
+  const r = await send(s, key, fetchFn, gatewayUrl, TEST, ai);
   return r.ok ? { ok: true, ms: r.ms } : { ok: false, ms: r.ms, failure: r.failure, error: r.error };
 }
 
 type Call = { ok: true; status: number; body: unknown } | { ok: false; failure: Failure; error: string };
 
-async function send(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, a: Ask): Promise<Call & { ms: number }> {
+/**
+ * A Workers AI call through the binding, through the same AI Gateway as the others (its id is the last part of
+ * AI_GATEWAY_URL), so usage shows there. The binding takes no abort signal, so a timer stands in.
+ */
+async function sendWorkersAi(s: ProviderService, ai: WorkersAi | undefined, gatewayUrl: string, a: Ask): Promise<Call & { ms: number }> {
+  if (!ai) return { ok: false, ms: 0, failure: "other", error: "Workers AI isn't connected to this Worker (the AI binding is missing)." };
+  const messages = [...(a.system ? [{ role: "system", content: a.system }] : []), { role: "user", content: a.user }];
+  const gateway = gatewayUrl.replace(/\/$/, "").split("/").pop();
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error("timeout"), { name: "TimeoutError" })), s.timeoutMs);
+  });
+  try {
+    const run = ai.run(s.model, { messages, max_tokens: a.maxTokens, ...(a.temperature === undefined ? {} : { temperature: a.temperature }) }, gateway ? { gateway: { id: gateway } } : {});
+    const body = await Promise.race([run, timeout]);
+    return { ok: true, ms: Date.now() - started, status: 200, body };
+  } catch (e) {
+    const ms = Date.now() - started;
+    if (e instanceof Error && e.name === "TimeoutError") return { ok: false, ms, failure: "timeout", error: `No answer within ${Math.round(s.timeoutMs / 1000)} s` };
+    const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    return { ok: false, ms, ...workersAiFailure(message) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Sorts a Workers AI error by its message (the binding gives no status). A model that needs Workers Paid (5035) is
+ * "auth" so it rests for an hour like a bad key, with a plain note; the daily free allowance running out is "quota".
+ */
+export function workersAiFailure(message: string): { failure: Failure; error: string } {
+  if (/5035|workers paid|upgrade/i.test(message)) return { failure: "auth", error: `This model needs the Workers Paid plan. Choose one that runs on the free plan. (${message})`.slice(0, 300) };
+  if (/neuron|allocation|quota|rate limit|too many|429|4006|3036|3040|capacity/i.test(message)) return { failure: "quota", error: message };
+  if (/no such model|not found|5007|invalid model/i.test(message)) return { failure: "other", error: `Cloudflare doesn't know this model. Copy its name from the model list, starting @cf/. (${message})`.slice(0, 300) };
+  if (/5\d\d|internal|unavailable/i.test(message)) return { failure: "server", error: message };
+  return { failure: "other", error: message };
+}
+
+async function send(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, a: Ask, ai?: WorkersAi): Promise<Call & { ms: number }> {
+  if (s.provider === "workers_ai") return sendWorkersAi(s, ai, gatewayUrl, a);
   const { url, headers, body } = request(s, key, gatewayUrl, a);
   const started = Date.now();
   try {
@@ -116,9 +172,10 @@ export async function generate(
   key: string,
   fetchFn: typeof fetch,
   gatewayUrl: string,
-  prompt: { system: string; user: string }
+  prompt: { system: string; user: string },
+  ai?: WorkersAi
 ): Promise<{ ok: true; text: string } | { ok: false; failure: Failure; error: string }> {
-  const r = await send(s, key, fetchFn, gatewayUrl, { ...prompt, maxTokens: s.maxTokens, temperature: s.temperature, json: true });
+  const r = await send(s, key, fetchFn, gatewayUrl, { ...prompt, maxTokens: s.maxTokens, temperature: s.temperature, json: true }, ai);
   if (!r.ok) return { ok: false, failure: r.failure, error: r.error };
   const text = textOf(s.provider, r.body);
   return text === null ? { ok: false, failure: "other", error: "The reply had no text" } : { ok: true, text };

@@ -1,5 +1,5 @@
 import { and, asc, eq, schema, sql, type Db } from "@astro/db";
-import { decryptKey, encryptKey, HttpError, testService, validateRoles, type AiRole, type Failure, type Provider, type RoleService, type Slot } from "@astro/server";
+import { decryptKey, encryptKey, HttpError, testService, validateRoles, type AiRole, type Failure, type Provider, type RoleService, type Slot, type WorkersAi } from "@astro/server";
 
 /** What the portal may show about a service. Never the key or its ciphertext. */
 export interface PublicService {
@@ -63,10 +63,19 @@ export interface ServiceInput {
   enabled: boolean;
 }
 
-/** Adds a service with its key, encrypted with the row id bound in. The caller has checked a fresh code. */
-export async function addService(db: Db, actorId: string, input: ServiceInput, key: string, masterHex: string): Promise<{ id: string; last4: string }> {
+/**
+ * Adds a service with its key, encrypted with the row id bound in. Workers AI has no key (it runs through the
+ * Worker's own binding), so it's stored without one. The caller has checked a fresh code.
+ */
+export async function addService(db: Db, actorId: string, input: ServiceInput, key: string | null, masterHex: string): Promise<{ id: string; last4: string | null }> {
   const id = crypto.randomUUID();
   const baseUrl = input.provider === "openai_compatible" ? validateBaseUrl(input.baseUrl ?? "") : null;
+  if (input.provider === "workers_ai") {
+    if (key) throw new HttpError(400, "no_key_needed");
+    await db.insert(schema.aiService).values({ id, provider: input.provider, name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, updatedBy: actorId });
+    return { id, last4: null };
+  }
+  if (!key) throw new HttpError(400, "key_required");
   const box = await encryptKey(masterHex, key, id);
   const last4 = key.slice(-4);
   await db.insert(schema.aiService).values({ id, provider: input.provider, name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, keyCiphertext: Buffer.from(box.ciphertext), keyIv: Buffer.from(box.iv), keyLast4: last4, updatedBy: actorId });
@@ -90,6 +99,7 @@ export async function updateService(db: Db, actorId: string, id: string, input: 
 export async function replaceKey(db: Db, actorId: string, id: string, key: string, masterHex: string): Promise<{ provider: Provider; name: string; last4: string }> {
   const [cur] = await db.select({ provider: schema.aiService.provider, name: schema.aiService.name }).from(schema.aiService).where(eq(schema.aiService.id, id));
   if (!cur) throw new HttpError(404, "not_found");
+  if (cur.provider === "workers_ai") throw new HttpError(400, "no_key_needed");
   const box = await encryptKey(masterHex, key, id);
   const last4 = key.slice(-4);
   await db
@@ -136,12 +146,15 @@ export async function takeTestSlot(db: Db, userId: string, now = Date.now()): Pr
 }
 
 /** Decrypts the key, sends one 5-token request, and records the result on the service. */
-export async function runTest(db: Db, id: string, deps: { masterHex: string; gatewayUrl: string; fetchFn: typeof fetch }): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure }> {
+export async function runTest(db: Db, id: string, deps: { masterHex: string; gatewayUrl: string; fetchFn: typeof fetch; ai?: WorkersAi }): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure }> {
   const [s] = await db.select().from(schema.aiService).where(eq(schema.aiService.id, id));
   if (!s) throw new HttpError(404, "not_found");
-  if (!s.keyCiphertext || !s.keyIv) throw new HttpError(409, "no_key");
-  const key = await decryptKey(deps.masterHex, { ciphertext: new Uint8Array(s.keyCiphertext), iv: new Uint8Array(s.keyIv) }, s.id);
-  const r = await testService({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, key, deps.fetchFn, deps.gatewayUrl);
+  let key = "";
+  if (s.provider !== "workers_ai") {
+    if (!s.keyCiphertext || !s.keyIv) throw new HttpError(409, "no_key");
+    key = await decryptKey(deps.masterHex, { ciphertext: new Uint8Array(s.keyCiphertext), iv: new Uint8Array(s.keyIv) }, s.id);
+  }
+  const r = await testService({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, key, deps.fetchFn, deps.gatewayUrl, deps.ai);
   await db
     .update(schema.aiService)
     .set({ lastTestAt: new Date(), lastTestOk: r.ok, lastError: r.ok ? null : `${r.failure}: ${r.error ?? ""}`.slice(0, 300), ...(r.ok ? { cooldownUntil: null } : {}) })

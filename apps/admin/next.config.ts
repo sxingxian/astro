@@ -11,4 +11,6 @@ const config: NextConfig = {
 
 export default config;
 
-initOpenNextCloudflareForDev();
+// No remote bindings (Workers AI) for local dev and builds, so CI needs no Cloudflare sign-in. The deployed portal
+// gets the real binding from wrangler.jsonc.
+initOpenNextCloudflareForDev({ remoteBindings: false });

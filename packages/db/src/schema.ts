@@ -338,7 +338,10 @@ export const auditLog = pgTable(
   (t) => [index("audit_log_at_idx").on(t.at), index("audit_log_actor_idx").on(t.actorId, t.at)]
 );
 
-export const AI_PROVIDERS = ["anthropic", "openai", "gemini", "openai_compatible"] as const;
+/** A check that a column holds one of the listed values. */
+const inList = (col: unknown, list: readonly string[]) => sql`${col} in (${sql.raw(list.map((v) => `'${v}'`).join(", "))})`;
+
+export const AI_PROVIDERS = ["anthropic", "openai", "gemini", "openai_compatible", "workers_ai"] as const;
 
 /** An AI service the owner added. The key is AES-256-GCM encrypted (see @astro/server ai/crypto). */
 export const aiService = pgTable(
@@ -365,7 +368,7 @@ export const aiService = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [
-    check("ai_service_provider_check", sql`${t.provider} in ('anthropic', 'openai', 'gemini', 'openai_compatible')`),
+    check("ai_service_provider_check", inList(t.provider, AI_PROVIDERS)),
     check("ai_service_base_url_check", sql`(${t.provider} = 'openai_compatible') = (${t.baseUrl} is not null)`)
   ]
 );
@@ -459,8 +462,6 @@ export type PaidStep = (typeof PAID_STEPS)[number];
 export type RefundReason = (typeof REFUND_REASONS)[number];
 export type Currency = (typeof CURRENCIES)[number];
 export type Product = (typeof PRODUCTS)[number];
-
-const inList = (col: unknown, list: readonly string[]) => sql`${col} in (${sql.raw(list.map((v) => `'${v}'`).join(", "))})`;
 
 /** One paid question: from checkout to a checked reading or a full refund. Question and reading text never leave the app. */
 export const paidReading = pgTable(

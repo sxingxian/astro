@@ -18,6 +18,9 @@
     }
   ],
   // A manual refund is handed to astro-api through its queue; astro-api makes the Stripe refund.
+  // Workers AI for AI services of that type (no key: it runs on this Cloudflare account, through the AI Gateway).
+  // Local runs use `wrangler dev --local`, which leaves this binding out, so tests need no Cloudflare sign-in.
+  "ai": { "binding": "AI" },
   "queues": { "producers": [{ "binding": "READINGS", "queue": "astro-readings" }] },
   "vars": {
     "ADMIN_URL": "https://astro.midnightpoetry.studio/admin",

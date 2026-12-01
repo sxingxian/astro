@@ -134,3 +134,42 @@ describe("generate", () => {
     expect(await generate(gen("anthropic", { timeoutMs: 20 }), KEY, slow, GW, prompt)).toMatchObject({ ok: false, failure: "timeout" });
   });
 });
+
+describe("Cloudflare Workers AI (binding, no key)", () => {
+  const binding = (reply: unknown | (() => Promise<unknown>)) => {
+    const calls: { model: string; inputs: Record<string, unknown>; options?: { gateway?: { id: string } } }[] = [];
+    const ai = { run: async (model: string, inputs: Record<string, unknown>, options?: { gateway?: { id: string } }) => (calls.push({ model, inputs, options }), typeof reply === "function" ? (reply as () => Promise<unknown>)() : reply) };
+    return { calls, ai };
+  };
+  const unusedFetch = (async () => { throw new Error("Workers AI must not use fetch"); }) as unknown as typeof fetch;
+  const cf = svc("workers_ai", { model: "@cf/google/gemma-4-26b-a4b-it" });
+
+  it("tests through the binding and the astro gateway, with no key and no fetch", async () => {
+    const { calls, ai } = binding({ response: "OK" });
+    expect((await testService(cf, "", unusedFetch, GW, ai)).ok).toBe(true);
+    expect(calls[0]).toMatchObject({ model: "@cf/google/gemma-4-26b-a4b-it", inputs: { messages: [{ role: "user", content: "Reply with the single word OK." }], max_tokens: 5 }, options: { gateway: { id: "astro" } } });
+  });
+
+  it("reads the reply as text, as a JSON object, or in the OpenAI shape", async () => {
+    const prompt = { system: "s", user: "u" };
+    const opts = { ...cf, maxTokens: 900, temperature: 0.7 };
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: '{"a":1}' }).ai)).toEqual({ ok: true, text: '{"a":1}' });
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: { a: 1 } }).ai)).toEqual({ ok: true, text: '{"a":1}' });
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ choices: [{ message: { content: "hi" } }] }).ai)).toEqual({ ok: true, text: "hi" });
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: "  " }).ai)).toMatchObject({ ok: false, failure: "other" });
+    const { calls, ai } = binding({ response: "x" });
+    await generate(opts, "", unusedFetch, GW, prompt, ai);
+    expect(calls[0]!.inputs).toMatchObject({ messages: [{ role: "system", content: "s" }, { role: "user", content: "u" }], max_tokens: 900, temperature: 0.7 });
+  });
+
+  it("sorts its errors: paid-only model, daily allowance, unknown model, outage, timeout, missing binding", async () => {
+    const fails = (message: string) => binding(async () => { throw new Error(message); }).ai;
+    expect(await testService(cf, "", unusedFetch, GW, fails("5035: This model requires the Workers Paid plan"))).toMatchObject({ ok: false, failure: "auth", error: expect.stringContaining("needs the Workers Paid plan") });
+    expect(await testService(cf, "", unusedFetch, GW, fails("4006: you have used up your daily free allocation of 10,000 neurons"))).toMatchObject({ ok: false, failure: "quota" });
+    expect(await testService(cf, "", unusedFetch, GW, fails("5007: No such model @cf/x/y"))).toMatchObject({ ok: false, failure: "other", error: expect.stringContaining("doesn't know this model") });
+    expect(await testService(cf, "", unusedFetch, GW, fails("Internal server error"))).toMatchObject({ ok: false, failure: "server" });
+    const slow = binding(() => new Promise(() => {})).ai;
+    expect(await testService({ ...cf, timeoutMs: 20 }, "", unusedFetch, GW, slow)).toMatchObject({ ok: false, failure: "timeout" });
+    expect(await testService(cf, "", unusedFetch, GW)).toMatchObject({ ok: false, failure: "other", error: expect.stringContaining("AI binding is missing") });
+  });
+});
