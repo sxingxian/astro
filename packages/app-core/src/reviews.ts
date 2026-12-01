@@ -125,3 +125,41 @@ export async function readerReviews(db: AnyDb, readerId: string): Promise<Reader
     : [];
   return { average: average(totals!.sum, n), count: n, items: items.map((i) => ({ stars: i.stars, comment: i.comment, month: i.createdAt.toISOString().slice(0, 7) })) };
 }
+
+export interface DeskReviews {
+  average: number | null;
+  count: number;
+  /** Newest first, from 3 reviews. `ref` is for reporting; never the reading or who wrote it. */
+  items: { ref: string; stars: number; comment: string | null; month: string; reported: boolean }[];
+}
+
+/** A reader's own reviews on the Desk: shown from 3, like everywhere else, so none can be traced to its writer. */
+export async function deskReviews(db: AnyDb, readerId: string): Promise<DeskReviews> {
+  const rr = schema.readerReview;
+  const [rows, commentsOn] = await Promise.all([
+    db.select({ ref: rr.ref, stars: rr.stars, comment: rr.comment, status: rr.commentStatus, createdAt: rr.createdAt, reportedAt: rr.reportedAt }).from(rr).where(eq(rr.readerId, readerId)).orderBy(desc(rr.createdAt)).limit(200),
+    getSetting(db, "review_comments_on")
+  ]);
+  const [totals] = await db.select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${rr.stars}), 0)::int` }).from(rr).where(eq(rr.readerId, readerId));
+  const n = totals?.n ?? 0;
+  if (n < MIN_REVIEWS) return { average: null, count: n, items: [] };
+  return {
+    average: average(totals!.sum, n),
+    count: n,
+    items: rows.map((r) => ({ ref: r.ref, stars: r.stars, comment: commentsOn && r.status === "shown" ? r.comment : null, month: r.createdAt.toISOString().slice(0, 7), reported: r.reportedAt !== null }))
+  };
+}
+
+/** The reader reports one of their reviews, once, with a short reason. Reporting hides nothing; the portal decides. */
+export async function reportReview(db: AnyDb, readerId: string, ref: string, note: string, now: Date): Promise<"ok" | "missing" | "already"> {
+  if (!UUID.test(ref)) return "missing";
+  const rr = schema.readerReview;
+  const done = await db
+    .update(rr)
+    .set({ reportNote: note, reportedAt: now })
+    .where(and(eq(rr.ref, ref), eq(rr.readerId, readerId), sql`${rr.reportedAt} is null`))
+    .returning({ ref: rr.ref });
+  if (done.length) return "ok";
+  const [exists] = await db.select({ ref: rr.ref }).from(rr).where(and(eq(rr.ref, ref), eq(rr.readerId, readerId)));
+  return exists ? "already" : "missing";
+}

@@ -1,5 +1,5 @@
 {
-  "id": "4ffc423f-91bd-4f9b-9bc9-2e9bfccb7717",
+  "id": "9234fa1b-deb5-4783-b4f3-d45527383faa",
   "prevId": "6ca1217e-8a10-4612-abe1-9518505b12bb",
   "version": "7",
   "dialect": "postgresql",
@@ -2409,6 +2409,13 @@
           "primaryKey": true,
           "notNull": true
         },
+        "ref": {
+          "name": "ref",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
         "reader_id": {
           "name": "reader_id",
           "type": "text",
@@ -2550,7 +2557,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "reader_review_ref_unique": {
+          "name": "reader_review_ref_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "ref"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "reader_review_stars_check": {

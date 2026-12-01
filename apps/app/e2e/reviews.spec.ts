@@ -86,3 +86,23 @@ test("a reader with fewer than 3 reviews shows as a new reader, with no reviews 
   await expect(page.getByRole("button", { name: "Read reviews" })).toHaveCount(0);
   await nova.context.close();
 });
+
+test("a reader sees their reviews on the Desk, never who or which reading, and reports one", async ({ browser }) => {
+  const ivy = await readerAccount(browser, "Ivy");
+  await pastReviews(ivy.id, [5, 4, 1]);
+  await sql`update reader_review set comment = 'Rude and wrong.' where reader_id = ${ivy.id} and stars = 1`;
+  await ivy.page.goto("/desk");
+  const box = ivy.page.getByRole("region", { name: "Your reviews" });
+  await expect(box).toContainText("3.3 out of 5 from 3 reviews");
+  await expect(box).toContainText("You never see who wrote a review or which reading it was for.");
+  const rude = box.getByRole("listitem").filter({ hasText: "Rude and wrong." });
+  await rude.getByRole("button", { name: "Report" }).click();
+  await rude.getByLabel("What's wrong with this review?").fill("Not something my client said.");
+  await ivy.page.setViewportSize({ width: 360, height: 900 });
+  expect(await problems(ivy.page, 360)).toEqual([]);
+  await rude.getByRole("button", { name: "Send report" }).click();
+  await expect(rude.getByRole("status")).toHaveText("Reported. The Astro team will look at it.");
+  const [r] = await sql<{ report_note: string }[]>`select report_note from reader_review where reader_id = ${ivy.id} and stars = 1`;
+  expect(r!.report_note).toBe("Not something my client said.");
+  await ivy.context.close();
+});

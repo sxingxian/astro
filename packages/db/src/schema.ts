@@ -691,6 +691,8 @@ export const readerReview = pgTable(
     paidReadingId: uuid("paid_reading_id")
       .primaryKey()
       .references(() => paidReading.id, { onDelete: "cascade" }),
+    /** What the reader's Desk reports a review by: never the reading's id. */
+    ref: uuid("ref").notNull().defaultRandom().unique(),
     readerId: text("reader_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

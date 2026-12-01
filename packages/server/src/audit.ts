@@ -37,7 +37,9 @@ export const AUDIT_ACTIONS = {
   "reader.approve": ["readerId", "decision"],
   "reader.lock": ["readerId", "locked"],
   "order.assign": ["readingId", "readerId"],
-  "payout.mark": ["readerId", "month", "currency", "total"]
+  "payout.mark": ["readerId", "month", "currency", "total"],
+  "review.remove_comment": ["readerId", "stars"],
+  "review.restore_comment": ["readerId", "stars"]
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

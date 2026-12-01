@@ -2,7 +2,8 @@
 -- reading_challenge: at most one per AI reading (its primary key is the reading's id). It runs the same writer and two
 -- checkers as the reading and, when the portal charges for it, carries its own Stripe payment.
 -- reader_review: at most one per reader reading, from the person who received it. The portal can moderate comments
--- but never sees who wrote a review.
+-- but never sees who wrote a review. `ref` is what the reader's Desk uses to report one, so the Desk never learns which
+-- reading (and so which person) a review came from.
 ALTER TABLE "price" DROP CONSTRAINT "price_product_check";--> statement-breakpoint
 ALTER TABLE "price" ADD CONSTRAINT "price_product_check" CHECK ("price"."product" in ('ai_reading', 'reader_reading', 'challenge'));--> statement-breakpoint
 CREATE TABLE "reading_challenge" (
@@ -31,6 +32,7 @@ CREATE TABLE "reading_challenge" (
 );--> statement-breakpoint
 CREATE TABLE "reader_review" (
 	"paid_reading_id" uuid PRIMARY KEY NOT NULL,
+	"ref" uuid DEFAULT gen_random_uuid() NOT NULL,
 	"reader_id" text NOT NULL,
 	"user_id" text NOT NULL,
 	"stars" smallint NOT NULL,
@@ -41,6 +43,7 @@ CREATE TABLE "reader_review" (
 	"removed_by" text,
 	"removed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "reader_review_ref_unique" UNIQUE("ref"),
 	CONSTRAINT "reader_review_stars_check" CHECK ("reader_review"."stars" between 1 and 5),
 	CONSTRAINT "reader_review_comment_check" CHECK ("reader_review"."comment" is null or char_length("reader_review"."comment") between 1 and 280),
 	CONSTRAINT "reader_review_comment_status_check" CHECK ("reader_review"."comment_status" in ('shown', 'removed')),

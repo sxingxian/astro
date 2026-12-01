@@ -146,6 +146,53 @@ describe("showing reviews", () => {
   });
 });
 
+describe("the reader's Desk", () => {
+  type Desk = { items: { ref: string; stars: number; comment: string | null; month: string; reported: boolean }[]; count: number; average: number | null };
+  const report = (ref: string, cookie: string, note: string) =>
+    app().request(`/api/desk/reviews/${ref}/report`, { method: "POST", headers: { origin: env.APP_URL, "content-type": "application/json", "cf-connecting-ip": freshIp(), cookie }, body: JSON.stringify({ note }) }, paidEnv(queue));
+
+  it("shows readers their own reviews from 3, by month and without the reading or who wrote it, and lets them report one once", async () => {
+    const reader = await readerWithProfile(person, { name: "Ivy" });
+    const rows = [await delivered(reader.uid), await delivered(reader.uid)];
+    await post(rows[0]!.id, rows[0]!.cookie, { stars: 1, comment: "Awful and rude." });
+    await post(rows[1]!.id, rows[1]!.cookie, { stars: 5 });
+    expect((await get<Desk>("/api/desk/reviews", reader.cookie)).body).toEqual({ items: [], count: 2, average: null });
+    const third = await delivered(reader.uid);
+    await post(third.id, third.cookie, { stars: 4, comment: "Helpful." });
+
+    const desk = await get<Desk>("/api/desk/reviews", reader.cookie);
+    expect(desk.body).toMatchObject({ count: 3, average: 3.3 });
+    expect(desk.body.items.map((i) => i.stars).sort()).toEqual([1, 4, 5]);
+    const text = JSON.stringify(desk.body);
+    for (const r of [...rows, third]) {
+      expect(text).not.toContain(r.id);
+      expect(text).not.toContain(r.uid);
+    }
+    const rude = desk.body.items.find((i) => i.stars === 1)!;
+    expect((await report(rude.ref, reader.cookie, "x".repeat(181))).status).toBe(400);
+    expect((await report(rude.ref, reader.cookie, "Never said this; not my client's words.")).status).toBe(200);
+    expect((await report(rude.ref, reader.cookie, "Again")).status).toBe(409);
+    const [row] = await admin<{ report_note: string; comment_status: string }[]>`select report_note, comment_status from reader_review where ref = ${rude.ref}`;
+    expect(row).toEqual({ report_note: "Never said this; not my client's words.", comment_status: "shown" });
+    expect((await get<Desk>("/api/desk/reviews", reader.cookie)).body.items.find((i) => i.ref === rude.ref)!.reported).toBe(true);
+
+    const other = await readerWithProfile(person, { name: "Zed" });
+    expect((await report(rude.ref, other.cookie, "Not mine")).status).toBe(404);
+    expect((await get("/api/desk/reviews", rows[0]!.cookie)).status).toBe(404);
+  });
+
+  it("hides comments on the Desk too while the portal has comments off", async () => {
+    const reader = await readerWithProfile(person, { name: "Kai" });
+    for (let i = 0; i < 3; i++) {
+      const r = await delivered(reader.uid);
+      await post(r.id, r.cookie, { stars: 4, comment: `Comment ${i}` });
+    }
+    await setComments(false);
+    const desk = await get<Desk>("/api/desk/reviews", reader.cookie);
+    expect(desk.body.items.map((i) => i.comment)).toEqual([null, null, null]);
+  });
+});
+
 describe("the contact filter", () => {
   it.each([
     "a@b.co",

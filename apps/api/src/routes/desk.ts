@@ -4,6 +4,7 @@ import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/read
 import { deskEarnings } from "@astro/app-core/paid/reader/earnings";
 import { deskProfile, monthTotal, saveProfile, setSwitches } from "@astro/app-core/paid/reader/profile";
 import { readerStatus } from "@astro/app-core/readers";
+import { deskReviews, reportReview } from "@astro/app-core/reviews";
 import { schema } from "@astro/db";
 import { takeRateLimit } from "@astro/server";
 import { z } from "zod";
@@ -63,6 +64,23 @@ export function deskRoutes(app: App) {
       const s = await readerStatus(db, w.uid);
       if (!s.reader) return fail(c, 404, "not_found");
       return c.json(await deskEarnings(db, w.uid));
+    })
+  );
+
+  // The reader's own reviews (Plan 5 Part 3): from 3, by month, never which reading or who wrote it.
+  app.get(
+    "/desk/reviews",
+    read(async (c, w) => {
+      const db = c.get("db")();
+      if (!(await readerStatus(db, w.uid)).reader) return fail(c, 404, "not_found");
+      return c.json(await deskReviews(db, w.uid));
+    })
+  );
+  app.post(
+    "/desk/reviews/:ref/report",
+    change(z.object({ note: z.string().trim().min(1).max(180) }), async (c, w, body) => {
+      const out = await reportReview(c.get("db")(), w.uid, c.req.param("ref") ?? "", body.note, now(c));
+      return out === "ok" ? ok(c) : fail(c, out === "missing" ? 404 : 409, out === "missing" ? "not_found" : "already_reported");
     })
   );
 
