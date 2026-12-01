@@ -109,20 +109,20 @@ export async function testService(s: ProviderService, key: string, fetchFn: type
 type Call = { ok: true; status: number; body: unknown } | { ok: false; failure: Failure; error: string };
 
 /**
- * A Workers AI call through the binding, through the same AI Gateway as the others (its id is the last part of
- * AI_GATEWAY_URL), so usage shows there. The binding takes no abort signal, so a timer stands in.
+ * A Workers AI call through the Worker's own binding. It skips AI Gateway, so it works before any gateway is set up
+ * (asking for one that doesn't exist fails with "2001: Please configure AI Gateway"); usage shows under Workers AI.
+ * The binding takes no abort signal, so a timer stands in.
  */
-async function sendWorkersAi(s: ProviderService, ai: WorkersAi | undefined, gatewayUrl: string, a: Ask): Promise<Call & { ms: number }> {
+async function sendWorkersAi(s: ProviderService, ai: WorkersAi | undefined, a: Ask): Promise<Call & { ms: number }> {
   if (!ai) return { ok: false, ms: 0, failure: "other", error: "Workers AI isn't connected to this Worker (the AI binding is missing)." };
   const messages = [...(a.system ? [{ role: "system", content: a.system }] : []), { role: "user", content: a.user }];
-  const gateway = gatewayUrl.replace(/\/$/, "").split("/").pop();
   const started = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(Object.assign(new Error("timeout"), { name: "TimeoutError" })), s.timeoutMs);
   });
   try {
-    const run = ai.run(s.model, { messages, max_tokens: a.maxTokens, ...(a.temperature === undefined ? {} : { temperature: a.temperature }) }, gateway ? { gateway: { id: gateway } } : {});
+    const run = ai.run(s.model, { messages, max_tokens: a.maxTokens, ...(a.temperature === undefined ? {} : { temperature: a.temperature }) });
     const body = await Promise.race([run, timeout]);
     return { ok: true, ms: Date.now() - started, status: 200, body };
   } catch (e) {
@@ -148,7 +148,7 @@ export function workersAiFailure(message: string): { failure: Failure; error: st
 }
 
 async function send(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, a: Ask, ai?: WorkersAi): Promise<Call & { ms: number }> {
-  if (s.provider === "workers_ai") return sendWorkersAi(s, ai, gatewayUrl, a);
+  if (s.provider === "workers_ai") return sendWorkersAi(s, ai, a);
   const { url, headers, body } = request(s, key, gatewayUrl, a);
   const started = Date.now();
   try {

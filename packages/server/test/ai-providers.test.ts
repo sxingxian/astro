@@ -144,10 +144,11 @@ describe("Cloudflare Workers AI (binding, no key)", () => {
   const unusedFetch = (async () => { throw new Error("Workers AI must not use fetch"); }) as unknown as typeof fetch;
   const cf = svc("workers_ai", { model: "@cf/google/gemma-4-26b-a4b-it" });
 
-  it("tests through the binding and the astro gateway, with no key and no fetch", async () => {
+  it("tests through the binding alone, with no key, no fetch and no AI Gateway (so it works before one exists)", async () => {
     const { calls, ai } = binding({ response: "OK" });
     expect((await testService(cf, "", unusedFetch, GW, ai)).ok).toBe(true);
-    expect(calls[0]).toMatchObject({ model: "@cf/google/gemma-4-26b-a4b-it", inputs: { messages: [{ role: "user", content: "Reply with the single word OK." }], max_tokens: 5 }, options: { gateway: { id: "astro" } } });
+    expect(calls[0]).toMatchObject({ model: "@cf/google/gemma-4-26b-a4b-it", inputs: { messages: [{ role: "user", content: "Reply with the single word OK." }], max_tokens: 5 } });
+    expect(calls[0]!.options).toBeUndefined();
   });
 
   it("reads the reply as text, as a JSON object, or in the OpenAI shape", async () => {
