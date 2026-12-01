@@ -86,6 +86,29 @@ async function paidWebhook(email: string): Promise<Call> {
   return { method: "POST", path: "/api/stripe/webhook", raw, headers: { "stripe-signature": `t=${t},v1=${sig}` } };
 }
 
+/** A ready AI reading of the person's (Plan 5 Part 3: its page offers "Challenge this reading"). */
+async function readyAiReading(email: string): Promise<string> {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  const [r] = await sql<{ id: string }[]>`insert into paid_reading (user_id, spread, question, currency, amount_minor, status, time_zone, local_day, draft)
+    select id, 'one', 'What should I focus on?', 'sgd', 400, 'ready', 'Asia/Singapore', current_date, ${sql.json({ paragraphs: ["The Star says hope."], closing: "What will you grow?" })} from "user" where email = ${email} returning id`;
+  await sql.end();
+  return r!.id;
+}
+
+/** Three reviews of a reader, from three delivered readings (Plan 5 Part 3). */
+async function reviewsOf(readerEmail: string, by: string): Promise<string> {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  const [{ id }] = (await sql<{ id: string }[]>`select id from "user" where email = ${readerEmail}`) as [{ id: string }];
+  await sql`insert into reader_profile (user_id, display_name, approved_at) values (${id}, 'Cpu', now()) on conflict (user_id) do update set approved_at = now()`;
+  for (const stars of [5, 4, 4]) {
+    const [r] = await sql<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, time_zone, local_day, reader_id, reply, delivered_at)
+      select u.id, 'reader', 'one', 'q', 'sgd', 2000, 'ready', 'UTC', current_date, ${id}, ${sql.json({ paragraphs: ["x"], closing: "y" })}, now() from "user" u where u.email = ${by} returning id`;
+    await sql`insert into reader_review (paid_reading_id, reader_id, user_id, stars, comment) select ${r!.id}, ${id}, u.id, ${stars}, 'Kind and clear.' from "user" u where u.email = ${by}`;
+  }
+  await sql.end();
+  return id;
+}
+
 /** Three AI services from three companies with role slots, prices, and AI readings on sale. */
 async function seedPaid(): Promise<void> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
@@ -322,6 +345,13 @@ try {
     await check("POST /api/reader/log (reader)", { method: "POST", path: "/api/reader/log", cookie: reader.cookie, body: () => entry }, (r) => r.status === 200, budget);
     await check("/api/reader/log (reader)", { path: "/api/reader/log", cookie: reader.cookie }, (r) => r.status === 200, budget);
     await check("/api/offer (no offer)", { path: "/api/offer", cookie }, (r) => r.status === 200, budget);
+    // Plan 5 Part 3: a ready AI reading's page (with the challenge box), asking for a free challenge, and reviews.
+    const ready = await readyAiReading(person.email);
+    await check("/api/ask/:id (ready AI reading, with pass)", { path: `/api/ask/${ready}`, cookie: withPass }, (r) => r.status === 200, budget);
+    await check("POST /api/ask/:id/challenge (free)", async () => ({ method: "POST", path: `/api/ask/${await readyAiReading(person.email)}/challenge`, cookie: withPass, body: () => ({}) }), (r) => r.status === 200, budget);
+    const reviewed = await reviewsOf(reader.email, person.email);
+    await check("/api/readers/:id/reviews (with pass)", { path: `/api/readers/${reviewed}/reviews`, cookie: withPass }, (r) => r.status === 200, budget);
+    await check("/api/desk/reviews (reader)", { path: "/api/desk/reviews", cookie: reader.cookie }, (r) => r.status === 200, budget);
     // Own-deck draws (Plan 5 Part 1): logging seals two decks' fingerprints; reading batches four queries.
     const pairs = ["the-chariot", "eight-of-wands", "the-hermit", "four-of-swords", "strength", "queen-of-cups"].map((card, i) => ({ card, reversed: i === 4 }));
     const own = { spread: "three", positions: pairs, question: "What should I focus on?" };

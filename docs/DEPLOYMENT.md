@@ -741,6 +741,26 @@ A key in the wrong place (a live key in a test setting, or the other way round) 
 4. **Account → The Astro promise** shows the four promises.
 5. **Portal → Dashboard** shows the **Plan 5** row. Switch between **Today** and **Last 7 days**.
 
+## 26. Better readings: challenges and reviews
+
+> **Why:** under a ready AI reading, people can now ask for **Challenge this reading**: the strongest other way to read the same cards, written by AI and checked by two others like the reading itself. It's once per AI reading, never on a real reader's reading, and you choose whether it's **Free**, **Paid** or **Off**. People who get a reading from a real reader can leave a **review**: stars and, if you allow it, a short comment. Reviews are anonymous to everyone, the reader included, and a reader's stars show only from 3 reviews.
+
+**Nothing to do before "merge".** No new secrets, queues or scheduled jobs. The database update runs by itself in astro-api's build (§20).
+
+**After the merge** (optional):
+
+1. **Portal → Pricing** (owner) → **Challenge this reading**. It starts as **Free**. To charge for it, choose **Paid** → **Save** (it asks for your code), then fill in a price for each spread and currency → **Save and sync to Stripe**. Do this in **Test prices** first, then **Live prices**. Stripe keeps about S$0.50 plus 3.4% of each payment, so a fee under S$2 (or US$2) loses much of its value. Until a price is synced, people see "Challenges are paused for today."
+2. **Portal → Reviews** (owner, admin, moderator) lists every review, newest first. **Reported** shows the ones a reader has reported, with their reason. **Remove comment** hides a comment everywhere (the stars still count); **Restore comment** brings it back. **Show comments** at the top (owner and admin) turns comments off for everyone: new reviews become stars only and existing comments are hidden until you turn it back on. Who wrote a review is never shown, here or anywhere.
+
+Failed paid challenges are refunded automatically. Free ones that couldn't be written can be asked again once, an hour later. Paid challenges appear in Stripe as their own product, "Astro challenge to a reading". The AI daily spending limit isn't counted yet, for challenges or readings; challenges pause only when no AI service is available.
+
+**Check afterwards** (in test mode, so no money moves; your account needs a portal role to test-buy):
+
+1. Buy an AI reading with card **4242 4242 4242 4242**. Under the reading, **See it another way** → **Challenge this reading**. "Writing another view…" shows, then **Another way to read these cards** appears below. The button is gone.
+2. Set **Pricing → Challenge this reading** to **Paid** with test prices, buy another AI reading, then **Challenge this reading · S$…** → pay with the test card. You come back to the reading and the challenge is written. **Stripe (test mode) → Payments** shows a separate payment for it. Set it back to the mode you want.
+3. Get a reading from a test reader (§23). Under it, **How was this reading?** → choose stars, add a few words → **Post review**. Try a comment with an email address first: it's refused.
+4. **Portal → Reviews** shows the review. **Remove comment**, then **Restore comment**. **Portal → Audit log → Reviews** lists both.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.
