@@ -46,7 +46,7 @@ export function EarningsClient({ month, rows: initial }: { month: string; rows: 
       {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
       <section className="panel p-2" aria-label="Earnings">
         <div className="overflow-x-auto">
-          <table className="grid stack sm:min-w-[820px]">
+          <table className="data-table stack sm:min-w-[820px]">
             <thead><tr><th scope="col">Reader</th><th scope="col">Currency</th><th scope="col">Earned</th><th scope="col">Refunded</th><th scope="col">To pay (incl. earlier unpaid)</th><th scope="col">Paid</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
