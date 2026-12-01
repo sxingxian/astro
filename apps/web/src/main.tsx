@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import { router } from "./router";
 import { SessionProvider } from "./session";
+import { reloadOnce } from "./stale";
 import "./styles.css";
+
+// A screen's file from before the latest deploy is gone: load the page again to get the new build.
+window.addEventListener("vite:preloadError", () => void reloadOnce());
 
 /** Before the session loads (or if it can't): the night background and nothing else, so nothing flashes. */
 const Blank = () => <div className="min-h-dvh" aria-busy="true" />;
