@@ -1,3 +1,4 @@
+import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { getCard } from "@astro/cards";
@@ -431,7 +432,7 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
 }
 
 /** A real reader's reading (R3): the reply, who drew the cards, and the one follow-up. */
-function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => void }) {
+function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promise<unknown> | void }) {
   const { t, user } = useSession();
   const cards = cardsOf(view, t);
   const name = view.readerName ?? t("app.paid.reader_fallback");
@@ -480,6 +481,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => void 
         </section>
         <aside className="flex flex-col gap-4">
           <FollowUp view={view} name={name} onChange={onChange} />
+          <ReviewForm view={view} onChange={async () => await onChange()} timeZone={user?.timeZone} />
           <div className="flex justify-between gap-3 text-sm">
             {view.reading && view.drawSource !== "reader_deck" ? <a href={`/reading/${view.reading.sessionId}/verify`}>{t("app.paid.verify")}</a> : <span />}
           </div>

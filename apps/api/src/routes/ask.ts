@@ -3,6 +3,7 @@ import { createMailer } from "@astro/app-core/mail";
 import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
 import { confirmChallenge, requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
+import { deleteReview, postReview, readerReviews } from "@astro/app-core/reviews";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
 import { nudgeSweep } from "@astro/app-core/paid/sweep";
@@ -149,6 +150,30 @@ export function askRoutes(app: App) {
       }
     })
   );
+
+  // A review of the real reader who read a delivered reading: once, within 30 days (Plan 5 Part 3).
+  app.post(
+    "/ask/:id/review",
+    mutation(z.object({ stars: z.number().int().min(1).max(5), comment: z.string().max(280).optional() }), async (c, { user, body }) => {
+      const out = await postReview(c.get("db")(), user.uid, c.req.param("id") ?? "", body, new Date(c.get("now")()));
+      if (out === "ok") return c.json({ ok: true });
+      if (out === "missing") return fail(c, 404, "not_found");
+      if (out === "exists" || out === "late") return fail(c, 409, out);
+      return fail(c, 422, out);
+    })
+  );
+  app.post(
+    "/ask/:id/review/delete",
+    mutation(z.object({}), async (c, { user }) => {
+      await deleteReview(c.get("db")(), user.uid, c.req.param("id") ?? "");
+      return c.json({ ok: true });
+    })
+  );
+  app.get("/readers/:id/reviews", async (c) => {
+    if (!(await who(c))) return fail(c, 401, "signed_out");
+    const out = await readerReviews(c.get("db")(), c.req.param("id"));
+    return out ? c.json(out) : fail(c, 404, "not_found");
+  });
 
   // "Report a problem" on a ready reading: once, for the owner or admin to look at in Orders and refunds.
   app.post(

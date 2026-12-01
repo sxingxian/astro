@@ -8,6 +8,7 @@ import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
 import { aiReady } from "./services";
 import { challengeView, type ChallengeView } from "./challenge";
+import { reviewView, type ReviewView } from "../reviews";
 import { handOff, noNotify, type Notify } from "./reader/desk";
 import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import { reverseEarning } from "./reader/earnings";
@@ -344,6 +345,8 @@ export interface PaidView {
   followUp: { question: string | null; answer: string | null; until: string | null } | null;
   /** Ready AI readings: "Challenge this reading" (Plan 5 Part 3). */
   challenge: ChallengeView | null;
+  /** Delivered reader readings: the person's review of the reader (Plan 5 Part 3). */
+  review: ReviewView | null;
 }
 
 export async function getPaidReading(db: AnyDb, userId: string, id: string, now = new Date()): Promise<PaidView | null> {
@@ -389,7 +392,8 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
     canCancel: isReader && (r.status === "offered" || r.status === "queued") && r.readerId === null,
     reply: delivered ? (r.reply as Draft) : null,
     followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null,
-    challenge: await challengeView(db, r, now)
+    challenge: await challengeView(db, r, now),
+    review: delivered ? await reviewView(db, userId, r.id, now) : null
   };
 }
 

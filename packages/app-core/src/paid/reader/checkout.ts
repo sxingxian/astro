@@ -2,6 +2,7 @@ import { and, eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { localDay, nextLocalMidnight } from "@astro/draw";
 import { getSettings } from "@astro/server";
 import type { StripeMode } from "@astro/db/schema";
+import { ratings } from "../../reviews";
 import { currencyFor, type Currency } from "../money";
 import type { StripeFor } from "../types";
 
@@ -10,6 +11,8 @@ export interface ReaderCard {
   displayName: string;
   bio: string;
   focus: string[];
+  /** From 3 reviews (Plan 5 Part 3); null before that ("New reader"). */
+  rating: { average: number; count: number } | null;
 }
 
 export interface ReaderOptions {
@@ -34,7 +37,8 @@ export async function availableReaders(db: AnyDb, exceptUserId: string): Promise
   const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[] }>(
     await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
   );
-  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [] }));
+  const rated = await ratings(db, rows.map((r) => r.user_id));
+  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [], rating: rated.get(r.user_id) ?? null }));
 }
 
 export async function readerAvailable(db: AnyDb, readerId: string): Promise<boolean> {

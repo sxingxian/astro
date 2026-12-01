@@ -29,3 +29,9 @@ export function formatDate(value: string | Date, timeZone = "UTC"): string {
 export function weekdayOf(d: Date, timeZone = "UTC"): string {
   return WEEKDAYS[String(zoned(d, timeZone).weekday)] ?? "";
 }
+
+/** A month ("2026-11") as "Nov 2026", the same way formatDate shows months. "" if broken. */
+export function formatMonth(month: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  return m ? `${MONTHS[Number(m[2]) - 1] ?? ""} ${m[1]}` : "";
+}
