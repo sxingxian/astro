@@ -14,6 +14,10 @@ test("Terms and Privacy are app pages; published wording shows as plain text", a
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
   await expect(page.getByText(/Last updated/)).toHaveCount(0);
+  // The built-in default: a full draft, dated, using the portal's business details.
+  await expect(page.getByText("Effective 01 Dec 2026")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "5. Your choices and rights" })).toBeVisible();
+  await expect(page.getByText("Download a copy of your data from Account → Privacy → Download my data.")).toBeVisible();
 
   await sql`insert into text_version (kind, snapshot) values ('terms', ${sql.json(page1([{ t: "h2", c: [{ t: "text", text: "Our terms" }] }, { t: "p", c: [{ t: "text", text: "<script>window.x=1</script>" }] }, { t: "p", c: [{ t: "text", text: "Contact", href: "https://example.com/help" }] }]))})`;
   await page.goto("/terms");

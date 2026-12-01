@@ -829,6 +829,16 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 
 **Share image:** `apps/landing/public/og/en.png` and `zh.png` aren't built from portal wording. If the headline changes for good, ask Claude to run `apps/landing/scripts/og-image.py` again.
 
+## 30. Default Terms, Privacy notice and Reader guidelines
+
+> **Why:** Until now the three legal pages showed a one-line placeholder until you published your own. They now show full drafts written for how Astro works today (accounts, paid and AI readings, challenges, reviews, own-deck draws, sharing, deleting and downloading data, Chinese, seasonal spreads and birthdays). They are drafts, not legal advice: have a Singapore lawyer review them before launch and before Stripe goes live.
+
+**Before "merge":** fill in **Portal → Site settings → Business details** (business name, UEN, address, data protection officer and email) and **Support email** in Site settings. The pages show them wherever they say `{business_name}` and so on; anything empty shows "[not set]". The pages say "Effective 01 Dec 2026" until you publish your own version.
+
+**After the lawyer's review:** **Portal → Text → Legal**, open each page (it starts from the new draft), make the lawyer's changes → **Save draft** → **Preview** → **Publish**. Publishing waits until every business detail the page uses is filled in, and says which are missing. Publishing new **Reader guidelines** asks every reader to accept them again.
+
+**Check afterwards:** open `astroapp.midnightpoetry.studio/terms` and `/privacy`: the full pages show, with your business details and no "[not set]".
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.
