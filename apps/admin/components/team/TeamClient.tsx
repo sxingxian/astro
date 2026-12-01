@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormError } from "../FormError";
+import { Modal } from "../Modal";
 import { StepUpDialog } from "../StepUpDialog";
 import { postJson } from "@/lib/client";
 
@@ -78,12 +79,14 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<"invite" | "existing">("invite");
+  const [adding, setAdding] = useState(false);
 
   async function confirm(code: string): Promise<string | null> {
     if (!pending) return null;
     const res = await postJson(pending.path, { ...pending.body, code });
     if (res.ok) {
       setPending(null);
+      setAdding(false);
       setNotice(`${pending.label}: done.`);
       router.refresh();
       return null;
@@ -123,8 +126,12 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
     <div className="flex flex-wrap gap-5 items-start">
       <div className="flex-[999_1_520px] min-w-0 flex flex-col gap-5">
         {notice ? <p role="status" className="m-0 text-sm text-ok">{notice}</p> : null}
+        {adding ? null : <FormError message={formError} />}
         <section className="panel p-2" aria-labelledby="people-h">
-          <h2 id="people-h" className="m-0 px-3 pt-3 pb-1 text-base font-semibold">People</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1">
+            <h2 id="people-h" className="m-0 text-base font-semibold">People</h2>
+            <button type="button" className="btn btn-gold min-h-9" onClick={() => { setFormError(null); setAdding(true); }}>Add someone</button>
+          </div>
           <div className="overflow-x-auto">
             <table className="data-table stack sm:min-w-[680px]">
               <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">2-step</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -226,8 +233,8 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
           </div>
         </section>
       </div>
-      <section className="panel flex-[1_1_300px] max-w-[380px] box-border p-5 flex flex-col gap-4" aria-labelledby="add-h">
-        <h2 id="add-h" className="m-0 text-base font-semibold">Add someone</h2>
+      <Modal open={adding} title="Add someone" onClose={() => { setAdding(false); setFormError(null); }}>
+      <div className="flex flex-col gap-4">
         <div role="group" aria-label="How to add" className="flex gap-1 p-1 rounded-[10px] bg-deep">
           {(["invite", "existing"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={mode === k} onClick={() => { setMode(k); setFormError(null); }} className={`flex-1 min-h-[40px] rounded-lg text-[13px] ${mode === k ? "bg-nebula text-moon font-semibold" : "text-haze"}`}>
@@ -248,7 +255,7 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
               </select>
             </div>
             <FormError message={formError} />
-            <button type="submit" className="btn btn-gold">Send invite</button>
+            <div className="flex gap-2"><button type="submit" className="btn btn-gold">Send invite</button><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
             <p className="m-0 text-[13px] text-muted leading-relaxed">The invitation link works for 72 hours. Their role starts only after they&apos;ve signed in with that email and turned on an authenticator. Sending asks for your authenticator code.</p>
           </form>
         ) : (
@@ -269,14 +276,15 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
               Reader: answers questions and keeps a private log in the app
             </label>
             <FormError message={formError} />
-            <button type="submit" className="btn btn-gold">Send offer</button>
+            <div className="flex gap-2"><button type="submit" className="btn btn-gold">Send offer</button><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
             <p className="m-0 text-[13px] text-muted leading-relaxed">They get an email with a link to the offer. The role starts only after they accept and turn on an authenticator. Sending asks for your authenticator code and is written to the audit log.</p>
             <p className="m-0 text-[13px] text-muted leading-relaxed">You can also start this from Users: find someone&apos;s account and choose &quot;Offer a role&quot;.</p>
           </form>
         )}
         <p className="m-0 p-3 rounded-[10px] bg-deep text-[13px] text-haze leading-relaxed">Anyone can be a reader: an ordinary user, or staff alongside their portal role (only the owner gives staff the reader role). Each reader&apos;s log stays private to them, even from the owner. Removing the reader role locks their log; giving it back unlocks it.</p>
         <p className="m-0 p-3 rounded-[10px] bg-deep text-[13px] text-haze leading-relaxed">Staff also need their email added to Cloudflare Access to open the portal. Readers don&apos;t: they work in the app.</p>
-      </section>
+      </div>
+      </Modal>
       <StepUpDialog open={pending !== null} description={pending?.description ?? ""} confirmLabel="Confirm" onConfirm={confirm} onCancel={() => setPending(null)} />
     </div>
   );

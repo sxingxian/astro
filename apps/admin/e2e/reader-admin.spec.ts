@@ -46,8 +46,10 @@ test("an admin assigns a waiting request to a reader; they can't approve profile
   await expect(row).toContainText("Not taken");
   await expect(page.getByText("A private question")).toHaveCount(0);
   await row.getByRole("button", { name: "Assign" }).click();
-  await row.getByLabel("Reader").selectOption({ label: name });
-  await row.getByRole("button", { name: "Assign" }).click();
+  const assign = page.getByRole("dialog", { name: "Assign a reader" });
+  await assign.getByLabel("Reader").selectOption({ label: name });
+  await assign.getByRole("button", { name: "Assign" }).click();
+  await expect(assign).toBeHidden();
   await expect(row).toContainText(name);
   await expect(row).toContainText("With a reader");
   await expect(row.getByRole("button", { name: "Reassign" })).toBeVisible();

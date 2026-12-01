@@ -30,7 +30,7 @@ test("an admin offers the reader role from Users; Team lists the pending offer w
   await page.getByLabel("Email address").fill(member.email);
   await page.getByRole("button", { name: "Find" }).click();
   await page.getByRole("button", { name: "Offer a role" }).click();
-  const form = page.getByRole("form", { name: "Offer a role" });
+  const form = page.getByRole("dialog", { name: "Offer a role" });
   await expect(form.getByRole("checkbox")).toBeChecked();
   await form.getByRole("button", { name: "Send offer" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm it's you" });

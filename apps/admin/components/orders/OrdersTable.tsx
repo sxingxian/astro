@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { FormError } from "../FormError";
+import { Modal } from "../Modal";
 import { StepUpDialog } from "../StepUpDialog";
 import { LocalTime } from "../audit/LocalTime";
 import { postJson } from "@/lib/client";
@@ -57,6 +59,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
     setAssigning(null);
     setPick("");
   }
+  const current = orders.find((o) => o.id === assigning);
   const [target, setTarget] = useState<OrderView | null>(null);
   const [reason, setReason] = useState("");
 
@@ -85,18 +88,6 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
                 <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : o.ownDeck ? "AI · own deck · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
                 <td data-label="Reader">
                   {o.kind === "reader" ? (o.readerName ?? <span className="text-muted">Not taken</span>) : <span className="text-muted">AI</span>}
-                  {assigning === o.id ? (
-                    <span className="mt-2 flex flex-wrap items-center gap-2">
-                      <label className="sr-only" htmlFor={`assign-${o.id}`}>Reader</label>
-                      <select id={`assign-${o.id}`} className="input max-w-[200px]" value={pick} onChange={(e) => setPick(e.target.value)}>
-                        <option value="">Choose a reader</option>
-                        {readers.filter((r) => r.id !== o.readerId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                      </select>
-                      <button type="button" className="btn btn-gold" disabled={!pick || busy} onClick={() => void assign(o)}>Assign</button>
-                      <button type="button" className="btn" onClick={() => { setAssigning(null); setAssignError(null); }}>Cancel</button>
-                      {assignError ? <span role="alert" className="block w-full text-xs text-[#E26D6D]">{assignError}</span> : null}
-                    </span>
-                  ) : null}
                 </td>
                 <td data-label="Amount" className="whitespace-nowrap">
                   {money(o.currency, o.amountMinor)}
@@ -109,7 +100,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
                 </td>
                 <td className="actions text-right">
                   <span className="flex justify-end gap-2">
-                    {canAssign && o.kind === "reader" && ASSIGNABLE.has(o.status) && assigning !== o.id ? (
+                    {canAssign && o.kind === "reader" && ASSIGNABLE.has(o.status) ? (
                       <button type="button" className="btn" onClick={() => { setAssigning(o.id); setPick(""); setAssignError(null); }}>{o.readerId ? "Reassign" : "Assign"}</button>
                     ) : null}
                     {canRefund && REFUNDABLE.has(o.status) ? <button type="button" className="btn" onClick={() => setTarget(o)}>Refund</button> : null}
@@ -121,6 +112,25 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
           </tbody>
         </table>
       </div>
+      <Modal open={current !== undefined} title={current?.readerId ? "Reassign a reader" : "Assign a reader"} onClose={() => { setAssigning(null); setAssignError(null); }}>
+        {current ? (
+          <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void assign(current); }}>
+            <p className="m-0 text-sm text-haze leading-relaxed">{current.email} · {current.spread === "three" ? "Three pairs" : "One card"}{current.readerName ? ` · now with ${current.readerName}` : ""}</p>
+            <div className="field">
+              <label htmlFor="assign-reader">Reader</label>
+              <select id="assign-reader" className="input" required value={pick} onChange={(e) => setPick(e.target.value)}>
+                <option value="">Choose a reader</option>
+                {readers.filter((r) => r.id !== current.readerId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+            <FormError message={assignError} />
+            <div className="flex gap-2">
+              <button type="submit" className="btn btn-gold" disabled={!pick || busy}>{current.readerId ? "Reassign" : "Assign"}</button>
+              <button type="button" className="btn" onClick={() => { setAssigning(null); setAssignError(null); }}>Cancel</button>
+            </div>
+          </form>
+        ) : null}
+      </Modal>
       <StepUpDialog
         open={target !== null}
         title="Refund this order"

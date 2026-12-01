@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FormError } from "../FormError";
+import { Modal } from "../Modal";
 import { StepUpDialog } from "../StepUpDialog";
 import { postJson } from "@/lib/client";
 
@@ -120,12 +121,12 @@ export function UsersClient({ me, offerable }: { me: { id: string; role: string 
             ) : (
               <button type="button" className="btn btn-danger" onClick={() => setPending("disable")}>{LABEL.disable}</button>
             )}
-            {canOffer && facts.id !== me.id && !facts.disabledAt ? <button type="button" className="btn" aria-expanded={offering} onClick={() => setOffering((o) => !o)}>Offer a role</button> : null}
+            {canOffer && facts.id !== me.id && !facts.disabledAt ? <button type="button" className="btn" onClick={() => setOffering(true)}>Offer a role</button> : null}
           </div>
           {notice ? <p role="status" className="m-0 text-sm text-ok">{notice}</p> : null}
-          {offering ? (
+          <Modal open={offering} title="Offer a role" onClose={() => setOffering(false)}>
             <form
-              className="flex flex-col gap-3 p-4 rounded-xl bg-deep border border-gold/20"
+              className="flex flex-col gap-4"
               aria-label="Offer a role"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -149,7 +150,7 @@ export function UsersClient({ me, offerable }: { me: { id: string; role: string 
               </div>
               <p className="m-0 text-[13px] text-muted leading-relaxed">They get an email with a link. Nothing changes until they accept in the app and turn on an authenticator.</p>
             </form>
-          ) : null}
+          </Modal>
           <p className="m-0 text-[13px] text-muted leading-relaxed">
             Journal notes, check-in notes and what readings said stay private and are never shown here. Disabling signs the person out everywhere and stops sign-in until re-enabled.
           </p>
