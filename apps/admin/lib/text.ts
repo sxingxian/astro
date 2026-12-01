@@ -1,7 +1,9 @@
-import { allCards } from "@astro/cards";
-import { catalogue, entriesFor, fill, isCopyKey, validateOverride, type CopyEntry } from "@astro/copy";
+import { allCards, cardName } from "@astro/cards";
+import { catalogue, defaultFor, entriesFor, fill, isCopyKey, validateOverride, type CopyEntry, type Locale } from "@astro/copy";
+import { zh as zhWording } from "@astro/copy/zh";
 import { and, desc, eq, schema, sql, type Db } from "@astro/db";
 import { fieldText, getMeaning, MEANING_FIELDS, type MeaningField } from "@astro/meanings";
+import { meaningIn } from "@astro/meanings/zh";
 import { can, defaultEmailT, HttpError, type AuditEntry, type EmailT, type Role } from "@astro/server";
 import { requireLegalDetails } from "./business";
 
@@ -9,6 +11,12 @@ export type TextKind = "landing" | "app" | "meanings" | LegalKind;
 /** Each legal page is published on its own. */
 export type LegalKind = "terms" | "privacy" | "guidelines";
 export const LEGAL_KINDS: readonly LegalKind[] = ["terms", "privacy", "guidelines"];
+export type { Locale };
+
+/** Legal pages have no Chinese yet (owner, 1 Dec): they stay English until the lawyer approves a translation. */
+function requireLocale(kind: TextKind, locale: Locale): void {
+  if (locale !== "en" && (LEGAL_KINDS as readonly string[]).includes(kind)) throw new HttpError(400, "no_translation");
+}
 
 interface Actor {
   id: string;
@@ -58,26 +66,31 @@ function requireKind(actor: Actor, kind: TextKind, verb: "edit" | "publish"): vo
   if (!can(actor.role, action)) throw new HttpError(403, "forbidden");
 }
 
-/** Saves one override as a draft. Nothing changes for visitors until it's published. */
-export async function saveDraft(db: Db, actor: Actor, key: string, value: string): Promise<{ kind: TextKind }> {
+/**
+ * Saves one override as a draft in one language. Nothing changes for visitors until it's published. Each language
+ * keeps its own drafts: a key's English and Chinese are separate rows. The rules (limit, placeholders, line breaks)
+ * are the English entry's, so both languages fit the same screens.
+ */
+export async function saveDraft(db: Db, actor: Actor, key: string, value: string, locale: Locale = "en"): Promise<{ kind: TextKind }> {
   const found = entryFor(key);
   if (!found) throw new HttpError(400, "unknown_key");
   requireKind(actor, found.kind, "edit");
+  requireLocale(found.kind, locale);
   const check = validateOverride(found.entry, value);
   if (!check.ok) throw new HttpError(422, check.reason);
   await db
     .insert(schema.textOverride)
-    .values({ key, kind: found.kind, value, updatedBy: actor.id })
-    .onConflictDoUpdate({ target: schema.textOverride.key, set: { value, updatedBy: actor.id, updatedAt: sql`now()` } });
+    .values({ key, locale, kind: found.kind, value, updatedBy: actor.id })
+    .onConflictDoUpdate({ target: [schema.textOverride.key, schema.textOverride.locale], set: { value, updatedBy: actor.id, updatedAt: sql`now()` } });
   return { kind: found.kind };
 }
 
-/** Drops the draft override, so the next publish uses the default again. */
-export async function useDefault(db: Db, actor: Actor, key: string): Promise<{ kind: TextKind }> {
+/** Drops the draft override in one language, so the next publish uses that language's default again. */
+export async function useDefault(db: Db, actor: Actor, key: string, locale: Locale = "en"): Promise<{ kind: TextKind }> {
   const found = entryFor(key);
   if (!found) throw new HttpError(400, "unknown_key");
   requireKind(actor, found.kind, "edit");
-  await db.delete(schema.textOverride).where(eq(schema.textOverride.key, key));
+  await db.delete(schema.textOverride).where(and(eq(schema.textOverride.key, key), eq(schema.textOverride.locale, locale)));
   return { kind: found.kind };
 }
 
@@ -93,10 +106,9 @@ function checkedSnapshot(kind: TextKind, entries: Iterable<[string, string]>): R
   return snapshot;
 }
 
-/** Every saved override of a kind, checked again. */
-async function draftSnapshot(db: Db, kind: TextKind): Promise<Record<string, string>> {
-  const rows = await db.select({ key: schema.textOverride.key, value: schema.textOverride.value }).from(schema.textOverride).where(eq(schema.textOverride.kind, kind));
-  return checkedSnapshot(kind, rows.map((r) => [r.key, r.value]));
+/** Every saved override of a kind in one language, checked again. */
+async function draftSnapshot(db: Db, kind: TextKind, locale: Locale): Promise<Record<string, string>> {
+  return checkedSnapshot(kind, Object.entries(await draftsOf(db, kind, locale)));
 }
 
 /** Takes the landing publish slot: at most once every 2 minutes. Inside the publish transaction, so a failed publish frees it. */
@@ -126,6 +138,7 @@ async function publishSnapshot(
   db: Db,
   actor: Actor,
   kind: TextKind,
+  locale: Locale,
   snapshot: Record<string, string>,
   note: string,
   deps: PublishDeps,
@@ -139,14 +152,14 @@ async function publishSnapshot(
     await alsoInTx?.(tx);
     const [row] = await tx
       .insert(schema.textVersion)
-      .values({ kind, snapshot, publishedBy: actor.id, publishedAt: deps.now, note: note.trim() || null })
+      .values({ kind, locale, snapshot, publishedBy: actor.id, publishedAt: deps.now, note: note.trim() || null })
       .returning({ id: schema.textVersion.id });
     await deps.log(entry(row!.id), tx);
     return row!.id;
   });
-  if (kind !== "landing") return { kind, version, rebuild: null };
+  if (kind !== "landing") return { kind, locale, version, rebuild: null };
   // After the commit, so the build reads the new version. The publish stands even if the hook fails.
-  return { kind, version, rebuild: await rebuildAndLog(db, version, deps) };
+  return { kind, locale, version, rebuild: await rebuildAndLog(db, version, deps) };
 }
 
 async function rebuildAndLog(db: Db, version: number, deps: PublishDeps): Promise<{ status: number }> {
@@ -158,22 +171,24 @@ async function rebuildAndLog(db: Db, version: number, deps: PublishDeps): Promis
 /** Asks Cloudflare to rebuild the landing page again with the live version, when the last request failed or went unanswered. */
 export async function rebuildAgain(db: Db, actor: Actor, deps: PublishDeps): Promise<{ version: number; rebuild: { status: number } }> {
   requireKind(actor, "landing", "publish");
-  const live = await liveOf(db, "landing");
+  // The build reads both languages, so the newest landing version in either is the one rebuilt.
+  const [live] = await db.select({ id: schema.textVersion.id }).from(schema.textVersion).where(eq(schema.textVersion.kind, "landing")).orderBy(desc(schema.textVersion.id)).limit(1);
   if (!live) throw new HttpError(404, "not_found");
   await db.transaction((tx) => takeLandingSlot(tx as unknown as Db, deps.now));
   return { version: live.id, rebuild: await rebuildAndLog(db, live.id, deps) };
 }
 
-/** Publishes every draft of a kind as a new version. Landing publishes also rebuild the landing page. */
-export async function publish(db: Db, actor: Actor, kind: TextKind, note: string, deps: PublishDeps) {
+/** Publishes every draft of a kind in one language as a new version. Landing publishes also rebuild the landing page. */
+export async function publish(db: Db, actor: Actor, kind: TextKind, note: string, deps: PublishDeps, locale: Locale = "en") {
   requireKind(actor, kind, "publish");
+  requireLocale(kind, locale);
   await deps.verify?.();
-  const snapshot = await draftSnapshot(db, kind);
-  return publishSnapshot(db, actor, kind, snapshot, note, deps, (version) => ({
+  const snapshot = await draftSnapshot(db, kind, locale);
+  return publishSnapshot(db, actor, kind, locale, snapshot, note, deps, (version) => ({
     action: "text.publish",
     entity: "text_version",
     entityId: String(version),
-    summary: { kind, version, changes: Object.keys(snapshot).length }
+    summary: { kind, locale, version, changes: Object.keys(snapshot).length }
   }));
 }
 
@@ -182,46 +197,49 @@ export async function publish(db: Db, actor: Actor, kind: TextKind, note: string
  * that kind are reset to it too, so the next publish doesn't bring back what the restore undid.
  */
 export async function restore(db: Db, actor: Actor, versionId: number, deps: PublishDeps) {
-  const [old] = await db.select({ kind: schema.textVersion.kind, snapshot: schema.textVersion.snapshot }).from(schema.textVersion).where(eq(schema.textVersion.id, versionId));
+  const [old] = await db.select({ kind: schema.textVersion.kind, locale: schema.textVersion.locale, snapshot: schema.textVersion.snapshot }).from(schema.textVersion).where(eq(schema.textVersion.id, versionId));
   if (!old) throw new HttpError(404, "not_found");
   requireKind(actor, old.kind, "publish");
   await deps.verify?.();
+  const locale: Locale = old.locale === "zh" ? "zh" : "en";
   const snapshot = checkedSnapshot(old.kind, Object.entries(old.snapshot));
+  // Only that version's language: restoring Chinese leaves the English drafts alone, and the other way round.
   const resetDrafts = async (tx: Db) => {
-    await tx.delete(schema.textOverride).where(eq(schema.textOverride.kind, old.kind));
-    const rows = Object.entries(snapshot).map(([key, value]) => ({ key, kind: old.kind, value, updatedBy: actor.id }));
+    await tx.delete(schema.textOverride).where(and(eq(schema.textOverride.kind, old.kind), eq(schema.textOverride.locale, locale)));
+    const rows = Object.entries(snapshot).map(([key, value]) => ({ key, locale, kind: old.kind, value, updatedBy: actor.id }));
     if (rows.length) await tx.insert(schema.textOverride).values(rows);
   };
-  return publishSnapshot(db, actor, old.kind, snapshot, `Restored version ${versionId}`, deps, (version) => ({
+  return publishSnapshot(db, actor, old.kind, locale, snapshot, `Restored version ${versionId}`, deps, (version) => ({
     action: "text.restore",
     entity: "text_version",
     entityId: String(version),
-    summary: { kind: old.kind, version, from: versionId }
+    summary: { kind: old.kind, locale, version, from: versionId }
   }), resetDrafts);
 }
 
 /** Saves the current drafts as a preview the app shows for 30 minutes with ?astro-preview=<id>. App wording and meanings only. */
-export async function createPreview(db: Db, actor: Actor, kind: TextKind, now: Date, log: (entry: LogEntry) => Promise<void>): Promise<{ id: string; expiresAt: Date }> {
+export async function createPreview(db: Db, actor: Actor, kind: TextKind, now: Date, log: (entry: LogEntry) => Promise<void>, locale: Locale = "en"): Promise<{ id: string; expiresAt: Date }> {
   if (kind === "landing") throw new HttpError(400, "no_preview");
   requireKind(actor, kind, "edit");
-  const snapshot = await draftSnapshot(db, kind);
+  requireLocale(kind, locale);
+  const snapshot = await draftSnapshot(db, kind, locale);
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const expiresAt = new Date(now.getTime() + PREVIEW_MS);
   await db.delete(schema.textPreview).where(sql`${schema.textPreview.expiresAt} < ${now.toISOString()}`);
-  await db.insert(schema.textPreview).values({ id, kind, snapshot, expiresAt });
+  await db.insert(schema.textPreview).values({ id, kind, locale, snapshot, expiresAt });
   // The id is a 30-minute key to unpublished wording, so it stays out of the audit log.
-  await log({ action: "text.preview", entity: "text_preview", summary: { kind } });
+  await log({ action: "text.preview", entity: "text_preview", summary: { kind, locale } });
   return { id, expiresAt };
 }
 
-/** Published versions of a kind, newest first, for the history panel. */
-export async function history(db: Db, kind: TextKind, limit = 20) {
+/** Published versions of a kind in one language, newest first, for the history panel. */
+export async function history(db: Db, kind: TextKind, limit = 20, locale: Locale = "en") {
   return db
     .select({ id: schema.textVersion.id, publishedAt: schema.textVersion.publishedAt, note: schema.textVersion.note, by: schema.user.email })
     .from(schema.textVersion)
     .leftJoin(schema.user, eq(schema.user.id, schema.textVersion.publishedBy))
-    .where(eq(schema.textVersion.kind, kind))
+    .where(and(eq(schema.textVersion.kind, kind), eq(schema.textVersion.locale, locale)))
     .orderBy(desc(schema.textVersion.id))
     .limit(limit);
 }
@@ -229,7 +247,8 @@ export async function history(db: Db, kind: TextKind, limit = 20) {
 /** The published email wording, for the portal's own emails (team invites, AI key alerts). Defaults if unreadable. */
 export async function emailT(db: Db): Promise<EmailT> {
   try {
-    const [row] = await db.select({ snapshot: schema.textVersion.snapshot }).from(schema.textVersion).where(eq(schema.textVersion.kind, "app")).orderBy(desc(schema.textVersion.id)).limit(1);
+    // The portal's own emails go to staff in English.
+    const [row] = await db.select({ snapshot: schema.textVersion.snapshot }).from(schema.textVersion).where(and(eq(schema.textVersion.kind, "app"), eq(schema.textVersion.locale, "en"))).orderBy(desc(schema.textVersion.id)).limit(1);
     const o = row?.snapshot ?? {};
     return (key, values) => fill(o[key] ?? catalogue[key].default, values ?? {});
   } catch (e) {
@@ -254,6 +273,8 @@ export interface TextItem {
   draft: string | null;
   /** The published override, if any. */
   live: string | null;
+  /** In Chinese: the English wording beside it (published, else the default), for comparing and for finding a line. */
+  english?: string;
 }
 
 export interface Pending {
@@ -277,18 +298,21 @@ export interface HistoryRow {
 
 const kindOf = (tab: Exclude<TextTab, "legal">): TextKind => (tab === "landing" ? "landing" : "app");
 
-async function liveOf(db: Db, kind: TextKind): Promise<{ id: number; publishedAt: Date; snapshot: Record<string, string> } | null> {
+async function liveOf(db: Db, kind: TextKind, locale: Locale = "en"): Promise<{ id: number; publishedAt: Date; snapshot: Record<string, string> } | null> {
   const [row] = await db
     .select({ id: schema.textVersion.id, publishedAt: schema.textVersion.publishedAt, snapshot: schema.textVersion.snapshot })
     .from(schema.textVersion)
-    .where(eq(schema.textVersion.kind, kind))
+    .where(and(eq(schema.textVersion.kind, kind), eq(schema.textVersion.locale, locale)))
     .orderBy(desc(schema.textVersion.id))
     .limit(1);
   return row ?? null;
 }
 
-async function draftsOf(db: Db, kind: TextKind): Promise<Record<string, string>> {
-  const rows = await db.select({ key: schema.textOverride.key, value: schema.textOverride.value }).from(schema.textOverride).where(eq(schema.textOverride.kind, kind));
+async function draftsOf(db: Db, kind: TextKind, locale: Locale = "en"): Promise<Record<string, string>> {
+  const rows = await db
+    .select({ key: schema.textOverride.key, value: schema.textOverride.value })
+    .from(schema.textOverride)
+    .where(and(eq(schema.textOverride.kind, kind), eq(schema.textOverride.locale, locale)));
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
@@ -308,15 +332,29 @@ async function lastRebuild(db: Db, version: number): Promise<number | null> {
   return typeof status === "number" ? status : null;
 }
 
-const historyRows = async (db: Db, kind: TextKind): Promise<HistoryRow[]> =>
-  (await history(db, kind, 10)).map((h) => ({ id: h.id, publishedAt: h.publishedAt.toISOString(), by: h.by, note: h.note }));
+const historyRows = async (db: Db, kind: TextKind, locale: Locale = "en"): Promise<HistoryRow[]> =>
+  (await history(db, kind, 10, locale)).map((h) => ({ id: h.id, publishedAt: h.publishedAt.toISOString(), by: h.by, note: h.note }));
 
-/** Everything the Text screen shows for one tab. App and Emails share one published set ("app"). */
-export async function textScreen(db: Db, tab: Exclude<TextTab, "legal">) {
+/**
+ * Everything the Text screen shows for one tab in one language. App and Emails share one published set ("app").
+ * In Chinese each line also carries its English, so the owner can compare them and find a line by either.
+ */
+export async function textScreen(db: Db, tab: Exclude<TextTab, "legal">, locale: Locale = "en") {
   const kind = kindOf(tab);
-  const [drafts, live] = await Promise.all([draftsOf(db, kind), liveOf(db, kind)]);
+  const [drafts, live, english] = await Promise.all([draftsOf(db, kind, locale), liveOf(db, kind, locale), locale === "en" ? null : liveOf(db, kind, "en")]);
   const published = live?.snapshot ?? {};
-  const items: TextItem[] = entriesFor(tab).map((e) => ({ key: e.key, group: e.group, label: e.label, where: e.where, default: e.default, max: e.max, placeholders: e.placeholders, draft: drafts[e.key] ?? null, live: published[e.key] ?? null }));
+  const items: TextItem[] = entriesFor(tab).map((e) => ({
+    key: e.key,
+    group: e.group,
+    label: e.label,
+    where: e.where,
+    default: defaultFor(e, locale, zhWording),
+    max: e.max,
+    placeholders: e.placeholders,
+    draft: drafts[e.key] ?? null,
+    live: published[e.key] ?? null,
+    ...(locale === "en" ? {} : { english: english?.snapshot[e.key] ?? e.default })
+  }));
   const pending: Pending[] = pendingKeys(drafts, published).map((key) => {
     const e = entryFor(key)!.entry;
     return { key, title: `${e.group} · ${e.label}` };
@@ -326,7 +364,7 @@ export async function textScreen(db: Db, tab: Exclude<TextTab, "legal">) {
     items,
     pending,
     live: live ? { id: live.id, publishedAt: live.publishedAt.toISOString(), rebuildStatus: kind === "landing" ? await lastRebuild(db, live.id) : null } : null,
-    history: await historyRows(db, kind)
+    history: await historyRows(db, kind, locale)
   };
 }
 
@@ -338,27 +376,31 @@ export interface CardField {
   default: string;
   draft: string | null;
   live: string | null;
+  /** In Chinese: the English meaning beside it. */
+  english?: string;
 }
 
 /** Everything the Card library shows: the list of cards, one card's fields, what's waiting to publish, and history. */
-export async function cardScreen(db: Db, cardId: string) {
-  const [drafts, live] = await Promise.all([draftsOf(db, "meanings"), liveOf(db, "meanings")]);
+export async function cardScreen(db: Db, cardId: string, locale: Locale = "en") {
+  const [drafts, live] = await Promise.all([draftsOf(db, "meanings", locale), liveOf(db, "meanings", locale)]);
   const published = live?.snapshot ?? {};
   const pending = pendingKeys(drafts, published);
   const changed = new Set(pending.map((k) => k.slice(0, k.indexOf("."))));
-  const cards = allCards.map((c) => ({ id: c.id, name: c.name, numeral: c.numeral, group: c.suit ?? "majors", draft: changed.has(c.id) }));
+  // Both names on every card, so the library can be searched in either language.
+  const cards = allCards.map((c) => ({ id: c.id, name: cardName(c.id, locale), english: c.name, chinese: cardName(c.id, "zh"), numeral: c.numeral, group: c.suit ?? "majors", draft: changed.has(c.id) }));
   const card = allCards.find((c) => c.id === cardId) ?? allCards[0]!;
-  const meaning = getMeaning(card.id);
+  const meaning = meaningIn(card.id, locale);
+  const englishMeaning = getMeaning(card.id);
   const fields: CardField[] = MEANING_FIELDS.flatMap((f) => {
     const text = fieldText(meaning, f.field);
     if (text === undefined) return [];
     const key = `${card.id}.${f.field}`;
-    return [{ key, field: f.field, label: f.label, max: f.max, default: text, draft: drafts[key] ?? null, live: published[key] ?? null }];
+    return [{ key, field: f.field, label: f.label, max: f.max, default: text, draft: drafts[key] ?? null, live: published[key] ?? null, ...(locale === "en" ? {} : { english: fieldText(englishMeaning, f.field) }) }];
   });
-  const name = (id: string) => allCards.find((c) => c.id === id)?.name ?? id;
+  const name = (id: string) => (allCards.some((c) => c.id === id) ? cardName(id, locale) : id);
   return {
     cards,
-    card: { id: card.id, name: card.name, numeral: card.numeral },
+    card: { id: card.id, name: cardName(card.id, locale), numeral: card.numeral },
     fields,
     pending: pending.map((key) => {
       const [id, ...rest] = key.split(".");
@@ -366,7 +408,7 @@ export async function cardScreen(db: Db, cardId: string) {
       return { key, title: `${name(id!)} · ${label}` };
     }),
     live: live ? { id: live.id, publishedAt: live.publishedAt.toISOString(), rebuildStatus: null } : null,
-    history: await historyRows(db, "meanings")
+    history: await historyRows(db, "meanings", locale)
   };
 }
 

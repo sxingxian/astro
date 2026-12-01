@@ -16,6 +16,7 @@ interface Facts {
   disabledAt: string | null;
   staffRole: string | null;
   reader: boolean;
+  locale: string;
 }
 
 type Action = "disable" | "enable" | "reset-2fa";
@@ -103,6 +104,7 @@ export function UsersClient({ me, offerable }: { me: { id: string; role: string 
               ["2-step sign-in", facts.twoFactorEnabled ? "On" : "Off"],
               ["Last sign-in", facts.lastSignInAt ? dateTime(facts.lastSignInAt) : "Not signed in"],
               ["Readings", String(facts.readingCount)],
+              ["Language", facts.locale === "zh" ? "中文 (Chinese)" : "English"],
               ["Roles", [facts.staffRole ? ROLE_LABEL[facts.staffRole] : null, facts.reader ? "Reader" : null].filter(Boolean).join(" + ") || "None"]
             ].map(([k, v]) => (
               <div key={k} className="flex flex-col gap-1 p-3 rounded-xl border border-gold/12">

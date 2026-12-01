@@ -57,9 +57,11 @@ const signedOut = (c: C) => fail(c, 401, "signed_out");
 export function readRoutes(app: App) {
   /** Who is signed in, their language, its published wording (app and card meanings) and whether the app is paused. */
   app.get("/session", async (c) => {
-    const w = await who(c);
-    const locale = localeOf(c, w);
-    const [, preview] = await Promise.all([primeSiteState(c, locale), previewLive(c.get("db")(), previewOf(c))]);
+    const [w, previewing] = await Promise.all([who(c), previewLive(c.get("db")(), previewOf(c))]);
+    // A preview shows its drafts in their own language, whatever the viewer's is.
+    const locale = previewing ?? localeOf(c, w);
+    const preview = previewing !== null;
+    await primeSiteState(c, locale);
     const [app, meanings, paused] = await Promise.all([wordingFor(c, "app", locale), wordingFor(c, "meanings", locale), maintenance(c)]);
     // The pause notice in the person's language (the flag and English notice are shared by every request).
     const notice = locale === "en" ? paused : { ...paused, title: app["app.maintenance.title"] ?? defaultFor(catalogue["app.maintenance.title"], locale, zh), body: app["app.maintenance.body"] ?? defaultFor(catalogue["app.maintenance.body"], locale, zh) };

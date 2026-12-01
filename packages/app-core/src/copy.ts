@@ -61,14 +61,20 @@ export function rememberLive(kind: Kind, snapshot: Record<string, string>, local
   live.set(slot(kind, locale), { snapshot, at: Date.now() });
 }
 
-/** Whether a preview link is current (any kind), so pages show the preview bar only while it is. */
-export async function previewLive(db: AnyDb, previewId: string | null | undefined): Promise<boolean> {
-  if (!previewId || !PREVIEW_ID.test(previewId)) return false;
+/**
+ * A current preview link's language (any kind), or null: pages show the preview bar only while it is current, in the
+ * language its drafts are in.
+ */
+export async function previewLive(db: AnyDb, previewId: string | null | undefined): Promise<Locale | null> {
+  if (!previewId || !PREVIEW_ID.test(previewId)) return null;
   try {
-    const rows = await withTimeout(db.select({ id: schema.textPreview.id }).from(schema.textPreview).where(and(eq(schema.textPreview.id, previewId), gt(schema.textPreview.expiresAt, new Date()))).limit(1), READ_TIMEOUT_MS);
-    return rows.length > 0;
+    const [row] = await withTimeout(
+      db.select({ locale: schema.textPreview.locale }).from(schema.textPreview).where(and(eq(schema.textPreview.id, previewId), gt(schema.textPreview.expiresAt, new Date()))).limit(1),
+      READ_TIMEOUT_MS
+    );
+    return row ? asLocale(row.locale) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
