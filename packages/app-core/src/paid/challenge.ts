@@ -286,7 +286,7 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
   const rc = schema.readingChallenge;
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ status: rc.status, step: rc.step, tries: rc.tries, revised: rc.revised, services: rc.services, draft: rc.draft, checks: rc.checks, amountMinor: rc.amountMinor, question: pr.question, spread: pr.spread, drawSessionId: pr.drawSessionId, original: pr.draft })
+    .select({ status: rc.status, step: rc.step, tries: rc.tries, revised: rc.revised, services: rc.services, draft: rc.draft, checks: rc.checks, amountMinor: rc.amountMinor, question: pr.question, spread: pr.spread, drawSessionId: pr.drawSessionId, original: pr.draft, lang: pr.locale })
     .from(rc)
     .innerJoin(pr, eq(pr.id, rc.paidReadingId))
     .where(eq(rc.paidReadingId, msg.readingId));
@@ -308,19 +308,21 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
     await db.update(rc).set({ services }).where(at);
   }
   const role = ROLE_OF[step];
-  const cards = await drawnCards(db, r.drawSessionId, r.spread);
+  // A challenge is written in its reading's language.
+  const lang = r.lang === "zh" ? "zh" : "en";
+  const cards = await drawnCards(db, r.drawSessionId, r.spread, lang);
   const original = r.original as Draft;
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
   const ownDeck = role === "writer" && (await isOwnDeck(db, r.drawSessionId));
   const prompt =
     step === "write"
-      ? challengePrompt(r.question, cards, original, ownDeck)
+      ? challengePrompt(r.question, cards, original, ownDeck, lang)
       : step === "revise"
-        ? challengeRevisePrompt(r.question, cards, original, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck)
+        ? challengeRevisePrompt(r.question, cards, original, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang)
         : step === "check_1"
-          ? checker1Prompt(cards, draft!, original)
-          : checker2Prompt(cards, draft!, original);
+          ? checker1Prompt(cards, draft!, original, lang)
+          : checker2Prompt(cards, draft!, original, lang);
 
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);

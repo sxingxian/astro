@@ -268,7 +268,8 @@ const SIZES: Record<"one" | "three", { stage: string; size: number; picks: numbe
  * One request as its reader sees it: offered to them, or held by them. The person's first name and question, the
  * cards and meanings, the draft and the checkers' notes. Never the person's email or full name. Anyone else: 404.
  */
-export async function deskRequest(db: AnyDb, readerId: string, readingId: string): Promise<DeskRequest> {
+/** `locale`: the reader's own language, for the card names and meanings the Desk shows them. */
+export async function deskRequest(db: AnyDb, readerId: string, readingId: string, locale: "en" | "zh" = "en"): Promise<DeskRequest> {
   await activeReader(db, readerId);
   if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
   const [r] = rowsOf<{
@@ -316,7 +317,7 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
     pickedBy: r.picked_by,
     drawSource: r.source,
     deck,
-    cards: r.draw_session_id && r.draw_status === "complete" ? await drawnCards(db, r.draw_session_id, r.spread) : [],
+    cards: r.draw_session_id && r.draw_status === "complete" ? await drawnCards(db, r.draw_session_id, r.spread, locale) : [],
     draft: r.reply_draft,
     checkNotes: r.check_notes,
     holdUntil: iso(r.hold_until),

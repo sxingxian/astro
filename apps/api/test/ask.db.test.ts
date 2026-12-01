@@ -74,6 +74,14 @@ describe("starting a checkout", () => {
     expect(c.body.get("customer_email")).toMatch(/@example\.com$/);
   });
 
+  it("keeps the asker's language on the reading, so the AI writes in it", async () => {
+    const p = await person();
+    await admin`update "user" set locale = 'zh' where id = ${p.uid}`;
+    expect((await ask(p.cookie, { question: "我该关注什么？", spread: "one" })).status).toBe(200);
+    const [row] = await admin<{ locale: string }[]>`select locale from paid_reading where user_id = ${p.uid}`;
+    expect(row!.locale).toBe("zh");
+  });
+
   it("reuses an open checkout from the last 30 minutes instead of creating a second one", async () => {
     const p = await person();
     const first = (await (await ask(p.cookie, { question: "Same question?", spread: "one" })).json()) as { url: string };

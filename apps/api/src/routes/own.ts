@@ -64,7 +64,7 @@ export function ownRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: draw.spread, country: countryOf(c), tz: user.tz, kind: "ai", ownDrawId: id }
+        { userId: user.uid, email: user.email, question: body.question, spread: draw.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

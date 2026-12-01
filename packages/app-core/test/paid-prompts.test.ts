@@ -54,3 +54,31 @@ describe("own-deck draws", () => {
     expect(revisePrompt("q", cards, { paragraphs: ["a"], closing: "b" }, ["x"], true).user).toContain("from their own physical deck");
   });
 });
+
+describe("prompts in Chinese (Plan 5 Part 4a)", () => {
+  const zhCards: DrawnForPrompt[] = [{ position: "single", role: "card", cardId: "the-star", name: "星星", alias: "The Star", orientation: "upright", meaning: "艰难之后的希望与复苏。" }];
+  const draft = { paragraphs: ["星星带来希望。"], closing: "什么让你感到被指引？" };
+
+  it("tells the writer to write Simplified Chinese with Chinese card names, whatever language the question is in", () => {
+    const p = writerPrompt("Will the new role suit me?", zhCards, false, "zh");
+    expect(p.system).toContain("in Simplified Chinese (简体中文)");
+    expect(p.system).toContain("even if the question is in English");
+    expect(p.system).not.toContain("British English");
+    expect(p.user).toContain("- The card: 星星 (The Star), upright. Astro's meaning: 艰难之后的希望与复苏。");
+    expect(revisePrompt("q", zhCards, draft, ["x"], false, "zh").system).toContain("Simplified Chinese");
+  });
+
+  it("tells both checkers the reading is in Chinese and to fail any other language", () => {
+    for (const p of [checker1Prompt(zhCards, draft, undefined, "zh"), checker2Prompt(zhCards, draft, undefined, "zh")]) {
+      expect(p.system).toContain("written in Simplified Chinese");
+      expect(p.system).toContain("isn't in Simplified Chinese");
+      expect(p.user).toContain("星星 (The Star)");
+    }
+  });
+
+  it("leaves English readings exactly as before", () => {
+    expect(writerPrompt("q", cards).system).toBe(writerPrompt("q", cards, false, "en").system);
+    expect(writerPrompt("q", cards).system).toContain("British English");
+    expect(checker1Prompt(cards, { paragraphs: ["x"], closing: "y" }).system).not.toContain("Chinese");
+  });
+});

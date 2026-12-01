@@ -123,6 +123,17 @@ describe("writing a challenge", () => {
     expect(fake.bodies.some((b) => b.path.includes("google-ai-studio") && b.body.includes(original))).toBe(true);
   });
 
+  it("is written in its reading's language, not the asker's current one", async () => {
+    const r = await readyReading();
+    await admin`update paid_reading set locale = 'zh' where id = ${r.id}`;
+    await challenge(r.id, r.cookie);
+    const fake = ai({ writer: [{ text: ANOTHER }] });
+    await drain(fake);
+    const writer = fake.bodies.find((b) => b.path.includes("/anthropic/"))!.body;
+    expect(writer).toContain("in Simplified Chinese");
+    expect(fake.bodies.filter((b) => !b.path.includes("/anthropic/")).every((b) => b.body.includes("written in Simplified Chinese"))).toBe(true);
+  });
+
   it("finishes a challenge already asked for after the portal turns challenges off", async () => {
     const r = await readyReading();
     await challenge(r.id, r.cookie);

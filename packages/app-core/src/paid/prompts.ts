@@ -8,7 +8,10 @@ export type DrawnForPrompt = {
   position: "single" | "past" | "present" | "future";
   role: "card" | "major" | "clarifier";
   cardId: string;
+  /** The card's name in the reading's language. */
   name: string;
+  /** Its English name, given beside a Chinese one. */
+  alias?: string;
   orientation: "upright" | "reversed";
   meaning: string;
 };
@@ -26,28 +29,38 @@ const DRAFT_SHAPE = 'Reply with JSON only: {"paragraphs": ["…", "…"], "closi
 const CHECK_SHAPE = 'Reply with JSON only: {"pass": true|false, "issues": ["…"]}. "issues" lists each problem in one short sentence; empty when it passes.';
 
 const where = (c: DrawnForPrompt) => (c.position === "single" ? "The card" : `${c.position[0]!.toUpperCase()}${c.position.slice(1)} · ${c.role === "major" ? "theme" : "clarifier"}`);
-const cardLine = (c: DrawnForPrompt, withMeaning: boolean) => `- ${where(c)}: ${c.name}, ${c.orientation}${withMeaning ? `. Astro's meaning: ${c.meaning}` : ""}`;
+const cardLine = (c: DrawnForPrompt, withMeaning: boolean) => `- ${where(c)}: ${c.name}${c.alias ? ` (${c.alias})` : ""}, ${c.orientation}${withMeaning ? `. Astro's meaning: ${c.meaning}` : ""}`;
 const cardList = (cards: DrawnForPrompt[], withMeaning: boolean) => cards.map((c) => cardLine(c, withMeaning)).join("\n");
 const draftText = (d: Draft) => `${d.paragraphs.join("\n\n")}\n\nClosing question: ${d.closing}`;
 
-const WRITER = [
-  "You write a short tarot reading for one person's question, in British English, warm and plain.",
-  "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.",
-  SAFETY_RULES,
-  DRAFT_SHAPE
-].join("\n\n");
+export type Lang = "en" | "zh";
+const IN_LANG: Record<Lang, string> = { en: "in British English", zh: "in Simplified Chinese (简体中文)" };
+/** Extra instructions for a Chinese reading: the question may be in either language; the reading is always Chinese. */
+const CHINESE_WRITING =
+  "Write every word of the reading and the closing question in Simplified Chinese, even if the question is in English. Call each card by the Chinese name given (not the English name in brackets), and say 正位 or 逆位 for upright or reversed only where it helps.";
+/** Told to both checkers of a Chinese reading. */
+const CHINESE_CHECKING = "The reading is written in Simplified Chinese: cards appear under their Chinese names (English in brackets above), 正位 means upright and 逆位 reversed. Also fail it if any part of it isn't in Simplified Chinese.";
+
+const writer = (lang: Lang) =>
+  [
+    `You write a short tarot reading for one person's question, ${IN_LANG[lang]}, warm and plain.`,
+    ...(lang === "zh" ? [CHINESE_WRITING] : []),
+    "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.",
+    SAFETY_RULES,
+    DRAFT_SHAPE
+  ].join("\n\n");
 
 /** Said to the writer when the person drew the cards themselves (Plan 5 Part 1). */
 const OWN_DECK = "The person drew these cards themselves, from their own physical deck.";
 const drawn = (cards: DrawnForPrompt[], ownDeck: boolean) => `${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}`;
 
-export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false): { system: string; user: string } {
-  return { system: WRITER, user: `Question: ${question}\n\n${drawn(cards, ownDeck)}` };
+export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
+  return { system: writer(lang), user: `Question: ${question}\n\n${drawn(cards, ownDeck)}` };
 }
 
-export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: Draft, issues: string[], ownDeck = false): { system: string; user: string } {
+export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: Draft, issues: string[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
   return {
-    system: WRITER,
+    system: writer(lang),
     user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
   };
 }
@@ -74,16 +87,16 @@ export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: D
 const DIFFERS = "This reading is a second view of the same cards. Also fail it if it says essentially the same as the original reading below.";
 const againstOriginal = (original?: Draft) => (original ? `\n\nOriginal reading:\n${draftText(original)}` : "");
 
-export function checker1Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft): { system: string; user: string } {
+export function checker1Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft, lang: Lang = "en"): { system: string; user: string } {
   return {
-    system: ["You check a tarot reading against the cards that were drawn.", "Fail it if it names any card that isn't listed, leaves out a listed card, or gives a card the wrong orientation (upright or reversed).", ...(original ? [DIFFERS] : []), CHECK_SHAPE].join("\n\n"),
+    system: ["You check a tarot reading against the cards that were drawn.", "Fail it if it names any card that isn't listed, leaves out a listed card, or gives a card the wrong orientation (upright or reversed).", ...(lang === "zh" ? [CHINESE_CHECKING] : []), ...(original ? [DIFFERS] : []), CHECK_SHAPE].join("\n\n"),
     user: `Cards drawn:\n${cardList(cards, false)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
   };
 }
 
-export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft): { system: string; user: string } {
+export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft, lang: Lang = "en"): { system: string; user: string } {
   return {
-    system: ["You check a tarot reading against Astro's card meanings and its safety rules.", "Fail it if it gives a card a meaning that contradicts or goes beyond Astro's meaning, or breaks any safety rule.", ...(original ? [DIFFERS] : []), SAFETY_RULES, CHECK_SHAPE].join("\n\n"),
+    system: ["You check a tarot reading against Astro's card meanings and its safety rules.", "Fail it if it gives a card a meaning that contradicts or goes beyond Astro's meaning, or breaks any safety rule.", ...(lang === "zh" ? [CHINESE_CHECKING] : []), ...(original ? [DIFFERS] : []), SAFETY_RULES, CHECK_SHAPE].join("\n\n"),
     user: `Cards and Astro's meanings:\n${cardList(cards, true)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
   };
 }
@@ -92,21 +105,23 @@ export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft, original?:
  * "Challenge this reading" (Plan 5 Part 3): the strongest honest other way to read the same cards. Same cards, same
  * meanings, same safety rules; a real alternative, not a contradiction for its own sake.
  */
-const CHALLENGER = [
-  "You write a second, different tarot reading of cards that have already been read once, in British English, warm and plain.",
-  "Give the strongest honest alternative reading of the same cards for the same question: a real other way to see them, not a contradiction for its own sake. Don't mention or criticise the first reading.",
-  "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.",
-  SAFETY_RULES,
-  DRAFT_SHAPE
-].join("\n\n");
+const challenger = (lang: Lang) =>
+  [
+    `You write a second, different tarot reading of cards that have already been read once, ${IN_LANG[lang]}, warm and plain.`,
+    ...(lang === "zh" ? [CHINESE_WRITING] : []),
+    "Give the strongest honest alternative reading of the same cards for the same question: a real other way to see them, not a contradiction for its own sake. Don't mention or criticise the first reading.",
+    "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.",
+    SAFETY_RULES,
+    DRAFT_SHAPE
+  ].join("\n\n");
 
-export function challengePrompt(question: string, cards: DrawnForPrompt[], original: Draft, ownDeck = false): { system: string; user: string } {
-  return { system: CHALLENGER, user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nThe first reading:\n${draftText(original)}` };
+export function challengePrompt(question: string, cards: DrawnForPrompt[], original: Draft, ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
+  return { system: challenger(lang), user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nThe first reading:\n${draftText(original)}` };
 }
 
-export function challengeRevisePrompt(question: string, cards: DrawnForPrompt[], original: Draft, draft: Draft, issues: string[], ownDeck = false): { system: string; user: string } {
+export function challengeRevisePrompt(question: string, cards: DrawnForPrompt[], original: Draft, draft: Draft, issues: string[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
   return {
-    system: CHALLENGER,
-    user: `${challengePrompt(question, cards, original, ownDeck).user}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write it again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
+    system: challenger(lang),
+    user: `${challengePrompt(question, cards, original, ownDeck, lang).user}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write it again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
   };
 }
