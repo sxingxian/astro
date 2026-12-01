@@ -85,5 +85,6 @@ export const zhLanding: Record<keyof typeof landing, string> = {
   "landing.footer.promise": "我们的承诺",
   "landing.footer.terms": "条款",
   "landing.footer.privacy": "隐私",
-  "landing.footer.copyright": "© 2026 Midnight Poetry Studio"
+  "landing.footer.copyright": "© 2026 Midnight Poetry Studio",
+  "landing.skip_link": "跳到正文"
 };

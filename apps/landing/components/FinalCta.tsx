@@ -1,7 +1,9 @@
-import { copy } from "@/content/copy";
-import { links } from "@/content/site";
+import { wording, type Locale } from "@/content/copy";
+import { linksFor } from "@/content/site";
 
-export function FinalCta() {
+export function FinalCta({ lang = "en" }: { lang?: Locale } = {}) {
+  const { copy } = wording(lang);
+  const links = linksFor(lang);
   return (
     <section aria-labelledby="h-final" className="relative overflow-hidden border-t border-gold/10 px-5 py-36 text-center sm:px-10">
       <div aria-hidden="true" className="orbit orbit--reverse absolute left-1/2 top-full h-[880px] w-[880px] -translate-x-1/2 -translate-y-[42%]">

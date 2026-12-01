@@ -90,5 +90,6 @@ export const landing = {
   "landing.footer.promise": { group: "Footer", label: "Promise link", where: "Bottom of the page", default: "Our promise", max: SHORT },
   "landing.footer.terms": { group: "Footer", label: "Terms link", where: "Bottom of the page", default: "Terms", max: SHORT },
   "landing.footer.privacy": { group: "Footer", label: "Privacy link", where: "Bottom of the page", default: "Privacy", max: SHORT },
-  "landing.footer.copyright": { group: "Footer", label: "Copyright", where: "Bottom of the page", default: "© 2026 Midnight Poetry Studio", max: 80 }
+  "landing.footer.copyright": { group: "Footer", label: "Copyright", where: "Bottom of the page", default: "© 2026 Midnight Poetry Studio", max: 80 },
+  "landing.skip_link": { group: "Header", label: "Skip link", where: "First thing a keyboard reaches", default: "Skip to content", max: SHORT }
 } as const satisfies Record<`landing.${string}`, EntrySpec>;

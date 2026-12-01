@@ -2,6 +2,7 @@ import type { Locale, T } from "@astro/copy";
 import { app } from "@astro/copy/app";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CopyProvider } from "@/components/CopyProvider";
+import { postJson } from "@/lib/client";
 import { api } from "./api";
 import { loadChinese } from "./chinese";
 
@@ -44,9 +45,25 @@ export function appStrings(overrides: Record<string, string>, zh?: Readonly<Reco
 /** `<html lang>` follows the page's language, for screen readers, fonts and line breaking. */
 const HTML_LANG: Record<Locale, string> = { en: "en-GB", zh: "zh-Hans" };
 
+/**
+ * A link from the Chinese landing page carries ?lang=zh (and the English one may carry ?lang=en): the choice is
+ * saved like the language switch, then the address is tidied. Only "en" and "zh" are read.
+ */
+async function languageFromLink(current: Locale): Promise<boolean> {
+  const sp = new URLSearchParams(window.location.search);
+  const asked = sp.get("lang");
+  if (asked !== "en" && asked !== "zh") return false;
+  sp.delete("lang");
+  const rest = sp.toString();
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+  if (asked === current) return false;
+  return (await postJson("/api/locale", { locale: asked }, {}, "PUT")).ok;
+}
+
 /** The session, plus the Chinese wording and meanings when the page is in Chinese. */
 async function loadSession(): Promise<{ data: SessionData; zh: Readonly<Record<string, string>> | null }> {
-  const data = await api<SessionData>("/api/session");
+  let data = await api<SessionData>("/api/session");
+  if (await languageFromLink(data.locale)) data = await api<SessionData>("/api/session");
   const locale = data.locale === "zh" ? "zh" : "en";
   return { data: { ...data, locale }, zh: locale === "zh" ? await loadChinese() : null };
 }

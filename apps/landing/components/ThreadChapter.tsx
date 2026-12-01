@@ -1,9 +1,10 @@
-import { copy, copyLines } from "@/content/copy";
+import { wording, type Locale } from "@/content/copy";
 import { threadExample } from "@/content/site";
 import { CardFace } from "@astro/ui";
 import { ChapterIntro } from "./Chapter";
 
-export function ThreadChapter() {
+export function ThreadChapter({ lang = "en" }: { lang?: Locale } = {}) {
+  const { copy, copyLines } = wording(lang);
   const suits = (["landing.thread.suit_cups", "landing.thread.suit_wands", "landing.thread.suit_swords", "landing.thread.suit_pentacles"] as const).map((key, i) => ({ key, name: copy(key), pct: threadExample.suitPcts[i]! }));
   return (
     <section id="thread" aria-labelledby="h-thread" tabIndex={-1} className="border-t border-gold/10 px-5 py-28 sm:px-10">
@@ -14,7 +15,7 @@ export function ThreadChapter() {
             <span className="text-xs text-muted">{copy("landing.thread.example_label")}</span>
           </div>
           <div className="flex items-center gap-4">
-            <CardFace id={threadExample.cardId} size="sm" className="shrink-0" />
+            <CardFace locale={lang} id={threadExample.cardId} size="sm" className="shrink-0" />
             <p className="m-0 text-[15px] leading-relaxed text-[#CFCAE0]">
               {copy("landing.thread.summary_before")}<strong className="text-moon">{copy("landing.thread.summary_count")}</strong>{copy("landing.thread.summary_after")}
             </p>

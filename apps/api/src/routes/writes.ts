@@ -207,18 +207,22 @@ export function writeRoutes(app: App) {
     )
   );
 
-  /** Published landing wording, read by the landing build. Public; 204 when nothing is published yet. */
+  /**
+   * Published landing wording, read by the landing build: English, or Chinese with ?locale=zh (for /zh/). Public;
+   * 204 when nothing is published yet in that language. Says its language, so a build can tell.
+   */
   app.get("/copy/landing", async (c) => {
+    const locale = asLocale(c.req.query("locale"));
     const [row] = await c.get("db")()
       .select({ id: schema.textVersion.id, snapshot: schema.textVersion.snapshot })
       .from(schema.textVersion)
-      .where(and(eq(schema.textVersion.kind, "landing"), eq(schema.textVersion.locale, "en")))
+      .where(and(eq(schema.textVersion.kind, "landing"), eq(schema.textVersion.locale, locale)))
       .orderBy(desc(schema.textVersion.id))
       .limit(1);
     // Public and read-only (it is on the landing page anyway), read by the landing build.
     c.header("Cache-Control", "public, max-age=60");
     if (!row) return c.body(null, 204);
-    return c.json({ version: row.id, overrides: row.snapshot });
+    return c.json({ version: row.id, locale, overrides: row.snapshot });
   });
 
   // The Astro promise in the app (Plan 5 Part 2): the landing page's four promises, so both always say the same.

@@ -138,4 +138,15 @@ describe("landing wording", () => {
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
     expect(((await res.json()) as { overrides: Record<string, string> }).overrides["landing.hero.title"]).toBe("Hello");
   });
+
+  it("gives each language its own newest version, and says which (Plan 5 Part 4a)", async () => {
+    await admin`insert into text_version (kind, locale, snapshot) values ('landing', 'zh', '{"landing.hero.title":"你好"}'::jsonb)`;
+    await admin`insert into text_version (kind, locale, snapshot) values ('landing', 'en', '{"landing.hero.title":"Hello again"}'::jsonb)`;
+    const en = (await (await app.request("/api/copy/landing", {}, env)).json()) as { locale: string; overrides: Record<string, string> };
+    const zh = (await (await app.request("/api/copy/landing?locale=zh", {}, env)).json()) as { locale: string; overrides: Record<string, string> };
+    expect([en.locale, en.overrides["landing.hero.title"]]).toEqual(["en", "Hello again"]);
+    expect([zh.locale, zh.overrides["landing.hero.title"]]).toEqual(["zh", "你好"]);
+    const promise = (await (await app.request("/api/promise?locale=zh", {}, env)).json()) as { title: string };
+    expect(promise.title).toMatch(/\p{Script=Han}/u);
+  });
 });

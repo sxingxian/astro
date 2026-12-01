@@ -1,4 +1,4 @@
-import { copy, copyLines } from "@/content/copy";
+import { wording, type Locale } from "@/content/copy";
 
 const ITEMS = [
   { mark: "i.", n: "one" },
@@ -8,7 +8,8 @@ const ITEMS = [
 ] as const;
 import { ChapterIntro } from "./Chapter";
 
-export function PromiseChapter() {
+export function PromiseChapter({ lang = "en" }: { lang?: Locale } = {}) {
+  const { copy, copyLines } = wording(lang);
   return (
     <section id="promise" aria-labelledby="h-promise" tabIndex={-1} className="border-t border-gold/10 bg-[#0F0F1E] px-5 py-28 sm:px-10">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-12">

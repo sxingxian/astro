@@ -96,3 +96,9 @@ a { color: var(--astro-gold); }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
+
+/* /zh/: Chinese uses the phone's own Chinese fonts, with no download; Latin letters keep Astro's fonts. Chinese has
+   no italics, and the tight Latin display line-height clips Chinese characters, so headings open up a little. */
+html[lang="zh-Hans"] body { font-family: var(--font-ui), Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
+html[lang="zh-Hans"] :is(.h2, h1, .font-display) { font-family: var(--font-display), "Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", serif; line-height: 1.2; }
+html[lang="zh-Hans"] :is(em, i, .italic) { font-style: normal; }
