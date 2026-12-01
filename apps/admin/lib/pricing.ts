@@ -76,38 +76,42 @@ export async function savePrices(db: Db, deps: PricingDeps, staff: Staff, change
   if (!can(staff.role, "pricing.edit")) throw new HttpError(403, "forbidden");
   if (changes.some((c) => !Number.isInteger(c.amountMinor) || c.amountMinor < STRIPE_MIN || c.amountMinor > STRIPE_MAX)) throw new HttpError(400, "amount_range");
   if (changes.some((c) => !deps.stripeFor(c.mode))) throw new HttpError(409, "stripe_not_connected");
-  let saved = 0;
   let failed = 0;
-  for (const c of changes) {
-    const cfg = deps.stripeFor(c.mode)!;
-    const [old] = await db.select().from(schema.price).where(where(c));
-    if (old?.stripePriceId && old.amountMinor === c.amountMinor && !old.syncError) continue;
-    // A new row starts unsellable (no Stripe price yet), so recording it before Stripe answers is safe.
-    await db
-      .insert(schema.price)
-      .values({ ...c, pendingMinor: c.amountMinor, updatedBy: staff.id, updatedAt: now })
-      .onConflictDoUpdate({ target: [schema.price.product, schema.price.spread, schema.price.currency, schema.price.mode], set: { pendingMinor: c.amountMinor, updatedBy: staff.id, updatedAt: now } });
-    try {
-      const productId = await ensureProduct(db, cfg, c.product, c.spread, c.mode);
-      // The old price id is in the key, so returning to an earlier amount makes a fresh Price; a retry reuses it.
-      const created = await createPrice(cfg, { product: productId, currency: c.currency, unitAmount: c.amountMinor }, `price-${c.mode}-${c.product}-${c.spread}-${c.currency}-${c.amountMinor}-${old?.stripePriceId ?? "new"}`);
-      await db.update(schema.price).set({ amountMinor: c.amountMinor, stripePriceId: created.id, pendingMinor: null, syncError: null, updatedBy: staff.id, updatedAt: now }).where(where(c));
-      if (old?.stripePriceId) {
-        await archivePrice(cfg, old.stripePriceId).catch((e: unknown) => console.warn("price archive failed", old.stripePriceId, e instanceof Error ? e.message : e));
+  const emailed: { what: string; from: string; to: string }[] = [];
+  try {
+    for (const c of changes) {
+      const cfg = deps.stripeFor(c.mode)!;
+      const [old] = await db.select().from(schema.price).where(where(c));
+      if (old?.stripePriceId && old.amountMinor === c.amountMinor && !old.syncError) continue;
+      // A new row starts unsellable (no Stripe price yet), so recording it before Stripe answers is safe.
+      await db
+        .insert(schema.price)
+        .values({ ...c, pendingMinor: c.amountMinor, updatedBy: staff.id, updatedAt: now })
+        .onConflictDoUpdate({ target: [schema.price.product, schema.price.spread, schema.price.currency, schema.price.mode], set: { pendingMinor: c.amountMinor, updatedBy: staff.id, updatedAt: now } });
+      try {
+        const productId = await ensureProduct(db, cfg, c.product, c.spread, c.mode);
+        // The old price id is in the key, so returning to an earlier amount makes a fresh Price; a retry reuses it.
+        const created = await createPrice(cfg, { product: productId, currency: c.currency, unitAmount: c.amountMinor }, `price-${c.mode}-${c.product}-${c.spread}-${c.currency}-${c.amountMinor}-${old?.stripePriceId ?? "new"}`);
+        await db.update(schema.price).set({ amountMinor: c.amountMinor, stripePriceId: created.id, pendingMinor: null, syncError: null, updatedBy: staff.id, updatedAt: now }).where(where(c));
+        if (old?.stripePriceId) {
+          await archivePrice(cfg, old.stripePriceId).catch((e: unknown) => console.warn("price archive failed", old.stripePriceId, e instanceof Error ? e.message : e));
+        }
+      } catch (e) {
+        if (!(e instanceof StripeError)) throw e;
+        failed++;
+        await db.update(schema.price).set({ syncError: `Stripe ${e.status}${e.code ? ` ${e.code}` : ""}`.slice(0, 200), updatedAt: now }).where(where(c));
+        continue;
       }
-    } catch (e) {
-      if (!(e instanceof StripeError)) throw e;
-      failed++;
-      await db.update(schema.price).set({ syncError: `Stripe ${e.status}${e.code ? ` ${e.code}` : ""}`.slice(0, 200), updatedAt: now }).where(where(c));
-      continue;
+      const from = old?.stripePriceId ? old.amountMinor : null;
+      await deps.audit({ action: "pricing.change", entity: "price", entityId: `${c.product}/${c.spread}/${c.currency}`, summary: { product: c.product, spread: c.spread, currency: c.currency, mode: c.mode, from: from ?? 0, to: c.amountMinor } });
+      emailed.push({ what: `${PRODUCT_NAME[c.product]}, ${SPREAD_NAME[c.spread]} (${c.mode === "live" ? "Live" : "Test"})`, from: from === null ? "not set" : money(c.currency, from), to: money(c.currency, c.amountMinor) });
     }
-    saved++;
-    const from = old?.stripePriceId ? old.amountMinor : null;
-    await deps.audit({ action: "pricing.change", entity: "price", entityId: `${c.product}/${c.spread}/${c.currency}`, summary: { product: c.product, spread: c.spread, currency: c.currency, mode: c.mode, from: from ?? 0, to: c.amountMinor } });
-    const to = await ownerEmail(db);
-    if (to) await deps.sendMail(priceChangedEmail(to, { what: `${PRODUCT_NAME[c.product]}, ${SPREAD_NAME[c.spread]} (${c.mode === "live" ? "Live" : "Test"})`, from: from === null ? "not set" : money(c.currency, from), to: money(c.currency, c.amountMinor), by: staff.email, at: now }, deps.emailT));
+  } finally {
+    // One email for the whole save, listing every price that changed, even if a later change failed.
+    const to = emailed.length ? await ownerEmail(db) : null;
+    if (to) await deps.sendMail(priceChangedEmail(to, { changes: emailed, by: staff.email, at: now }, deps.emailT));
   }
-  return { saved, failed };
+  return { saved: emailed.length, failed };
 }
 
 /** The Stripe Product for a product and spread ("Astro AI reading · One card"), made once, shared by both currencies. */
@@ -137,5 +141,5 @@ export async function setStripeMode(db: Db, deps: Pick<PricingDeps, "stripeFor" 
   await deps.audit({ action: "settings.change", entity: "setting", entityId: "stripe_mode", summary: { setting: "stripe_mode", value: mode } });
   const to = await ownerEmail(db);
   const label = (m: Mode) => (m === "live" ? "Live" : "Test");
-  if (to) await deps.sendMail(priceChangedEmail(to, { what: "Stripe mode for paid readings", from: label(from), to: label(mode), by: staff.email, at: now }, deps.emailT));
+  if (to) await deps.sendMail(priceChangedEmail(to, { changes: [{ what: "Stripe mode for paid readings", from: label(from), to: label(mode) }], by: staff.email, at: now }, deps.emailT));
 }
