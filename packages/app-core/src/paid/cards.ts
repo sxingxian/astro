@@ -1,5 +1,6 @@
 import { cardName, getCard } from "@astro/cards";
 import { eq, schema, type AnyDb } from "@astro/db";
+import { SEASON_POSITIONS, seasonOf, type SeasonKind } from "@astro/draw";
 import { applyOverrides, pairText } from "@astro/meanings";
 import { meaningIn } from "@astro/meanings/zh";
 import { liveSnapshot } from "../copy";
@@ -14,10 +15,12 @@ const sentence = (s: string, locale: "en" | "zh") =>
  * page shows them). In Chinese each card also carries its English name, so the checkers can match it either way.
  */
 export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "three", locale: "en" | "zh" = "en"): Promise<DrawnForPrompt[]> {
-  const [decks, overrides] = await Promise.all([
+  const [decks, overrides, session] = await Promise.all([
     db.select({ stage: schema.drawDeck.stage, order: schema.drawDeck.order, orientations: schema.drawDeck.orientations, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, sessionId)),
     // Always the newest published meanings (one small read per step): a publish applies to the next step at once.
-    liveSnapshot(db, "meanings", false, locale)
+    liveSnapshot(db, "meanings", false, locale),
+    // A seasonal spread is priced as Three pairs but its cards are one deck's, one per season position.
+    db.select({ season: schema.drawSession.season }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId))
   ]);
   const picked = (stage: string) => {
     const d = decks.find((x) => x.stage === stage);
@@ -26,6 +29,16 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
   const meaningOf = (id: string) => applyOverrides(meaningIn(id, locale), overrides);
   const named = (id: string) => ({ name: cardName(id, locale), ...(locale === "zh" ? { alias: getCard(id).name } : {}) });
   const orientation = (rev: boolean) => (rev ? "reversed" : "upright") as "upright" | "reversed";
+  const season = session[0]?.season ? seasonOf(session[0].season) : null;
+  if (season) {
+    const positions = SEASON_POSITIONS[season];
+    return picked("single").slice(0, positions.length).map((c, i) => {
+      const m = meaningOf(c.cardId);
+      const side = c.reversed ? m.reversed : m.upright;
+      const position = positions[i]!;
+      return { position, role: "card" as const, label: `${SEASON_NAMES[season]} · ${POSITION_NAMES[position]}`, cardId: c.cardId, ...named(c.cardId), orientation: orientation(c.reversed), meaning: [sentence(side.summary, locale), ...side.body].join(locale === "zh" ? "" : " ") };
+    });
+  }
   if (spread === "one") {
     return picked("single").map((c) => {
       const m = meaningOf(c.cardId);
@@ -47,6 +60,29 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     ];
   });
 }
+
+/** The writer's names for seasonal spreads and positions (prompts are in English; the reading is in its language). */
+const SEASON_NAMES: Record<SeasonKind, string> = {
+  lny: "Lunar New Year spread (the year ahead, season by season)",
+  mid_autumn: "Mid-Autumn spread",
+  new_year: "New Year's Eve spread",
+  birthday: "Birthday spread"
+};
+const POSITION_NAMES: Record<(typeof SEASON_POSITIONS)[SeasonKind][number], string> = {
+  spring: "Spring",
+  summer: "Summer",
+  autumn: "Autumn",
+  winter: "Winter",
+  fullness: "What has come to fullness",
+  let_go: "What to let go of",
+  gather: "Who to gather close",
+  behind: "The year behind",
+  carry: "What to carry forward",
+  ahead: "The year ahead",
+  leaving: "The year you're leaving",
+  gift: "Your gift this year",
+  lesson: "Your lesson this year"
+};
 
 /** True when a draw was logged from the person's own deck (the writer is told so). */
 export async function isOwnDeck(db: AnyDb, sessionId: string | null): Promise<boolean> {

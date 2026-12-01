@@ -39,6 +39,8 @@ const LogEntry = lazy(() => import("./routes/LogEntry"));
 const OwnLog = lazy(() => import("./routes/OwnLog"));
 const OwnDraw = lazy(() => import("./routes/OwnDraw"));
 const OwnAsk = lazy(() => import("./routes/OwnAsk"));
+const DrawSeason = lazy(() => import("./routes/DrawSeason"));
+const SeasonReading = lazy(() => import("./routes/SeasonReading"));
 const Invite = lazy(() => import("./routes/Invite"));
 const Offer = lazy(() => import("./routes/Offer"));
 const SignInPage = lazy(() => import("./routes/Auth").then((m) => ({ default: m.SignInPage })));
@@ -192,6 +194,9 @@ export const router = createBrowserRouter([
           { path: "/own/new", element: <OwnLog />, handle: { tab: "journal", back: () => "/journal", title: "app.own.log_meta" } satisfies Screen },
           { path: "/own/:id", element: <OwnDraw />, handle: { tab: "journal", back: () => "/journal", title: "app.journal.title" } satisfies Screen },
           { path: "/own/:id/ask", element: <OwnAsk />, handle: { tab: "journal", back: (p) => `/own/${encodeURIComponent(p.id ?? "")}`, title: "app.journal.ai_reading" } satisfies Screen },
+          { path: "/season/draw/:key", element: <DrawSeason />, handle: { tab: "today", back: () => "/today", title: "app.season.meta" } satisfies Screen },
+          { path: "/season/:id", element: <SeasonReading />, handle: { tab: "journal", back: () => "/journal", title: "app.season.meta" } satisfies Screen },
+          { path: "/season/:id/ask", element: <OwnAsk />, handle: { tab: "journal", back: (p) => `/season/${encodeURIComponent(p.id ?? "")}`, title: "app.journal.ai_reading" } satisfies Screen },
           { path: "/account", element: <Account />, handle: { tab: "account" } satisfies Screen },
           { path: "/check-in/:id", element: <CheckIn />, handle: { tab: "today", back: () => "/today", title: "app.check_in.meta" } satisfies Screen },
           { path: "/promise", element: <PromisePage />, handle: { back: () => "/account", title: "app.promise.meta" } satisfies Screen },

@@ -1,4 +1,4 @@
-import { drawnNames } from "../cards";
+import { drawnNames, spreadLabel } from "../cards";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { nextLocalMidnight } from "@astro/draw";
 import { CardBack } from "@astro/ui";
@@ -8,6 +8,9 @@ import type { DueCheckIn } from "@astro/app-core/check-ins";
 import type { StartResult } from "@astro/app-core/draw/service";
 import { localGreeting } from "@/lib/greeting";
 import type { JournalItem } from "@astro/app-core/journal";
+import type { SeasonCard as Season } from "@astro/app-core/seasons";
+import { localTimeZone } from "@/lib/client";
+import { seasonAbout, seasonName } from "@/lib/season";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle, type T } from "../session";
 import { formatDate, weekdayOf } from "@astro/copy/dates";
@@ -20,6 +23,34 @@ interface TodayData {
   recent: JournalItem[];
   /** The oldest paid question still waiting for its cards or being written. */
   paid: { id: string; status: string; question: string; spread: "one" | "three"; kind?: "ai" | "reader" } | null;
+  /** Seasonal spreads open today (Plan 5 Part 4b), and whether to invite the person to add their birthday. */
+  seasons: Season[];
+  addBirthday: boolean;
+}
+
+/** A seasonal spread open today (mockup S1): above the daily draw until the season closes. */
+function SeasonCard({ t, season, signedIn }: { t: T; season: Season; signedIn: boolean }) {
+  const href = `/season/draw/${encodeURIComponent(season.key)}`;
+  const action = !signedIn ? (
+    <a className="btn-gold" href="/sign-up">{t("app.season.guest")}</a>
+  ) : season.status === "complete" && season.sessionId ? (
+    <a className="btn-ghost" href={`/season/${season.sessionId}`}>{t("app.season.see")}</a>
+  ) : (
+    <a className="btn-gold" href={href}>{t(season.status === "picking" ? "app.season.continue" : "app.season.draw")}</a>
+  );
+  return (
+    <section aria-labelledby={`season-${season.key}`} className="panel flex flex-col gap-3 border-gold/50 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
+      <span className="flex items-center gap-2">
+        <span className="eyebrow">{t("app.season.eyebrow")}</span>
+        {season.status === "open" ? <span className="rounded-full border border-gold/50 px-2 text-[11px] leading-5 text-gold">{t("app.season.new")}</span> : null}
+      </span>
+      <h2 id={`season-${season.key}`} className="m-0 font-display text-[28px] font-medium leading-tight lg:text-[34px]">{seasonName(season.kind, t)}</h2>
+      <p className="m-0 text-[15px] leading-relaxed text-haze">
+        {seasonAbout(season.kind, t)} {t("app.season.open_until", { date: formatDate(season.closes, "UTC", t.locale) })}
+      </p>
+      <div className="actions">{action}</div>
+    </section>
+  );
 }
 
 // Ported from apps/app/app/today/page.tsx (same markup); data from GET /api/today.
@@ -69,7 +100,8 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
 export default function TodayPage() {
   const { t, user } = useSession();
   useTitle(t("app.today.meta"));
-  const { data, error } = useData<TodayData>("/api/today");
+  // Guests send their time zone, so a season opens on their own day.
+  const { data, error } = useData<TodayData>(user ? "/api/today" : `/api/today?tz=${encodeURIComponent(localTimeZone())}`);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { one, three, recent } = data;
@@ -127,6 +159,8 @@ export default function TodayPage() {
             )
             ) : null}
 
+            {(data.seasons ?? []).map((s) => <SeasonCard key={s.key} t={t} season={s} signedIn={Boolean(user)} />)}
+
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">
               <SpreadCard t={t} count={1} title={t("app.today.one_title")} sub={t("app.today.one_sub")} today={one} start={{ href: "/draw/one", label: t("app.today.one_button") }} />
               <SpreadCard
@@ -146,6 +180,7 @@ export default function TodayPage() {
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#D8B46A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             ) : null}
+            {user && data.addBirthday ? <a href="/account#birthday" className="self-start text-sm">{t("app.season.add_birthday")}</a> : null}
             {user ? <a href="/own/new" className="self-start text-sm">{t("app.today.log_own")}</a> : <p className="m-0 text-sm text-muted">{t("app.today.guest_note")}</p>}
             {footer}
           </div>
@@ -172,9 +207,9 @@ export default function TodayPage() {
                 <h2 id="recent-h" className="m-0 mb-2 text-base font-semibold">{t("app.today.recent_title")}</h2>
                 {recent.length ? (
                   recent.map((r) => (
-                    <a key={r.id} href={r.own ? `/own/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-gold/10 py-3 text-moon no-underline">
+                    <a key={r.id} href={r.own ? `/own/${r.id}` : r.season ? `/season/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-gold/10 py-3 text-moon no-underline">
                       <span className="text-sm">{drawnNames(r, t)}</span>
-                      <span className="text-xs text-muted">{formatDate(r.localDay, "UTC", t.locale)} · {r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
+                      <span className="text-xs text-muted">{formatDate(r.localDay, "UTC", t.locale)} · {r.spread === "season" ? spreadLabel(r, t) : r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
                     </a>
                   ))
                 ) : (

@@ -1,5 +1,5 @@
 import { emailWording } from "../copy";
-import { and, eq, schema, type AnyDb } from "@astro/db";
+import { and, eq, schema, sql, type AnyDb } from "@astro/db";
 import { readerFlaggedEmail, readingReadyEmail, type Mail } from "@astro/server";
 import { drawnCards, isOwnDeck } from "./cards";
 import { runChallengeStep } from "./challenge";
@@ -41,7 +41,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
   const [r] = await db
-    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale })
+    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale, season: sql<string | null>`(select season from draw_session where id = ${schema.paidReading.drawSessionId})` })
     .from(schema.paidReading)
     .innerJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, msg.readingId));
@@ -107,7 +107,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     return;
   }
   if (await advance(db, r.id, msg, { checks: nextChecks, status: "ready", step: null, readyAt: now }, now)) {
-    await deps.mail(readingReadyEmail(r.email, r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
+    await deps.mail(readingReadyEmail(r.email, r.season ? "season" : r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
 }
 

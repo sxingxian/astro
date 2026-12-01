@@ -1,5 +1,5 @@
-import { and, eq, isNull, lt, or, schema, type AnyDb } from "@astro/db";
-import { isTimeZone } from "@astro/draw";
+import { and, eq, isNull, lt, ne, or, schema, type AnyDb } from "@astro/db";
+import { isBirthday, isTimeZone } from "@astro/draw";
 
 const WEEK = 7 * 86_400_000;
 
@@ -27,3 +27,24 @@ export async function setTimeZone(db: AnyDb, userId: string, timeZone: string, n
 
 export { MAX_PASSWORD_ATTEMPTS } from "@astro/server";
 
+
+/** A birthday can change once every 300 days (Plan 5 Part 4b), so it can't be moved to open a birthday spread at will. */
+export const BIRTHDAY_CHANGE_DAYS = 300;
+
+export type BirthdayResult = { ok: true } | { ok: false; nextChange: string };
+
+/** Saves the month and day of the person's birthday. The first save is free; a change needs 300 days since the last. */
+export async function setBirthday(db: AnyDb, userId: string, birthday: string, now: Date = new Date()): Promise<BirthdayResult> {
+  if (!isBirthday(birthday)) throw new RangeError("not a birthday");
+  const span = BIRTHDAY_CHANGE_DAYS * 86_400_000;
+  const u = schema.user;
+  const updated = await db
+    .update(u)
+    .set({ birthday, birthdaySetAt: now })
+    .where(and(eq(u.id, userId), or(isNull(u.birthday), ne(u.birthday, birthday)), or(isNull(u.birthdaySetAt), lt(u.birthdaySetAt, new Date(now.getTime() - span)))))
+    .returning({ id: u.id });
+  if (updated.length) return { ok: true };
+  const [row] = await db.select({ birthday: u.birthday, at: u.birthdaySetAt }).from(u).where(eq(u.id, userId)).limit(1);
+  if (row?.birthday === birthday) return { ok: true };
+  return { ok: false, nextChange: new Date((row?.at ?? now).getTime() + span).toISOString() };
+}

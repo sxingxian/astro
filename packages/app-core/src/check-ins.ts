@@ -55,8 +55,9 @@ export function dueCheckInsQuery(db: AnyDb, userId: string, now: Date = new Date
     .limit(limit);
 }
 
-export function dueCheckInsShape(rows: { id: string; completedAt: Date | null; spread: "one" | "three"; deck: DueDeck | null }[]): DueCheckIn[] {
+export function dueCheckInsShape(rows: { id: string; completedAt: Date | null; spread: "one" | "three" | "season"; deck: DueDeck | null }[]): DueCheckIn[] {
   return rows.flatMap((r) => {
+    if (r.spread === "season") return []; // daily draws only (the query asks for them)
     const deck = r.deck;
     const pos = r.spread === "one" ? deck?.picks?.[0] : deck?.picks?.[1];
     if (!deck || pos === undefined || pos === null || !r.completedAt) return [];

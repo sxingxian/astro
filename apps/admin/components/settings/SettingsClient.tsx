@@ -13,7 +13,20 @@ export interface SiteSettings {
   disclaimer_note: string;
   social_links: string[];
   maintenance_mode: boolean;
+  season_lny: boolean;
+  season_mid_autumn: boolean;
+  season_new_year: boolean;
+  season_birthday: boolean;
 }
+
+type SeasonSwitch = "season_lny" | "season_mid_autumn" | "season_new_year" | "season_birthday";
+/** Seasonal spreads (Plan 5 Part 4b), in the order Today shows them, with when each opens. */
+const SEASONS: { key: SeasonSwitch; kind: string; name: string; when: string }[] = [
+  { key: "season_lny", kind: "lny", name: "Lunar New Year", when: "Lunar New Year's Eve to the Lantern Festival" },
+  { key: "season_mid_autumn", kind: "mid_autumn", name: "Mid-Autumn", when: "A week before the festival to the day after" },
+  { key: "season_new_year", kind: "new_year", name: "New Year's Eve", when: "26 Dec to 7 Jan" },
+  { key: "season_birthday", kind: "birthday", name: "Birthday", when: "From each person's birthday, for 7 days" },
+];
 
 /** What the form edits: numbers as typed text, the reversal rate in percent, links one per line. */
 interface Draft {
@@ -23,6 +36,10 @@ interface Draft {
   disclaimer_note: string;
   social_links: string;
   maintenance_mode: boolean;
+  season_lny: boolean;
+  season_mid_autumn: boolean;
+  season_new_year: boolean;
+  season_birthday: boolean;
 }
 
 const LABELS: Record<string, string> = {
@@ -32,6 +49,10 @@ const LABELS: Record<string, string> = {
   disclaimer_note: "Reading disclaimer",
   social_links: "Social links",
   maintenance_mode: "Maintenance mode",
+  season_lny: "Lunar New Year",
+  season_mid_autumn: "Mid-Autumn",
+  season_new_year: "New Year's Eve",
+  season_birthday: "Birthday",
 };
 
 const toDraft = (s: SiteSettings): Draft => ({
@@ -41,6 +62,10 @@ const toDraft = (s: SiteSettings): Draft => ({
   disclaimer_note: s.disclaimer_note,
   social_links: s.social_links.join("\n"),
   maintenance_mode: s.maintenance_mode,
+  season_lny: s.season_lny,
+  season_mid_autumn: s.season_mid_autumn,
+  season_new_year: s.season_new_year,
+  season_birthday: s.season_birthday,
 });
 
 // Text that isn't a number stays text, so the server rejects it by name instead of it silently becoming 0.
@@ -59,9 +84,13 @@ const fromDraft = (d: Draft) => ({
     .map((l) => l.trim())
     .filter(Boolean),
   maintenance_mode: d.maintenance_mode,
+  season_lny: d.season_lny,
+  season_mid_autumn: d.season_mid_autumn,
+  season_new_year: d.season_new_year,
+  season_birthday: d.season_birthday,
 });
 
-export function SettingsClient({ initial }: { initial: SiteSettings }) {
+export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; nextOpen: Record<string, string> }) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const [busy, setBusy] = useState(false);
@@ -264,6 +293,57 @@ export function SettingsClient({ initial }: { initial: SiteSettings }) {
             </span>
           </section>
         </div>
+        <section
+          className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]"
+          aria-labelledby="season-h"
+        >
+          <h2 id="season-h" className="m-0 text-base font-semibold">
+            Seasonal spreads
+          </h2>
+          <p className="m-0 text-sm text-muted">
+            Free for accounts, once per season, in each person&apos;s own time
+            zone. Turning one off hides it at once; readings already drawn stay
+            in Journals.
+          </p>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted">
+                <th scope="col" className="py-2 font-medium">Spread</th>
+                <th scope="col" className="py-2 font-medium">Next open</th>
+                <th scope="col" className="py-2 font-medium text-right">On</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SEASONS.map((s) => (
+                <tr key={s.key} className="border-t border-gold/10">
+                  <td className="py-3 pr-3">
+                    {s.name}
+                    <span className="block text-xs text-muted">{s.when}</span>
+                  </td>
+                  <td className="py-3 pr-3 text-haze">{nextOpen[s.kind]}</td>
+                  <td className="py-3 text-right">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={draft[s.key]}
+                      aria-label={`${s.name} spread`}
+                      onClick={() => set(s.key, !draft[s.key])}
+                      className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft[s.key] ? "bg-gold border-gold" : "bg-transparent border-gold/40"}`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft[s.key] ? "translate-x-5 bg-night" : "bg-moon"}`}
+                      />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <span className="text-xs text-muted">
+            Lunar New Year and Mid-Autumn dates come from a checked table to
+            2035.
+          </span>
+        </section>
       </form>
       <StepUpDialog
         open={asking}

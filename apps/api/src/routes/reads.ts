@@ -8,6 +8,8 @@ import { drawnByQuery, drawnByShape } from "@astro/app-core/paid/reader/checkout
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
 import { readerStatusQuery, readerStatusShape } from "@astro/app-core/readers";
+import { guestSeasons, seasonsQuery, seasonsShape } from "@astro/app-core/seasons";
+import { isTimeZone } from "@astro/draw";
 import { catalogue, defaultFor, type Locale } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
 import { desc, eq, runBatch, schema } from "@astro/db";
@@ -86,17 +88,20 @@ export function readRoutes(app: App) {
       // Signed out: Today still shows a guest's one-card reading from their guest cookie.
       const guestHash = await existingGuestHash(c.req.raw.headers);
       const one = guestHash ? findTodayShape(await findTodayQuery(c.get("db")(), { kind: "guest", guestHash, ipHash: "", timeZone: "UTC" }, "one"), now) : null;
-      return c.json({ signedIn: false, one, three: null, due: [], recent: [], reader: null });
+      const tz = c.req.query("tz") ?? "";
+      const seasons = await guestSeasons(c.get("db")(), isTimeZone(tz) ? tz : "UTC", now);
+      return c.json({ signedIn: false, one, three: null, due: [], recent: [], reader: null, seasons, addBirthday: false });
     }
     const db = c.get("db")();
     const actor: Actor = { kind: "user", userId: w.uid, timeZone: w.tz };
-    const [one, three, due, recent, reader, paid] = await runBatch(db, [
+    const [one, three, due, recent, reader, paid, seasons] = await runBatch(db, [
       findTodayQuery(db, actor, "one"),
       findTodayQuery(db, actor, "three"),
       dueCheckInsQuery(db, w.uid, now),
       listReadingsQuery(db, w.uid, { limit: 3 }),
       readerStatusQuery(db, w.uid),
-      unfinishedPaidQuery(db, w.uid)
+      unfinishedPaidQuery(db, w.uid),
+      seasonsQuery(db, w.uid, w.tz, now)
     ] as const);
     return c.json({
       signedIn: true,
@@ -105,7 +110,8 @@ export function readRoutes(app: App) {
       due: dueCheckInsShape(due),
       recent: listReadingsShape(recent, 3).items,
       reader: readerStatusShape(reader),
-      paid: paid[0] ?? null
+      paid: paid[0] ?? null,
+      ...seasonsShape(seasons, w.tz, now)
     });
   });
 
@@ -153,7 +159,7 @@ export function readRoutes(app: App) {
     const db = c.get("db")();
     const [user, sessions, reader] = await runBatch(db, [
       db
-        .select({ name: schema.user.name, checkInsEnabled: schema.user.checkInsEnabled, timeZoneChangedAt: schema.user.timeZoneChangedAt, twoFactorEnabled: schema.user.twoFactorEnabled })
+        .select({ name: schema.user.name, checkInsEnabled: schema.user.checkInsEnabled, timeZoneChangedAt: schema.user.timeZoneChangedAt, twoFactorEnabled: schema.user.twoFactorEnabled, birthday: schema.user.birthday, birthdaySetAt: schema.user.birthdaySetAt })
         .from(schema.user)
         .where(eq(schema.user.id, w.uid))
         .limit(1),
@@ -168,7 +174,7 @@ export function readRoutes(app: App) {
     const u = user[0];
     if (!u) return signedOut(c);
     return c.json({
-      user: { id: w.uid, sessionId: w.sid, email: w.email, name: u.name, timeZone: w.tz, timeZoneChangedAt: u.timeZoneChangedAt, checkInsEnabled: u.checkInsEnabled, twoFactorEnabled: Boolean(u.twoFactorEnabled) },
+      user: { id: w.uid, sessionId: w.sid, email: w.email, name: u.name, timeZone: w.tz, timeZoneChangedAt: u.timeZoneChangedAt, checkInsEnabled: u.checkInsEnabled, twoFactorEnabled: Boolean(u.twoFactorEnabled), birthday: u.birthday, birthdaySetAt: u.birthdaySetAt },
       sessions,
       reader: readerStatusShape(reader).reader
     });

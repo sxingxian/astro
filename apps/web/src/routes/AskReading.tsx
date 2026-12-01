@@ -8,6 +8,7 @@ import type { Locale } from "@astro/copy";
 import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { postJson } from "@/lib/client";
 import { go } from "@/lib/go";
+import { kindOf, positionName, positionsOf, seasonName } from "@/lib/season";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { api } from "../api";
@@ -74,7 +75,12 @@ function Rows({ rows }: { rows: [string, string][] }) {
   );
 }
 
-const spreadName = (t: ReturnType<typeof useSession>["t"], s: "one" | "three") => t(s === "one" ? "app.ask.spread_one" : "app.ask.spread_three");
+/** The spread's name: a seasonal spread's own name when the reading is of one (priced as Three pairs). */
+const spreadName = (t: ReturnType<typeof useSession>["t"], s: "one" | "three", reading?: PaidView["reading"]) =>
+  reading?.spread === "season" ? seasonName(kindOf(reading.season), t) : t(s === "one" ? "app.ask.spread_one" : "app.ask.spread_three");
+/** Position names for sharing: a seasonal spread's, or Past, Present and Future. */
+const positionNames = (t: ReturnType<typeof useSession>["t"], reading: NonNullable<PaidView["reading"]>) =>
+  reading.spread === "season" ? positionsOf(kindOf(reading.season)).map((p) => positionName(p, t)) : [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")];
 
 function Confirming({ view }: { view: PaidView }) {
   const { t } = useSession();
@@ -89,7 +95,7 @@ function Confirming({ view }: { view: PaidView }) {
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.confirming_text")}</p>
       </div>
       <div className="w-full text-left">
-        <Rows rows={[[t("app.paid.row_question"), view.question], [t("app.paid.row_spread"), spreadName(t, view.spread)], [t("app.paid.row_paid"), formatMoney(view.amount, view.currency)]]} />
+        <Rows rows={[[t("app.paid.row_question"), view.question], [t("app.paid.row_spread"), spreadName(t, view.spread, view.reading)], [t("app.paid.row_paid"), formatMoney(view.amount, view.currency)]]} />
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.leave_note")}</p>
     </div>
@@ -164,6 +170,10 @@ type Card = { label: string; name: string; reversed: boolean; clarifier?: string
 function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] {
   const decks = view.reading?.decks ?? [];
   const named = (c: { cardId: string; orientation: string }) => ({ name: cardName(c.cardId, t.locale), reversed: c.orientation === "reversed" });
+  if (view.reading?.spread === "season") {
+    const names = positionNames(t, view.reading);
+    return (decks[0]?.cards ?? []).map((c, i) => ({ label: names[i] ?? "", ...named(c) }));
+  }
   if (view.spread === "one") return (decks[0]?.cards ?? []).map((c) => ({ label: "", ...named(c) }));
   const majors = decks.find((d) => d.stage === "majors")?.cards ?? [];
   const minors = decks.find((d) => d.stage === "minors")?.cards ?? [];
@@ -181,7 +191,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
       day={view.reading.localDay}
       hasQuestion
       hasLines={Boolean(text)}
-      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question: view.question, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
     />
   );
 }
@@ -194,7 +204,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">
-          {day} · {t("app.journal.ai_reading")} · {spreadName(t, view.spread)}
+          {day} · {t("app.journal.ai_reading")} · {spreadName(t, view.spread, view.reading)}
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
       </div>
@@ -405,10 +415,10 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
   return (
     <div data-page className="mx-auto flex max-w-xl flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread) })}</span>
+        <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading) })}</span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight">“{view.question}”</h1>
       </div>
-      <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread) })} steps={steps} />
+      <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading) })} steps={steps} />
       {view.deadlineAt ? (
         <p className="m-0 text-sm leading-relaxed text-haze">
           {t("app.paid.expected", { when: when(view.deadlineAt, zone, t.locale) })}
@@ -444,7 +454,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">
-          {t("app.paid.read_by", { name })} · {day} · {spreadName(t, view.spread)}
+          {t("app.paid.read_by", { name })} · {day} · {spreadName(t, view.spread, view.reading)}
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
       </div>

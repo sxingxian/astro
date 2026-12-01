@@ -1,5 +1,5 @@
 import { deleteReading } from "@astro/app-core/trust";
-import { setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
+import { setBirthday, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
 import { paidInProgress } from "@astro/app-core/paid/checkout";
@@ -7,7 +7,7 @@ import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
 import { and, desc, eq, schema } from "@astro/db";
 import { asLocale, catalogue, defaultFor, type LandingKey } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
-import { isTimeZone } from "@astro/draw";
+import { isBirthday, isTimeZone } from "@astro/draw";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { authFor } from "../auth";
@@ -107,6 +107,15 @@ export function writeRoutes(app: App) {
       },
       { fresh: true }
     )
+  );
+
+  /** Saves the birthday (month and day) for the Birthday spread; a change needs 300 days since the last. */
+  app.post(
+    "/account/birthday",
+    mutation(z.object({ birthday: z.string().refine(isBirthday) }), async (c, { user, body }) => {
+      const result = await setBirthday(c.get("db")(), user.uid, body.birthday, new Date(c.get("now")()));
+      return result.ok ? c.json({ ok: true }) : fail(c, 429, "too_soon", { nextChange: result.nextChange });
+    })
   );
 
   /** Signs out one of the person's other devices, by session id. Session tokens never reach the browser. */

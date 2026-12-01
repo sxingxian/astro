@@ -1,5 +1,6 @@
 import { getCard } from "@astro/cards";
 import { and, asc, eq, inArray, schema, sql, type AnyDb } from "@astro/db";
+import { SEASON_POSITIONS, seasonOf } from "@astro/draw";
 import { HttpError } from "@astro/server";
 import { getReadingShape, withDecks, type DrawnCard } from "./draw/service";
 import type { Draft } from "./paid/replies";
@@ -113,11 +114,14 @@ function readingRow(row: ReadingRow) {
   const cards =
     r.spread === "one"
       ? (first?.cards ?? []).slice(0, 1).map((c) => card("card", c))
-      : PLACES.flatMap((place, i) => [first?.cards[i] ? card(`${place} (major)`, first.cards[i]!) : null, second?.cards[i] ? card(`${place} (minor)`, second.cards[i]!) : null].filter((x) => x !== null));
+      : r.spread === "season"
+        ? (first?.cards ?? []).map((c, i) => card(SEASON_POSITIONS[seasonOf(r.season ?? "") ?? "lny"][i] ?? "card", c))
+        : PLACES.flatMap((place, i) => [first?.cards[i] ? card(`${place} (major)`, first.cards[i]!) : null, second?.cards[i] ? card(`${place} (minor)`, second.cards[i]!) : null].filter((x) => x !== null));
   return {
     date: r.localDay,
     finishedAt: r.completedAt,
     spread: r.spread,
+    season: r.season,
     kind: r.kind,
     question: row.kind === "own" ? row.question : null,
     private: r.private,

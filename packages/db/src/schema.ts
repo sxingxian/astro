@@ -24,8 +24,11 @@ export const user = pgTable("user", {
   /** Set by staff (admin portal). A disabled person can't sign in and has no sessions. */
   disabledAt: ts("disabled_at"),
   /** The language they use Astro in: "en" or "zh" (Plan 5 Part 4a). */
-  locale: text("locale", { enum: LOCALES }).notNull().default("en")
-}, (t) => [check("user_locale_check", sql`${t.locale} in ('en', 'zh')`)]);
+  locale: text("locale", { enum: LOCALES }).notNull().default("en"),
+  /** Month and day ("MM-DD") for the Birthday spread (Plan 5 Part 4b); changeable once every 300 days. */
+  birthday: text("birthday"),
+  birthdaySetAt: ts("birthday_set_at")
+}, (t) => [check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
   "session",
@@ -106,7 +109,7 @@ export const drawSession = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     guestHash: text("guest_hash"),
-    spread: text("spread", { enum: ["one", "three"] }).notNull(),
+    spread: text("spread", { enum: ["one", "three", "season"] }).notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     timeZone: text("time_zone").notNull(),
     status: text("status", { enum: ["picking", "complete", "deleted"] }).notNull().default("picking"),
@@ -115,7 +118,9 @@ export const drawSession = pgTable(
      * `daily`: a free daily draw (one per spread per day). `paid`: the cards of a paid question (paid_reading).
      * `own`: cards a person drew from their own physical deck and logged (Plan 5 Part 1).
      */
-    kind: text("kind", { enum: ["daily", "paid", "own"] }).notNull().default("daily"),
+    kind: text("kind", { enum: ["daily", "paid", "own", "season"] }).notNull().default("daily"),
+    /** `season`: a seasonal spread (Plan 5 Part 4b), keyed like `lny-2027`; one per account per key. */
+    season: text("season"),
     /** Astro's sealed deck, or cards drawn from a physical deck by a reader or by the person (can't be verified). */
     source: text("source", { enum: ["sealed", "reader_deck", "own_deck"] }).notNull().default("sealed"),
     /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
@@ -126,10 +131,12 @@ export const drawSession = pgTable(
     deletedAt: ts("deleted_at")
   },
   (t) => [
-    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three')`),
+    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season')`),
     check("draw_session_status_check", sql`${t.status} in ('picking', 'complete', 'deleted')`),
     check("draw_session_actor_check", sql`(${t.userId} is null) <> (${t.guestHash} is null)`),
-    check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid', 'own')`),
+    check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid', 'own', 'season')`),
+    check("draw_session_season_check", sql`(${t.kind} = 'season') = (${t.season} is not null) and (${t.kind} <> 'season' or ${t.userId} is not null) and (${t.kind} = 'season') = (${t.spread} = 'season') and (${t.season} is null or ${t.season} ~ '^(lny|mid-autumn|new-year|birthday)-[0-9]{4}$')`),
+    uniqueIndex("draw_session_season_uq").on(t.userId, t.season).where(sql`${t.kind} = 'season'`),
     check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck', 'own_deck')`),
     check("draw_session_question_check", sql`${t.question} is null or (${t.kind} = 'own' and char_length(${t.question}) <= 280)`),
     uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
