@@ -2,7 +2,7 @@ import { app } from "./app.ts";
 import { email } from "./email.ts";
 import { landing } from "./landing.ts";
 import { legal } from "./legal.ts";
-import type { CopyEntry, EntrySpec, Surface } from "./types.ts";
+import type { CopyEntry, EntrySpec, Locale, Surface } from "./types.ts";
 import { placeholdersIn } from "./validate.ts";
 
 export type LandingKey = keyof typeof landing;
@@ -28,9 +28,18 @@ export const catalogue: Record<CopyKey, CopyEntry> = {
 };
 
 export const isCopyKey = (k: string): k is CopyKey => Object.hasOwn(catalogue, k);
+
+/**
+ * An entry's built-in wording in a language. Chinese defaults are a separate module (`@astro/copy/zh`), passed in by
+ * the caller, so English pages never load them. Legal pages have no Chinese: they stay English.
+ */
+export function defaultFor(entry: CopyEntry, locale: Locale, zh?: Readonly<Record<string, string>>): string {
+  return locale === "zh" && entry.surface !== "legal" ? (zh?.[entry.key] ?? entry.default) : entry.default;
+}
 export const entriesFor = (surface: Surface): CopyEntry[] => Object.values(catalogue).filter((e) => e.surface === surface);
 
-export type { CopyEntry, Surface } from "./types.ts";
+export type { CopyEntry, Locale, Surface } from "./types.ts";
+export { asLocale, LOCALES } from "./types.ts";
 export { fill, placeholdersIn, resolve, validateOverride } from "./validate.ts";
 export { DOC_LIMITS, parseDoc, safeHref, stripHidden, type Block, type Doc, type Inline } from "./doc.ts";
-export { formatDate, MONTHS, weekdayOf } from "./dates.ts";
+export { formatDate, formatMonth, MONTHS, weekdayOf } from "./dates.ts";

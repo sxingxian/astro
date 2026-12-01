@@ -1,5 +1,10 @@
 export type Surface = "landing" | "app" | "email" | "legal";
 
+/** The languages Astro is written in. Anything else read from a cookie, header or body counts as English. */
+export type Locale = "en" | "zh";
+export const LOCALES: readonly Locale[] = ["en", "zh"];
+export const asLocale = (x: unknown): Locale => (x === "zh" ? "zh" : "en");
+
 /** One piece of wording: where it shows, its default (today's text), its length limit and its {placeholders}. */
 export interface CopyEntry {
   key: string;
