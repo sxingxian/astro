@@ -45,6 +45,10 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.ai_key.title": "一个 AI 服务密钥已被更改",
   "email.ai_key.line1": "{service} 的密钥已由 {by} 于 {date} 更换，现在的末四位是 {last4}。",
   "email.ai_key.line2": "如果这不是你或你信任的人所为，请登录管理后台，更换密钥，并查看审计日志。",
+  "email.ai_deleted.subject": "Astro：一个 AI 服务已被删除",
+  "email.ai_deleted.title": "一个 AI 服务已被删除",
+  "email.ai_deleted.line1": "{service} 已由 {by} 于 {date} 删除，其密钥也已清除。",
+  "email.ai_deleted.line2": "如果这不是你或你信任的人所为，请登录管理后台，查看 AI 设置和审计日志。",
 
   "email.ready.subject": "你的解读已经完成",
   "email.ready.title": "你的解读已经完成",
