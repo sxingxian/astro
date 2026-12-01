@@ -120,6 +120,13 @@
       "when": 1796094911252,
       "tag": "0016_better_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796117430137,
+      "tag": "0017_chinese",
+      "breakpoints": true
     }
   ]
 }
