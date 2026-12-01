@@ -30,21 +30,28 @@ interface Ask {
   json?: boolean;
 }
 
-/** The request for one completion. Keys always go in a header, never in the address. */
-function request(s: ProviderService, key: string, gatewayUrl: string, a: Ask): { url: string; headers: Record<string, string>; body: unknown } {
+/** Each company's own address, used when AI Gateway refuses the call itself (not set up, or asking for a token). */
+const DIRECT = { anthropic: "https://api.anthropic.com", openai: "https://api.openai.com/v1", gemini: "https://generativelanguage.googleapis.com" } as const;
+
+/**
+ * The request for one completion, through AI Gateway or, with `direct`, straight to the company. Keys always go in a
+ * header, never in the address.
+ */
+function request(s: ProviderService, key: string, gatewayUrl: string, a: Ask, direct = false): { url: string; headers: Record<string, string>; body: unknown } {
   const gw = gatewayUrl.replace(/\/$/, "");
+  const base = { anthropic: direct ? DIRECT.anthropic : `${gw}/anthropic`, openai: direct ? DIRECT.openai : `${gw}/openai`, gemini: direct ? DIRECT.gemini : `${gw}/google-ai-studio` };
   const json = { "content-type": "application/json" };
   const temp = a.temperature === undefined ? {} : { temperature: a.temperature };
   const chat = [...(a.system ? [{ role: "system", content: a.system }] : []), { role: "user", content: a.user }];
   switch (s.provider) {
     case "anthropic":
-      return { url: `${gw}/anthropic/v1/messages`, headers: { ...json, "x-api-key": key, "anthropic-version": "2023-06-01" }, body: { model: s.model, max_tokens: a.maxTokens, ...temp, ...(a.system ? { system: a.system } : {}), messages: [{ role: "user", content: a.user }] } };
+      return { url: `${base.anthropic}/v1/messages`, headers: { ...json, "x-api-key": key, "anthropic-version": "2023-06-01" }, body: { model: s.model, max_tokens: a.maxTokens, ...temp, ...(a.system ? { system: a.system } : {}), messages: [{ role: "user", content: a.user }] } };
     case "openai":
-      return { url: `${gw}/openai/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_completion_tokens: a.maxTokens, ...temp, messages: chat, ...(a.json ? { response_format: { type: "json_object" } } : {}) } };
+      return { url: `${base.openai}/chat/completions`, headers: { ...json, authorization: `Bearer ${key}` }, body: { model: s.model, max_completion_tokens: a.maxTokens, ...temp, messages: chat, ...(a.json ? { response_format: { type: "json_object" } } : {}) } };
     case "gemini":
       // AI Gateway's name for Google AI Studio.
       return {
-        url: `${gw}/google-ai-studio/v1beta/models/${encodeURIComponent(s.model)}:generateContent`,
+        url: `${base.gemini}/v1beta/models/${encodeURIComponent(s.model)}:generateContent`,
         headers: { ...json, "x-goog-api-key": key },
         body: { ...(a.system ? { systemInstruction: { parts: [{ text: a.system }] } } : {}), contents: [{ parts: [{ text: a.user }] }], generationConfig: { maxOutputTokens: a.maxTokens, ...temp, ...(a.json ? { responseMimeType: "application/json" } : {}) } }
       };
@@ -147,9 +154,22 @@ export function workersAiFailure(message: string): { failure: Failure; error: st
   return { failure: "other", error: message };
 }
 
+/** AI Gateway's own refusal (no gateway by that name, or one that wants a Cloudflare token), not the company's answer. */
+const GATEWAY_REFUSED = /"name"\s*:\s*"AiGatewayError"/;
+
+/**
+ * Sends one completion through AI Gateway. If the gateway itself refuses (it isn't set up yet, or it asks for a
+ * Cloudflare token), sends it once more straight to the company, so the service still works without the gateway.
+ */
 async function send(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, a: Ask, ai?: WorkersAi): Promise<Call & { ms: number }> {
   if (s.provider === "workers_ai") return sendWorkersAi(s, ai, a);
-  const { url, headers, body } = request(s, key, gatewayUrl, a);
+  const first = await sendOnce(s, key, fetchFn, request(s, key, gatewayUrl, a));
+  if (first.ok || !("refused" in first) || s.provider === "openai_compatible") return first;
+  const second = await sendOnce(s, key, fetchFn, request(s, key, gatewayUrl, a, true));
+  return { ...second, ms: first.ms + second.ms };
+}
+
+async function sendOnce(s: ProviderService, key: string, fetchFn: typeof fetch, { url, headers, body }: ReturnType<typeof request>): Promise<Call & { ms: number; refused?: true }> {
   const started = Date.now();
   try {
     const res = await fetchFn(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(s.timeoutMs), redirect: "manual" });
@@ -157,7 +177,7 @@ async function send(s: ProviderService, key: string, fetchFn: typeof fetch, gate
     if (res.status >= 300 && res.status < 400) return { ok: false, ms, failure: "other", error: `${res.status} The service redirected elsewhere. Check the address.` };
     if (res.ok) return { ok: true, ms, status: res.status, body: await res.json().catch(() => null) };
     const text = (await res.text().catch(() => "")).slice(0, 2000);
-    return { ok: false, ms, failure: classifyFailure(res.status, text), error: redact(`${res.status} ${text}`, key).slice(0, 300) };
+    return { ok: false, ms, failure: classifyFailure(res.status, text), error: redact(`${res.status} ${text}`, key).slice(0, 300), ...(GATEWAY_REFUSED.test(text) ? { refused: true as const } : {}) };
   } catch (e) {
     const ms = Date.now() - started;
     const name = e instanceof Error ? e.name : "";

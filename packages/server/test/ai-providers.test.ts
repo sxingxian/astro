@@ -45,6 +45,32 @@ describe("testService adapters", () => {
     expect(calls[0]!.url).not.toContain(KEY);
   });
 
+  it("calls the company directly when AI Gateway itself refuses (not set up, or wanting a Cloudflare token)", async () => {
+    const refused = { success: false, result: [], messages: [], error: [{ code: 2009, message: "Unauthorized" }], name: "AiGatewayError", httpCode: 401, internalCode: 2009 };
+    const direct = {
+      anthropic: "https://api.anthropic.com/v1/messages",
+      openai: "https://api.openai.com/v1/chat/completions",
+      gemini: "https://generativelanguage.googleapis.com/v1beta/models/model-x:generateContent"
+    } as const;
+    for (const provider of ["anthropic", "openai", "gemini"] as const) {
+      const calls: string[] = [];
+      const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push(String(url));
+        expect(String(url)).not.toContain(KEY);
+        expect(JSON.stringify(init?.headers)).toContain(KEY);
+        return String(url).startsWith(GW) ? new Response(JSON.stringify(refused), { status: 401 }) : new Response("{}", { status: 200 });
+      }) as typeof fetch;
+      expect((await testService(svc(provider), KEY, fetchFn, GW)).ok, provider).toBe(true);
+      expect(calls, provider).toEqual([expect.stringContaining(GW), direct[provider]]);
+    }
+  });
+
+  it("doesn't retry when the company itself rejects the key", async () => {
+    const { calls, fetchFn } = recorder(401, { error: { message: "invalid x-api-key" } });
+    expect(await testService(svc("anthropic"), KEY, fetchFn, GW)).toMatchObject({ ok: false, failure: "auth" });
+    expect(calls).toHaveLength(1);
+  });
+
   it("openai_compatible: its own https address, bearer key", async () => {
     const { calls, fetchFn } = recorder();
     await testService(svc("openai_compatible", { baseUrl: "https://api.example.ai/v1/" }), KEY, fetchFn, GW);

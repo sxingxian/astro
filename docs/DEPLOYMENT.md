@@ -352,7 +352,7 @@ At **dashboard.stripe.com**:
 
 ## 12. AI services: AI Gateway and keys *(plan 3; AI readings themselves arrive in plan 4)*
 
-1. At **dash.cloudflare.com** → **AI → AI Gateway → Create gateway** → name `astro` (exactly this; the address in `apps/admin/wrangler.jsonc` ends in `/astro`). Turn on **rate limiting**. Leave **Authenticated gateway** off for now.
+1. At **dash.cloudflare.com** → **AI → AI Gateway → Create gateway** → name `astro` (exactly this; the address in `apps/admin/wrangler.jsonc` ends in `/astro`). Turn on **rate limiting**. Leave **Authenticated gateway** off. *Optional:* without a working gateway (none named `astro`, or one that asks for a Cloudflare token), Anthropic, OpenAI and Google are called directly instead, so tests and readings still work; you just don't see their usage in the gateway.
 2. At each AI company you want, create an API key and set a **monthly spending limit** on their website. Each reading uses three different companies, so plan on at least three, and four or more so one outage doesn't pause readings. Anthropic, OpenAI and Google go through the gateway; any other OpenAI-compatible service (for example Mistral or DeepSeek) is added as an "Other service" with its https address.
 3. Add each key in the admin portal: **AI settings → Add a service**. Saving a key asks for your authenticator code, emails you, and is written to the audit log. Keys are encrypted with `AI_KEY_ENCRYPTION_KEY` (step 14) before they're stored, and only their last 4 characters are ever shown again.
 4. Press **Test** on each service, then choose a main service and 2 fallbacks for the writer and both checkers, and **Save roles**. The banner turns **Ready** when every role has 3 tested services across at least 3 companies.
