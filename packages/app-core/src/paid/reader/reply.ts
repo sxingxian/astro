@@ -1,3 +1,4 @@
+import { emailWording } from "../../copy";
 import { and, eq, gt, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { followUpAnsweredEmail, getSettings, HttpError, noContact, readerFollowUpEmail, readerReadyEmail } from "@astro/server";
 import { screenQuestion } from "../screen";
@@ -132,10 +133,10 @@ export async function deliver(
   const r = moved[0];
   if (!r) return false;
   await recordEarning(db, readingId, now);
-  const [person] = rowsOf<{ email: string }>(await db.execute(sql`select email from "user" where id = ${r.userId}`));
+  const [person] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
   if (person)
     await deps.notify
-      .mail(readerReadyEmail(person.email, r.spread, new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}/ask/${readingId}`))
+      .mail(readerReadyEmail(person.email, r.spread, new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(db, person.locale)))
       .catch(() => console.error("astro-api: reader-ready email not sent", readingId));
   return true;
 }
@@ -166,8 +167,8 @@ export async function askFollowUp(db: AnyDb, notify: Notify, userId: string, rea
   }
   const readerId = moved[0]!.readerId;
   if (!readerId) return;
-  const [reader] = rowsOf<{ email: string }>(await db.execute(sql`select email from "user" where id = ${readerId}`));
-  if (reader) await notify.mail(readerFollowUpEmail(reader.email, `${notify.appUrl}/desk`)).catch(() => console.error("astro-api: follow-up email not sent", readingId));
+  const [reader] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select email, locale from "user" where id = ${readerId}`));
+  if (reader) await notify.mail(readerFollowUpEmail(reader.email, `${notify.appUrl}/desk`, await emailWording(db, reader.locale))).catch(() => console.error("astro-api: follow-up email not sent", readingId));
 }
 
 /**
@@ -209,7 +210,7 @@ export async function deliverAnswer(
     .returning({ userId: pr.userId });
   const r = moved[0];
   if (!r) return false;
-  const [person] = rowsOf<{ email: string }>(await deps.db.execute(sql`select email from "user" where id = ${r.userId}`));
-  if (person) await deps.notify.mail(followUpAnsweredEmail(person.email, `${deps.notify.appUrl}/ask/${readingId}`)).catch(() => console.error("astro-api: answer email not sent", readingId));
+  const [person] = rowsOf<{ email: string; locale: string }>(await deps.db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
+  if (person) await deps.notify.mail(followUpAnsweredEmail(person.email, `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(deps.db, person.locale))).catch(() => console.error("astro-api: answer email not sent", readingId));
   return true;
 }

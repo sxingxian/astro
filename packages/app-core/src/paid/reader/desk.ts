@@ -1,3 +1,4 @@
+import { emailWording } from "../../copy";
 import { and, eq, rowsOf, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import { getSettings, HttpError, readerOfferedEmail, type Mail } from "@astro/server";
 import { readerStatus } from "../../readers";
@@ -37,16 +38,16 @@ export async function routeRequest(db: AnyDb, notify: Notify, readingId: string,
   const [r] = await db.select({ chosen: pr.chosenReaderId, userId: pr.userId }).from(pr).where(and(eq(pr.id, readingId), eq(pr.status, "queued"), sql`${pr.readerId} is null`));
   if (!r?.chosen || r.chosen === r.userId || !(await readerAvailable(db, r.chosen))) return "queued";
   const { reader_accept_hours: hours } = await getSettings(db, ["reader_accept_hours"] as const);
-  const moved = rowsOf<{ email: string; first_name: string; spread: "one" | "three" }>(
+  const moved = rowsOf<{ email: string; locale: string; first_name: string; spread: "one" | "three" }>(
     await db.execute(sql`
       update paid_reading r set status = 'offered', offer_until = ${new Date(now.getTime() + hours * H).toISOString()}::timestamptz, progress_at = ${now.toISOString()}::timestamptz
       from "user" u, "user" ru
       where r.id = ${readingId}::uuid and r.status = 'queued' and r.reader_id is null and u.id = r.user_id and ru.id = r.chosen_reader_id
-      returning ru.email, ${FIRST_NAME} as first_name, r.spread`)
+      returning ru.email, ru.locale, ${FIRST_NAME} as first_name, r.spread`)
   );
   const m = moved[0];
   if (!m) return "queued";
-  await notify.mail(readerOfferedEmail(m.email, m.first_name || "Someone", m.spread, hours, `${notify.appUrl}/desk`)).catch(() => console.error("astro-api: offer email not sent", readingId));
+  await notify.mail(readerOfferedEmail(m.email, m.first_name || "Someone", m.spread, hours, `${notify.appUrl}/desk`, await emailWording(db, m.locale))).catch(() => console.error("astro-api: offer email not sent", readingId));
   return "offered";
 }
 

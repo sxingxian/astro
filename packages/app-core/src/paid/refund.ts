@@ -1,3 +1,4 @@
+import { emailWording } from "../copy";
 import { and, eq, inArray, schema, type AnyDb, type schema as S } from "@astro/db";
 import { createRefund, refundedEmail, type Mail } from "@astro/server";
 import type { StripeFor } from "./types";
@@ -39,7 +40,7 @@ export interface RefundDeps {
 export async function performRefund(deps: RefundDeps, readingId: string): Promise<void> {
   const { db } = deps;
   const [r] = await db
-    .select({ status: schema.paidReading.status, paymentIntent: schema.paidReading.paymentIntent, refundId: schema.paidReading.refundId, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode, email: schema.user.email })
+    .select({ status: schema.paidReading.status, paymentIntent: schema.paidReading.paymentIntent, refundId: schema.paidReading.refundId, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode, email: schema.user.email, locale: schema.user.locale })
     .from(schema.paidReading)
     .innerJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, readingId));
@@ -53,5 +54,5 @@ export async function performRefund(deps: RefundDeps, readingId: string): Promis
     .set({ refundId: refund.id, progressAt: deps.now() })
     .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "refunding")))
     .returning({ id: schema.paidReading.id });
-  if (saved.length) await deps.mail(refundedEmail(r.email, formatMoney(r.amountMinor, r.currency), `${deps.appUrl}/journal`)).catch(() => console.error("astro-api: refund email not sent", readingId));
+  if (saved.length) await deps.mail(refundedEmail(r.email, formatMoney(r.amountMinor, r.currency), `${deps.appUrl}/journal`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: refund email not sent", readingId));
 }

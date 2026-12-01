@@ -2,7 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { authOptions } from "@astro/app-core/auth-options";
 import { loadCopy } from "@astro/app-core/copy";
 import { createMailer } from "@astro/app-core/mail";
-import { eq, schema, type AnyDb } from "@astro/db";
+import { asLocale } from "@astro/copy";
+import { eq, schema, sql, type AnyDb } from "@astro/db";
 import {
   alreadyRegistered,
   defaultEmailT,
@@ -28,10 +29,14 @@ const built = new Map<string, WeakMap<AnyDb, Auth>>();
 const settingsKey = (env: Env) =>
   JSON.stringify(Object.entries(env).filter(([, v]) => typeof v === "string" || typeof v === "number").sort(([a], [b]) => a.localeCompare(b)));
 
-/** The published email wording; if it can't be read, emails still go out with the default wording. */
-async function emailT(db: AnyDb): Promise<EmailT> {
+/**
+ * The published email wording in the recipient's language (an unknown address gets English); if it can't be read,
+ * emails still go out with the default wording.
+ */
+async function emailT(db: AnyDb, to: string): Promise<EmailT> {
   try {
-    return await loadCopy(db);
+    const [u] = await db.select({ locale: schema.user.locale }).from(schema.user).where(sql`lower(${schema.user.email}) = ${to.toLowerCase()}`).limit(1);
+    return await loadCopy(db, { locale: asLocale(u?.locale) });
   } catch (e) {
     console.error(
       "email wording unavailable, using defaults",
@@ -64,11 +69,11 @@ export function authFor(env: Env, db: AnyDb): Auth {
             : void p.catch(() => {}),
       },
       {
-        verifyEmail: async (to, url) => verifyEmail(to, url, await emailT(db)),
+        verifyEmail: async (to, url) => verifyEmail(to, url, await emailT(db, to)),
         resetPassword: async (to, url) =>
-          resetPassword(to, url, await emailT(db)),
+          resetPassword(to, url, await emailT(db, to)),
         alreadyRegistered: async (to, signInUrl) =>
-          alreadyRegistered(to, signInUrl, await emailT(db)),
+          alreadyRegistered(to, signInUrl, await emailT(db, to)),
       },
     );
     forEnv.set(db, auth);

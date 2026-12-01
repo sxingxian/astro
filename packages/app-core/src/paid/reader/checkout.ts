@@ -11,6 +11,8 @@ export interface ReaderCard {
   displayName: string;
   bio: string;
   focus: string[];
+  /** The languages they read in ("en", "zh"), shown as "Reads in: English · 中文". */
+  languages: string[];
   /** From 3 reviews (Plan 5 Part 3); null before that ("New reader"). */
   rating: { average: number; count: number } | null;
 }
@@ -34,11 +36,11 @@ const AVAILABLE = sql`p.approved_at is not null and p.display_name is not null a
   and exists (select 1 from "user" u where u.id = p.user_id and u.disabled_at is null)`;
 
 export async function availableReaders(db: AnyDb, exceptUserId: string): Promise<ReaderCard[]> {
-  const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[] }>(
-    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
+  const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[]; languages: string[] }>(
+    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus, p.languages from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
   );
   const rated = await ratings(db, rows.map((r) => r.user_id));
-  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [], rating: rated.get(r.user_id) ?? null }));
+  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [], languages: r.languages ?? ["en"], rating: rated.get(r.user_id) ?? null }));
 }
 
 export async function readerAvailable(db: AnyDb, readerId: string): Promise<boolean> {

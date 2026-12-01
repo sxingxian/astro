@@ -8,8 +8,10 @@ import { drawnByQuery, drawnByShape } from "@astro/app-core/paid/reader/checkout
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
 import { readerStatusQuery, readerStatusShape } from "@astro/app-core/readers";
+import { catalogue, defaultFor, type Locale } from "@astro/copy";
+import { zh } from "@astro/copy/zh";
 import { desc, eq, runBatch, schema } from "@astro/db";
-import { who, type App, type C } from "../context";
+import { localeOf, who, type App, type C } from "../context";
 import { fail, failure } from "../mutate";
 
 // The maintenance flag, read at most once per isolate per MAINTENANCE_CACHE_SECONDS (as the Next.js app does).
@@ -28,13 +30,15 @@ const previewOf = (c: C) => {
 };
 
 /** On a fresh isolate, fills the wording and maintenance caches with one query instead of three. */
-async function primeSiteState(c: C): Promise<void> {
+async function primeSiteState(c: C, locale: Locale): Promise<void> {
   if (previewOf(c)) return; // a preview reads its drafts anyway
-  if (liveFresh("app") && liveFresh("meanings") && isPaused.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS)) return;
+  if (liveFresh("app", locale) && liveFresh("meanings", locale) && isPaused.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS)) return;
   try {
     const s = await withTimeout(readSiteStateWith(c.get("db")()), READ_TIMEOUT_MS);
-    rememberLive("app", s.app);
-    rememberLive("meanings", s.meanings);
+    for (const l of ["en", "zh"] as const) {
+      rememberLive("app", s[l].app, l);
+      rememberLive("meanings", s[l].meanings, l);
+    }
     isPaused.remember(s.maintenance);
   } catch (e) {
     // Each read below then tries on its own, with its own fallback.
@@ -42,23 +46,28 @@ async function primeSiteState(c: C): Promise<void> {
   }
 }
 
-async function wordingFor(c: C, kind: "app" | "meanings") {
+async function wordingFor(c: C, kind: "app" | "meanings", locale: Locale) {
   const db = c.get("db")();
-  return (await previewSnapshot(db, kind, previewOf(c))) ?? (await liveSnapshot(db, kind));
+  return (await previewSnapshot(db, kind, previewOf(c), locale)) ?? (await liveSnapshot(db, kind, true, locale));
 }
 
 const signedOut = (c: C) => fail(c, 401, "signed_out");
 
 /** The reads behind each screen: at most one database request each (a batch), or none when cached. */
 export function readRoutes(app: App) {
-  /** Who is signed in, the published wording (app and card meanings) and whether the app is paused. */
+  /** Who is signed in, their language, its published wording (app and card meanings) and whether the app is paused. */
   app.get("/session", async (c) => {
-    const [w, , preview] = await Promise.all([who(c), primeSiteState(c), previewLive(c.get("db")(), previewOf(c))]);
-    const [app, meanings, paused] = await Promise.all([wordingFor(c, "app"), wordingFor(c, "meanings"), maintenance(c)]);
+    const w = await who(c);
+    const locale = localeOf(c, w);
+    const [, preview] = await Promise.all([primeSiteState(c, locale), previewLive(c.get("db")(), previewOf(c))]);
+    const [app, meanings, paused] = await Promise.all([wordingFor(c, "app", locale), wordingFor(c, "meanings", locale), maintenance(c)]);
+    // The pause notice in the person's language (the flag and English notice are shared by every request).
+    const notice = locale === "en" ? paused : { ...paused, title: app["app.maintenance.title"] ?? defaultFor(catalogue["app.maintenance.title"], locale, zh), body: app["app.maintenance.body"] ?? defaultFor(catalogue["app.maintenance.body"], locale, zh) };
     return c.json({
       user: w ? { id: w.uid, email: w.email, emailVerified: w.emailVerified, twoFactor: w.twoFactor, reader: w.reader, timeZone: w.tz } : null,
+      locale,
       wording: { app, meanings },
-      maintenance: paused,
+      maintenance: notice,
       preview,
       // Public settings the pages need (they are static files and can't read the Worker's vars).
       config: { turnstileMode: c.get("env").TURNSTILE_MODE, turnstileSiteKey: c.get("env").PUBLIC_TURNSTILE_SITE_KEY }

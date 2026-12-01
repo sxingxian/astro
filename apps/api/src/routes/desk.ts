@@ -2,7 +2,7 @@ import { answerFollowUp, sendReply, saveDraft } from "@astro/app-core/paid/reade
 import { accept, claim, deskLists, deskRequest, pass, release } from "@astro/app-core/paid/reader/desk";
 import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/reader/draw";
 import { deskEarnings } from "@astro/app-core/paid/reader/earnings";
-import { deskProfile, monthTotal, saveProfile, setSwitches } from "@astro/app-core/paid/reader/profile";
+import { deskProfile, monthTotal, saveProfile, setLanguages, setSwitches } from "@astro/app-core/paid/reader/profile";
 import { readerStatus } from "@astro/app-core/readers";
 import { deskReviews, reportReview } from "@astro/app-core/reviews";
 import { schema } from "@astro/db";
@@ -88,6 +88,14 @@ export function deskRoutes(app: App) {
     "/desk/profile",
     change(z.object({ displayName: z.string().trim().min(2).max(40), bio: z.string().trim().max(300), focus: z.array(z.enum(schema.READER_FOCUS)).max(3) }), async (c, w, body) => {
       await saveProfile(c.get("db")(), notifyOf(c, c.get("env")), w.uid, body, now(c));
+      return ok(c);
+    })
+  );
+
+  app.put(
+    "/desk/languages",
+    change(z.object({ languages: z.array(z.enum(["en", "zh"])).min(1).max(2) }), async (c, w, body) => {
+      await setLanguages(c.get("db")(), w.uid, body.languages, now(c));
       return ok(c);
     })
   );

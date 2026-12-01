@@ -22,7 +22,7 @@ async function published(db: AnyDb, page: LegalPage, useCache: boolean): Promise
   if (useCache && hit && Date.now() - hit.at < TTL_MS) return hit.value;
   try {
     const [row] = await withTimeout(
-      db.select({ id: schema.textVersion.id, snapshot: schema.textVersion.snapshot, at: schema.textVersion.publishedAt }).from(schema.textVersion).where(eq(schema.textVersion.kind, page)).orderBy(desc(schema.textVersion.id)).limit(1),
+      db.select({ id: schema.textVersion.id, snapshot: schema.textVersion.snapshot, at: schema.textVersion.publishedAt }).from(schema.textVersion).where(and(eq(schema.textVersion.kind, page), eq(schema.textVersion.locale, "en"))).orderBy(desc(schema.textVersion.id)).limit(1),
       READ_TIMEOUT_MS
     );
     const value: Published = row ? { value: row.snapshot[`legal.${page}`] ?? null, version: row.id, publishedAt: row.at } : { value: null, version: 0, publishedAt: null };

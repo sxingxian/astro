@@ -11,7 +11,8 @@ export type EmailKey = keyof typeof email;
 export type LegalKey = keyof typeof legal;
 export type CopyKey = LandingKey | AppKey | EmailKey | LegalKey;
 /** Looks up app or email wording by key, filling {placeholders}. */
-export type T = (key: AppKey | EmailKey, values?: Readonly<Record<string, string>>) => string;
+/** A wording lookup; `locale` says which language it speaks (emails use it for dates). */
+export type T = ((key: AppKey | EmailKey, values?: Readonly<Record<string, string>>) => string) & { readonly locale?: Locale };
 
 function build<K extends string>(surface: Surface, specs: Record<K, EntrySpec>): Record<K, CopyEntry> {
   return Object.fromEntries(
