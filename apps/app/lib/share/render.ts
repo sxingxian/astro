@@ -17,8 +17,14 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
   ctx.restore();
 }
 
-/** A card face: frame, star and name. A reversed card is drawn turned over: name at the top, star below the middle. */
+/** A card face: frame, star and name. A reversed card is the same face turned upside down, as in the app. */
 function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: number; h: number; name: string; reversed: boolean }) {
+  ctx.save();
+  if (it.reversed) {
+    ctx.translate(it.x + it.w / 2, it.y + it.h / 2);
+    ctx.rotate(Math.PI);
+    ctx.translate(-(it.x + it.w / 2), -(it.y + it.h / 2));
+  }
   const r = it.w * 0.09;
   const fill = ctx.createLinearGradient(0, it.y, 0, it.y + it.h);
   fill.addColorStop(0, "#3A3170");
@@ -33,7 +39,7 @@ function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: numb
   ctx.stroke();
 
   const s = it.w * 0.36;
-  star(ctx, it.x + (it.w - s) / 2, it.y + it.h * (it.reversed ? 0.55 : 0.45) - s / 2, s, Math.max(1.5, it.w / 160));
+  star(ctx, it.x + (it.w - s) / 2, it.y + it.h * 0.45 - s / 2, s, Math.max(1.5, it.w / 160));
 
   const size = Math.max(16, Math.round(it.w * 0.13));
   const font = serif(size, 500);
@@ -42,8 +48,9 @@ function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: numb
   const lh = size * 1.1;
   ctx.fillStyle = MOON;
   ctx.textAlign = "center";
-  const first = it.reversed ? it.y + it.h * 0.08 + size : it.y + it.h * 0.92 - (lines.length - 1) * lh;
+  const first = it.y + it.h * 0.92 - (lines.length - 1) * lh;
   lines.forEach((l, i) => ctx.fillText(l, it.x + it.w / 2, first + i * lh));
+  ctx.restore();
 }
 
 /** Draws the layout on a canvas and returns a PNG. Made entirely in the browser: nothing is uploaded. */
