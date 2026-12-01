@@ -8,8 +8,8 @@ import { pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./he
 test.setTimeout(300_000);
 
 // English that may appear on a Chinese screen: Astro's name, AI, card codes and things people type.
-// Device and browser names on Account are product names.
-const ALLOWED = new Set(["Astro", "AI", "TA", "QQ", "SOS", "PNG", "CSV", "PDF", "JSON", "DELETE", "Stripe", "Midnight", "Poetry", "Studio", "English", "Hannah", "Mei", "Chrome", "Safari", "Firefox", "Edge", "Windows", "Mac", "iPhone", "iPad", "Android", "Linux"]);
+// Device and browser names on Account are product names; "US" is the US$ before a price.
+const ALLOWED = new Set(["Astro", "AI", "TA", "QQ", "SOS", "PNG", "CSV", "PDF", "JSON", "DELETE", "Stripe", "Midnight", "Poetry", "Studio", "English", "Hannah", "Mei", "Chrome", "Safari", "Firefox", "Edge", "Windows", "Mac", "iPhone", "iPad", "Android", "Linux", "US"]);
 
 /** English words in what the page shows or says to screen readers, outside English-by-design blocks. */
 async function english(page: Page, email?: string): Promise<string[]> {
