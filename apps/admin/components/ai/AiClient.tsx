@@ -42,7 +42,7 @@ const PROVIDERS: { value: Provider; label: string }[] = [
   { value: "openai", label: "OpenAI" },
   { value: "gemini", label: "Google Gemini" },
   { value: "openai_compatible", label: "Other service (OpenAI-compatible)" },
-  { value: "workers_ai", label: "Cloudflare Workers AI (no key)" }
+  { value: "workers_ai", label: "Cloudflare Workers AI (built in)" }
 ];
 /**
  * Workers AI models Cloudflare lists as running on the Workers Free plan (changelog, 28 Jul 2026), with the company
