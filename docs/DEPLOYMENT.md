@@ -819,7 +819,7 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 **Check afterwards:**
 
 1. Open `https://astro.midnightpoetry.studio/robots.txt` and `/sitemap.xml`: robots.txt says `Allow: /` and names the sitemap; the sitemap lists `/` and `/zh/`.
-2. Paste `https://astro.midnightpoetry.studio/` into a chat (WhatsApp, Telegram) or **linkedin.com/post-inspector**: the preview shows the night-sky card image and "Astro — Free daily tarot, read slowly". `/zh/` shows the Chinese image.
+2. Paste `https://astro.midnightpoetry.studio/` into a chat (WhatsApp, Telegram) or **linkedin.com/post-inspector**: the preview shows the night-sky card image and "Astro | Free daily tarot, read slowly". `/zh/` shows the Chinese image.
 3. **validator.schema.org** → **Fetch URL** → the landing page: Organization, WebSite, WebApplication and FAQPage, with no errors. (Google shows FAQ answers as rich results only for a few kinds of site, so don't expect drop-downs under the result; the questions still help search engines and AI answers understand the page.)
 4. **Workers & Pages → astro-landing → Deployments → the latest → View build log**: near the end, `indexnow: told search engines about 2 pages (200)` or `(202)`. A warning there never fails the deploy. A few days later **Bing Webmaster Tools → IndexNow** lists the pings.
 5. Search results take days to weeks to appear. **Search Console → Pages** shows when both pages are indexed.

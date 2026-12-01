@@ -4,7 +4,7 @@ Owner's request (1 Dec): update the landing page for the current feature set and
 people try it, and let Google, Bing and Yahoo crawl it and show it in their results.
 
 Mockups: canvas page "Landing v3 · Features, gaps, search (1 Dec)" (L1 desktop, L2 phone, L3 search and share preview).
-Market gaps: the "Astro — Tarot App Market Gaps" doc (24 Nov).
+Market gaps: the market gaps doc of 24 Nov.
 
 ## 1. Page order
 
