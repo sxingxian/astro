@@ -1,7 +1,7 @@
 import type { AppKey } from "@astro/copy";
 import { needsSignIn, signInFor } from "@/lib/sign-in-next";
-import { lazy, Suspense, useEffect, useRef } from "react";
-import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, useMatches, useNavigate } from "react-router";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, useMatches, useNavigate, useRouteError } from "react-router";
 import { PreviewBar } from "@/components/PreviewBar";
 import { Failed, Main, ProgressLine, RouteLoading } from "./data";
 import { prefetch, within } from "./prefetch";
@@ -12,6 +12,7 @@ import Maintenance from "./routes/Maintenance";
 import { ApiError } from "./api";
 import { useSession, type SessionUser } from "./session";
 import { AppShell, type ShellTab } from "./shell/AppShell";
+import { isStaleChunk, reloadOnce } from "./stale";
 
 // Each screen is its own file, loaded when first opened; the draw screens bring the animation library with them.
 const Account = lazy(() => import("./routes/Account"));
@@ -152,11 +153,27 @@ function Frame() {
   );
 }
 
+/**
+ * A screen that throws while opening. A screen file from before the latest deploy reloads the page once; anything
+ * else shows the usual "Something went wrong" with Try again, never the error itself.
+ */
+function RouteError() {
+  const error = useRouteError();
+  const [failed, setFailed] = useState(() => !isStaleChunk(error));
+  useEffect(() => {
+    if (!failed && reloadOnce()) return;
+    console.error(error);
+    setFailed(true);
+  }, [error, failed]);
+  return <Main>{failed ? <Failed error={null} /> : <RouteLoading />}</Main>;
+}
+
 const reading = (p: Record<string, string | undefined>) => `/reading/${encodeURIComponent(p.id ?? "")}`;
 
 export const router = createBrowserRouter([
   {
     element: <Frame />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <ShellLayout />,
