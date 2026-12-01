@@ -29,10 +29,14 @@ const previewOf = (c: C) => {
   return id && PREVIEW_ID.test(id) ? id : null;
 };
 
-/** On a fresh isolate, fills the wording and maintenance caches with one query instead of three. */
-async function primeSiteState(c: C, locale: Locale): Promise<void> {
+/**
+ * On a fresh isolate, fills the wording (both languages) and maintenance caches with one query instead of five. It
+ * doesn't need to know the person's language, so it runs beside the sign-in check.
+ */
+async function primeSiteState(c: C): Promise<void> {
   if (previewOf(c)) return; // a preview reads its drafts anyway
-  if (liveFresh("app", locale) && liveFresh("meanings", locale) && isPaused.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS)) return;
+  const fresh = (["en", "zh"] as const).every((l) => liveFresh("app", l) && liveFresh("meanings", l));
+  if (fresh && isPaused.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS)) return;
   try {
     const s = await withTimeout(readSiteStateWith(c.get("db")()), READ_TIMEOUT_MS);
     for (const l of ["en", "zh"] as const) {
@@ -57,11 +61,10 @@ const signedOut = (c: C) => fail(c, 401, "signed_out");
 export function readRoutes(app: App) {
   /** Who is signed in, their language, its published wording (app and card meanings) and whether the app is paused. */
   app.get("/session", async (c) => {
-    const [w, previewing] = await Promise.all([who(c), previewLive(c.get("db")(), previewOf(c))]);
+    const [w, previewing] = await Promise.all([who(c), previewLive(c.get("db")(), previewOf(c)), primeSiteState(c)]);
     // A preview shows its drafts in their own language, whatever the viewer's is.
     const locale = previewing ?? localeOf(c, w);
     const preview = previewing !== null;
-    await primeSiteState(c, locale);
     const [app, meanings, paused] = await Promise.all([wordingFor(c, "app", locale), wordingFor(c, "meanings", locale), maintenance(c)]);
     // The pause notice in the person's language (the flag and English notice are shared by every request).
     const notice = locale === "en" ? paused : { ...paused, title: app["app.maintenance.title"] ?? defaultFor(catalogue["app.maintenance.title"], locale, zh), body: app["app.maintenance.body"] ?? defaultFor(catalogue["app.maintenance.body"], locale, zh) };

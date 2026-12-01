@@ -3,7 +3,7 @@ import { authOptions } from "@astro/app-core/auth-options";
 import { loadCopy } from "@astro/app-core/copy";
 import { createMailer } from "@astro/app-core/mail";
 import { asLocale } from "@astro/copy";
-import { eq, schema, sql, type AnyDb } from "@astro/db";
+import { eq, inArray, schema, type AnyDb } from "@astro/db";
 import {
   alreadyRegistered,
   defaultEmailT,
@@ -35,7 +35,8 @@ const settingsKey = (env: Env) =>
  */
 async function emailT(db: AnyDb, to: string): Promise<EmailT> {
   try {
-    const [u] = await db.select({ locale: schema.user.locale }).from(schema.user).where(sql`lower(${schema.user.email}) = ${to.toLowerCase()}`).limit(1);
+    // Addresses are stored as typed at sign-up, lower-cased by Better Auth: either form finds the person by index.
+    const [u] = await db.select({ locale: schema.user.locale }).from(schema.user).where(inArray(schema.user.email, [...new Set([to, to.toLowerCase()])])).limit(1);
     return await loadCopy(db, { locale: asLocale(u?.locale) });
   } catch (e) {
     console.error(
