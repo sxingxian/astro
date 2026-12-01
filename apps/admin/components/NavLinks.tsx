@@ -1,7 +1,18 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+
+/** While its page is on the way, a link shows a pulsing gold dot; the CSS also highlights it as the page being opened. */
+function Label({ text }: { text: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <>
+      {text}
+      {pending ? <span className="nav-pending" aria-hidden="true" /> : null}
+    </>
+  );
+}
 
 export function NavLinks({ items }: { items: { href: string; label: string }[] }) {
   const path = usePathname();
@@ -9,7 +20,7 @@ export function NavLinks({ items }: { items: { href: string; label: string }[] }
     <nav className="nav flex flex-col gap-0.5" aria-label="Admin">
       {items.map((i) => (
         <Link key={i.href} href={i.href} aria-current={(i.href === "/" ? path === "/" : path.startsWith(i.href)) ? "page" : undefined}>
-          {i.label}
+          <Label text={i.label} />
         </Link>
       ))}
     </nav>

@@ -1,4 +1,4 @@
-import { getSetting, getSettings } from "@astro/server";
+import { getSettings } from "@astro/server";
 import { NoAccess } from "@/components/NoAccess";
 import { PageHeader } from "@/components/PageHeader";
 import { PricingClient } from "@/components/pricing/PricingClient";
@@ -14,15 +14,12 @@ export default async function PricingPage() {
   const staff = await pageStaff("pricing.edit");
   if (!staff) return <NoAccess />;
   const db = getDb();
-  const [prices, onSale, limit, ownLimit, mode, readerSettings, challengeMode] = await Promise.all([
+  // Two lookups: the price rows, and every setting this page shows in one query.
+  const [prices, s] = await Promise.all([
     listPrices(db),
-    getSetting(db, "ai_reading_on_sale"),
-    getSetting(db, "ai_per_person_per_day"),
-    getSetting(db, "own_ai_per_person_per_day"),
-    getSetting(db, "stripe_mode"),
-    getSettings(db, ["reader_reading_on_sale", "reader_per_person_per_day", "reader_accept_hours", "reader_hold_hours", "reader_deadline_hours", "follow_up_days", "reader_share_percent"] as const),
-    getSetting(db, "challenge_mode")
+    getSettings(db, ["ai_reading_on_sale", "ai_per_person_per_day", "own_ai_per_person_per_day", "stripe_mode", "challenge_mode", "reader_reading_on_sale", "reader_per_person_per_day", "reader_accept_hours", "reader_hold_hours", "reader_deadline_hours", "follow_up_days", "reader_share_percent"] as const)
   ]);
+  const { ai_reading_on_sale: onSale, ai_per_person_per_day: limit, own_ai_per_person_per_day: ownLimit, stripe_mode: mode, challenge_mode: challengeMode, ...readerSettings } = s;
   const env = getEnv();
   return (
     <>
