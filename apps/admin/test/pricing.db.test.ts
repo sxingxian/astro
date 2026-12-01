@@ -80,6 +80,16 @@ describe("savePrices", () => {
     expect(mail[1]!.text).toContain("S$ 5.00");
   });
 
+  it("sends the owner one email for a save that changes several prices", async () => {
+    const changes = (["sgd", "usd"] as const).map((currency) => ({ product: "challenge" as const, spread: "one" as const, currency, mode: "test" as const, amountMinor: 750 }));
+    expect(await savePrices(db, deps(), owner, changes, new Date())).toEqual({ saved: 2, failed: 0 });
+    expect(audits.filter((a) => a.action === "pricing.change")).toHaveLength(2);
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.subject).toBe("Astro: 2 prices were changed");
+    expect(mail[0]!.text).toContain("S$ 7.50");
+    expect(mail[0]!.text).toContain("US$ 7.50");
+  });
+
   it("keeps the old price selling and shows Not synced when Stripe refuses", async () => {
     await savePrices(db, deps(), owner, [{ product: "ai_reading", spread: "three", currency: "usd", mode: "test", amountMinor: 900 }], new Date());
     const before = await row("three", "usd");

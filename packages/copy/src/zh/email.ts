@@ -64,6 +64,10 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.price_changed.title": "一个价格已被更改",
   "email.price_changed.line1": "{what} 已由 {by} 于 {date} 从 {from} 改为 {to}。",
   "email.price_changed.line2": "如果这不是你所为，请登录管理后台，查看定价和审计日志。",
+  "email.price_changed.subject_many": "Astro：{count} 个价格已被更改",
+  "email.price_changed.title_many": "{count} 个价格已被更改",
+  "email.price_changed.summary": "由 {by} 于 {date} 更改：",
+  "email.price_changed.item": "{what}：从 {from} 改为 {to}",
 
   "email.manual_refund.subject": "Astro：一笔订单已在管理后台退款",
   "email.manual_refund.title": "一笔订单已退款",

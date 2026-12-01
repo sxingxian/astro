@@ -37,7 +37,11 @@ describe("email templates", () => {
 
   it("tell the owner about a price change and a manual refund", () => {
     const at = new Date("2026-11-29T01:00:00Z");
-    expect(priceChangedEmail("o@example.com", { what: "AI reading · Three pairs · SGD", from: "S$ 7.00", to: "S$ 8.00", by: "o@example.com", at }).text).toContain("AI reading · Three pairs · SGD changed from S$ 7.00 to S$ 8.00 by o@example.com on 29 Nov 2026.");
+    expect(priceChangedEmail("o@example.com", { changes: [{ what: "AI reading · Three pairs · SGD", from: "S$ 7.00", to: "S$ 8.00" }], by: "o@example.com", at }).text).toContain("AI reading · Three pairs · SGD changed from S$ 7.00 to S$ 8.00 by o@example.com on 29 Nov 2026.");
+    const many = priceChangedEmail("o@example.com", { changes: [{ what: "AI reading, One card (Test)", from: "not set", to: "S$ 5.50" }, { what: "AI reading, Three pairs (Test)", from: "US$ 5.00", to: "US$ 5.50" }], by: "o@example.com", at });
+    expect(many.subject).toBe("Astro: 2 prices were changed");
+    expect(many.text).toContain("2 prices were changed\n\nChanged by o@example.com on 29 Nov 2026:\nAI reading, One card (Test): not set to S$ 5.50\nAI reading, Three pairs (Test): US$ 5.00 to US$ 5.50\nIf this wasn't you");
+    expect(many.html).toContain("AI reading, Three pairs (Test): US$ 5.00 to US$ 5.50");
     expect(manualRefundEmail("o@example.com", { amount: "US$ 3.00", account: "p@example.com", by: "a@example.com", reason: "Problem reported by the person", at }).text).toContain("a@example.com refunded US$ 3.00 to p@example.com on 29 Nov 2026. Reason: Problem reported by the person.");
   });
 });

@@ -67,6 +67,10 @@ export const email = {
   "email.price_changed.title": { group: "Price changed", label: "Heading", where: "Top of the email", default: "A price was changed", max: M },
   "email.price_changed.line1": { group: "Price changed", label: "First paragraph", where: "Email body", default: "{what} changed from {from} to {to} by {by} on {date}.", max: L },
   "email.price_changed.line2": { group: "Price changed", label: "Second paragraph", where: "Email body", default: "If this wasn't you, sign in to the admin portal, check Pricing and the audit log.", max: L },
+  "email.price_changed.subject_many": { group: "Price changed", label: "Subject (several prices)", where: "Owner's inbox, when one save changes several prices", default: "Astro: {count} prices were changed", max: M },
+  "email.price_changed.title_many": { group: "Price changed", label: "Heading (several prices)", where: "Top of the email, when one save changes several prices", default: "{count} prices were changed", max: M },
+  "email.price_changed.summary": { group: "Price changed", label: "First paragraph (several prices)", where: "Email body, above the list of prices", default: "Changed by {by} on {date}:", max: L },
+  "email.price_changed.item": { group: "Price changed", label: "One price in the list", where: "Email body, one line per price", default: "{what}: {from} to {to}", max: M },
 
   "email.manual_refund.subject": { group: "Manual refund", label: "Subject", where: "Owner's inbox", default: "Astro: an order was refunded from the portal", max: M },
   "email.manual_refund.title": { group: "Manual refund", label: "Heading", where: "Top of the email", default: "An order was refunded", max: M },
