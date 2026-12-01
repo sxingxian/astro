@@ -1,6 +1,6 @@
 import { CardBack, CardFace } from "@astro/ui";
 import { wording, type Locale } from "@/content/copy";
-import { deckCardId } from "@/content/site";
+import { chapterLabel, deckCardId } from "@/content/site";
 import { ChapterIntro } from "./Chapter";
 
 const CHOSEN_INDEX = 13;
@@ -18,7 +18,7 @@ export function DeckChapter({ lang = "en" }: { lang?: Locale } = {}) {
   return (
     <section id="deck" aria-labelledby="h-deck" tabIndex={-1} className="relative border-t border-gold/10 px-5 pb-16 pt-28 sm:px-10">
       <div className="mx-auto max-w-[1280px]">
-        <ChapterIntro label={copy("landing.deck.chapter")} titleId="h-deck" title={copyLines("landing.deck.title")} lede={copy("landing.deck.lede")} align="center" />
+        <ChapterIntro label={chapterLabel("deck", copy("landing.deck.chapter"))} titleId="h-deck" title={copyLines("landing.deck.title")} lede={copy("landing.deck.lede")} align="center" />
       </div>
       <div className="deck-stage">
         <div className="deck" data-anim="deck" aria-hidden="true">

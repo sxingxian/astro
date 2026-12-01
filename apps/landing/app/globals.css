@@ -92,6 +92,11 @@ a { color: var(--astro-gold); }
 .orbit svg { display: block; }
 }
 
+/* Questions: a plain <details>, with a + that turns into a − when open. */
+.faq summary::-webkit-details-marker { display: none; }
+.faq-mark::before { content: "+"; }
+.faq[open] .faq-mark::before { content: "\2212"; }
+
 /* Lenis smooth scroll */
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }

@@ -21,7 +21,19 @@ export function linksFor(lang: "en" | "zh"): Record<keyof typeof links, string> 
 /** Each language's landing page, for hreflang and the language link. */
 export const PAGES = { en: "/", zh: "/zh/" } as const;
 
-export const chapterIds = ["top", "deck", "pairs", "thread", "promise", "deeper"] as const;
+/** The chapters in page order. Each chapter's number comes from its place here, so moving one never leaves a wrong numeral. */
+export const chapterIds = ["top", "why", "deck", "pairs", "own", "thread", "seasons", "promise", "deeper", "faq"] as const;
+export type ChapterId = (typeof chapterIds)[number];
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+/**
+ * "III · The deck": the chapter's number, then its name. Wording published before the numbers moved into the code
+ * still starts with its old numeral ("II · The deck"); that one is dropped so the page never shows two.
+ */
+export function chapterLabel(id: ChapterId, name: string): string {
+  return `${ROMAN[chapterIds.indexOf(id)]} · ${name.replace(/^\s*[IVXLC]+\s*·\s*/, "")}`;
+}
 
 export const deckCardId = "the-star";
 
@@ -29,6 +41,13 @@ export const pairCards = [
   { major: "the-tower", minor: "five-of-pentacles" },
   { major: "strength", minor: "three-of-cups" },
   { major: "the-sun", minor: "page-of-wands" }
+] as const;
+
+/** The cards in the "Your deck" example: one reversed, as a logged draw can be. */
+export const ownDeckExample = [
+  { cardId: "the-hermit", reversed: false },
+  { cardId: "six-of-cups", reversed: true },
+  { cardId: "the-sun", reversed: false }
 ] as const;
 
 export const threadExample = { cardId: "the-star", suitPcts: [38, 24, 21, 17] } as const;

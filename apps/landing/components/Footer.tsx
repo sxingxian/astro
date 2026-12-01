@@ -10,6 +10,7 @@ export function Footer({ lang = "en" }: { lang?: Locale } = {}) {
         <p className="m-0"><span className="font-display text-xl text-moon">Astro</span> · {copy("landing.footer.disclaimer")}</p>
         <p className="m-0 flex flex-wrap gap-5">
           <a href="#promise">{copy("landing.footer.promise")}</a>
+          <a href="#faq">{copy("landing.footer.faq")}</a>
           <a href={links.terms}>{copy("landing.footer.terms")}</a>
           <a href={links.privacy}>{copy("landing.footer.privacy")}</a>
           <span>{copy("landing.footer.copyright")}</span>

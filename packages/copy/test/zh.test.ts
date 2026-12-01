@@ -26,7 +26,10 @@ describe("Chinese wording", () => {
   });
 
   it("has no stray English words", () => {
+    // Landing lines that name the other language on purpose (the seasons' English names, the link to the English page).
+    const otherLanguage = /^landing\.(hero\.glance_4|seasons\.[a-z]+_alt|seasons\.language_link)$/;
     for (const e of entries) {
+      if (otherLanguage.test(e.key)) continue;
       const words = zh[e.key]!.replace(/\{[a-z_0-9]+\}/g, "").match(/[A-Za-z]{2,}/g) ?? [];
       const stray = words.filter((w) => !ALLOWED.has(w) && !/^[IVX]+$/.test(w));
       expect(stray, `${e.key}: ${zh[e.key]}`).toEqual([]);

@@ -11,7 +11,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "preview": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy && node scripts/indexnow.mjs"
   },
   "dependencies": {
     "@astro/cards": "workspace:*",

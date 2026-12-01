@@ -5,10 +5,10 @@ const DISCLAIMER = "For reflection and entertainment. Not a substitute for medic
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("renders the six-chapter journey", async ({ page }) => {
+  test("renders the ten-chapter journey", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every day, one card turns.");
-    for (const id of ["top", "deck", "pairs", "thread", "promise", "deeper"]) {
+    for (const id of ["top", "why", "deck", "pairs", "own", "thread", "seasons", "promise", "deeper", "faq"]) {
       await expect(page.locator(`section#${id}`)).toHaveCount(1);
     }
     const cta = page.getByRole("link", { name: "Draw today's card" }).first();
@@ -18,6 +18,42 @@ test.describe("desktop", () => {
     }
     await expect(page.getByText(DISCLAIMER)).toBeVisible();
     await expect(page.getByText("Priced in the app").first()).toBeVisible();
+    await expect(page.locator("#why li")).toHaveCount(6);
+    await expect(page.getByRole("link", { name: "Why Astro is different" })).toHaveAttribute("href", "#why");
+  });
+
+  test("questions open and close, and the first starts open", async ({ page }) => {
+    await page.goto("/");
+    const items = page.locator("#faq details");
+    await expect(items).toHaveCount(6);
+    await expect(items.first()).toHaveAttribute("open", "");
+    const second = items.nth(1);
+    await second.locator("summary").click();
+    await expect(second).toHaveAttribute("open", "");
+    await expect(second.getByText("fingerprint")).toBeVisible();
+  });
+});
+
+test.describe("search engines", () => {
+  test("robots.txt, the sitemap, the share image and the IndexNow key are served", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    expect(robots).toContain("Allow: /");
+    expect(robots).toContain("Sitemap: https://astro.midnightpoetry.studio/sitemap.xml");
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).toContain("<loc>https://astro.midnightpoetry.studio/zh/</loc>");
+    const og = await request.get("/og/en.png");
+    expect(og.ok()).toBe(true);
+    expect(og.headers()["content-type"]).toContain("image/png");
+    const { KEY } = await import("../scripts/indexnow.mjs");
+    expect(await (await request.get(`/${KEY}.txt`)).text()).toBe(KEY);
+  });
+
+  test("the page carries structured data that parses, with the page's questions", async ({ page }) => {
+    await page.goto("/");
+    const json = await page.locator('script[type="application/ld+json"]').textContent();
+    const types = (JSON.parse(json!)["@graph"] as { "@type": string }[]).map((n) => n["@type"]);
+    expect(types).toEqual(["Organization", "WebSite", "WebApplication", "FAQPage"]);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", "https://astro.midnightpoetry.studio/og/en.png");
   });
 });
 

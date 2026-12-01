@@ -1,5 +1,5 @@
 import { wording, type Locale } from "@/content/copy";
-import { pairCards } from "@/content/site";
+import { chapterLabel, pairCards } from "@/content/site";
 import { CardFace } from "@astro/ui";
 import { ChapterIntro } from "./Chapter";
 
@@ -8,7 +8,7 @@ export function PairsChapter({ lang = "en" }: { lang?: Locale } = {}) {
   return (
     <section id="pairs" aria-labelledby="h-pairs" tabIndex={-1} className="border-t border-gold/10 bg-[#0F0F1E] px-5 py-28 sm:px-10">
       <div className="mx-auto grid max-w-[1280px] items-center gap-16 lg:grid-cols-2">
-        <ChapterIntro label={copy("landing.pairs.chapter")} titleId="h-pairs" title={copyLines("landing.pairs.title")} lede={copy("landing.pairs.lede")} />
+        <ChapterIntro label={chapterLabel("pairs", copy("landing.pairs.chapter"))} titleId="h-pairs" title={copyLines("landing.pairs.title")} lede={copy("landing.pairs.lede")} />
         <div className="pairs-stage min-w-0">
           <div className="pairs-grid">
             {pairCards.map((p, i) => (

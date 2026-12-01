@@ -12,8 +12,8 @@ test("the Chinese page: Chinese wording, its own language, links into the app in
   await expect(cta).toBeVisible();
   for (const a of await page.locator('a[href^="https://astroapp."]').all()) expect(await a.getAttribute("href")).toMatch(/[?&]lang=zh$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await page.getByRole("link", { name: "English" }).click();
+  await page.getByRole("link", { name: "English", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("link", { name: "中文" })).toHaveAttribute("href", "/zh/");
+  await expect(page.getByRole("link", { name: "中文", exact: true })).toHaveAttribute("href", "/zh/");
 });
