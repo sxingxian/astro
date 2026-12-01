@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiKeyChangedEmail, inviteEmail, manualRefundEmail, priceChangedEmail, readingReadyEmail, refundedEmail, verifyEmail, type EmailT } from "../src/mail-templates";
+import { aiKeyChangedEmail, aiServiceDeletedEmail, inviteEmail, manualRefundEmail, priceChangedEmail, readingReadyEmail, refundedEmail, verifyEmail, type EmailT } from "../src/mail-templates";
 
 describe("email templates", () => {
   it("default to the launch wording", () => {
@@ -11,6 +11,9 @@ describe("email templates", () => {
     expect(inv.text).toContain("You're invited to join Astro as a moderator");
     expect(inv.text).toContain("This invitation expires on 01 Dec 2026.");
     expect(aiKeyChangedEmail("o@example.com", { service: "OpenAI", last4: "abcd", by: "b@example.com", at: new Date("2026-12-01T00:00:00Z") }).text).toContain("The key for OpenAI was replaced by b@example.com on 01 Dec 2026. It now ends in abcd.");
+    const del = aiServiceDeletedEmail("o@example.com", { service: "Groq", by: "b@example.com", at: new Date("2026-12-01T00:00:00Z") });
+    expect(del.subject).toBe("Astro: an AI service was deleted");
+    expect(del.text).toContain("Groq was deleted by b@example.com on 01 Dec 2026, and its key was erased.");
   });
 
   it("use published wording, filled and escaped", () => {

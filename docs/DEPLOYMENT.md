@@ -357,6 +357,9 @@ At **dashboard.stripe.com**:
 3. Add each key in the admin portal: **AI settings → Add a service**. Saving a key asks for your authenticator code, emails you, and is written to the audit log. Keys are encrypted with `AI_KEY_ENCRYPTION_KEY` (step 14) before they're stored, and only their last 4 characters are ever shown again.
 4. Press **Test** on each service, then choose a main service and 2 fallbacks for the writer and both checkers, and **Save roles**. The banner turns **Ready** when every role has 3 tested services across at least 3 companies.
 
+   - **Cloudflare Workers AI** as an "Other service": address `https://api.cloudflare.com/client/v4/accounts/<your account id>/ai/v1` (it ends in `/ai/v1`, not `/ai/run`), key = a Cloudflare API token with **Workers AI: Read**, model = the name exactly as Cloudflare's model list shows it, starting `@cf/` (for example `@cf/moonshotai/kimi-k2.6`). Company: **Cloudflare**.
+   - To fix a service, use **Edit** (name, company, model, address, on or off) or **Replace key**. **Delete** erases the service and its key and leaves its role spots empty: choose other services for them and **Save roles** again.
+
 ## 13. Card art: R2 *(later plan)*
 
 The app currently draws cards as line art, so nothing is needed yet. When the final artwork is ready: **dash.cloudflare.com → R2 → Create bucket** `astro-card-art`, location hint Asia-Pacific. Leave public access off; the app serves the images itself.

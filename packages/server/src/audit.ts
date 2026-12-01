@@ -25,6 +25,7 @@ export const AUDIT_ACTIONS = {
   "ai.service_add": ["serviceId", "provider", "name", "company", "model"],
   "ai.service_update": ["serviceId", "provider", "name", "company", "model", "enabled"],
   "ai.key_change": ["serviceId", "provider", "last4"],
+  "ai.service_delete": ["serviceId", "provider", "name", "company", "model", "spots"],
   "ai.test": ["serviceId", "ok", "ms", "failure"],
   "ai.roles": ["companies", "warning"],
   "audit.export": ["rows"],

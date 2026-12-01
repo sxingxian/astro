@@ -24,3 +24,17 @@ describe("validateBaseUrl", () => {
     expect(() => validateBaseUrl(url)).toThrow(/invalid_base_url/);
   });
 });
+
+describe("model names", () => {
+  it("allows Cloudflare's @cf/ names, with @ only at the start", async () => {
+    const { serviceFields } = await import("@/lib/ai-routes");
+    const ok = (model: string) => serviceFields.safeParse({ provider: "openai_compatible", name: "n", company: "c", model }).success;
+    expect(ok("@cf/moonshotai/kimi-k2.6")).toBe(true);
+    expect(ok("openai/gpt-oss-20b")).toBe(true);
+    expect(ok("claude-sonnet-4-5")).toBe(true);
+    expect(ok("a@b")).toBe(false);
+    expect(ok("@@cf/x")).toBe(false);
+    expect(ok("@")).toBe(false);
+    expect(ok("model?x=1")).toBe(false);
+  });
+});

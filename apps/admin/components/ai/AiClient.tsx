@@ -48,8 +48,12 @@ const KEY_ERRORS: Record<string, string> = {
   invalid_base_url: "The address must be https, on the standard port, with a real domain name.",
   invalid_input: "Check every field. Model names use letters, numbers and . _ : / - only.",
   too_many_tests: "That's 10 tests this hour. Please wait a little.",
-  no_key: "This service has no key yet."
+  no_key: "This service has no key yet.",
+  not_found: "That service no longer exists. Reload the page.",
+  provider_fixed: "A service's type can't change. Delete it and add a new one instead."
 };
+
+const spotName = (role: Role, position: number) => `${ROLES.find((r) => r.role === role)!.label} · ${position === 0 ? "Main" : `Fallback ${position}`}`;
 
 function roleError(code: string, services: ServiceView[]): string {
   const [kind, arg] = code.split(":");
@@ -83,8 +87,10 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
 
   // Roles
   const initialRoles = Object.fromEntries(ROLES.map(({ role }) => {
-    const ids = slots.filter((s) => s.role === role).sort((a, b) => a.position - b.position).map((s) => s.serviceId);
-    return [role, ids.length >= 3 ? ids : [...ids, ...Array(3 - ids.length).fill("")]];
+    const mine = slots.filter((s) => s.role === role);
+    const ids: string[] = Array(Math.max(3, ...mine.map((s) => s.position + 1))).fill("");
+    for (const s of mine) ids[s.position] = s.serviceId;
+    return [role, ids];
   })) as Record<Role, string[]>;
   const [roles, setRoles] = useState(initialRoles);
   const [roleErrors, setRoleErrors] = useState<string[]>([]);
@@ -116,6 +122,55 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ provider: "anthropic" as Provider, name: "", company: "", model: "", baseUrl: "", key: "" });
   const [replacing, setReplacing] = useState<{ id: string; key: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; company: string; model: string; baseUrl: string; enabled: boolean } | null>(null);
+
+  function startEdit(s: ServiceView) {
+    setReplacing(null);
+    setEditing({ id: s.id, name: s.name, company: s.company, model: s.model, baseUrl: s.baseUrl ?? "", enabled: s.enabled });
+  }
+
+  function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    const svc = services.find((s) => s.id === editing.id);
+    if (!svc) return;
+    const retest = editing.model !== svc.model || (svc.provider === "openai_compatible" && editing.baseUrl !== (svc.baseUrl ?? ""));
+    setAsking({
+      description: `Save the changes to ${svc.name}?${retest ? " Changing the model or address means it must pass a test again." : ""} Enter the code from your authenticator app to continue.`,
+      confirm: "Save changes",
+      send: async (code) => {
+        const res = await postJson("/api/ai/service", { id: editing.id, provider: svc.provider, name: editing.name, company: editing.company, model: editing.model, baseUrl: svc.provider === "openai_compatible" ? editing.baseUrl : null, enabled: editing.enabled, code });
+        if (!res.ok) return res.data.error ?? "server_error";
+        setAsking(null);
+        setEditing(null);
+        setNotice(retest ? "Changes saved. Test it again before it's used." : "Changes saved.");
+        router.refresh();
+        return null;
+      }
+    });
+  }
+
+  function remove(s: ServiceView) {
+    setError(null);
+    const spots = ROLES.flatMap(({ role }) => roles[role].flatMap((id, i) => (id === s.id ? [spotName(role, i)] : [])));
+    const where = spots.length ? ` It's used in ${spots.join(", ")}; ${spots.length === 1 ? "that spot" : "those spots"} will be left empty, and AI readings pause until each role has 3 services again.` : "";
+    setAsking({
+      description: `Delete ${s.name}? Its key is erased and can't be recovered.${where} Enter the code from your authenticator app to continue. The owner will be emailed.`,
+      confirm: "Delete service",
+      send: async (code) => {
+        const res = await postJson("/api/ai/service/delete", { id: s.id, code });
+        if (!res.ok) return res.data.error ?? "server_error";
+        setAsking(null);
+        if (editing?.id === s.id) setEditing(null);
+        if (replacing?.id === s.id) setReplacing(null);
+        // The page's role choices are kept in this form, so empty the deleted service's spots here too.
+        setRoles((r) => Object.fromEntries(ROLES.map(({ role }) => [role, r[role].map((id) => (id === s.id ? "" : id))])) as Record<Role, string[]>);
+        setNotice(spots.length ? `${s.name} deleted. Choose services for the empty spots, then save roles.` : `${s.name} deleted.`);
+        router.refresh();
+        return null;
+      }
+    });
+  }
 
   function addService(e: React.FormEvent) {
     e.preventDefault();
@@ -276,7 +331,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
             <label className="field">Type<select className="input" value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value as Provider })}>{PROVIDERS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
             <label className="field">Name<input className="input" required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
             <label className="field">Company<input className="input" required maxLength={60} value={draft.company} onChange={(e) => setDraft({ ...draft, company: e.target.value })} /></label>
-            <label className="field">Model<input className="input" required maxLength={100} value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} /></label>
+            <label className="field">Model<input className="input" required maxLength={101} value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} /></label>
             {draft.provider === "openai_compatible" ? <label className="field">Address<input className="input" type="url" required placeholder="https://" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} /></label> : null}
             <label className="field">Key<input className="input" type="password" required autoComplete="new-password" spellCheck={false} value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value })} /></label>
             <button type="submit" className="btn btn-gold">Save service</button>
@@ -290,7 +345,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
                 const st = status(s, live[s.id]);
                 return (
                   <tr key={s.id}>
-                    <td data-label="Service">{s.name}{s.baseUrl ? <><br /><span className="text-xs text-muted">Other service · {s.baseUrl}</span></> : null}</td>
+                    <td data-label="Service">{s.name}{s.baseUrl ? <><br /><span className="text-xs text-muted break-all">Other service · {s.baseUrl}</span></> : null}</td>
                     <td data-label="Company">{s.company}</td>
                     <td data-label="Model" className="break-all">{s.model}</td>
                     <td data-label="Key" className="font-mono text-gold">{s.keyLast4 ? `••••${s.keyLast4}` : "No key"}</td>
@@ -298,7 +353,9 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
                     <td className="actions">
                       <div className="flex gap-2 justify-end">
                         <button type="button" className="btn min-h-9" onClick={() => test(s.id)}>Test</button>
-                        <button type="button" className="btn min-h-9" onClick={() => setReplacing({ id: s.id, key: "" })}>Replace key</button>
+                        <button type="button" className="btn min-h-9" onClick={() => startEdit(s)} aria-label={`Edit ${s.name}`}>Edit</button>
+                        <button type="button" className="btn min-h-9" onClick={() => { setEditing(null); setReplacing({ id: s.id, key: "" }); }}>Replace key</button>
+                        <button type="button" className="btn btn-danger min-h-9" onClick={() => remove(s)} aria-label={`Delete ${s.name}`}>Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -308,6 +365,21 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
             </tbody>
           </table>
         </div>
+        {editing ? (
+          <form aria-label={`Edit ${services.find((s) => s.id === editing.id)?.name ?? "service"}`} onSubmit={saveEdit} className="grid gap-3 p-3 grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-end border-t border-gold/12" autoComplete="off">
+            <p className="m-0 col-span-full text-sm font-semibold">Edit {services.find((s) => s.id === editing.id)?.name}</p>
+            <label className="field">Name<input className="input" required maxLength={60} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
+            <label className="field">Company<input className="input" required maxLength={60} value={editing.company} onChange={(e) => setEditing({ ...editing, company: e.target.value })} /></label>
+            <label className="field">Model<input className="input" required maxLength={101} value={editing.model} onChange={(e) => setEditing({ ...editing, model: e.target.value })} /></label>
+            {services.find((s) => s.id === editing.id)?.provider === "openai_compatible" ? <label className="field">Address<input className="input" type="url" required placeholder="https://" value={editing.baseUrl} onChange={(e) => setEditing({ ...editing, baseUrl: e.target.value })} /></label> : null}
+            <label className="col-span-full flex items-center gap-2.5 text-sm"><input type="checkbox" className="accent-gold size-4" checked={editing.enabled} onChange={(e) => setEditing({ ...editing, enabled: e.target.checked })} />Turned on<span className="text-xs text-muted">Turned off, it&apos;s skipped in every role.</span></label>
+            <p className="m-0 col-span-full text-xs text-muted">The type can&apos;t change, and the key stays as it is (use Replace key). Changing the model or address means testing again.</p>
+            <div className="col-span-full flex gap-2">
+              <button type="submit" className="btn btn-gold">Save changes</button>
+              <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
+            </div>
+          </form>
+        ) : null}
         {replacing ? (
           <form aria-label="Replace key" onSubmit={saveKey} className="flex flex-wrap gap-3 items-end p-3" autoComplete="off">
             <label className="field flex-[1_1_320px]">New key for {services.find((s) => s.id === replacing.id)?.name}<input className="input" type="password" required autoComplete="new-password" spellCheck={false} value={replacing.key} onChange={(e) => setReplacing({ ...replacing, key: e.target.value })} /></label>
