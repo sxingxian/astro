@@ -60,7 +60,7 @@ export function ownRoutes(app: App) {
       const db = c.get("db")();
       const s = schema.drawSession;
       const [draw] = await db.select({ spread: s.spread }).from(s).where(and(eq(s.id, id), eq(s.userId, user.uid), eq(s.kind, "own"), eq(s.status, "complete")));
-      if (!draw) return fail(c, 404, "not_found");
+      if (!draw || draw.spread === "season") return fail(c, 404, "not_found");
       const env = c.get("env");
       const out = await startCheckout(
         { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },

@@ -35,6 +35,11 @@ export const SETTINGS = {
   challenge_mode: { schema: z.enum(["off", "free", "paid"]), default: "free", action: "pricing.edit" },
   review_comments_on: { schema: z.boolean(), default: true, action: "reviews.comments" },
   own_ai_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 10, action: "pricing.edit" },
+  // Plan 5 Part 4b: each seasonal spread can be switched off; drawn ones stay in Journals.
+  season_lny: { schema: z.boolean(), default: true, action: "settings.edit" },
+  season_mid_autumn: { schema: z.boolean(), default: true, action: "settings.edit" },
+  season_new_year: { schema: z.boolean(), default: true, action: "settings.edit" },
+  season_birthday: { schema: z.boolean(), default: true, action: "settings.edit" },
   // Business details shown in the legal pages. Legal pages can't be published while any is empty.
   business_name: { schema: z.string().trim().max(120), default: "", action: "business.edit" },
   business_uen: { schema: z.string().trim().max(20), default: "", action: "business.edit" },

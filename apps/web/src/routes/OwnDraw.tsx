@@ -38,7 +38,7 @@ export default function OwnDrawPage() {
   if (!data) return <Loading />;
   const { reading, question, note, aiReadings, options } = data;
   const inUse = aiReadings.some((r) => !done(r.status));
-  const price = options.prices[reading.spread];
+  const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
 
   const drawn = reading.spread === "one"
     ? [reading.decks[0]?.cards[0]].filter((c) => c !== undefined)

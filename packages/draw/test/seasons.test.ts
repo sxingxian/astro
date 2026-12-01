@@ -6,7 +6,7 @@ const keys = (day: string, birthday: string | null = null) => openSeasons(day, b
 describe("openSeasons", () => {
   it("opens Lunar New Year from the eve to the Lantern Festival", () => {
     expect(keys("2027-02-04")).toEqual([]);
-    expect(openSeasons("2027-02-05")).toEqual([{ kind: "lny", key: "lny-2027", opens: "2027-02-05", closes: "2027-02-20" }]);
+    expect(openSeasons("2027-02-05", null)).toEqual([{ kind: "lny", key: "lny-2027", opens: "2027-02-05", closes: "2027-02-20" }]);
     expect(keys("2027-02-20")).toEqual(["lny-2027"]);
     expect(keys("2027-02-21")).toEqual([]);
     expect(keys("2031-01-22")).toEqual(["lny-2031"]);

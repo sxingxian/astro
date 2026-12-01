@@ -26,7 +26,7 @@ function OwnAskForm({ id, data }: { id: string; data: OwnDrawData }) {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused>(null);
   const { reading, options } = data;
-  const price = options.prices[reading.spread];
+  const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
   const priceText = price === null ? "" : formatMoney(price, options.currency);
   const spreadName = t(reading.spread === "one" ? "app.journal.one" : "app.journal.three");
   const state = refused === "verify" || refused === "failed" ? null : (refused ?? (options.state === "open" ? null : options.state));

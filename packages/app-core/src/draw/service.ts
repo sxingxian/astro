@@ -1,11 +1,13 @@
 import { majors, minors, allCards } from "@astro/cards";
 import { and, desc, eq, getTableColumns, rowsOf, runInOrder, schema, sql, type AnyDb } from "@astro/db";
-import { createDeck, isTimeZone, localDay, nextLocalMidnight, type Orientation } from "@astro/draw";
+import { SEASON_POSITIONS, createDeck, isTimeZone, localDay, nextLocalMidnight, seasonOf, type Orientation } from "@astro/draw";
 import { getSettings } from "@astro/server";
 import { DrawError } from "./errors";
 
 export type Actor = { kind: "user"; userId: string; timeZone: string } | { kind: "guest"; guestHash: string; ipHash: string; timeZone: string };
 export type Spread = "one" | "three";
+/** A reading's spread: a daily or paid spread, or a seasonal spread (Plan 5 Part 4b), whose cards come from one deck of 78. */
+export type ReadingSpread = Spread | "season";
 export type Stage = "single" | "majors" | "minors";
 
 export interface DrawnCard {
@@ -24,7 +26,9 @@ export interface DeckView {
 
 export interface StartResult {
   sessionId: string;
-  spread: Spread;
+  spread: ReadingSpread;
+  /** The season key (`lny-2027`) of a seasonal spread; null otherwise. */
+  season: string | null;
   status: "picking" | "complete" | "deleted";
   timeZone: string;
   decks: DeckView[];
@@ -34,7 +38,7 @@ export interface Reading extends StartResult {
   localDay: string;
   private: boolean;
   /** "own" for a draw logged from the person's own deck: no shuffle to verify. */
-  kind: "daily" | "paid" | "own";
+  kind: "daily" | "paid" | "own" | "season";
   createdAt: string;
   completedAt: string | null;
   /** Present only once the reading is complete. */
@@ -52,6 +56,14 @@ const STAGES: Record<Spread, { stage: Stage; cards: readonly string[]; count: nu
 };
 
 type SessionRow = typeof schema.drawSession.$inferSelect;
+type Plan = { stage: Stage; cards: readonly string[]; count: number }[];
+
+/** How a reading's cards are picked: by its spread, and for a seasonal spread, one pick per position. */
+function planOf(s: { spread: ReadingSpread; season: string | null }): Plan | null {
+  if (s.spread !== "season") return STAGES[s.spread];
+  const kind = s.season ? seasonOf(s.season) : null;
+  return kind ? [{ stage: "single", cards: STAGES.one[0]!.cards, count: SEASON_POSITIONS[kind].length }] : null;
+}
 type DeckRow = typeof schema.drawDeck.$inferSelect;
 
 const zoneOf = (actor: Actor) => (isTimeZone(actor.timeZone) ? actor.timeZone : "UTC");
@@ -88,7 +100,7 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
 export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson };
 
 function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
-  return { sessionId: s.id, spread: s.spread, status: s.status, timeZone: s.timeZone, decks: decks.map(deckView) };
+  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, decks: decks.map(deckView) };
 }
 
 /** A spread's freshly shuffled, sealed decks (one per stage), ready to save. */
@@ -130,7 +142,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own"; source?: "sealed" | "reader_deck" | "own_deck"; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -141,6 +153,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   status: j.status,
   private: j.private,
   kind: j.kind ?? "daily",
+  season: j.season ?? null,
   source: j.source ?? "sealed",
   question: j.question ?? null,
   createdAt: new Date(j.created_at),
@@ -196,7 +209,8 @@ export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: St
   // The reading and its decks in one query.
   const [session] = await getReadingQuery(db, actor, sessionId);
   if (!session || session.status === "deleted") throw new DrawError("not_found");
-  const plan = STAGES[session.spread];
+  const plan = planOf(session);
+  if (!plan) throw new DrawError("not_found");
   const stageIndex = plan.findIndex((p) => p.stage === stage);
   if (stageIndex < 0) throw new DrawError("wrong_stage");
   const spec = plan[stageIndex]!;
@@ -279,3 +293,31 @@ export async function getReading(db: AnyDb, actor: Actor, sessionId: string, _no
   return getReadingShape(await getReadingQuery(db, actor, sessionId));
 }
 
+
+/**
+ * Starts a seasonal spread (Plan 5 Part 4b) for this season key, or returns the one already drawn: once per season,
+ * whatever happens later (a deleted one stays, so the season can't be drawn again). The caller checks the season is
+ * open for this person today and switched on. Two requests: the insert (skipped if the key is taken), then the read.
+ */
+export async function startSeason(db: AnyDb, actor: { userId: string; timeZone: string }, key: string, now: Date = new Date()): Promise<StartResult> {
+  if (!seasonOf(key)) throw new DrawError("not_found");
+  const timeZone = isTimeZone(actor.timeZone) ? actor.timeZone : "UTC";
+  const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
+  const deck = await createDeck(STAGES.one[0]!.cards, rate);
+  const at = now.toISOString();
+  await db.execute(sql`
+    with s as (
+      insert into draw_session (id, user_id, spread, local_day, time_zone, kind, season, created_at)
+      values (${crypto.randomUUID()}::uuid, ${actor.userId}, 'season', ${localDay(now, timeZone)}::date, ${timeZone}, 'season', ${key}, ${at}::timestamptz)
+      on conflict (user_id, season) where kind = 'season' do nothing
+      returning id
+    )
+    insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint)
+    select s.id, 'single', x."order", x.orientations, x.salt, x.fingerprint
+    from s, jsonb_to_record(${JSON.stringify(deck)}::text::jsonb) as x("order" text[], orientations text[], salt text, fingerprint text)`);
+  const [row] = await db.select(withDecks).from(schema.drawSession).where(and(eq(schema.drawSession.userId, actor.userId), eq(schema.drawSession.season, key), eq(schema.drawSession.kind, "season"))).limit(1);
+  if (!row) throw new DrawError("not_found");
+  if (row.status === "deleted") throw new DrawError("daily_limit", { deleted: true });
+  if (row.status === "complete") throw new DrawError("daily_limit", { sessionId: row.id });
+  return startResult(row, toDecks(row.decks));
+}

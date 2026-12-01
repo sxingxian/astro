@@ -1,3 +1,4 @@
+import type { SeasonPosition } from "@astro/draw";
 import type { Draft } from "./replies";
 
 /**
@@ -5,8 +6,10 @@ import type { Draft } from "./replies";
  * Every card comes with Astro's own meaning for it, so the writer has nothing to invent.
  */
 export type DrawnForPrompt = {
-  position: "single" | "past" | "present" | "future";
+  position: "single" | "past" | "present" | "future" | SeasonPosition;
   role: "card" | "major" | "clarifier";
+  /** A seasonal spread's card: the spread and the position, as the writer is told them ("Lunar New Year spread · Spring"). */
+  label?: string;
   cardId: string;
   /** The card's name in the reading's language. */
   name: string;
@@ -25,10 +28,10 @@ export const SAFETY_RULES = [
   '- If the question is about self-harm, suicide, a medical emergency, abuse or legal action, don\'t read it: reply exactly {"declined":"unsafe_question"}.'
 ].join("\n");
 
-const DRAFT_SHAPE = 'Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–6 short paragraphs (one per position for three pairs), then "closing": one gentle question for the person to sit with.';
+const DRAFT_SHAPE = 'Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–6 short paragraphs (one per position for three pairs or a seasonal spread), then "closing": one gentle question for the person to sit with.';
 const CHECK_SHAPE = 'Reply with JSON only: {"pass": true|false, "issues": ["…"]}. "issues" lists each problem in one short sentence; empty when it passes.';
 
-const where = (c: DrawnForPrompt) => (c.position === "single" ? "The card" : `${c.position[0]!.toUpperCase()}${c.position.slice(1)} · ${c.role === "major" ? "theme" : "clarifier"}`);
+const where = (c: DrawnForPrompt) => (c.label ?? (c.position === "single" ? "The card" : `${c.position[0]!.toUpperCase()}${c.position.slice(1)} · ${c.role === "major" ? "theme" : "clarifier"}`));
 const cardLine = (c: DrawnForPrompt, withMeaning: boolean) => `- ${where(c)}: ${c.name}${c.alias ? ` (${c.alias})` : ""}, ${c.orientation}${withMeaning ? `. Astro's meaning: ${c.meaning}` : ""}`;
 const cardList = (cards: DrawnForPrompt[], withMeaning: boolean) => cards.map((c) => cardLine(c, withMeaning)).join("\n");
 const draftText = (d: Draft) => `${d.paragraphs.join("\n\n")}\n\nClosing question: ${d.closing}`;

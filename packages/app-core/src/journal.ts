@@ -13,7 +13,7 @@ export class JournalError extends Error {
 export interface JournalItem {
   id: string;
   localDay: string;
-  spread: "one" | "three";
+  spread: "one" | "three" | "season";
   cardNames: string[];
   /** The drawn cards, for showing their names in the page's language. */
   cards: { id: string; reversed: boolean }[];
@@ -25,6 +25,8 @@ export interface JournalItem {
   paid?: { id: string; status: string; question: string; kind: "ai" | "reader" };
   /** A draw from the person's own deck: its question and how many AI readings it has. Opens at /own/{id}. */
   own?: { question: string | null; aiCount: number };
+  /** A seasonal spread (Plan 5 Part 4b): its season key and how many AI readings it has. Opens at /reading/{id}. */
+  season?: { key: string; aiCount: number };
 }
 
 export const NOTE_MAX = 2000;
@@ -57,7 +59,8 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
       paidKind: schema.paidReading.kind,
       kind: s.kind,
       ownQuestion: s.question,
-      aiCount: sql<number | null>`case when ${s.kind} = 'own' then (select count(*)::int from paid_reading p
+      season: s.season,
+      aiCount: sql<number | null>`case when ${s.kind} in ('own', 'season') then (select count(*)::int from paid_reading p
         where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired', 'refunded')) end`,
       deck: sql<ListDeck | null>`(select json_build_object('order', d."order", 'orientations', d.orientations, 'picks', d.picks) from draw_deck d
         where d.session_id = ${s.id} and d.stage in ('single', 'majors') limit 1)`
@@ -76,7 +79,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
           : filter === "own"
             ? eq(s.kind, "own")
             : filter === "paid"
-              ? or(eq(s.kind, "paid"), and(eq(s.kind, "own"), sql`exists (select 1 from paid_reading p where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired'))`))
+              ? or(eq(s.kind, "paid"), and(inArray(s.kind, ["own", "season"]), sql`exists (select 1 from paid_reading p where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired'))`))
               : eq(s.spread, filter),
         after ? or(lt(s.completedAt, after.at), and(eq(s.completedAt, after.at), lt(s.id, after.id))) : undefined
       )
@@ -85,7 +88,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { id: string; localDay: string; spread: "one" | "three"; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own"; ownQuestion?: string | null; aiCount?: number | null };
+type ListRow = { id: string; localDay: string; spread: "one" | "three" | "season"; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; aiCount?: number | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);
@@ -95,6 +98,7 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
     const cardNames = cards.map((c) => `${getCard(c.id).name}${c.reversed ? ", reversed" : ""}`);
     const note = r.note?.trim() ? r.note.trim() : null;
     const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, cards, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
+    if (r.kind === "season" && r.season) return { ...item, season: { key: r.season, aiCount: Number(r.aiCount ?? 0) } };
     if (r.kind === "own") return { ...item, own: { question: r.ownQuestion ?? null, aiCount: Number(r.aiCount ?? 0) } };
     return r.paidId ? { ...item, paid: { id: r.paidId, status: r.paidStatus ?? "", question: r.paidQuestion ?? "", kind: r.paidKind ?? "ai" } } : item;
   });
