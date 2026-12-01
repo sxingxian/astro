@@ -6,6 +6,7 @@ import { seedPerson } from "./seed";
 const sql = postgres(process.env.DATABASE_URL_TEST ?? "", { max: 1, onnotice: () => {} });
 test.afterAll(async () => {
   await sql`delete from text_override where kind in ('terms', 'privacy', 'guidelines')`;
+  await sql`delete from app_setting where key in ('business_name', 'business_uen', 'business_address')`;
   await sql.end();
 });
 test.beforeEach(async ({ page }) => ownIp(page));
@@ -29,6 +30,11 @@ test("the owner writes Terms in the Notion-style editor and publishes only that 
   await expect(page.getByRole("status").first()).toContainText("Draft saved");
 
   const publish = page.getByRole("region", { name: "Publish Terms of use" });
+  // The default Terms use the business details, so publishing waits for them.
+  await sql`delete from app_setting where key in ('business_name', 'business_uen', 'business_address', 'contact_email')`;
+  await publish.getByRole("button", { name: "Publish 1 change" }).click();
+  await expect(publish.getByRole("alert")).toContainText("aren't filled in yet (Business name, UEN, Business address, Support email)");
+  await sql`insert into app_setting (key, value) values ('business_name', '"Astro Pte. Ltd."'::jsonb), ('business_uen', '"202600001A"'::jsonb), ('business_address', '"1 Example Road, Singapore 000001"'::jsonb), ('contact_email', '"help@example.com"'::jsonb) on conflict (key) do update set value = excluded.value`;
   const [appBefore] = await sql<{ n: number }[]>`select count(*)::int as n from text_version where kind = 'app'`;
   await publish.getByRole("button", { name: "Publish 1 change" }).click();
   await expect(publish.getByRole("status")).toContainText("Published version");

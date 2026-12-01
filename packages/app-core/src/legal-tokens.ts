@@ -19,9 +19,12 @@ export async function businessValues(db: AnyDb, effective: Date | null): Promise
   };
 }
 
+/** When the built-in default legal pages were written: their effective date until the owner publishes their own. */
+const DEFAULTS_DATE = new Date("2026-12-01T04:00:00Z") // 1 Dec in Singapore and in UTC;
+
 /** A legal page with its business details filled in. A preview shows today as its effective date. */
 export async function loadLegalWithDetails(db: AnyDb, page: LegalPage, previewId: string | null | undefined, now: Date) {
   const p = await loadLegalPage(db, page, previewId);
-  const values = await businessValues(db, previewId ? now : p.publishedAt);
+  const values = await businessValues(db, previewId ? now : (p.publishedAt ?? (p.version === 0 ? DEFAULTS_DATE : null)));
   return { ...p, doc: fillTokens(p.doc, values) };
 }

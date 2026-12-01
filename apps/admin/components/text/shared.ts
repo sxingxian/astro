@@ -2,6 +2,16 @@
 
 import type { ApiResult } from "@/lib/client";
 
+/** The business details a legal page can use, as Site settings names them. */
+const DETAIL_NAMES: Record<string, string> = {
+  business_name: "Business name",
+  business_uen: "UEN",
+  business_address: "Business address",
+  dpo_name: "Data protection officer",
+  dpo_email: "Data protection email",
+  support_email: "Support email"
+};
+
 /** What to tell someone when a text route refuses. */
 export function textError(res: ApiResult): string {
   switch (res.data.error) {
@@ -25,6 +35,11 @@ export function textError(res: ApiResult): string {
       return "Write something, or use the default.";
     case "invalid_override":
       return "A draft no longer fits its rules. Open it and fix it, or use the default.";
+    case "missing_details": {
+      const missing = Array.isArray(res.data.missing) ? (res.data.missing as string[]) : [];
+      const names = missing.map((m) => DETAIL_NAMES[m] ?? m).join(", ");
+      return `This page uses business details that aren't filled in yet${names ? ` (${names})` : ""}. Add them in Site settings → Business details, then publish.`;
+    }
     case "forbidden":
       return "Your role can't do that.";
     case "network":
