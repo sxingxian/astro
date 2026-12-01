@@ -70,10 +70,7 @@ export default function SeasonReadingPage() {
               <h2 id={`s-${pos}`} className="m-0 font-display text-2xl font-medium leading-tight">{c.title}</h2>
               <p className="m-0 text-gold">{positionLine(pos, t)}</p>
               <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
-              <details className="text-sm">
-                <summary className="cursor-pointer text-gold">{t("app.reading.meaning")}</summary>
-                <div className="mt-3 flex flex-col gap-3 leading-relaxed text-haze">{c.side.body.map((p, k) => <p key={k} className="m-0">{p}</p>)}</div>
-              </details>
+              {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
             </section>
           );
         })}

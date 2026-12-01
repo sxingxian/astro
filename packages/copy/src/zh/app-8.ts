@@ -53,7 +53,7 @@ export const zhApp8: Partial<Record<keyof typeof app, string>> = {
   "app.season.closed": "这个牌阵今天没有开放。",
   "app.season.eyebrow_date": "节令牌阵 · {date}",
   "app.season.ai_title": "让 AI 解读这个牌阵",
-  "app.season.ai_text": "针对你的问题解读这几张牌，由 AI 撰写，并由另外两个 AI 核对。价格与三对牌相同。",
+  "app.season.ai_text": "针对你的问题解读这几张牌，由 AI 撰写，并由另外两个 AI 核对。价格与三组对牌相同。",
   "app.season.ai_button": "让 AI 解读 · {price}",
   "app.season.ai_list": "这个牌阵的 AI 解读",
   "app.season.delete_confirm": "删除这个牌阵？牌和笔记也会一并删除。这个节令仍算已用，不能再抽。",

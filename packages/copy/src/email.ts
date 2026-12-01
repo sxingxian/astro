@@ -56,6 +56,7 @@ export const email = {
   "email.ready.button": { group: "Reading ready", label: "Button", where: "Email body", default: "Open your reading", max: S },
   "email.ready.spread_one": { group: "Reading ready", label: "Spread name: one card", where: "First paragraph", default: "One card", max: S },
   "email.ready.spread_three": { group: "Reading ready", label: "Spread name: three pairs", where: "First paragraph", default: "Three pairs", max: S },
+  "email.ready.spread_season": { group: "Reading ready", label: "Spread name: seasonal spread", where: "First paragraph", default: "seasonal spread", max: S },
 
   "email.refunded.subject": { group: "Refunded", label: "Subject", where: "Inbox", default: "You've been refunded", max: M },
   "email.refunded.title": { group: "Refunded", label: "Heading", where: "Top of the email", default: "You've been refunded", max: M },

@@ -53,6 +53,7 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.ready.button": "打开你的解读",
   "email.ready.spread_one": "单张牌",
   "email.ready.spread_three": "三组对牌",
+  "email.ready.spread_season": "节令牌阵",
 
   "email.refunded.subject": "你的款项已退还",
   "email.refunded.title": "你的款项已退还",

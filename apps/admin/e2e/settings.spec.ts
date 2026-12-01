@@ -4,7 +4,10 @@ import { ownIp, signInAs } from "./helpers";
 import { seedPerson } from "./seed";
 
 const sql = postgres(process.env.DATABASE_URL_TEST ?? "", { max: 1, onnotice: () => {} });
-const restore = () => sql`update app_setting set value = case key when 'guest_daily_cap' then '3'::jsonb when 'maintenance_mode' then 'false'::jsonb else value end where key in ('guest_daily_cap', 'maintenance_mode')`;
+const restore = async () => {
+  await sql`update app_setting set value = case key when 'guest_daily_cap' then '3'::jsonb when 'maintenance_mode' then 'false'::jsonb else value end where key in ('guest_daily_cap', 'maintenance_mode')`;
+  await sql`delete from app_setting where key like 'season_%'`;
+};
 test.afterAll(async () => {
   await restore();
   await sql.end();
@@ -50,6 +53,25 @@ test("turning maintenance mode on asks for a code; turning it off doesn't", asyn
   await expect(page.getByRole("status")).toHaveText("Saved.");
   await expect(dialog).toBeHidden();
   expect((await sql<{ value: boolean }[]>`select value from app_setting where key = 'maintenance_mode'`)[0]?.value).toBe(false);
+});
+
+test("seasonal spreads: each can be switched off, with its next dates shown", async ({ page, context, baseURL }) => {
+  const admin = await seedPerson({ email: `admin-seasons-${Date.now()}@example.com`, role: "admin", twoStep: true });
+  await signInAs(context, baseURL, admin.id);
+  await page.goto("/admin/settings");
+  const section = page.getByRole("region", { name: "Seasonal spreads" });
+  for (const name of ["Lunar New Year", "Mid-Autumn", "New Year's Eve", "Birthday"]) await expect(section.getByRole("switch", { name: `${name} spread` })).toHaveAttribute("aria-checked", "true");
+  await expect(section).toContainText("Each person's own dates");
+  await expect(section.getByRole("row", { name: /Lunar New Year/ })).toContainText(/\d{2} \w{3} – \d{2} \w{3} \d{4}/);
+  await section.getByRole("switch", { name: "Mid-Autumn spread" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  expect((await sql<{ value: boolean }[]>`select value from app_setting where key = 'season_mid_autumn'`)[0]?.value).toBe(false);
+  const [entry] = await sql<{ summary: { setting: string; value: string } }[]>`select summary from audit_log where actor_id = ${admin.id} and action = 'settings.change'`;
+  expect(entry?.summary).toEqual({ setting: "season_mid_autumn", value: "false" });
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Mid-Autumn spread" })).toHaveAttribute("aria-checked", "false");
+  await restore();
 });
 
 test("a moderator can't open Site settings or change one", async ({ page, context, baseURL }) => {

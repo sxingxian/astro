@@ -784,6 +784,25 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 4. In test mode, buy an AI reading while in Chinese (§22). It is written in Chinese, and **Challenge this reading** is too.
 5. **Workers Free check**, a day later: **Cloudflare → astro-admin → Observability**. Opening **Text → App → 中文** should stay under 10 ms of CPU, like the English tab (it carries about 10% more text). If it regularly doesn't, tell Claude: the tab can load one group of lines at a time instead.
 
+## 28. Seasonal spreads
+
+> **Why:** Four free spreads open for a few days around Lunar New Year (four cards, one per season of the year ahead), Mid-Autumn, New Year's Eve and each person's birthday (three cards each). Accounts draw each one once per season, in their own time zone, from a sealed deck of 78 like the daily card. It's saved in the Journal and can be shared, checked with **Verify this shuffle** and read by AI for the Three pairs price. Guests see the card with **Create a free account to draw it**. People add their birthday (month and day) in **Account → Preferences** and can change it once every 300 days.
+
+**Nothing to do before "merge".** No new secrets or Workers. The database update runs by itself in astro-api's build (§20). All four spreads are on by default.
+
+**After the merge (optional):** **Portal → Site settings → Seasonal spreads** lists each spread with the dates it next opens, and a switch. Turning one off hides it at once; **Save changes** records it in the Audit log. Readings already drawn stay in Journals. The first to open is New Year's Eve, on **26 Dec**.
+
+**Check afterwards:**
+
+1. In the app, **Account → Preferences → Birthday**: choose today's month and day → **Save birthday**. **Today** shows **Birthday spread** above Today's card.
+2. **Draw this spread** → choose 3 cards → **Turn the cards**. Each card shows its place, a line for that place and its meaning. **Verify this shuffle** says **Matches ✓**.
+3. Back on **Today**, the card now says **See your spread**. The **Journal** lists it as **Birthday spread**.
+4. In test mode (§22), **Ask AI · …** on the spread: the price is the Three pairs price, and the reading talks about each place.
+5. **Delete this reading** on the spread: it goes, and Today doesn't offer it again this year.
+6. On **26 Dec**, Today shows **New Year's Eve spread** until 7 Jan. **Workers Free check** a day later: **Cloudflare → astro-api → Observability**: `/api/today` should stay under 10 ms of CPU, as before.
+
+**Dates:** Lunar New Year and Mid-Autumn come from a table checked to 2035. Before 2035, ask Claude to add the next years.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.
