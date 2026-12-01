@@ -4,3 +4,4 @@ export { FINGERPRINT_HEX, createSalt, fingerprintOf, formatFingerprint, createCo
 export { pickAt, PickError } from "./pick";
 export { createDeck, type Deck } from "./deck";
 export { isTimeZone, localDay, nextLocalMidnight } from "./day";
+export { SEASON_KINDS, SEASON_POSITIONS, isBirthday, nextOpen, openSeasons, seasonOf, type SeasonKind, type SeasonPosition, type SeasonWindow } from "./seasons";
