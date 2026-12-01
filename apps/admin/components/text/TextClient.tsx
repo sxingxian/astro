@@ -8,7 +8,7 @@ import { Excerpt, firstMatch, type Match } from "./find";
 import { textHref } from "./href";
 import { changes, checkText, textError } from "./shared";
 import { HistoryPanel, LivePanel, type Live, type Version } from "./VersionPanels";
-import { postJson } from "@/lib/client";
+import { BASE, postJson } from "@/lib/client";
 
 type Tab = "landing" | "app" | "email";
 
@@ -95,7 +95,7 @@ export function TextClient({ tab, locale, initialKey, items, pending, live, hist
       const found: Found[] = [];
       setElsewhere({ query: q, found, searching: true });
       for (const other of (["landing", "app", "email"] as const).filter((t) => t !== tab)) {
-        const res = await fetch(`/api/text/screen?tab=${other}&lang=${locale}`, { credentials: "same-origin" }).catch(() => null);
+        const res = await fetch(`${BASE}/api/text/screen?tab=${other}&lang=${locale}`, { credentials: "same-origin" }).catch(() => null);
         if (stop) return;
         const data = res?.ok ? ((await res.json()) as { items: { key: string; group: string; label: string; text: string; english?: string }[] }) : null;
         for (const i of data?.items ?? []) {
@@ -187,11 +187,13 @@ export function TextClient({ tab, locale, initialKey, items, pending, live, hist
   return (
     <div className="flex flex-wrap items-start gap-5">
       <section className="panel flex max-w-[300px] flex-[1_1_250px] flex-col gap-3 p-4" aria-label="Text to edit">
-        <label className="field">
-          Find a line
-          <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby="find-hint" />
-          <span id="find-hint" className="text-xs font-normal text-muted">Paste words you saw{locale === "zh" ? " (中文 or English)" : ""}, or a line&apos;s key.</span>
-        </label>
+        <div className="flex flex-col gap-1">
+          <label className="field">
+            Find a line
+            <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby="find-hint" />
+          </label>
+          <span id="find-hint" className="text-xs text-muted">Paste words you saw{locale === "zh" ? " (中文 or English)" : ""}, or a line&apos;s key.</span>
+        </div>
         <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto" aria-live="polite">
           {groups.length === 0 ? <Elsewhere state={elsewhere} locale={locale} /> : null}
           {groups.map(([group, list]) => (

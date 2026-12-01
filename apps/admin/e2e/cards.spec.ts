@@ -14,7 +14,7 @@ test("the owner changes The Star's upright summary and publishes it with a code"
   const owner = await seedPerson({ email: `owner-cards-${Date.now()}@example.com`, role: "owner", twoStep: true });
   await signInAs(context, baseURL, owner.id);
   await page.goto("/admin/cards");
-  await page.getByLabel("Find a card").fill("star");
+  await page.getByLabel("Find a card or a line").fill("star");
   await page.getByRole("link", { name: /The Star/ }).click();
   await expect(page.getByRole("heading", { name: "The Star · upright" })).toBeVisible();
 

@@ -164,11 +164,13 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
 
       <div className="flex flex-wrap items-start gap-5">
         <section className="panel flex max-w-[280px] flex-[1_1_240px] flex-col gap-3 p-4" aria-label="Cards">
-          <label className="field">
-            Find a card or a line
-            <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby="card-find-hint" />
-            <span id="card-find-hint" className="text-xs font-normal text-muted">A name or words from a meaning, in English or 中文.</span>
-          </label>
+          <div className="flex flex-col gap-1">
+            <label className="field">
+              Find a card or a line
+              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby="card-find-hint" />
+            </label>
+            <span id="card-find-hint" className="text-xs text-muted">A name or words from a meaning, in English or 中文.</span>
+          </div>
           <nav aria-label="Card groups" className="flex flex-wrap gap-1.5">
             {GROUPS.map((g) => (
               <Link

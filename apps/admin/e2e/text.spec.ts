@@ -73,7 +73,7 @@ test("app wording publishes live, and restoring an older version publishes it ag
   await page.goto("/admin/text?tab=app");
   const publish = page.getByRole("region", { name: "Publish the app and emails" });
 
-  await page.getByLabel("Search the wording").fill("Today's card");
+  await page.getByLabel("Find a line").fill("Today's card");
   await page.getByRole("group", { name: "Today" }).getByRole("button").first().click();
   await page.getByLabel("Your text").fill("Tonight's card");
   await page.getByRole("button", { name: "Save draft" }).click();
@@ -96,4 +96,32 @@ test("app wording publishes live, and restoring an older version publishes it ag
   expect(Number(latest!.id)).toBe(Number(first!.id) + 2);
   await expect(page.getByRole("region", { name: "Live now" })).toContainText(`Version ${latest!.id}`);
   expect(Object.values(latest!.snapshot)).toContain("Tonight's card");
+});
+
+test("中文: Find a line finds a Chinese phrase (even on another tab), and Chinese publishes on its own", async ({ page, context, baseURL }) => {
+  const owner = await seedPerson({ email: `owner-text-zh-${Date.now()}@example.com`, role: "owner", twoStep: true });
+  await signInAs(context, baseURL, owner.id);
+  await page.goto("/admin/text?tab=app");
+  await page.getByRole("navigation", { name: "Language" }).getByRole("link", { name: "中文" }).click();
+  await expect(page).toHaveURL(/lang=zh/);
+  const publish = page.getByRole("region", { name: "Publish the app and emails in 中文" });
+
+  // A phrase seen in an email, searched from the App tab: found on the Emails tab, and opened there.
+  await page.getByLabel("Find a line").fill("此链接一小时后失效");
+  await expect(page.getByText("Not on this tab. Found on:")).toBeVisible();
+  await page.getByRole("link", { name: /Emails · .*此链接一小时后失效/ }).first().click();
+  await expect(page).toHaveURL(/tab=email.*lang=zh.*key=/);
+
+  // English words find the Chinese line too, with the English shown beside it.
+  await page.goto("/admin/text?tab=app&lang=zh");
+  await page.getByLabel("Find a line").fill("Today's card");
+  await page.getByRole("group", { name: "Today" }).getByRole("button").first().click();
+  await expect(page.getByRole("region", { name: /Today/ }).getByText("Today's card").first()).toBeVisible(); // the English beside the Chinese
+  await page.getByLabel("Your text").fill("今晚的牌");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await publish.getByRole("button", { name: /^Publish 1 change/ }).click();
+  await expect(publish.getByRole("status")).toContainText("live within a minute");
+  const [v] = await sql<{ locale: string; snapshot: Record<string, string> }[]>`select locale, snapshot from text_version where kind = 'app' order by id desc limit 1`;
+  expect(v!.locale).toBe("zh");
+  expect(Object.values(v!.snapshot)).toContain("今晚的牌");
 });
