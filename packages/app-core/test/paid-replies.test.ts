@@ -8,6 +8,10 @@ describe("parseDraft", () => {
     expect(parseDraft(JSON.stringify(draft), "three")).toEqual(draft);
     expect(parseDraft("```json\n" + JSON.stringify(draft) + "\n```", "one")).toEqual(draft);
   });
+  it("finds the JSON when a smaller model wraps it in a sentence", () => {
+    expect(parseDraft("Here is your reading:\n" + JSON.stringify(draft) + "\nI hope it helps.", "three")).toEqual(draft);
+    expect(parseCheck('Result: {"pass": true, "issues": []}')).toEqual({ pass: true, issues: [] });
+  });
   it("passes a declined question through", () => {
     expect(parseDraft('{"declined":"unsafe_question"}', "one")).toEqual({ declined: "unsafe_question" });
   });

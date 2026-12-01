@@ -8,7 +8,7 @@ import { emailT } from "./text";
 
 /** Shared input rules for the AI routes. Model names go into provider URLs, so they're kept to a safe alphabet. */
 export const serviceFields = z.object({
-  provider: z.enum(["anthropic", "openai", "gemini", "openai_compatible"]),
+  provider: z.enum(["anthropic", "openai", "gemini", "openai_compatible", "workers_ai"]),
   name: z.string().trim().min(1).max(60),
   company: z.string().trim().min(1).max(60),
   // Cloudflare Workers AI names start with @ ("@cf/moonshotai/kimi-k2.6"); @ is allowed only there.

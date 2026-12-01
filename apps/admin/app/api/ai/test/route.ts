@@ -11,7 +11,7 @@ export const POST = mutation(z.object({ serviceId: z.uuid() }), async ({ request
   const db = getDb();
   if (!(await takeTestSlot(db, user.id))) throw new HttpError(429, "too_many_tests");
   const env = getEnv();
-  const r = await runTest(db, body.serviceId, { masterHex: env.AI_KEY_ENCRYPTION_KEY, gatewayUrl: env.AI_GATEWAY_URL, fetchFn: fetch });
+  const r = await runTest(db, body.serviceId, { masterHex: env.AI_KEY_ENCRYPTION_KEY, gatewayUrl: env.AI_GATEWAY_URL, fetchFn: fetch, ai: env.AI });
   await logAudit(user, request, { action: "ai.test", entity: "ai_service", entityId: body.serviceId, summary: { serviceId: body.serviceId, ok: r.ok, ms: r.ms, ...(r.failure ? { failure: r.failure } : {}) } });
   return json(r);
 }, (user) => requireCan(user, "ai.edit"));

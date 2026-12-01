@@ -20,7 +20,8 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        command: "pnpm exec wrangler dev",
+        // --local: no remote bindings (Workers AI), so CI needs no Cloudflare sign-in.
+        command: "pnpm exec wrangler dev --local",
         url: `http://127.0.0.1:${PORT}/admin/api/health`,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

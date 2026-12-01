@@ -1,6 +1,6 @@
 import { emailWording } from "../copy";
 import { and, eq, schema, sql, type AnyDb } from "@astro/db";
-import { readerFlaggedEmail, readingReadyEmail, type Mail } from "@astro/server";
+import { readerFlaggedEmail, readingReadyEmail, type Mail, type WorkersAi } from "@astro/server";
 import { drawnCards, isOwnDeck } from "./cards";
 import { runChallengeStep } from "./challenge";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
@@ -18,6 +18,8 @@ export interface PipelineDeps {
   now: () => Date;
   masterKey: string;
   gatewayUrl: string;
+  /** The Worker's Workers AI binding (env.AI), for services of that type. */
+  ai?: WorkersAi;
   send: Send;
   /** Several messages in one queue call; the sweep uses it so a run stays a handful of calls. */
   sendMany: SendMany;

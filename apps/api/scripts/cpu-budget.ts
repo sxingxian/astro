@@ -164,7 +164,7 @@ function startWorker(wsProxy: string): ChildProcess {
     AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
     AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway"
   };
-  const cli = ["exec", "wrangler", "dev", ...(entry ? [entry] : []), "--port", String(PORT), "--host", `127.0.0.1:${PORT}`, "--inspector-port", String(INSPECTOR)];
+  const cli = ["exec", "wrangler", "dev", "--local", ...(entry ? [entry] : []), "--port", String(PORT), "--host", `127.0.0.1:${PORT}`, "--inspector-port", String(INSPECTOR)];
   for (const [k, v] of Object.entries(vars)) cli.push("--var", `${k}:${v}`);
   // Its own process group, so stopping it also stops wrangler and workerd under pnpm.
   const child = spawn("pnpm", cli, { cwd: root, stdio: ["ignore", "pipe", "pipe"], detached: true });

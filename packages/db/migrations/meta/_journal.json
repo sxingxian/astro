@@ -134,6 +134,13 @@
       "when": 1796125587666,
       "tag": "0018_seasons",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796136660462,
+      "tag": "0019_workers_ai",
+      "breakpoints": true
     }
   ]
 }

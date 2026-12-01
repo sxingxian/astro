@@ -1,5 +1,5 @@
 import { eq, schema, type AnyDb } from "@astro/db";
-import { decryptKey, generate, pickServices, validateRoles, type Failure, type RoleService, type Slot } from "@astro/server";
+import { decryptKey, generate, pickServices, validateRoles, type Failure, type RoleService, type Slot, type WorkersAi } from "@astro/server";
 
 /** The AI services behind one paid reading or challenge: one per role, three different companies. */
 export type Role = "writer" | "checker_1" | "checker_2";
@@ -59,9 +59,13 @@ export async function serviceRow(db: AnyDb, id: string) {
   return s ?? null;
 }
 
-export async function call(deps: { fetch: typeof fetch; masterKey: string; gatewayUrl: string }, s: NonNullable<Awaited<ReturnType<typeof serviceRow>>>, prompt: { system: string; user: string }) {
-  if (!s.keyCiphertext || !s.keyIv) return { ok: false as const, failure: "auth" as const, error: "no key" };
-  const key = await decryptKey(deps.masterKey, { ciphertext: s.keyCiphertext, iv: s.keyIv }, s.id);
+export async function call(deps: { fetch: typeof fetch; masterKey: string; gatewayUrl: string; ai?: WorkersAi }, s: NonNullable<Awaited<ReturnType<typeof serviceRow>>>, prompt: { system: string; user: string }) {
+  // Workers AI runs through the Worker's own binding and has no key.
+  let key = "";
+  if (s.provider !== "workers_ai") {
+    if (!s.keyCiphertext || !s.keyIv) return { ok: false as const, failure: "auth" as const, error: "no key" };
+    key = await decryptKey(deps.masterKey, { ciphertext: s.keyCiphertext, iv: s.keyIv }, s.id);
+  }
   // Paid readings need room for three paragraphs and a closing question, whatever the connection test used.
-  return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs, maxTokens: Math.max(s.maxTokens, 1200), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt);
+  return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs, maxTokens: Math.max(s.maxTokens, 1200), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt, deps.ai);
 }

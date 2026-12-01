@@ -21,14 +21,15 @@ export const POST = mutation(serviceFields.extend({ id: z.uuid().optional(), key
     });
     return json({ id });
   }
-  if (!key) throw new HttpError(400, "key_required");
+  // Workers AI has no key; every other type needs one.
+  if (!key && input.provider !== "workers_ai") throw new HttpError(400, "key_required");
   await stepUp(user, code ?? "");
   const added = await inTransaction(async (tx) => {
-    const a = await addService(tx, user.id, input, key, getEnv().AI_KEY_ENCRYPTION_KEY);
+    const a = await addService(tx, user.id, input, key ?? null, getEnv().AI_KEY_ENCRYPTION_KEY);
     await logAudit(user, request, { action: "ai.service_add", entity: "ai_service", entityId: a.id, summary: { serviceId: a.id, provider: input.provider, name: input.name, company: input.company, model: input.model } }, tx);
-    await logAudit(user, request, { action: "ai.key_change", entity: "ai_service", entityId: a.id, summary: { serviceId: a.id, provider: input.provider, last4: a.last4 } }, tx);
+    if (a.last4) await logAudit(user, request, { action: "ai.key_change", entity: "ai_service", entityId: a.id, summary: { serviceId: a.id, provider: input.provider, last4: a.last4 } }, tx);
     return a;
   });
-  await alertOwner(user, input.name, added.last4);
+  if (added.last4) await alertOwner(user, input.name, added.last4);
   return json({ id: added.id, last4: added.last4 });
 }, (user) => requireCan(user, "ai.edit"));

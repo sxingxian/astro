@@ -33,6 +33,9 @@
     "AI_GATEWAY_URL": "https://gateway.ai.cloudflare.com/v1/2aab3eb46d0159d86b34e505e249f6db/astro"
   },
   // Paid readings: each AI step runs as one queue message (DEPLOYMENT.md §22 creates the queue).
+  // Workers AI for AI services of that type (no key: it runs on this Cloudflare account, through the AI Gateway).
+  // Local runs use `wrangler dev --local`, which leaves this binding out, so tests need no Cloudflare sign-in.
+  "ai": { "binding": "AI" },
   "queues": {
     "producers": [{ "binding": "READINGS", "queue": "astro-readings" }],
     "consumers": [{ "queue": "astro-readings", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 5 }]

@@ -7,7 +7,7 @@ import { PageHeader } from "../PageHeader";
 import { StepUpDialog } from "../StepUpDialog";
 import { postJson } from "@/lib/client";
 
-type Provider = "anthropic" | "openai" | "gemini" | "openai_compatible";
+type Provider = "anthropic" | "openai" | "gemini" | "openai_compatible" | "workers_ai";
 type Role = "writer" | "checker_1" | "checker_2";
 
 export interface ServiceView {
@@ -41,7 +41,18 @@ const PROVIDERS: { value: Provider; label: string }[] = [
   { value: "anthropic", label: "Anthropic" },
   { value: "openai", label: "OpenAI" },
   { value: "gemini", label: "Google Gemini" },
-  { value: "openai_compatible", label: "Other service (OpenAI-compatible)" }
+  { value: "openai_compatible", label: "Other service (OpenAI-compatible)" },
+  { value: "workers_ai", label: "Cloudflare Workers AI (no key)" }
+];
+/**
+ * Workers AI models Cloudflare lists as running on the Workers Free plan (changelog, 28 Jul 2026), with the company
+ * that made each: that company, not Cloudflare, counts toward "three different companies". Any other @cf/ name can
+ * be typed; Test tells whether it runs on this account.
+ */
+const WORKERS_AI_MODELS: { model: string; company: string }[] = [
+  { model: "@cf/zai-org/glm-4.7-flash", company: "Z.ai" },
+  { model: "@cf/google/gemma-4-26b-a4b-it", company: "Google" },
+  { model: "@cf/nvidia/nemotron-3-120b-a12b", company: "NVIDIA" }
 ];
 const FAILURE: Record<string, string> = { auth: "Key rejected", quota: "Credit used up", timeout: "No answer", server: "Service error", other: "Test failed" };
 const KEY_ERRORS: Record<string, string> = {
@@ -50,7 +61,9 @@ const KEY_ERRORS: Record<string, string> = {
   too_many_tests: "That's 10 tests this hour. Please wait a little.",
   no_key: "This service has no key yet.",
   not_found: "That service no longer exists. Reload the page.",
-  provider_fixed: "A service's type can't change. Delete it and add a new one instead."
+  provider_fixed: "A service's type can't change. Delete it and add a new one instead.",
+  no_key_needed: "Cloudflare Workers AI doesn't use a key.",
+  key_required: "Enter the service's key."
 };
 
 const spotName = (role: Role, position: number) => `${ROLES.find((r) => r.role === role)!.label} · ${position === 0 ? "Main" : `Fallback ${position}`}`;
@@ -67,13 +80,14 @@ function roleError(code: string, services: ServiceView[]): string {
 }
 
 function status(s: ServiceView, live?: { ok: boolean; ms: number; failure?: string; error?: string }): { text: string; detail?: string; tone: string } {
-  if (live) return live.ok ? { text: `Test passed · ${(live.ms / 1000).toFixed(1)} s`, tone: "text-ok" } : { text: FAILURE[live.failure ?? "other"] ?? "Test failed", detail: live.error, tone: "text-[#F0A0A0]" };
+  const label = (failure: string) => (s.provider === "workers_ai" && failure === "auth" ? "Model not on this plan" : s.provider === "workers_ai" && failure === "quota" ? "Free allowance used up today" : FAILURE[failure] ?? "Test failed");
+  if (live) return live.ok ? { text: `Test passed · ${(live.ms / 1000).toFixed(1)} s`, tone: "text-ok" } : { text: label(live.failure ?? "other"), detail: live.error, tone: "text-[#F0A0A0]" };
   if (s.cooldownUntil && new Date(s.cooldownUntil) > new Date()) return { text: `Skipped until ${new Date(s.cooldownUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`, tone: "text-[#E8B86A]" };
   if (!s.enabled) return { text: "Turned off", tone: "text-muted" };
   if (s.lastTestOk === true) return { text: "Test passed", tone: "text-ok" };
   if (s.lastTestOk === false) {
     const [failure, ...rest] = (s.lastError ?? "other:").split(":");
-    return { text: FAILURE[failure ?? "other"] ?? "Test failed", detail: rest.join(":").trim(), tone: "text-[#F0A0A0]" };
+    return { text: label(failure ?? "other"), detail: rest.join(":").trim(), tone: "text-[#F0A0A0]" };
   }
   return { text: "Not tested", tone: "text-muted" };
 }
@@ -175,11 +189,13 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
   function addService(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const keyless = draft.provider === "workers_ai";
     setAsking({
-      description: `Save the key for ${draft.name || "this service"}? Enter the code from your authenticator app to continue. The owner will be emailed.`,
-      confirm: "Save the key",
+      description: keyless ? `Add ${draft.name || "this service"}? It runs on Astro's own Cloudflare account, so there's no key. Enter the code from your authenticator app to continue.` : `Save the key for ${draft.name || "this service"}? Enter the code from your authenticator app to continue. The owner will be emailed.`,
+      confirm: keyless ? "Add service" : "Save the key",
       send: async (code) => {
-        const res = await postJson("/api/ai/service", { ...draft, baseUrl: draft.provider === "openai_compatible" ? draft.baseUrl : null, code });
+        const { key, ...rest } = draft;
+        const res = await postJson("/api/ai/service", { ...rest, ...(keyless ? {} : { key }), baseUrl: draft.provider === "openai_compatible" ? draft.baseUrl : null, code });
         if (!res.ok) return res.data.error ?? "server_error";
         setAsking(null);
         setAdding(false);
@@ -331,9 +347,18 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
             <label className="field">Type<select className="input" value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value as Provider })}>{PROVIDERS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
             <label className="field">Name<input className="input" required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
             <label className="field">Company<input className="input" required maxLength={60} value={draft.company} onChange={(e) => setDraft({ ...draft, company: e.target.value })} /></label>
-            <label className="field">Model<input className="input" required maxLength={101} value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} /></label>
+            <label className="field">Model<input className="input" required maxLength={101} value={draft.model} list={draft.provider === "workers_ai" ? "workers-ai-models" : undefined} placeholder={draft.provider === "workers_ai" ? "@cf/…" : undefined} onChange={(e) => {
+              const model = e.target.value;
+              // Picking a suggested Workers AI model fills in its maker when Company is still empty.
+              const known = draft.provider === "workers_ai" ? WORKERS_AI_MODELS.find((m) => m.model === model) : undefined;
+              setDraft({ ...draft, model, company: draft.company || known?.company || "" });
+            }} /></label>
+            {draft.provider === "workers_ai" ? <datalist id="workers-ai-models">{WORKERS_AI_MODELS.map((m) => <option key={m.model} value={m.model}>{m.company}</option>)}</datalist> : null}
             {draft.provider === "openai_compatible" ? <label className="field">Address<input className="input" type="url" required placeholder="https://" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} /></label> : null}
-            <label className="field">Key<input className="input" type="password" required autoComplete="new-password" spellCheck={false} value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value })} /></label>
+            {draft.provider === "workers_ai" ? null : <label className="field">Key<input className="input" type="password" required autoComplete="new-password" spellCheck={false} value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value })} /></label>}
+            {draft.provider === "workers_ai" ? (
+              <p className="m-0 col-span-full text-xs text-muted">No key or address: it runs on Astro&apos;s own Cloudflare account, through the AI Gateway. The free plan allows 10,000 neurons a day, then Workers AI stops until 00:00 UTC (8 am Singapore), so it suits a fallback. For Company, enter the model&apos;s maker (Google for Gemma), not Cloudflare. Some models, like Kimi, need Workers Paid and won&apos;t pass the test.</p>
+            ) : null}
             <button type="submit" className="btn btn-gold">Save service</button>
           </form>
         ) : null}
@@ -345,16 +370,16 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
                 const st = status(s, live[s.id]);
                 return (
                   <tr key={s.id}>
-                    <td data-label="Service">{s.name}{s.baseUrl ? <><br /><span className="text-xs text-muted break-all">Other service · {s.baseUrl}</span></> : null}</td>
+                    <td data-label="Service">{s.name}{s.baseUrl ? <><br /><span className="text-xs text-muted break-all">Other service · {s.baseUrl}</span></> : s.provider === "workers_ai" ? <><br /><span className="text-xs text-muted">Cloudflare Workers AI · runs on Astro&apos;s account</span></> : null}</td>
                     <td data-label="Company">{s.company}</td>
                     <td data-label="Model" className="break-all">{s.model}</td>
-                    <td data-label="Key" className="font-mono text-gold">{s.keyLast4 ? `••••${s.keyLast4}` : "No key"}</td>
+                    <td data-label="Key" className="font-mono text-gold">{s.provider === "workers_ai" ? <span className="font-sans text-muted">None needed</span> : s.keyLast4 ? `••••${s.keyLast4}` : "No key"}</td>
                     <td data-label="Status" className={st.tone}>{st.text}{st.detail ? <><br /><span className="text-xs text-muted break-all">{st.detail}</span></> : null}</td>
                     <td className="actions">
                       <div className="flex gap-2 justify-end">
                         <button type="button" className="btn min-h-9" onClick={() => test(s.id)}>Test</button>
                         <button type="button" className="btn min-h-9" onClick={() => startEdit(s)} aria-label={`Edit ${s.name}`}>Edit</button>
-                        <button type="button" className="btn min-h-9" onClick={() => { setEditing(null); setReplacing({ id: s.id, key: "" }); }}>Replace key</button>
+                        {s.provider === "workers_ai" ? null : <button type="button" className="btn min-h-9" onClick={() => { setEditing(null); setReplacing({ id: s.id, key: "" }); }}>Replace key</button>}
                         <button type="button" className="btn btn-danger min-h-9" onClick={() => remove(s)} aria-label={`Delete ${s.name}`}>Delete</button>
                       </div>
                     </td>
@@ -373,7 +398,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
             <label className="field">Model<input className="input" required maxLength={101} value={editing.model} onChange={(e) => setEditing({ ...editing, model: e.target.value })} /></label>
             {services.find((s) => s.id === editing.id)?.provider === "openai_compatible" ? <label className="field">Address<input className="input" type="url" required placeholder="https://" value={editing.baseUrl} onChange={(e) => setEditing({ ...editing, baseUrl: e.target.value })} /></label> : null}
             <label className="col-span-full flex items-center gap-2.5 text-sm"><input type="checkbox" className="accent-gold size-4" checked={editing.enabled} onChange={(e) => setEditing({ ...editing, enabled: e.target.checked })} />Turned on<span className="text-xs text-muted">Turned off, it&apos;s skipped in every role.</span></label>
-            <p className="m-0 col-span-full text-xs text-muted">The type can&apos;t change, and the key stays as it is (use Replace key). Changing the model or address means testing again.</p>
+            <p className="m-0 col-span-full text-xs text-muted">{services.find((x) => x.id === editing.id)?.provider === "workers_ai" ? "The type can't change. Changing the model means testing again." : "The type can't change, and the key stays as it is (use Replace key). Changing the model or address means testing again."}</p>
             <div className="col-span-full flex gap-2">
               <button type="submit" className="btn btn-gold">Save changes</button>
               <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>

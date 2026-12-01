@@ -149,7 +149,8 @@ await new Promise<void>((r) => aiFake.listen(AI_PORT, "127.0.0.1", () => r()));
 const children: ChildProcess[] = [];
 function run(cwd: string, args: string[]) {
   // Same process group as this script: Ctrl+C or the test runner stopping the group stops wrangler and workerd too.
-  const child = spawn("pnpm", ["exec", "wrangler", "dev", ...args], { cwd, stdio: "inherit", env: process.env });
+  // --local: no remote bindings (Workers AI), so no Cloudflare sign-in is needed.
+  const child = spawn("pnpm", ["exec", "wrangler", "dev", "--local", ...args], { cwd, stdio: "inherit", env: process.env });
   children.push(child);
 }
 

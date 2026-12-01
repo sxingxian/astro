@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { WorkersAi } from "@astro/server";
 import { z } from "zod";
 
 const onOff = z.enum(["on", "off"]);
@@ -30,7 +31,7 @@ const schema = z.object({
 });
 
 export type AdminEnvVars = z.infer<typeof schema>;
-export type Env = AdminEnvVars & { HYPERDRIVE: Hyperdrive; READINGS?: Queue<unknown> };
+export type Env = AdminEnvVars & { HYPERDRIVE: Hyperdrive; READINGS?: Queue<unknown>; AI?: WorkersAi };
 
 const PRODUCTION_HOST = "https://astro.midnightpoetry.studio";
 
@@ -60,7 +61,8 @@ export function parseEnv(raw: Record<string, unknown>): AdminEnvVars {
 export function getEnv(): Env {
   const { env } = getCloudflareContext();
   const raw = env as unknown as Record<string, unknown> & { HYPERDRIVE: Hyperdrive };
-  return { ...parseEnv(raw), HYPERDRIVE: raw.HYPERDRIVE, READINGS: (raw as { READINGS?: Queue<unknown> }).READINGS };
+  const { READINGS, AI } = raw as { READINGS?: Queue<unknown>; AI?: WorkersAi };
+  return { ...parseEnv(raw), HYPERDRIVE: raw.HYPERDRIVE, READINGS, AI };
 }
 
 /** Stripe for the Pricing screen in one mode, or null when that mode's key isn't set. */
