@@ -5,7 +5,7 @@ import { FormError } from "../AuthShell";
 import { useLocale, useT } from "../CopyProvider";
 import { useNewPassword } from "../NewPassword";
 import { localTimeZone, postJson } from "@/lib/client";
-import { formatDate } from "@astro/copy/dates";
+import { formatDate, MONTHS } from "@astro/copy/dates";
 
 function useAction() {
   const t = useT();
@@ -190,6 +190,45 @@ export function DeleteAccount() {
         <button type="submit" className="btn-gold bg-error" disabled={busy}>{t("app.account.delete_button")}</button>
         <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("app.account.cancel")}</button>
       </div>
+    </form>
+  );
+}
+
+/** The birthday for the Birthday spread (Plan 5 Part 4b): month and day only; a change needs 300 days since the last. */
+export function BirthdayForm({ current }: { current: string | null }) {
+  const t = useT();
+  const locale = useLocale();
+  const { busy, error, note, run } = useAction();
+  const [month, day] = (current ?? "-").split("-");
+  const monthName = (m: number) => (locale === "zh" ? `${m}月` : MONTHS[m - 1]!); // as formatDate shows months
+  const two = (n: number) => String(n).padStart(2, "0");
+  return (
+    <form id="birthday" className="flex scroll-mt-6 flex-col gap-3" onSubmit={(e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      const birthday = `${String(f.get("month"))}-${String(f.get("day"))}`;
+      void run(async () => {
+        const res = await postJson<{ nextChange?: string }>("/api/account/birthday", { birthday });
+        if (res.status === 429) throw new Error(t("app.account.birthday_too_soon", { date: formatDate(res.data.nextChange ?? "", localTimeZone(), locale) }));
+        if (!res.ok) throw new Error(t("app.account.save_failed"));
+        return t("app.account.birthday_saved");
+      });
+    }}>
+      <h3 className="m-0 text-base font-semibold">{t("app.account.birthday")}</h3>
+      <div className="flex gap-3">
+        <div className="field flex-1">
+          <label htmlFor="bd-month">{t("app.account.birthday_month")}</label>
+          <select id="bd-month" name="month" defaultValue={month || "01"} className="input">{Array.from({ length: 12 }, (_, i) => <option key={i} value={two(i + 1)}>{monthName(i + 1)}</option>)}</select>
+        </div>
+        <div className="field w-28">
+          <label htmlFor="bd-day">{t("app.account.birthday_day")}</label>
+          <select id="bd-day" name="day" defaultValue={day || "01"} className="input">{Array.from({ length: 31 }, (_, i) => <option key={i} value={two(i + 1)}>{i + 1}</option>)}</select>
+        </div>
+      </div>
+      <p className="m-0 text-sm text-muted">{t("app.account.birthday_note")}</p>
+      <FormError message={error} />
+      {note ? <p role="status" className="m-0 text-sm text-gold">{note}</p> : null}
+      <button type="submit" className="btn-ghost" disabled={busy}>{t("app.account.birthday_save")}</button>
     </form>
   );
 }

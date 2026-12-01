@@ -37,6 +37,10 @@ export default function ReadingPage() {
     go(`/own/${reading.sessionId}`, { replace: true });
     return <Loading />;
   }
+  if (reading.kind === "season") {
+    go(`/season/${reading.sessionId}`, { replace: true });
+    return <Loading />;
+  }
   if (reading.status !== "complete") {
     go(reading.spread === "one" ? "/draw/one" : "/draw/three", { replace: true });
     return <Loading />;

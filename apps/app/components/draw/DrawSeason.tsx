@@ -1,0 +1,72 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { FormError } from "../AuthShell";
+import { FanPicker } from "./FanPicker";
+import { PickerLayout } from "./PickerLayout";
+import { useLocale, useT } from "../CopyProvider";
+import { FingerprintText } from "./FingerprintText";
+import { pickCards, type StartState } from "@/lib/draw/client";
+import { postJson } from "@/lib/client";
+import { kindOf, positionName, positionsOf, seasonName } from "@/lib/season";
+import { go } from "@/lib/go";
+
+/** A seasonal spread (Plan 5 Part 4b): one sealed deck of 78, a card per position, picked in one step. */
+export function DrawSeason({ seasonKey }: { seasonKey: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const kind = kindOf(seasonKey);
+  const positions = positionsOf(kind);
+  const [state, setState] = useState<StartState | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = useCallback(async () => {
+    const res = await postJson<StartState & { sessionId?: string; error?: string }>("/api/season/start", { key: seasonKey });
+    if (res.ok) return res.data.status === "complete" ? go(`/season/${res.data.sessionId}`, { replace: true }) : setState(res.data);
+    if (res.status === 401) return go("/sign-up", { replace: true });
+    if (res.status === 409 && res.data.sessionId) return go(`/season/${res.data.sessionId}`, { replace: true });
+    setError(t(res.status === 409 ? "app.season.closed" : "app.draw.shuffle_failed"));
+  }, [seasonKey]);
+  useEffect(() => void start(), [start]);
+
+  const deck = state?.decks[0];
+  const count = positions.length;
+  const toggle = (i: number) => setSelected((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length < count ? [...s, i] : s));
+
+  async function turn() {
+    if (!state || selected.length !== count) return;
+    setBusy(true);
+    setError(null);
+    const ok = await pickCards(state.sessionId, "single", selected);
+    setBusy(false);
+    if (!ok) return setError(t("app.draw.failed"));
+    go(`/season/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
+  }
+
+  return (
+    <PickerLayout
+      eyebrow={seasonName(kind, t)}
+      title={t("app.season.pick_title", { count: String(count) })}
+      lede={t("app.season.pick_lede", { positions: positions.map((p) => positionName(p, t)).join(locale === "zh" ? "、" : " · ") })}
+      slots={positions.map((p, i) => ({ label: positionName(p, t), filled: selected[i] !== undefined }))}
+      fan={deck ? <FanPicker size={deck.size} selected={selected} limit={count} label={t("app.season.fan", { count: String(deck.size) })} onToggle={toggle} /> : null}
+      footer={
+        deck ? (
+          <>
+            <FormError message={error} />
+            <button type="button" className="btn-gold lg:self-start lg:px-10" disabled={selected.length !== count || busy} onClick={() => void turn()}>{t("app.season.turn")}</button>
+            <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} />
+            <p className="m-0 text-xs text-muted">{t("app.season.pick_note")}</p>
+          </>
+        ) : (
+          <>
+            <FormError message={error} />
+            {error ? <a className="btn-ghost self-start" href="/today">{t("app.draw.back_today")}</a> : <p className="m-0 text-haze">{t("app.draw.shuffling")}</p>}
+          </>
+        )
+      }
+    />
+  );
+}

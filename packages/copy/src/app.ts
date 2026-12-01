@@ -1045,6 +1045,7 @@ export const app = {
   "app.season.ai_button": { group: "Seasonal spreads", label: "Ask AI: button", where: "Under a seasonal spread", default: "Ask AI · {price}", max: S },
   "app.season.ai_list": { group: "Seasonal spreads", label: "Ask AI: earlier readings", where: "Under a seasonal spread", default: "AI readings of this spread", max: S },
   "app.season.delete_confirm": { group: "Seasonal spreads", label: "Delete question", where: "After pressing delete on a seasonal spread", default: "Delete this spread? Its cards and note go too. The season stays used, so it can't be drawn again.", max: M },
+  "app.season.ask_note": { group: "Seasonal spreads", label: "Ask: under the price", where: "Ask AI about a seasonal spread, above the pay button", default: "Written by one AI and checked by two others against your cards and their meanings. If it doesn't pass the checks, you're refunded in full.", max: L },
   "app.account.birthday": { group: "Account", label: "Birthday: heading", where: "Account → Preferences", default: "Birthday", max: S },
   "app.account.birthday_note": { group: "Account", label: "Birthday: note", where: "Account → Preferences", default: "Month and day only, for your birthday spread. You can change it once every 300 days.", max: M },
   "app.account.birthday_month": { group: "Account", label: "Birthday: month", where: "Account → Preferences", default: "Month", max: 20 },

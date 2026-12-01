@@ -96,14 +96,15 @@ function textBlock(lines: string[], font: string, size: number, lineHeight: numb
   };
 }
 
-/** Cards in a row of columns: one card, or three positions each with a Major and its Minor side by side. */
+/** Cards in a row of columns: one card, three positions each with a Major and its Minor side by side, or a seasonal spread's cards. */
 function cardsBlock(input: ShareInput, cardW: number, cardH: number, posSize: number, measure: Measure): Block {
   if (input.positions.length === 1 && input.positions[0]!.cards.length === 1) {
     const c = input.positions[0]!.cards[0]!;
     return { height: cardH, place: (top) => [{ kind: "card", x: (W - cardW) / 2, y: top, w: cardW, h: cardH, name: c.name, reversed: c.reversed }] };
   }
   const gap = 12;
-  const colW = cardW * 2 + gap;
+  const per = Math.max(...input.positions.map((p) => p.cards.length));
+  const colW = cardW * per + gap * (per - 1);
   const between = Math.min(48, (INNER - colW * input.positions.length) / Math.max(1, input.positions.length - 1));
   const total = colW * input.positions.length + between * (input.positions.length - 1);
   const left = (W - total) / 2;

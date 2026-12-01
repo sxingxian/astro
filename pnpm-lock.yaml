@@ -29,6 +29,9 @@ importers:
       '@astro/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@astro/draw':
+        specifier: workspace:*
+        version: link:../../packages/draw
       '@astro/meanings':
         specifier: workspace:*
         version: link:../../packages/meanings

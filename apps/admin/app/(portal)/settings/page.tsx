@@ -1,3 +1,4 @@
+import { localDay, nextOpen, SEASON_KINDS } from "@astro/draw";
 import { can, getSettings } from "@astro/server";
 import { BusinessClient } from "@/components/settings/BusinessClient";
 import { NoAccess } from "@/components/NoAccess";
@@ -9,7 +10,11 @@ export const metadata = { title: "Site settings" };
 export const dynamic = "force-dynamic";
 
 /** The settings this screen edits. AI spending limits live on the owner's AI settings screen. */
-const KEYS = ["contact_email", "reversal_rate", "guest_daily_cap", "disclaimer_note", "social_links", "maintenance_mode"] as const;
+const KEYS = ["contact_email", "reversal_rate", "guest_daily_cap", "disclaimer_note", "social_links", "maintenance_mode", "season_lny", "season_mid_autumn", "season_new_year", "season_birthday"] as const;
+
+const short = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+/** "05 Feb – 20 Feb 2027": the window open now or next, as calendar days. */
+const span = (w: { opens: string; closes: string }) => `${short(w.opens)} ${w.opens.slice(0, 4) === w.closes.slice(0, 4) ? "" : `${w.opens.slice(0, 4)} `}– ${short(w.closes)} ${w.closes.slice(0, 4)}`;
 
 export default async function SettingsPage() {
   const staff = await pageStaff("settings.edit");
@@ -19,7 +24,10 @@ export default async function SettingsPage() {
   const [site, business] = await Promise.all([getSettings(db, KEYS), owner ? getSettings(db, ["business_name", "business_uen", "business_address", "dpo_name", "dpo_email"] as const) : Promise.resolve(null)]);
   return (
     <>
-      <SettingsClient initial={site} />
+      <SettingsClient initial={site} nextOpen={Object.fromEntries(SEASON_KINDS.map((k) => {
+        const w = nextOpen(k, localDay(new Date(), "Asia/Singapore"));
+        return [k, k === "birthday" ? "Each person's own dates" : w ? span(w) : "No dates after 2035 yet"];
+      }))} />
       {business ? <BusinessClient initial={business} /> : null}
     </>
   );

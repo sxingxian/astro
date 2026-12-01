@@ -57,6 +57,7 @@ export const zhApp8: Partial<Record<keyof typeof app, string>> = {
   "app.season.ai_button": "让 AI 解读 · {price}",
   "app.season.ai_list": "这个牌阵的 AI 解读",
   "app.season.delete_confirm": "删除这个牌阵？牌和笔记也会一并删除。这个节令仍算已用，不能再抽。",
+  "app.season.ask_note": "由一个 AI 撰写，另外两个 AI 对照你的牌及其牌义进行核对。如果没有通过核对，会全额退款。",
   "app.account.birthday": "生日",
   "app.account.birthday_note": "只需月和日，用于生日牌阵。每300天可以更改一次。",
   "app.account.birthday_month": "月",

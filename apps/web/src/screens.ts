@@ -34,6 +34,8 @@ export function dataPath(to: string): string | null {
   }
   const own = new RegExp("^/own/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(/ask)?$").exec(p);
   if (own) return `/api/own/${own[1]}`;
+  const season = new RegExp("^/season/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(/ask)?$").exec(p);
+  if (season) return `/api/season/${season[1]}`;
   if (p === "/promise") return "/api/promise";
   if (p === "/terms" || p === "/privacy") return `/api/legal${p}`;
   if (p === "/reader-guidelines") return "/api/legal/guidelines";
@@ -61,8 +63,8 @@ export function skeletonFor(pathname: string): Skeleton {
   if (pathname === "/journal" || pathname === "/desk/log" || pathname === "/desk/earnings") return "list";
   if (/^\/desk\/[0-9a-f-]{36}$/.test(pathname)) return "reading";
   if (pathname === "/desk/profile") return "form";
-  if (/^\/ask\/[^/]+$/.test(pathname) || /^\/own\/[0-9a-f-]{36}$/.test(pathname)) return "reading";
-  if (pathname === "/own/new" || /^\/own\/[0-9a-f-]{36}\/ask$/.test(pathname)) return "form";
+  if (/^\/ask\/[^/]+$/.test(pathname) || /^\/(own|season)\/[0-9a-f-]{36}$/.test(pathname)) return "reading";
+  if (pathname === "/own/new" || /^\/(own|season)\/[0-9a-f-]{36}\/ask$/.test(pathname)) return "form";
   if (pathname === "/ask") return "form";
   if (pathname.startsWith("/reading/")) return "reading";
   if (pathname === "/account" || pathname.startsWith("/check-in/") || pathname.startsWith("/desk/log/") || pathname === "/invite" || pathname === "/offer") return "form";

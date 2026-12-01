@@ -1,6 +1,6 @@
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import type { ReactNode } from "react";
-import { ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
+import { BirthdayForm, ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
 import { Failed, Loading, useData } from "../data";
@@ -8,7 +8,7 @@ import { useSession, useTitle, type T } from "../session";
 import { formatDate } from "@astro/copy/dates";
 
 interface AccountData {
-  user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; twoFactorEnabled: boolean };
+  user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; twoFactorEnabled: boolean; birthday: string | null };
   sessions: { id: string; userAgent: string | null; createdAt: string }[];
   reader: boolean;
 }
@@ -68,6 +68,9 @@ export default function AccountPage() {
       <Group id="preferences" title={t("app.account.preferences")}>
         <TimeZoneForm current={user.timeZone} zones={zones} />
         <CheckInsToggle enabled={user.checkInsEnabled} />
+        <div className="border-t border-gold/10 pt-4">
+          <BirthdayForm current={user.birthday} />
+        </div>
         <div className="border-t border-gold/10 pt-4">
           <LanguageSwitch note />
         </div>

@@ -6,10 +6,13 @@ import type { ShareInput } from "./layout";
 type Positions = ShareInput["positions"];
 
 
-/** The drawn cards in share order: one card, or Past, Present and Future each with its Major and Minor. */
-/** `locale`: the card names' language (the page's). */
-export function sharePositions(reading: Pick<Reading, "spread" | "decks">, names: [string, string, string], locale: Locale = "en"): Positions {
+/**
+ * The drawn cards in share order: one card, Past, Present and Future each with its Major and Minor, or a seasonal
+ * spread's cards, one per position. `names`: the positions' names; `locale`: the card names' language (the page's).
+ */
+export function sharePositions(reading: Pick<Reading, "spread" | "decks">, names: readonly string[], locale: Locale = "en"): Positions {
   const named = (c: { cardId: string; orientation: string }) => ({ name: cardName(c.cardId, locale), reversed: c.orientation === "reversed" });
+  if (reading.spread === "season") return (reading.decks[0]?.cards ?? []).map((c, i) => ({ name: names[i] ?? null, cards: [named(c)] }));
   if (reading.spread === "one") {
     const c = reading.decks[0]?.cards[0];
     return c ? [{ name: null, cards: [named(c)] }] : [];

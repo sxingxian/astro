@@ -25,7 +25,7 @@ export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer }:
           {slots.map((s) => (
             <li key={s.label} className="flex flex-col items-center gap-1.5">
               <span data-filled={s.filled || undefined} className="picker-slot">{s.filled ? <CardBack /> : null}</span>
-              <span className="text-xs text-haze">{s.label}{s.filled ? " ✓" : ""}</span>
+              <span className="max-w-[5.5rem] text-center text-xs leading-tight text-haze">{s.label}{s.filled ? " ✓" : ""}</span>
             </li>
           ))}
         </ol>
