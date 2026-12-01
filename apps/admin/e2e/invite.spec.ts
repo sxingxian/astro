@@ -14,9 +14,11 @@ test("the owner invites a reader with a fresh code, and can cancel it", async ({
   const email = `reader-${Date.now()}@example.com`;
 
   await page.goto("/admin/team");
-  await page.getByLabel("Their email").fill(email);
-  await page.getByLabel("Role", { exact: true }).selectOption("reader");
-  await page.getByRole("button", { name: "Send invite" }).click();
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const add = page.getByRole("dialog", { name: "Add someone" });
+  await add.getByLabel("Their email").fill(email);
+  await add.getByLabel("Role", { exact: true }).selectOption("reader");
+  await add.getByRole("button", { name: "Send invite" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
   await dialog.getByLabel("6-digit code").fill("000000");
   await dialog.getByRole("button", { name: "Confirm" }).click();
@@ -25,6 +27,7 @@ test("the owner invites a reader with a fresh code, and can cancel it", async ({
   await dialog.getByLabel("6-digit code").fill(code);
   await dialog.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("status")).toHaveText("Invite sent: done.");
+  await expect(add).toBeHidden();
   await expect(page.getByRole("row", { name: new RegExp(email) })).toContainText("Invite sent");
 
   const [mail] = await sql<{ text: string }[]>`select text from mail_outbox where "to" = ${email} order by created_at desc limit 1`;
