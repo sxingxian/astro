@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, rowsOf, schema, sql, type AnyDb } from "@astro/db";
-import { getSetting } from "@astro/server";
+import { getSetting, noContact } from "@astro/server";
 
 /**
  * Verified reviews of real readers (Plan 5 Part 3): one per delivered reader reading, from the person who received
@@ -20,10 +20,14 @@ const PHONE = /\+?\d[\d\s().-]{6,}\d/g;
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const HIDDEN = /[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/;
 
-/** A link, an email address, a social handle or a phone number (8+ digits), including spelled-out forms. Regex only. */
+/**
+ * A link, an email address, a social handle or a phone number (8+ digits), including spelled-out forms, full-width
+ * characters and the Chinese ways (微信, QQ, 加我…, through noContact). Regex only.
+ */
 export function containsContact(text: string): boolean {
-  if (EMAIL.test(text) || URL_LIKE.test(text) || HANDLE.test(text)) return true;
-  return [...text.matchAll(PHONE)].some((m) => m[0].replace(/\D/g, "").length >= 8);
+  const t = text.normalize("NFKC");
+  if (EMAIL.test(t) || URL_LIKE.test(t) || HANDLE.test(t) || !noContact(t)) return true;
+  return [...t.matchAll(PHONE)].some((m) => m[0].replace(/\D/g, "").length >= 8);
 }
 
 /** A reader reading the person may review: theirs, a real reader's, delivered and not refunded. */
