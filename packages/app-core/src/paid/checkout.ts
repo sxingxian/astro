@@ -1,11 +1,13 @@
 import { and, eq, gte, inArray, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { localDay, nextLocalMidnight } from "@astro/draw";
-import { createCheckoutSession, expireCheckoutSession, getSettings, HttpError, retrieveCheckoutSession, pickServices, StripeError, validateRoles, type RoleService, type Slot, type StripeConfig } from "@astro/server";
+import { createCheckoutSession, expireCheckoutSession, getSettings, HttpError, retrieveCheckoutSession, StripeError, type StripeConfig } from "@astro/server";
 import type { StripeMode } from "@astro/db/schema";
 import { getReading, newDecks, type Reading } from "../draw/service";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
+import { aiReady } from "./services";
+import { challengeView, type ChallengeView } from "./challenge";
 import { handOff, noNotify, type Notify } from "./reader/desk";
 import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import { reverseEarning } from "./reader/earnings";
@@ -28,16 +30,7 @@ export interface AskOptions {
 
 const OPEN_MS = 30 * 60_000;
 
-/** The AI setup can run a reading now: a valid role setup, and three usable companies at this moment. */
-export async function aiReady(db: AnyDb, now: Date): Promise<boolean> {
-  const [slots, services] = await Promise.all([
-    db.select({ role: schema.aiRoleSlot.role, position: schema.aiRoleSlot.position, serviceId: schema.aiRoleSlot.serviceId }).from(schema.aiRoleSlot),
-    db
-      .select({ id: schema.aiService.id, name: schema.aiService.name, company: schema.aiService.company, enabled: schema.aiService.enabled, lastTestOk: schema.aiService.lastTestOk, cooldownUntil: schema.aiService.cooldownUntil })
-      .from(schema.aiService)
-  ]);
-  return validateRoles(slots as Slot[], services as RoleService[]).ok && pickServices(slots as Slot[], services as RoleService[], now) !== null;
-}
+export { aiReady };
 
 /** What the Ask screen shows: the person's currency, the price per spread, and whether they can pay now. */
 /**
@@ -349,9 +342,11 @@ export interface PaidView {
   reply: Draft | null;
   /** Once a reader reading is delivered: the one follow-up (null question = not asked yet) and its deadline to ask. */
   followUp: { question: string | null; answer: string | null; until: string | null } | null;
+  /** Ready AI readings: "Challenge this reading" (Plan 5 Part 3). */
+  challenge: ChallengeView | null;
 }
 
-export async function getPaidReading(db: AnyDb, userId: string, id: string): Promise<PaidView | null> {
+export async function getPaidReading(db: AnyDb, userId: string, id: string, now = new Date()): Promise<PaidView | null> {
   if (!UUID.test(id)) return null;
   const [r] = await db
     .select()
@@ -393,7 +388,8 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string): Pro
     deadlineAt: isReader && r.deadlineAt ? r.deadlineAt.toISOString() : null,
     canCancel: isReader && (r.status === "offered" || r.status === "queued") && r.readerId === null,
     reply: delivered ? (r.reply as Draft) : null,
-    followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null
+    followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null,
+    challenge: await challengeView(db, r, now)
   };
 }
 

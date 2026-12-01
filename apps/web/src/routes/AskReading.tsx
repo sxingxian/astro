@@ -32,7 +32,7 @@ export default function AskReadingPage() {
   // While payment is confirmed, the reading is written or a refund goes through: ask again every 2 seconds (for up to
   // 10 minutes), quietly (no progress line), and move on to picking as soon as the cards are sealed.
   useEffect(() => {
-    if (!view || !LIVE.has(view.status)) return;
+    if (!view || (!LIVE.has(view.status) && !CHALLENGE_LIVE.has(view.challenge?.status ?? ""))) return;
     const started = Date.now();
     const timer = setInterval(
       () => {
@@ -42,7 +42,7 @@ export default function AskReadingPage() {
       view.kind === "reader" && view.status !== "awaiting_payment" && view.status !== "refunding" ? READER_POLL_MS : POLL_MS
     );
     return () => clearInterval(timer);
-  }, [path, view?.status, view?.kind]);
+  }, [path, view?.status, view?.kind, view?.challenge?.status]);
   const reload = () => api<PaidView>(path).then(setLive, () => undefined);
   useEffect(() => {
     if (view?.status === "picking") go(`/ask/${view.id}/pick`, { replace: true });
@@ -54,7 +54,7 @@ export default function AskReadingPage() {
   if (view.status === "writing") return <Progress view={view} />;
   if (view.kind === "reader" && WITH_READER.has(view.status)) return <ReaderProgress view={view} onChange={reload} />;
   if (view.kind === "reader" && (view.status === "ready" || view.status === "follow_up" || view.status === "answered")) return <ReaderReady view={view} onChange={reload} />;
-  if (view.status === "ready") return <Ready view={view} />;
+  if (view.status === "ready") return <Ready view={view} onChange={setLive} />;
   if (view.status === "expired") return <Closed />;
   return <Refunded view={view} />;
 }
@@ -184,7 +184,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
   );
 }
 
-function Ready({ view }: { view: PaidView }) {
+function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: PaidView) => void }) {
   const { t, user } = useSession();
   const cards = cardsOf(view, t);
   const day = formatDate(view.createdAt, user?.timeZone);
@@ -228,6 +228,7 @@ function Ready({ view }: { view: PaidView }) {
             </p>
           ) : null}
           <Report view={view} />
+          <Challenge view={view} onChange={setView} />
         </section>
         <aside id="how" aria-labelledby="how-h" className="panel flex flex-col gap-3 p-5">
           <h2 id="how-h" className="m-0 text-base font-semibold">
@@ -249,6 +250,85 @@ function Ready({ view }: { view: PaidView }) {
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.disclaimer")}</p>
     </div>
+  );
+}
+
+/** "Challenge this reading" (mockups B1, B2): once per ready AI reading, as the portal sets it. */
+const CHALLENGE_LIVE = new Set(["writing", "refunding", "awaiting_payment"]);
+function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView) => void }) {
+  const { t, user } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<"paused" | "failed" | null>(null);
+  const c = view.challenge;
+  if (!c) return null;
+  async function ask() {
+    setBusy(true);
+    setProblem(null);
+    const res = await postJson<{ url?: string }>(`/api/ask/${encodeURIComponent(view.id)}/challenge`, {});
+    const url = res.ok ? (res.data as { url?: string }).url : undefined;
+    if (url) return void (window.location.href = url);
+    if (res.status === 503) setProblem("paused");
+    else if (!res.ok && res.status !== 409 && res.status !== 429) setProblem("failed");
+    await api<PaidView>(`/api/ask/${encodeURIComponent(view.id)}`).then(onChange, () => undefined);
+    setBusy(false);
+  }
+  if (c.status === "ready" && c.draft)
+    return (
+      <section aria-labelledby="challenge-h" className="mt-2 flex flex-col gap-3 border-t border-gold/15 pt-5">
+        <h2 id="challenge-h" className="m-0 font-display text-[23px] font-medium leading-tight">
+          {t("app.challenge.ready_title")}
+        </h2>
+        <span className="eyebrow">{t("app.challenge.ready_label")}</span>
+        {c.draft.paragraphs.map((p, i) => (
+          <p key={i} className="m-0 text-[15px] leading-[1.7] text-[#E3DCCB] lg:text-base">
+            {p}
+          </p>
+        ))}
+        <p className="m-0 font-display text-[21px] leading-snug text-gold lg:text-[23px]">
+          <span className="sr-only">{t("app.paid.closing_label")}: </span>
+          {c.draft.closing}
+        </p>
+      </section>
+    );
+  const writing = c.status === "writing" || c.status === "awaiting_payment";
+  const failed = c.status === "failed" || c.status === "refunding" || c.status === "refunded";
+  const retryLater = c.retryAt && Date.parse(c.retryAt) > Date.now();
+  const time = c.retryAt ? new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", timeZone: user?.timeZone }).format(new Date(c.retryAt)) : "";
+  if (!writing && !failed && !c.offer) return null;
+  const button = c.offer === "paid" && c.price !== null ? t("app.challenge.button_paid", { price: formatMoney(c.price, view.currency) }) : failed ? t("app.challenge.retry") : t("app.challenge.button");
+  return (
+    <section aria-labelledby="challenge-h" className="panel mt-2 flex flex-col gap-3 p-5">
+      <h2 id="challenge-h" className="m-0 text-base font-semibold">
+        {t("app.challenge.title")}
+      </h2>
+      {writing ? (
+        <p role="status" className="m-0 text-sm text-haze">
+          {t("app.challenge.writing")}
+        </p>
+      ) : failed ? (
+        <p role="status" className="m-0 text-sm text-haze">
+          {t("app.challenge.failed")} {c.status === "failed" ? (c.retryAt ? (retryLater ? t("app.challenge.retry_at", { time }) : "") : "") : t("app.challenge.refunded")}
+        </p>
+      ) : (
+        <p className="m-0 text-sm leading-relaxed text-haze">{t("app.challenge.body")}</p>
+      )}
+      {c.offer === "paused" || problem === "paused" ? (
+        <p role="status" className="m-0 text-sm text-haze">
+          {t("app.challenge.paused")}
+        </p>
+      ) : c.offer && !writing && !retryLater ? (
+        <div className="actions">
+          <button type="button" className="btn-gold" disabled={busy} aria-busy={busy || undefined} onClick={() => void ask()}>
+            {button}
+          </button>
+        </div>
+      ) : null}
+      {problem === "failed" ? (
+        <p role="alert" className="m-0 text-sm text-error">
+          {t("app.common.went_wrong")}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

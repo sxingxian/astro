@@ -1,6 +1,7 @@
 import { pick } from "@astro/app-core/draw/service";
 import { createMailer } from "@astro/app-core/mail";
 import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
+import { requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
@@ -65,14 +66,15 @@ export function askRoutes(app: App) {
     const db = c.get("db")();
     const env = c.get("env");
     const id = c.req.param("id");
-    let view = await getPaidReading(db, w.uid, id);
+    const now = new Date(c.get("now")());
+    let view = await getPaidReading(db, w.uid, id, now);
     if (!view) return fail(c, 404, "not_found");
     const stripeFor = stripeOf(c, env);
     if (view.status === "awaiting_payment" && stripeFor) {
       await confirmFromStripe({ db, stripeFor, send: sendOf(env), notify: notifyOf(c, env), now: new Date(c.get("now")()) }, id);
-      view = (await getPaidReading(db, w.uid, id)) ?? view;
+      view = (await getPaidReading(db, w.uid, id, now)) ?? view;
     }
-    if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
+    if ((view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") || view.challenge?.status === "writing") await nudge(c, env);
     return c.json(view);
   });
 
@@ -115,6 +117,30 @@ export function askRoutes(app: App) {
       await askFollowUp(c.get("db")(), notifyOf(c, env), user.uid, c.req.param("id") ?? "", body.question, new Date(c.get("now")()));
       await nudge(c, env);
       return c.json({ ok: true });
+    })
+  );
+
+  // "Challenge this reading": once per ready AI reading; free, paid or off as the portal sets it.
+  app.post(
+    "/ask/:id/challenge",
+    mutation(z.object({}), async (c, { user }) => {
+      const env = c.get("env");
+      const out = await requestChallenge({ db: c.get("db")(), send: sendOf(env), now: new Date(c.get("now")()) }, user.uid, c.req.param("id") ?? "");
+      switch (out.outcome) {
+        case "writing":
+          await nudge(c, env);
+          return c.json({ status: "writing" });
+        case "wait":
+          return c.json({ error: "wait", retryAt: out.retryAt.toISOString() }, 429);
+        case "missing":
+          return fail(c, 404, "not_found");
+        case "exists":
+          return fail(c, 409, "exists");
+        case "off":
+          return fail(c, 403, "off");
+        case "paused":
+          return fail(c, 503, "paused");
+      }
     })
   );
 

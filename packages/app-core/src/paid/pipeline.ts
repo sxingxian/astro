@@ -1,10 +1,12 @@
 import { and, eq, schema, type AnyDb } from "@astro/db";
-import { decryptKey, generate, pickServices, readerFlaggedEmail, readingReadyEmail, type Failure, type Mail, type RoleService, type Slot } from "@astro/server";
+import { readerFlaggedEmail, readingReadyEmail, type Mail } from "@astro/server";
 import { drawnCards, isOwnDeck } from "./cards";
+import { runChallengeStep } from "./challenge";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
 import { deliver, deliverAnswer } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
+import { call, choose, coolDown, fallback, MAX_TRIES, serviceRow, type Role, type Services } from "./services";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
 
 export type { StepMessage } from "./types";
@@ -23,14 +25,9 @@ export interface PipelineDeps {
   stripeFor: StripeFor;
 }
 
-type Role = "writer" | "checker_1" | "checker_2";
-type Services = Record<Role, { id: string; company: string }>;
 type Checks = Partial<Record<"check_1" | "check_2", { pass: boolean; issues: string[] }>>;
 
-const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { write: "writer", revise: "writer", check_1: "checker_1", check_2: "checker_2", screen_1: "checker_1", screen_2: "checker_2" };
-const MAX_TRIES = 3;
-/** How long a failing service is skipped: a busy or slow one briefly, one out of credit or with a bad key for an hour. */
-const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 60_000, quota: 60 * 60_000, auth: 60 * 60_000, other: 0 };
+export const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { write: "writer", revise: "writer", check_1: "checker_1", check_2: "checker_2", screen_1: "checker_1", screen_2: "checker_2" };
 
 /**
  * One queue message: one step of one reading. Does nothing unless the reading is still at exactly this step and try
@@ -38,6 +35,7 @@ const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 
  * the next, so every run stays small.
  */
 export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<void> {
+  if (msg.challenge) return runChallengeStep(deps, msg);
   if (msg.step === "refund") return performRefund({ db: deps.db, stripeFor: deps.stripeFor, mail: deps.mail, appUrl: deps.appUrl, now: deps.now }, msg.readingId);
   if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
@@ -199,55 +197,4 @@ async function advance(db: AnyDb, id: string, msg: StepMessage, changes: Partial
     .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.status, "writing"), eq(schema.paidReading.step, msg.step as never), eq(schema.paidReading.tries, msg.tries)))
     .returning({ id: schema.paidReading.id });
   return moved.length > 0;
-}
-
-async function roleSetup(db: AnyDb) {
-  const [slots, services] = await Promise.all([
-    db.select({ role: schema.aiRoleSlot.role, position: schema.aiRoleSlot.position, serviceId: schema.aiRoleSlot.serviceId }).from(schema.aiRoleSlot),
-    db.select({ id: schema.aiService.id, name: schema.aiService.name, company: schema.aiService.company, enabled: schema.aiService.enabled, lastTestOk: schema.aiService.lastTestOk, cooldownUntil: schema.aiService.cooldownUntil }).from(schema.aiService)
-  ]);
-  return { slots: slots as Slot[], services: services as RoleService[] };
-}
-
-async function choose(db: AnyDb, now: Date): Promise<Services | null> {
-  const { slots, services } = await roleSetup(db);
-  const picked = pickServices(slots, services, now);
-  if (!picked) return null;
-  const company = (id: string) => services.find((s) => s.id === id)!.company;
-  return { writer: { id: picked.writer, company: company(picked.writer) }, checker_1: { id: picked.checker_1, company: company(picked.checker_1) }, checker_2: { id: picked.checker_2, company: company(picked.checker_2) } };
-}
-
-/** The role's next usable service from a company the reading's other roles don't use. */
-async function fallback(db: AnyDb, current: Services, role: Role, now: Date): Promise<Services | null> {
-  const { slots, services } = await roleSetup(db);
-  const taken = new Set((Object.keys(current) as Role[]).filter((k) => k !== role).map((k) => current[k].company.trim().toLowerCase()));
-  const next = slots
-    .filter((s) => s.role === role)
-    .sort((a, b) => a.position - b.position)
-    .map((s) => services.find((x) => x.id === s.serviceId))
-    .find((s): s is RoleService => Boolean(s && s.enabled && s.id !== current[role].id && !(s.cooldownUntil && s.cooldownUntil > now) && !taken.has(s.company.trim().toLowerCase())));
-  return next ? { ...current, [role]: { id: next.id, company: next.company } } : null;
-}
-
-async function coolDown(db: AnyDb, id: string, failure: Failure, now: Date): Promise<void> {
-  const ms = COOLDOWN_MS[failure];
-  await db
-    .update(schema.aiService)
-    .set({ lastError: `${failure} during a paid reading`, ...(ms ? { cooldownUntil: new Date(now.getTime() + ms) } : {}) })
-    .where(eq(schema.aiService.id, id));
-}
-
-async function serviceRow(db: AnyDb, id: string) {
-  const [s] = await db
-    .select({ id: schema.aiService.id, provider: schema.aiService.provider, model: schema.aiService.model, baseUrl: schema.aiService.baseUrl, keyCiphertext: schema.aiService.keyCiphertext, keyIv: schema.aiService.keyIv, maxTokens: schema.aiService.maxTokens, temperature: schema.aiService.temperature, timeoutMs: schema.aiService.timeoutMs })
-    .from(schema.aiService)
-    .where(eq(schema.aiService.id, id));
-  return s ?? null;
-}
-
-async function call(deps: PipelineDeps, s: NonNullable<Awaited<ReturnType<typeof serviceRow>>>, prompt: { system: string; user: string }) {
-  if (!s.keyCiphertext || !s.keyIv) return { ok: false as const, failure: "auth" as const, error: "no key" };
-  const key = await decryptKey(deps.masterKey, { ciphertext: s.keyCiphertext, iv: s.keyIv }, s.id);
-  // Paid readings need room for three paragraphs and a closing question, whatever the connection test used.
-  return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs, maxTokens: Math.max(s.maxTokens, 1200), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt);
 }
