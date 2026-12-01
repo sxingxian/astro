@@ -1,6 +1,6 @@
 # Plan 5 Part 4: Simplified Chinese and seasonal spreads
 
-Status: draft for the owner's review (1 Dec 2026). Mockups: canvas page "Plan 5 · Chinese and seasons (1 Dec)", boards C1–C5 and S1–S4.
+Status: approved by the owner (1 Dec 2026), including the calls in §9 and the "Find a line" search added the same day. Mockups: canvas page "Plan 5 · Chinese and seasons (1 Dec)", boards C1–C5 and S1–S4.
 
 ## 1. Intent
 
@@ -60,6 +60,8 @@ Anti-goals
 - **Share images:** Chinese labels; the image is drawn with the phone's Chinese fonts.
 - **Reviews:** the contact filter also refuses WeChat, QQ and similar IDs (微信, vx, 加我…) and full-width digits and ＠.
 - **Portal:** Text and Card library get an **English / 中文** switch; drafts, preview, publish and history are per language. Publishing Chinese landing text rebuilds `/zh/` as English does today.
+- **Finding a line (owner, 1 Dec):** Portal → Text gets a **Find a line** box. The owner pastes a wrong phrase seen in the app, or types English words or a line's key. It matches the shown language's text, the English beside it and the key (NFKC-normalised, case-insensitive), across Landing, App and Emails, and lists each match with the matched words highlighted and the tab it lives on; editing, preview and publish work from the results as usual. It works in English mode too. Card library gets the same search over card names and meanings in both languages.
+- **Workers Free for the portal:** the search runs in the browser over lines the page already has; there is no server search. When the current tab has no match, the browser fetches the other tabs one at a time (each the same request as opening that tab), so no request is bigger than today's. The App tab carries about 150 KB of English defaults and roughly doubles with Chinese beside it; a workerd CPU check covers the portal Text App tab with both languages, and if it comes near 10 ms the tab loads one group at a time.
 - **Landing:** `/zh/` is a full Chinese copy, built from the same wording keys.
 
 ### 5.2 Seasonal spreads (4b)
@@ -80,7 +82,7 @@ Anti-goals
 
 ### 5.3 Portal
 
-- Text and Card library: English / 中文 switch (C5).
+- Text and Card library: English / 中文 switch and the Find a line search (C5).
 - Site settings: **Seasonal spreads** on/off for each of the four seasons, with the next open dates shown (S4). Owner and admin (`settings.edit`).
 - Users: shows each person's language.
 
@@ -93,6 +95,8 @@ Anti-goals
 - Every key and card meaning has Chinese; placeholders and limits match.
 - A Chinese-mode crawl of every app screen at 360 and 1280: no English words outside an allow-list (names, "Astro", card fingerprints), and the layout rules pass.
 - AI prompts carry the language and the Chinese meanings; emails go in the person's language.
+- Find a line: matches Chinese, English and keys across tabs, highlights the match; browser-only.
+- CPU (workerd): the copy endpoint in Chinese, and the portal Text App tab with both languages, stay under 10 ms.
 - Seasons: open and close on the right local days (including around midnight and across time zones), once per season whatever the settings change, birthday change limit, verifiable decks.
 
 ## 8. Left to the builder
