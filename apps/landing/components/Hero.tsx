@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { wording, type Locale } from "@/content/copy";
-import { linksFor } from "@/content/site";
+import { chapterLabel, linksFor } from "@/content/site";
 import { CardBack } from "@astro/ui";
 import { ChapterRail } from "./ChapterRail";
 import { StaticSky } from "./StaticSky";
@@ -25,7 +25,7 @@ export function Hero({ sky, lang = "en" }: { sky?: ReactNode; lang?: Locale }) {
             <CardBack className="h-[200px] w-[120px] [transform:rotateY(-24deg)_rotateX(10deg)] shadow-[0_30px_80px_rgba(0,0,0,.6),0_0_80px_rgba(216,180,106,.15)]" />
           </div>
         </div>
-        <span className="chapter" data-anim="hero-intro">{copy("landing.hero.chapter")}</span>
+        <span className="chapter" data-anim="hero-intro">{chapterLabel("top", copy("landing.hero.chapter"))}</span>
         <h1 id="h-sky" className="m-0 max-w-[1000px] font-display text-[clamp(3.25rem,9vw,6.5rem)] font-medium leading-[0.95] tracking-[-0.015em]">
           {copyLines("landing.hero.title").map((line, i, all) =>
             // The last line is the gold, italic one.
@@ -39,9 +39,17 @@ export function Hero({ sky, lang = "en" }: { sky?: ReactNode; lang?: Locale }) {
         <p className="lede text-center" data-anim="hero-intro">{copy("landing.hero.lede")}</p>
         <div className="flex flex-wrap justify-center gap-3.5" data-anim="hero-intro">
           <a className="btn-gold" href={links.today}>{copy("landing.hero.primary")}</a>
-          <a className="btn-ghost" href="#deck">{copy("landing.hero.secondary")}</a>
+          <a className="btn-ghost" href="#why">{copy("landing.hero.secondary")}</a>
         </div>
         <p className="m-0 text-[13px] text-muted" data-anim="hero-intro">{copy("landing.hero.note")}</p>
+        <ul aria-label={copy("landing.hero.glance_label")} className="m-0 flex list-none flex-wrap justify-center gap-x-7 gap-y-2.5 p-0 text-sm text-[#CFCAE0]" data-anim="hero-intro">
+          {(["landing.hero.glance_1", "landing.hero.glance_2", "landing.hero.glance_3", "landing.hero.glance_4"] as const).map((key) => (
+            <li key={key} className="flex items-center gap-2">
+              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="#D8B46A" /></svg>
+              {copy(key)}
+            </li>
+          ))}
+        </ul>
       </div>
       <ChapterRail lang={lang} />
     </section>

@@ -1,5 +1,5 @@
 import { wording, type Locale } from "@/content/copy";
-import { threadExample } from "@/content/site";
+import { chapterLabel, threadExample } from "@/content/site";
 import { CardFace } from "@astro/ui";
 import { ChapterIntro } from "./Chapter";
 
@@ -7,7 +7,7 @@ export function ThreadChapter({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, copyLines } = wording(lang);
   const suits = (["landing.thread.suit_cups", "landing.thread.suit_wands", "landing.thread.suit_swords", "landing.thread.suit_pentacles"] as const).map((key, i) => ({ key, name: copy(key), pct: threadExample.suitPcts[i]! }));
   return (
-    <section id="thread" aria-labelledby="h-thread" tabIndex={-1} className="border-t border-gold/10 px-5 py-28 sm:px-10">
+    <section id="thread" aria-labelledby="h-thread" tabIndex={-1} className="border-t border-gold/10 bg-[#0F0F1E] px-5 py-28 sm:px-10">
       <div className="mx-auto grid max-w-[1280px] items-center gap-16 lg:grid-cols-2">
         <div className="panel flex flex-col gap-5 p-6 sm:p-8" data-anim="reveal">
           <div className="flex items-baseline justify-between gap-3">
@@ -35,7 +35,7 @@ export function ThreadChapter({ lang = "en" }: { lang?: Locale } = {}) {
             {copy("landing.thread.check_in")} <span className="text-gold">{copy("landing.thread.check_in_question")}</span>
           </p>
         </div>
-        <ChapterIntro label={copy("landing.thread.chapter")} titleId="h-thread" title={copyLines("landing.thread.title")} lede={copy("landing.thread.lede")} />
+        <ChapterIntro label={chapterLabel("thread", copy("landing.thread.chapter"))} titleId="h-thread" title={copyLines("landing.thread.title")} lede={copy("landing.thread.lede")} />
       </div>
     </section>
   );

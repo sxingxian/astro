@@ -803,6 +803,29 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 
 **Dates:** Lunar New Year and Mid-Autumn come from a table checked to 2035. Before 2035, ask Claude to add the next years.
 
+## 29. Landing v3 and search engines
+
+> **Why:** The landing page now shows what Astro does differently (the six market gaps), your own deck and sharing, seasonal spreads and a Questions chapter, in English and Chinese. Search engines get `/robots.txt`, `/sitemap.xml` (both pages, each naming the other language), structured data and a share image for link previews. After each landing deploy, an IndexNow ping tells Bing about the change; Yahoo's web results come from Bing's index, so Bing covers Yahoo too. Google doesn't take IndexNow; it reads the sitemap.
+
+**Nothing to do before "merge".** No secrets, no database update. Every new line is in **Portal → Text → Landing** (English and 中文) under the new groups **II · Why Astro**, **V · Your deck**, **VII · Seasons** and **X · Questions**. Chapter numbers are now added by the page itself: if you had edited a chapter label, your wording stays and its old number is replaced. If you set **Challenge this reading** to **Off** in Pricing, also edit **II · Why Astro → 2: Astro's answer** and **IX · Go deeper → AI: text**, which mention it.
+
+**After the merge, once (about 15 minutes, all in the browser):**
+
+1. **Google Search Console** at **search.google.com/search-console** → **Add property** → **Domain** → `midnightpoetry.studio` → **Continue**. It shows a TXT record. If it offers to verify through Cloudflare, accept and sign in to Cloudflare. Otherwise, at **dash.cloudflare.com → midnightpoetry.studio → DNS → Records → Add record**: Type `TXT`, Name `@`, Content the `google-site-verification=…` text → **Save**, then back in Search Console → **Verify** (it can take a few minutes). One domain property covers the landing page and every subdomain.
+2. In Search Console → **Sitemaps** → enter `https://astro.midnightpoetry.studio/sitemap.xml` → **Submit**. Then **URL inspection** → `https://astro.midnightpoetry.studio/` → **Request indexing**; do the same for `https://astro.midnightpoetry.studio/zh/`.
+3. **Bing Webmaster Tools** at **bing.com/webmasters** → sign in → **Import from Google Search Console** → allow → tick `midnightpoetry.studio` → **Import**. This verifies the site and brings the sitemap across. (If you'd rather not link the two: **Add your site manually** → `https://astro.midnightpoetry.studio/` → **DNS verification** → add the CNAME it shows in Cloudflare DNS the same way as above.)
+4. **Yahoo:** nothing to do. Yahoo has no webmaster tool of its own; its web results come from Bing, and Bing Webmaster Tools shows the clicks from both.
+
+**Check afterwards:**
+
+1. Open `https://astro.midnightpoetry.studio/robots.txt` and `/sitemap.xml`: robots.txt says `Allow: /` and names the sitemap; the sitemap lists `/` and `/zh/`.
+2. Paste `https://astro.midnightpoetry.studio/` into a chat (WhatsApp, Telegram) or **linkedin.com/post-inspector**: the preview shows the night-sky card image and "Astro — Free daily tarot, read slowly". `/zh/` shows the Chinese image.
+3. **validator.schema.org** → **Fetch URL** → the landing page: Organization, WebSite, WebApplication and FAQPage, with no errors. (Google shows FAQ answers as rich results only for a few kinds of site, so don't expect drop-downs under the result; the questions still help search engines and AI answers understand the page.)
+4. **Workers & Pages → astro-landing → Deployments → the latest → View build log**: near the end, `indexnow: told search engines about 2 pages (200)` or `(202)`. A warning there never fails the deploy. A few days later **Bing Webmaster Tools → IndexNow** lists the pings.
+5. Search results take days to weeks to appear. **Search Console → Pages** shows when both pages are indexed.
+
+**Share image:** `apps/landing/public/og/en.png` and `zh.png` aren't built from portal wording. If the headline changes for good, ask Claude to run `apps/landing/scripts/og-image.py` again.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.

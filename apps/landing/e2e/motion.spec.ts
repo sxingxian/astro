@@ -47,9 +47,9 @@ test.describe("default motion", () => {
 
   test("keyboard anchor navigation focuses the target chapter", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Begin the journey" }).focus();
+    await page.getByRole("link", { name: "Why Astro is different" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("#deck")).toBeFocused();
+    await expect(page.locator("#why")).toBeFocused();
   });
 });
 

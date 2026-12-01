@@ -1,4 +1,5 @@
 import { wording, type Locale } from "@/content/copy";
+import { chapterLabel } from "@/content/site";
 
 const ITEMS = [
   { mark: "i.", n: "one" },
@@ -13,7 +14,7 @@ export function PromiseChapter({ lang = "en" }: { lang?: Locale } = {}) {
   return (
     <section id="promise" aria-labelledby="h-promise" tabIndex={-1} className="border-t border-gold/10 bg-[#0F0F1E] px-5 py-28 sm:px-10">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-12">
-        <ChapterIntro label={copy("landing.promise.chapter")} titleId="h-promise" title={copyLines("landing.promise.title")} align="center" />
+        <ChapterIntro label={chapterLabel("promise", copy("landing.promise.chapter"))} titleId="h-promise" title={copyLines("landing.promise.title")} align="center" />
         <ul className="m-0 grid list-none gap-px overflow-hidden rounded-[20px] border border-gold/20 bg-gold/20 p-0 sm:grid-cols-2 lg:grid-cols-4">
           {ITEMS.map((p) => (
             // The cell keeps its background; only its contents reveal, so the gold grid colour never shows through.
