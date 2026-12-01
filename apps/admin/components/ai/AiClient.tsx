@@ -283,7 +283,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
           </form>
         ) : null}
         <div className="overflow-x-auto">
-          <table className="grid stack sm:min-w-[820px]">
+          <table className="data-table stack sm:min-w-[820px]">
             <thead><tr><th scope="col">Service</th><th scope="col">Company</th><th scope="col">Model</th><th scope="col">Key</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {services.map((s) => {

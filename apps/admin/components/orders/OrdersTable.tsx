@@ -75,7 +75,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
   return (
     <section className="panel p-2" aria-label="Orders">
       <div className="overflow-x-auto">
-        <table className="grid stack sm:min-w-[960px]">
+        <table className="data-table stack sm:min-w-[960px]">
           <thead><tr><th scope="col">Ordered</th><th scope="col">Account</th><th scope="col">Reading</th><th scope="col">Reader</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {orders.map((o) => (

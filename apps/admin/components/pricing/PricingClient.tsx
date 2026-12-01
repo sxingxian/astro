@@ -154,7 +154,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const priceTable = (rows: PriceView[], product: PriceView["product"]) => (
     <>
       <div className="overflow-x-auto">
-        <table className="grid stack sm:min-w-[620px]">
+        <table className="data-table stack sm:min-w-[620px]">
           <thead><tr><th scope="col">Spread</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
           <tbody>
             {rows.map((p) => (
