@@ -4,7 +4,7 @@ Every step below is done on a website, in your browser: **Cloudflare**, **GitHub
 
 | Address | Serves | Cloudflare Worker | Status |
 | --- | --- | --- | --- |
-| `astro.midnightpoetry.studio` | Landing page | `astro-landing` | **Built (plan 1)** |
+| `astro.midnightpoetry.studio` | Landing page (and `/zh/` in Chinese, §27) | `astro-landing` | **Built (plan 1)** |
 | `astroapp.midnightpoetry.studio` | The app: daily draw, readings, journal, accounts; Ask (coming soon), Terms, Privacy, reader guidelines, Desk and My log for readers | `astro-api` (since Stage 2; `astro-app` is retired, §20) | **Built (plan 2; plan 4 · part 1)** |
 | `astro.midnightpoetry.studio/admin` | Admin portal: text and legal pages, card meanings, team and readers, users, settings, AI services, audit log | `astro-admin` | **Built (plan 3; plan 4 · part 1)** |
 
@@ -760,6 +760,29 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 2. Set **Pricing → Challenge this reading** to **Paid** with test prices, buy another AI reading, then **Challenge this reading · S$…** → pay with the test card. You come back to the reading and the challenge is written. **Stripe (test mode) → Payments** shows a separate payment for it. Set it back to the mode you want.
 3. Get a reading from a test reader (§23). Under it, **How was this reading?** → choose stars, add a few words → **Post review**. Try a comment with an email address first: it's refused.
 4. **Portal → Reviews** shows the review. **Remove comment**, then **Restore comment**. **Portal → Audit log → Reviews** lists both.
+
+## 27. Chinese (简体中文)
+
+> **Why:** Astro can now be used in Simplified Chinese: every screen, email, card name and meaning, the AI readings and a full landing page at `astro.midnightpoetry.studio/zh/`. Each person picks **English / 中文** in Account, on Today or under the sign-in form. Someone new gets their browser's language when it is Simplified Chinese. The Terms, Privacy notice and reader guidelines stay in English, under a note in Chinese, until your lawyer approves a translation. The Chinese wording was drafted by Claude, so please have it read by a native speaker before you share the Chinese page.
+
+**Nothing to do before "merge".** No new secrets, settings or Workers. The database update runs by itself in astro-api's build (§20).
+
+**During the deploy (once): don't edit text in the portal until both builds have finished.** The update gives each line of wording a language. Until the portal's own build is live, saving a draft in **Text** or **Card library** shows an error. Wait until **Workers & Pages → astro-api** and **astro-admin → Deployments** both say **Success** (usually under 10 minutes after the merge), then refresh the portal. The landing page rebuilds by itself and gains `/zh/`.
+
+**After the merge:**
+
+1. **Read the Chinese.** **Portal → Text → 中文** shows every line in Chinese with the English above it. To fix a line you saw in the app, paste a few of its words (Chinese or English) into **Find a line**. If the line is on another tab, the results say which. Change it → **Save draft** → **Preview in the app** (opens the app in Chinese) → **Publish**. English and Chinese have their own drafts, history and **Restore**, so publishing one never changes the other. **Card library → 中文** works the same way for card names and meanings; **Find a card or a line** searches both languages.
+2. **Landing page in Chinese:** **Text → Landing page → 中文**, then publish. It rebuilds the landing page, like publishing English (one publish every 2 minutes, for either language).
+3. **Readers** choose the languages they read in under **Desk → Profile → Languages you read in**. Ask shows it on their card ("Reads in: English · 中文"). It's saved straight away, without your approval.
+4. **Users** shows each person's language.
+
+**Check afterwards:**
+
+1. Open `astro.midnightpoetry.studio/zh/`. The page is in Chinese, and **English** in the top bar goes back to `/`. **抽今日之牌** opens the app in Chinese.
+2. In the app, **Account → Language → 中文**. Every screen, date and card name changes at once. Draw today's card: the meaning is in Chinese. **Terms** shows the English text under the Chinese note.
+3. Ask for a password reset from a Chinese account: the email is in Chinese.
+4. In test mode, buy an AI reading while in Chinese (§22). It is written in Chinese, and **Challenge this reading** is too.
+5. **Workers Free check**, a day later: **Cloudflare → astro-admin → Observability**. Opening **Text → App → 中文** should stay under 10 ms of CPU, like the English tab (it carries about 10% more text). If it regularly doesn't, tell Claude: the tab can load one group of lines at a time instead.
 
 ## Release safety
 
