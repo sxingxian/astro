@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { AuthShell, CheckEmail, FormError } from "./AuthShell";
-import { useT } from "./CopyProvider";
+import { useLocale, useT } from "./CopyProvider";
 import { useNewPassword } from "./NewPassword";
 import { Turnstile } from "./Turnstile";
 import { localTimeZone, postJson } from "@/lib/client";
@@ -10,6 +10,7 @@ import { afterSignIn } from "@/lib/invite-client";
 
 export function SignUpForm({ mode, siteKey }: { mode: "on" | "off"; siteKey: string }) {
   const t = useT();
+  const locale = useLocale();
   const { password, fields, matches } = useNewPassword({ label: "app.sign_up.password", confirmLabel: "app.sign_up.confirm_password", id: "password" });
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,7 @@ export function SignUpForm({ mode, siteKey }: { mode: "on" | "off"; siteKey: str
     if (mode === "on" && !token) return setError(t("app.common.complete_check"));
     setBusy(true);
     setError(null);
-    const res = await postJson("/api/auth/sign-up/email", { email, password, name: email.split("@")[0]?.slice(0, 40) || "Friend", timeZone: localTimeZone(), callbackURL: afterSignIn() }, token ? { "x-captcha-response": token } : {});
+    const res = await postJson("/api/auth/sign-up/email", { email, password, name: email.split("@")[0]?.slice(0, 40) || "Friend", timeZone: localTimeZone(), locale, callbackURL: afterSignIn() }, token ? { "x-captcha-response": token } : {});
     setBusy(false);
     if (res.ok) return setSent(true);
     if (res.status === 429) return setError(t("app.common.too_many"));

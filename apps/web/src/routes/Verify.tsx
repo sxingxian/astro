@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { cardName } from "@astro/cards";
 import { useParams } from "react-router";
 import { VerifyCheck } from "@/components/draw/VerifyCheck";
 import type { Reading } from "@astro/app-core/draw/service";
@@ -46,7 +46,7 @@ export default function VerifyPage() {
           {reveal.map((r) => {
             const deck = reading.decks.find((d) => d.stage === r.stage);
             if (!deck) return null;
-            return <VerifyCheck key={r.stage} title={t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => getCard(cid).name)} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
+            return <VerifyCheck key={r.stage} title={t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => cardName(cid, t.locale))} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
           })}
         </div>}
         {drawnBy?.ownDeck ? null : <p className="m-0 text-xs text-muted">{t("app.verify.footnote")}</p>}

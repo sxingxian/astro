@@ -5,7 +5,8 @@ import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/jou
 import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
 import { and, desc, eq, schema } from "@astro/db";
-import { catalogue, type LandingKey } from "@astro/copy";
+import { asLocale, catalogue, defaultFor, type LandingKey } from "@astro/copy";
+import { zh } from "@astro/copy/zh";
 import { isTimeZone } from "@astro/draw";
 import QRCode from "qrcode";
 import { z } from "zod";
@@ -211,7 +212,7 @@ export function writeRoutes(app: App) {
     const [row] = await c.get("db")()
       .select({ id: schema.textVersion.id, snapshot: schema.textVersion.snapshot })
       .from(schema.textVersion)
-      .where(eq(schema.textVersion.kind, "landing"))
+      .where(and(eq(schema.textVersion.kind, "landing"), eq(schema.textVersion.locale, "en")))
       .orderBy(desc(schema.textVersion.id))
       .limit(1);
     // Public and read-only (it is on the landing page anyway), read by the landing build.
@@ -221,15 +222,17 @@ export function writeRoutes(app: App) {
   });
 
   // The Astro promise in the app (Plan 5 Part 2): the landing page's four promises, so both always say the same.
+  // In the language asked for (?locale=zh), so each language's URL can be cached on its own.
   app.get("/promise", async (c) => {
+    const locale = asLocale(c.req.query("locale"));
     const [row] = await c.get("db")()
       .select({ snapshot: schema.textVersion.snapshot })
       .from(schema.textVersion)
-      .where(eq(schema.textVersion.kind, "landing"))
+      .where(and(eq(schema.textVersion.kind, "landing"), eq(schema.textVersion.locale, locale)))
       .orderBy(desc(schema.textVersion.id))
       .limit(1);
     const overrides = (row?.snapshot ?? {}) as Record<string, unknown>;
-    const text = (key: LandingKey) => (typeof overrides[key] === "string" ? (overrides[key] as string) : catalogue[key].default);
+    const text = (key: LandingKey) => (typeof overrides[key] === "string" ? (overrides[key] as string) : defaultFor(catalogue[key], locale, zh));
     c.header("Cache-Control", "public, max-age=60");
     return c.json({
       title: text("landing.promise.title"),

@@ -58,8 +58,18 @@ const passOptions = (env: Env) => ({ path: "/api", secure: isSecure(env), httpOn
 export const LOCALE_COOKIE = "astro-locale";
 const LOCALE_MAX_AGE_S = 400 * 24 * 60 * 60;
 
-/** The language for this request: the account's when signed in, otherwise the guest's cookie. */
-export const localeOf = (c: C, w: Who | null): Locale => (w ? w.locale : asLocale(getCookie(c, LOCALE_COOKIE)));
+/** The browser's first choice, when it is Simplified Chinese (zh, zh-CN, zh-SG, zh-Hans…); otherwise English. */
+export function browserLocale(acceptLanguage: string | undefined): Locale {
+  const first = (acceptLanguage ?? "").split(",")[0]?.split(";")[0]?.trim().toLowerCase() ?? "";
+  return /^zh(-(cn|sg|my|hans)(-.*)?)?$/.test(first) ? "zh" : "en";
+}
+
+/** The language for this request: the account's when signed in, else the guest's choice, else the browser's. */
+export const localeOf = (c: C, w: Who | null): Locale => {
+  if (w) return w.locale;
+  const chosen = getCookie(c, LOCALE_COOKIE);
+  return chosen ? asLocale(chosen) : browserLocale(c.req.header("accept-language"));
+};
 
 /** Remembers the language in this browser, so it stays after signing out. */
 export function rememberLocale(c: C, locale: Locale) {

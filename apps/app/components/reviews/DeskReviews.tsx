@@ -4,7 +4,7 @@ import type { DeskReviews as Data } from "@astro/app-core/reviews";
 import { formatMonth } from "@astro/copy/dates";
 import { postJson } from "@/lib/client";
 import { useEffect, useState } from "react";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 
 /** "Your reviews" on the Desk (mockup B5): from 3 reviews, by month, each reportable once. Never who or which reading. */
 export function DeskReviews() {
@@ -47,6 +47,7 @@ export function DeskReviews() {
 
 function Item({ item, onReported }: { item: Data["items"][number]; onReported: () => Promise<unknown> }) {
   const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,7 +67,7 @@ function Item({ item, onReported }: { item: Data["items"][number]; onReported: (
           {"★".repeat(item.stars)}
           <span className="text-gold/30">{"★".repeat(5 - item.stars)}</span>
         </span>
-        <span className="text-xs text-muted">{formatMonth(item.month)}</span>
+        <span className="text-xs text-muted">{formatMonth(item.month, locale)}</span>
       </div>
       {item.comment ? <p className="m-0 text-sm leading-relaxed">{item.comment}</p> : null}
       {item.reported ? (

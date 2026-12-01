@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { cardName } from "@astro/cards";
 import { useState } from "react";
 import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
 import { postJson } from "@/lib/client";
@@ -80,10 +80,10 @@ export default function OwnLogPage() {
             const c = cards[i];
             const s = slots[i]!;
             return (
-              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${getCard(c.id).name}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-gold bg-[linear-gradient(180deg,#2A2350,#14142A)] text-moon" : "border-dashed border-gold/45 bg-ink text-haze"}`}>
+              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${cardName(c.id, t.locale)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-gold bg-[linear-gradient(180deg,#2A2350,#14142A)] text-moon" : "border-dashed border-gold/45 bg-ink text-haze"}`}>
                 {c ? (
                   <>
-                    <span className="font-display text-[15px] leading-tight">{getCard(c.id).name}</span>
+                    <span className="font-display text-[15px] leading-tight">{cardName(c.id, t.locale)}</span>
                     {c.reversed ? <span className="text-[10px] text-haze">{t("app.card.reversed")}</span> : null}
                   </>
                 ) : (

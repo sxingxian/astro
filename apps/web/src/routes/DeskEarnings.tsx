@@ -1,12 +1,12 @@
 import type { EarningLine, PayoutLine } from "@astro/app-core/paid/reader/earnings";
 import { formatMoney } from "@astro/app-core/paid/money";
-import { formatDate } from "@astro/copy/dates";
+import { formatMonth } from "@astro/copy/dates";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { spreadOf } from "./Desk";
 
 /** "Nov 2026" from "2026-11-01": the month part of formatDate's "01 Nov 2026". */
-const monthName = (m: string) => formatDate(`${m}T00:00:00Z`).slice(3);
+
 
 /** The reader's own earnings and payouts, month by month (last 12 months). */
 export default function DeskEarningsPage() {
@@ -32,7 +32,7 @@ export default function DeskEarningsPage() {
             return (
               <section key={m} aria-labelledby={`m-${m}`} className="panel flex flex-col p-4">
                 <h2 id={`m-${m}`} className="m-0 mb-1 flex justify-between text-base font-semibold">
-                  <span>{monthName(m)}</span>
+                  <span>{formatMonth(m.slice(0, 7), t.locale)}</span>
                   <span>{totals.join(" + ")}</span>
                 </h2>
                 <ul className="m-0 flex list-none flex-col p-0">
@@ -56,7 +56,7 @@ export default function DeskEarningsPage() {
             <ul className="m-0 flex list-none flex-col p-0">
               {data.payouts.map((p, i) => (
                 <li key={i} className="flex flex-col gap-0.5 border-b border-gold/10 py-2 text-sm last:border-0">
-                  <span>{t("app.desk.payout_line", { month: monthName(p.month), amount: formatMoney(p.total, p.currency) })}</span>
+                  <span>{t("app.desk.payout_line", { month: formatMonth(p.month.slice(0, 7), t.locale), amount: formatMoney(p.total, p.currency) })}</span>
                   {p.note ? <span className="text-xs text-muted">{p.note}</span> : null}
                 </li>
               ))}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FormError } from "../AuthShell";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 import { useNewPassword } from "../NewPassword";
 import { localTimeZone, postJson } from "@/lib/client";
 import { formatDate } from "@astro/copy/dates";
@@ -88,6 +88,7 @@ export function RevokeSession({ sessionId, device }: { sessionId: string; device
 
 export function TimeZoneForm({ current, zones }: { current: string; zones: string[] }) {
   const t = useT();
+  const locale = useLocale();
   const { busy, error, note, run } = useAction();
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => {
@@ -95,7 +96,7 @@ export function TimeZoneForm({ current, zones }: { current: string; zones: strin
       const timeZone = String(new FormData(e.currentTarget).get("tz"));
       void run(async () => {
         const res = await postJson<{ nextChange?: string }>("/api/account/time-zone", { timeZone });
-        if (res.status === 429) throw new Error(t("app.account.tz_next", { date: formatDate(res.data.nextChange ?? "", localTimeZone()) }));
+        if (res.status === 429) throw new Error(t("app.account.tz_next", { date: formatDate(res.data.nextChange ?? "", localTimeZone(), locale) }));
         if (!res.ok) throw new Error(t("app.account.tz_failed"));
         return t("app.account.saved");
       });

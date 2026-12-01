@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 import { localGreeting, type DayPart } from "@/lib/greeting";
 
 /**
@@ -10,8 +10,9 @@ import { localGreeting, type DayPart } from "@/lib/greeting";
  */
 export function Greeting({ timeZone, initial }: { timeZone: string | null; initial: { part: DayPart; day: string } }) {
   const t = useT();
+  const locale = useLocale();
   const [now, setNow] = useState(initial);
-  useEffect(() => setNow(localGreeting(timeZone)), [timeZone]);
+  useEffect(() => setNow(localGreeting(timeZone, new Date(), locale)), [timeZone, locale]);
   const greeting = t(`app.today.greet_${now.part}`);
   return (
     <div className="flex flex-col gap-2">

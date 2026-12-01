@@ -13,14 +13,14 @@ import { Failed, Loading, useData } from "../data";
 import { go } from "../nav";
 import { pairText } from "@astro/meanings";
 import { useMeaning } from "../meaning";
-import { useSession, useTitle } from "../session";
+import { useSession, useTitle, type T } from "../session";
 import { formatDate } from "@astro/copy/dates";
 
 // Ported from apps/app/app/reading/[id]/page.tsx (same markup); data from GET /api/reading/:id.
 const POSITIONS = ["past", "present", "future"] as const;
 const LABEL = { past: "app.draw.past", present: "app.draw.present", future: "app.draw.future" } as const;
 
-const dayLabel = (r: Reading) => formatDate(r.localDay);
+const dayLabel = (r: Reading, t: T) => formatDate(r.localDay, "UTC", t.locale);
 
 export default function ReadingPage() {
   const { id = "" } = useParams();
@@ -43,7 +43,7 @@ export default function ReadingPage() {
   }
 
   const names: [string, string, string] = [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
-  const positions = sharePositions(reading, names);
+  const positions = sharePositions(reading, names, tr.locale);
   // Astro's meaning for each pair (or the one card), for the optional reading line on the image.
   const shareLines = positions.map((p, i) => {
     const [a, b] = p.cards.map((_, k) => {
@@ -52,14 +52,14 @@ export default function ReadingPage() {
     });
     if (!a) return "";
     if (!b) return a.side.summary;
-    return pairText({ meaning: a.meaning, name: a.card.name, reversed: a.reversed }, { meaning: b.meaning, name: b.card.name, reversed: b.reversed }, POSITIONS[i]!).theme;
+    return pairText({ meaning: a.meaning, name: a.card.name, reversed: a.reversed }, { meaning: b.meaning, name: b.card.name, reversed: b.reversed }, POSITIONS[i]!, tr.locale).theme;
   }).filter(Boolean);
   const share = (
     <ShareButton
       day={reading.localDay}
       hasQuestion={false}
       hasLines={shareLines.length > 0}
-      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading), positions, question: null, lines: shareLines, verified: true, host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
+      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading, tr), positions, question: null, lines: shareLines, verified: true, host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
     />
   );
 
@@ -90,9 +90,9 @@ export default function ReadingPage() {
     const t = describe(drawn.cardId, drawn.orientation, tr, meaningOf);
     return (
       <article data-page className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(220px,300px)_1fr] lg:items-start lg:gap-x-12">
-        <p className="eyebrow lg:col-span-2">{tr("app.reading.one_eyebrow", { date: dayLabel(reading) })}</p>
+        <p className="eyebrow lg:col-span-2">{tr("app.reading.one_eyebrow", { date: dayLabel(reading, tr) })}</p>
         <div className="flex flex-col items-start gap-2 py-2 lg:sticky lg:top-8 lg:row-span-4">
-          <FlipCard width={104} height={176}><CardFace id={t.card.id} size="lg" reversed={t.reversed} /></FlipCard>
+          <FlipCard width={104} height={176}><CardFace locale={tr.locale} id={t.card.id} size="lg" reversed={t.reversed} /></FlipCard>
           {t.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
         </div>
         <header className="flex flex-col gap-2">
@@ -117,7 +117,7 @@ export default function ReadingPage() {
   return (
     <article data-page className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <p className="eyebrow">{tr("app.reading.three_eyebrow", { date: dayLabel(reading) })}</p>
+        <p className="eyebrow">{tr("app.reading.three_eyebrow", { date: dayLabel(reading, tr) })}</p>
         <h1 className="m-0 font-display text-4xl font-medium leading-tight">{tr("app.reading.three_title")}</h1>
       </div>
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:gap-5">
@@ -127,17 +127,17 @@ export default function ReadingPage() {
         if (!major || !minor) return null;
         const m = describe(major.cardId, major.orientation, tr, meaningOf);
         const c = describe(minor.cardId, minor.orientation, tr, meaningOf);
-        const text = pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos);
+        const text = pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos, tr.locale);
         return (
           <section key={pos} aria-labelledby={`h-${pos}`} className="panel flex flex-col gap-4 p-5">
             <h2 id={`h-${pos}`} className="eyebrow">{tr(LABEL[pos])}</h2>
             <div className="flex items-end gap-3">
               <div className="flex flex-col items-center gap-1.5">
-                <FlipCard width={92} height={156} delay={i * 160}><CardFace id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" /></FlipCard>
+                <FlipCard width={92} height={156} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" /></FlipCard>
                 {m.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
               <div className="flex flex-col items-center gap-1.5">
-                <FlipCard width={76} height={124} delay={i * 160 + 80}><CardFace id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full bg-[#1A1736]" /></FlipCard>
+                <FlipCard width={76} height={124} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full bg-[#1A1736]" /></FlipCard>
                 {c.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { cardName } from "@astro/cards";
 import type { DeskRequest } from "@astro/app-core/paid/reader/desk";
 import type { DrawnForPrompt } from "@astro/app-core/paid/prompts";
 import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
@@ -134,7 +134,7 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
                 return (
                   <button key={i} type="button" onClick={() => setOpen(i)} className={`flex min-h-14 items-center gap-3 rounded-[14px] border bg-ink px-3.5 py-2.5 text-left text-moon ${c ? "border-gold/25" : "border-dashed border-gold/40"}`}>
                     <span className="flex flex-1 flex-col gap-0.5">
-                      <span className={c ? "font-semibold" : "font-semibold text-gold"}>{c ? getCard(c.id).name : emptyLabel(i)}</span>
+                      <span className={c ? "font-semibold" : "font-semibold text-gold"}>{c ? cardName(c.id, t.locale) : emptyLabel(i)}</span>
                       {c ? <span className={`text-xs ${c.reversed ? "text-[#E8A87C]" : "text-muted"}`}>{slotLabel(i)} · {c.reversed ? t("app.desk.reversed") : t("app.desk.upright")}</span> : null}
                     </span>
                     {c ? <span className="text-xs text-gold">{t("app.desk.change")}</span> : null}

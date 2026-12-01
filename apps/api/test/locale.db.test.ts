@@ -50,6 +50,16 @@ describe("the session's language", () => {
     expect((await session("astro-locale=%3Cscript%3E")).locale).toBe("en");
     expect((await session()).locale).toBe("en");
   });
+
+  it("a guest who hasn't chosen gets the browser's language: Simplified Chinese, else English", async () => {
+    const as = async (lang: string, cookie?: string) => ((await (await app.request("/api/session", { headers: { "accept-language": lang, ...(cookie ? { cookie } : {}) } }, env)).json()) as Session).locale;
+    expect(await as("zh-CN,zh;q=0.9,en;q=0.8")).toBe("zh");
+    expect(await as("zh-Hans-SG")).toBe("zh");
+    expect(await as("zh")).toBe("zh");
+    expect(await as("en-GB,zh-CN;q=0.5")).toBe("en");
+    expect(await as("zh-TW")).toBe("en");
+    expect(await as("zh-CN", "astro-locale=en")).toBe("en"); // a choice beats the browser
+  });
 });
 
 describe("PUT /api/locale", () => {

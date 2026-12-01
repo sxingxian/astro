@@ -36,7 +36,7 @@ export function VerifyCheck({ title, order, names, orientations, salt: initialSa
           {computed === null ? t("app.verify.checking") : matches ? t("app.verify.matches") : t("app.verify.no_match")}
         </span>
       </div>
-      <p className="m-0 text-sm text-haze">{t("app.verify.shown_before")} <code className="font-mono text-moon">{formatFingerprint(fingerprint)}</code></p>
+      <p className="m-0 text-sm text-haze">{t("app.verify.shown_before")} <code translate="no" className="font-mono text-moon">{formatFingerprint(fingerprint)}</code></p>
       <div className="field">
         <label htmlFor={`${id}-salt`}>{t("app.verify.salt")}</label>
         <input id={`${id}-salt`} className="input font-mono text-sm" value={salt} onChange={(e) => setSalt(e.target.value)} spellCheck={false} autoComplete="off" />
@@ -52,8 +52,8 @@ export function VerifyCheck({ title, order, names, orientations, salt: initialSa
       </details>
       <details className="text-sm">
         <summary className="cursor-pointer text-gold">{t("app.verify.check_yourself")}</summary>
-        <p className="mb-2 mt-3 text-haze">{t("app.verify.formula")} <code className="text-moon">sha256(order.join(",") + "|" + orientations.join(",") + ":" + salt)</code>.</p>
-        <pre className="max-h-64 overflow-auto rounded-xl bg-night p-3 text-xs text-haze">{json}</pre>
+        <p className="mb-2 mt-3 text-haze">{t("app.verify.formula")} <code translate="no" className="text-moon">sha256(order.join(",") + "|" + orientations.join(",") + ":" + salt)</code>.</p>
+        <pre translate="no" className="max-h-64 overflow-auto rounded-xl bg-night p-3 text-xs text-haze">{json}</pre>
       </details>
     </section>
   );

@@ -227,6 +227,7 @@ function AskForm() {
                     rating={r.rating ? t("app.reviews.rating", { average: r.rating.average.toFixed(1), count: String(r.rating.count) }) : t("app.reviews.new_reader")}
                     text={r.bio}
                     focus={r.focus}
+                    languages={r.languages}
                   />
                   {r.rating ? (
                     <button type="button" className="min-h-11 self-start px-1 text-sm text-gold underline-offset-4 hover:underline" onClick={() => setReviewsOf(r)}>
@@ -312,7 +313,10 @@ function Choice({ name, on, onSelect, title, aside, disabled, compact, children 
 }
 
 /** A reader to choose (or "any reader"). The bio is the owner-approved text, shown as plain text. */
-function ReaderButton({ on, onClick, mark, name, rating, text, focus }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[] }) {
+// Each language named in itself, as on the language switch.
+const LANGUAGE_NAMES: Record<string, string> = { en: "English", zh: "中文" };
+
+function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [] }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[] }) {
   const { t } = useSession();
   return (
     <button
@@ -328,6 +332,7 @@ function ReaderButton({ on, onClick, mark, name, rating, text, focus }: { on: bo
         <span className="font-semibold">{name}</span>
         {rating ? <span className="text-xs text-gold">{rating}</span> : null}
         {text ? <span className="text-[13px] leading-relaxed text-haze">{text}</span> : null}
+        {languages.length ? <span className="text-xs text-haze">{t("app.ask.reads_in", { languages: languages.map((l) => LANGUAGE_NAMES[l] ?? l).join(" · ") })}</span> : null}
         {focus.length ? (
           <span className="flex flex-wrap gap-1.5">
             {focus.filter((f): f is (typeof FOCUS)[number] => (FOCUS as readonly string[]).includes(f)).map((f) => (

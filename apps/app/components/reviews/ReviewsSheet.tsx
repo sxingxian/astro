@@ -3,11 +3,12 @@
 import type { ReaderReviews } from "@astro/app-core/reviews";
 import { formatMonth } from "@astro/copy/dates";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 
 /** A reader's reviews (mockup B4): average, count and the newest shown comments, as a sheet. Never who wrote them. */
 export function ReviewsSheet({ readerId, name, open, onClose }: { readerId: string; name: string; open: boolean; onClose: () => void }) {
   const t = useT();
+  const locale = useLocale();
   const ref = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<ReaderReviews | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,7 +63,7 @@ export function ReviewsSheet({ readerId, name, open, onClose }: { readerId: stri
                       <span className="text-gold/30">{"★".repeat(5 - i.stars)}</span>
                     </span>
                     <p className="m-0 text-sm leading-relaxed">{i.comment}</p>
-                    <span className="text-xs text-muted">{t("app.reviews.verified", { month: formatMonth(i.month) })}</span>
+                    <span className="text-xs text-muted">{t("app.reviews.verified", { month: formatMonth(i.month, locale) })}</span>
                   </li>
                 ))}
               </ul>

@@ -41,3 +41,11 @@ html.astro-fonts { --font-display: "Cormorant Garamond"; --font-ui: "Inter"; }
   .chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(216 180 106 / 0.35); color: var(--astro-haze); font-size: 14px; text-decoration: none; white-space: nowrap; }
   .chip[aria-current="page"], .chip[aria-pressed="true"] { background: var(--astro-gold); border-color: var(--astro-gold); color: var(--astro-night); font-weight: 600; }
 }
+
+/* Chinese: the phone's own Chinese fonts, with no download (owner, 1 Dec). Latin letters keep Astro's fonts. */
+html[lang="zh-Hans"].astro-fonts {
+  --font-display: "Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong";
+  --font-ui: "Inter", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei";
+}
+/* Chinese has no italics; slanted characters read badly. */
+html[lang="zh-Hans"] :is(em, i, .italic) { font-style: normal; }

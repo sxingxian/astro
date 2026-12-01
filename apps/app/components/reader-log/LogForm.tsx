@@ -1,10 +1,10 @@
 "use client";
 
-import { getCard } from "@astro/cards";
+import { cardName, getCard } from "@astro/cards";
 import { useState } from "react";
 import { FormError } from "../AuthShell";
 import { DateField } from "../DateField";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 import { CardChooser, type CardPick } from "./CardChooser";
 import { postJson } from "@/lib/client";
 import { go } from "@/lib/go";
@@ -31,6 +31,7 @@ const PLACES = ["in_person", "online", "event"] as const;
 /** Recording or editing one outside reading (mockup "P4 · Log record"). */
 export function LogForm({ initial }: { initial: LogFormValue }) {
   const t = useT();
+  const locale = useLocale();
   const [v, setV] = useState(initial);
   const [target, setTarget] = useState<Target | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +65,7 @@ export function LogForm({ initial }: { initial: LogFormValue }) {
     setTarget(null);
   }
 
-  const cardText = (c: Pick) => (c ? `${getCard(c.id).name}${c.reversed ? ` · ${t("app.log.reversed")}` : ""}` : t("app.log.choose"));
+  const cardText = (c: Pick) => (c ? `${cardName(c.id, locale)}${c.reversed ? ` · ${t("app.log.reversed")}` : ""}` : t("app.log.choose"));
   const contextFor = (x: Target | null) => {
     if (!x) return "";
     if (x.kind === "extra") return t("app.log.extras");

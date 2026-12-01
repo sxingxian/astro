@@ -166,5 +166,16 @@ export const zhApp7: Partial<Record<keyof typeof app, string>> = {
   "app.promise.details_before": "详情请见我们的",
   "app.promise.privacy_notice": "隐私声明",
   "app.promise.details_and": "和",
-  "app.promise.terms": "条款"
+  "app.promise.terms": "条款",
+
+  "app.language.label": "语言",
+  "app.language.note": "Astro 的界面、邮件和 AI 解读都会使用这种语言。",
+  "app.language.saving": "正在切换语言…",
+  "app.language.failed": "没能切换语言。请再试一次。",
+  "app.legal.english_note": "以下条款以英文版本为准。中文版本将在律师审阅后提供。",
+  "app.ask.reads_in": "解读语言：{languages}",
+  "app.desk.languages": "你解读时使用的语言",
+  "app.desk.languages_note": "会显示在“提问”页面你的卡片上。立即保存，无需审批。",
+  "app.desk.languages_saved": "语言已保存。",
+  "app.desk.languages_one": "请至少选择一种语言。"
 };

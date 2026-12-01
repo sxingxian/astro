@@ -1,8 +1,8 @@
 "use client";
 
-import { allCards, type Suit } from "@astro/cards";
+import { allCards, cardName, type Suit } from "@astro/cards";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 
 export type CardPick = { id: string; reversed: boolean };
 type Tab = "major" | Suit;
@@ -14,6 +14,7 @@ const TABS: Tab[] = ["major", "wands", "cups", "swords", "pentacles"];
  */
 export function CardChooser({ open, context, only, initial, taken, onChoose, onClose }: { open: boolean; context: string; only: "major" | "minor" | null; initial: CardPick | null; taken: ReadonlySet<string>; onChoose: (p: CardPick) => void; onClose: () => void }) {
   const t = useT();
+  const locale = useLocale();
   const ref = useRef<HTMLDialogElement>(null);
   const firstTab: Tab = only === "minor" ? "wands" : "major";
   const [query, setQuery] = useState("");
@@ -36,10 +37,15 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
 
   const tabs = TABS.filter((s) => (only === "major" ? s === "major" : only === "minor" ? s !== "major" : true));
   const cards = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter((w) => w && w !== "of" && w !== "the");
+    // Matches the English and the Chinese name either way ("ten cups", "圣杯十"), with full-width letters folded.
+    const norm = (s: string) => s.normalize("NFKC").toLowerCase();
+    const words = norm(query).split(/\s+/).filter((w) => w && w !== "of" && w !== "the");
     return allCards.filter((c) => {
       if (only && c.arcana !== only) return false;
-      if (words.length) return words.every((w) => c.name.toLowerCase().includes(w));
+      if (words.length) {
+        const names = `${norm(c.name)} ${norm(cardName(c.id, "zh"))}`;
+        return words.every((w) => names.includes(w));
+      }
       return (c.suit ?? "major") === tab;
     });
   }, [query, tab, only]);
@@ -73,7 +79,7 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
             return (
               <button key={c.id} type="button" aria-pressed={chosen === c.id} disabled={used} title={used ? t("app.log.taken") : undefined} onClick={() => setChosen(c.id)} className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-2.5 text-left text-sm disabled:opacity-40 ${chosen === c.id ? "border-gold bg-nebula" : "border-gold/20 bg-ink"}`}>
                 <span aria-hidden="true" className="h-7 w-[18px] flex-none rounded-[3px] bg-moon" />
-                {c.name}
+                {cardName(c.id, locale)}
               </button>
             );
           })}

@@ -39,13 +39,14 @@ const MOON = "#EDE6D6";
 const HAZE = "#B9B4CF";
 const SOFT = "#D9D3C3";
 
-export const serif = (size: number, weight = 500, italic = false) => `${italic ? "italic " : ""}${weight} ${size}px "Cormorant Garamond", Georgia, serif`;
-export const sans = (size: number, weight = 400) => `${weight} ${size}px Inter, system-ui, sans-serif`;
+// Chinese text uses the phone's own Chinese fonts (no download); Latin letters keep Astro's fonts.
+export const serif = (size: number, weight = 500, italic = false) => `${italic ? "italic " : ""}${weight} ${size}px "Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif`;
+export const sans = (size: number, weight = 400) => `${weight} ${size}px Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif`;
 
-/** The first full sentence, or the whole text when there isn't one. */
+/** The first full sentence (ending ". ! ?" or "。！？"), or the whole text when there isn't one. */
 export function firstSentence(text: string): string {
   const t = text.trim();
-  const m = /^[\s\S]*?[.!?](?=\s|$)/.exec(t);
+  const m = /^[\s\S]*?(?:[.!?](?=\s|$)|[。！？])/.exec(t);
   return m ? m[0] : t;
 }
 

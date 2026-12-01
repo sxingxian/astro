@@ -15,6 +15,8 @@ export interface JournalItem {
   localDay: string;
   spread: "one" | "three";
   cardNames: string[];
+  /** The drawn cards, for showing their names in the page's language. */
+  cards: { id: string; reversed: boolean }[];
   hasNote: boolean;
   /** The note, shortened for the list. */
   note: string | null;
@@ -89,9 +91,10 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
   const page = rows.slice(0, limit);
   const items = page.map((r): JournalItem => {
     const deck = r.deck;
-    const cardNames = (deck?.picks ?? []).map((p) => `${getCard(deck!.order[p] as string).name}${deck!.orientations[p] === "reversed" ? ", reversed" : ""}`);
+    const cards = (deck?.picks ?? []).map((p) => ({ id: deck!.order[p] as string, reversed: deck!.orientations[p] === "reversed" }));
+    const cardNames = cards.map((c) => `${getCard(c.id).name}${c.reversed ? ", reversed" : ""}`);
     const note = r.note?.trim() ? r.note.trim() : null;
-    const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
+    const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, cards, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
     if (r.kind === "own") return { ...item, own: { question: r.ownQuestion ?? null, aiCount: Number(r.aiCount ?? 0) } };
     return r.paidId ? { ...item, paid: { id: r.paidId, status: r.paidStatus ?? "", question: r.paidQuestion ?? "", kind: r.paidKind ?? "ai" } } : item;
   });

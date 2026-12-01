@@ -9,7 +9,7 @@ const STAR = "M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z";
 export default function PromisePage() {
   const { t } = useSession();
   useTitle(t("app.promise.meta"));
-  const { data, error } = useData<PromiseData>("/api/promise");
+  const { data, error } = useData<PromiseData>(`/api/promise?locale=${t.locale ?? "en"}`);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   return (
