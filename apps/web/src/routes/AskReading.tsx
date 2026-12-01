@@ -1,10 +1,11 @@
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
-import { getCard } from "@astro/cards";
+import { cardName } from "@astro/cards";
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
-import { formatDate } from "@astro/copy/dates";
+import type { Locale } from "@astro/copy";
+import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { postJson } from "@/lib/client";
 import { go } from "@/lib/go";
 import { useEffect, useState } from "react";
@@ -162,7 +163,7 @@ type Card = { label: string; name: string; reversed: boolean; clarifier?: string
 /** The drawn cards as the reading shows them: one card, or three positions with their clarifiers. */
 function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] {
   const decks = view.reading?.decks ?? [];
-  const named = (c: { cardId: string; orientation: string }) => ({ name: getCard(c.cardId).name, reversed: c.orientation === "reversed" });
+  const named = (c: { cardId: string; orientation: string }) => ({ name: cardName(c.cardId, t.locale), reversed: c.orientation === "reversed" });
   if (view.spread === "one") return (decks[0]?.cards ?? []).map((c) => ({ label: "", ...named(c) }));
   const majors = decks.find((d) => d.stage === "majors")?.cards ?? [];
   const minors = decks.find((d) => d.stage === "minors")?.cards ?? [];
@@ -180,7 +181,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
       day={view.reading.localDay}
       hasQuestion
       hasLines={Boolean(text)}
-      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone), positions: sharePositions(view.reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")]), question: view.question, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question: view.question, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
     />
   );
 }
@@ -188,7 +189,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
 function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: PaidView) => void }) {
   const { t, user } = useSession();
   const cards = cardsOf(view, t);
-  const day = formatDate(view.createdAt, user?.timeZone);
+  const day = formatDate(view.createdAt, user?.timeZone, t.locale);
   return (
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
@@ -336,11 +337,12 @@ function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView)
 
 /* ---------- Real reader readings (mockups R2, R3) ---------- */
 
-/** "Wed, 02 Dec 2026, 09:42" in the person's time zone. */
-function when(iso: string, zone: string): string {
+/** "Wed, 02 Dec 2026, 09:42" (or "2026年12月2日 星期三 09:42") in the person's time zone. */
+function when(iso: string, zone: string, locale: Locale = "en"): string {
   const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(d);
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(d);
+  if (locale === "zh") return `${formatDate(iso, zone, "zh")} ${weekdayOf(d, zone, "zh")} ${time}`;
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(d);
   return `${day}, ${formatDate(iso, zone)}, ${time}`;
 }
 const timeOf = (iso: string, zone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(iso));
@@ -409,7 +411,7 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
       <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread) })} steps={steps} />
       {view.deadlineAt ? (
         <p className="m-0 text-sm leading-relaxed text-haze">
-          {t("app.paid.expected", { when: when(view.deadlineAt, zone) })}
+          {t("app.paid.expected", { when: when(view.deadlineAt, zone, t.locale) })}
         </p>
       ) : null}
       {view.canCancel ? (
@@ -437,7 +439,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
   const { t, user } = useSession();
   const cards = cardsOf(view, t);
   const name = view.readerName ?? t("app.paid.reader_fallback");
-  const day = formatDate(view.createdAt, user?.timeZone);
+  const day = formatDate(view.createdAt, user?.timeZone, t.locale);
   return (
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
@@ -538,7 +540,7 @@ function FollowUp({ view, name, onChange }: { view: PaidView; name: string; onCh
       <h2 id="fu-h" className="m-0 text-base font-semibold">
         {t("app.paid.fu_title", { name })}
       </h2>
-      <span className="text-[13px] leading-relaxed text-haze">{t("app.paid.fu_text", { date: formatDate(f.until!, user?.timeZone) })}</span>
+      <span className="text-[13px] leading-relaxed text-haze">{t("app.paid.fu_text", { date: formatDate(f.until!, user?.timeZone, t.locale) })}</span>
       <label htmlFor="fu-q" className="sr-only">
         {t("app.paid.fu_label")}
       </label>

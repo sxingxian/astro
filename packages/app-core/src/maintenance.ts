@@ -73,30 +73,33 @@ export async function readMaintenanceWith(db: AnyDb): Promise<MaintenanceState> 
     await db.execute(sql`
       select (select value from app_setting where key = 'maintenance_mode') as flag,
              v.snapshot->>'app.maintenance.title' as title, v.snapshot->>'app.maintenance.body' as body
-      from (select 1) one left join lateral (select snapshot from text_version where kind = 'app' order by id desc limit 1) v on true`)
+      from (select 1) one left join lateral (select snapshot from text_version where kind = 'app' and locale = 'en' order by id desc limit 1) v on true`)
   );
   return { on: row?.flag === true, title: row?.title ?? NOT_PAUSED.title, body: row?.body ?? NOT_PAUSED.body };
 }
 
 const parsed = (v: unknown): Record<string, string> => (typeof v === "string" ? JSON.parse(v) : (v ?? {})) as Record<string, string>;
 
+type Wording = { app: Record<string, string>; meanings: Record<string, string> };
+
 /**
- * The maintenance state and the newest published app and card-meaning wording: what a fresh isolate's first page
- * needs, in one query instead of three.
+ * The maintenance state and the newest published app and card-meaning wording in both languages: what a fresh
+ * isolate's first page needs, in one query instead of five.
  */
-export async function readSiteStateWith(db: AnyDb): Promise<{ maintenance: MaintenanceState; app: Record<string, string>; meanings: Record<string, string> }> {
-  const [row] = rowsOf<{ flag: unknown; app: unknown; meanings: unknown }>(
+export async function readSiteStateWith(db: AnyDb): Promise<{ maintenance: MaintenanceState; en: Wording; zh: Wording }> {
+  const newest = (kind: string, locale: string) => sql`(select snapshot from text_version where kind = ${kind} and locale = ${locale} order by id desc limit 1)`;
+  const [row] = rowsOf<{ flag: unknown; app: unknown; meanings: unknown; app_zh: unknown; meanings_zh: unknown }>(
     await db.execute(sql`
       select (select value from app_setting where key = 'maintenance_mode') as flag,
-             (select snapshot from text_version where kind = 'app' order by id desc limit 1) as app,
-             (select snapshot from text_version where kind = 'meanings' order by id desc limit 1) as meanings`)
+             ${newest("app", "en")} as app, ${newest("meanings", "en")} as meanings,
+             ${newest("app", "zh")} as app_zh, ${newest("meanings", "zh")} as meanings_zh`)
   );
   const app = parsed(row?.app);
   const flag = typeof row?.flag === "string" ? JSON.parse(row.flag) : row?.flag;
   return {
     maintenance: { on: flag === true, title: app["app.maintenance.title"] ?? NOT_PAUSED.title, body: app["app.maintenance.body"] ?? NOT_PAUSED.body },
-    app,
-    meanings: parsed(row?.meanings)
+    en: { app, meanings: parsed(row?.meanings) },
+    zh: { app: parsed(row?.app_zh), meanings: parsed(row?.meanings_zh) }
   };
 }
 

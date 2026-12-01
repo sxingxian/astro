@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { copy, copyLines } from "@/content/copy";
-import { links } from "@/content/site";
+import { wording, type Locale } from "@/content/copy";
+import { linksFor } from "@/content/site";
 import { CardBack } from "@astro/ui";
 import { ChapterRail } from "./ChapterRail";
 import { StaticSky } from "./StaticSky";
 
-export function Hero({ sky }: { sky?: ReactNode }) {
+export function Hero({ sky, lang = "en" }: { sky?: ReactNode; lang?: Locale }) {
+  const { copy, copyLines } = wording(lang);
+  const links = linksFor(lang);
   return (
     <section id="top" aria-labelledby="h-sky" tabIndex={-1} className="relative flex min-h-[900px] items-center justify-center overflow-hidden text-center">
       <StaticSky />
@@ -41,7 +43,7 @@ export function Hero({ sky }: { sky?: ReactNode }) {
         </div>
         <p className="m-0 text-[13px] text-muted" data-anim="hero-intro">{copy("landing.hero.note")}</p>
       </div>
-      <ChapterRail />
+      <ChapterRail lang={lang} />
     </section>
   );
 }

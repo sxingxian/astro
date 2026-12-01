@@ -50,3 +50,26 @@ describe("fetch-copy", () => {
     expect(url).toBe("https://example.test/api/copy/landing");
   });
 });
+
+describe("fetch-copy in Chinese (Plan 5 Part 4a)", () => {
+  it("asks for ?locale=zh and writes the Chinese overrides", async () => {
+    const path = out();
+    let asked = "";
+    const fetchFn = async (url) => ((asked = String(url)), new Response(JSON.stringify({ version: 9, locale: "zh", overrides: { "landing.hero.note": "每天一张牌。" } }), { status: 200 }));
+    expect(await run({ env: { COPY_SOURCE_URL: "https://app.example/api/copy/landing" }, outPath: path, log: quiet, fetchFn, locale: "zh" })).toBe(0);
+    expect(asked).toBe("https://app.example/api/copy/landing?locale=zh");
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ version: 9, overrides: { "landing.hero.note": "每天一张牌。" } });
+  });
+
+  it("an app from before Chinese answers English: /zh/ gets the Chinese defaults, never English overrides", async () => {
+    const path = out();
+    const code = await run({ env: {}, outPath: path, log: quiet, fetchFn: respond(200, { version: 4, overrides: { "landing.hero.note": "One card a day." } }), locale: "zh" });
+    expect(code).toBe(0);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ version: 0, overrides: {} });
+  });
+
+  it("checks Chinese overrides by the same rules", async () => {
+    const bad = { version: 2, locale: "zh", overrides: { "landing.hero.note": "x".repeat(500) } };
+    expect(await run({ env: {}, outPath: out(), log: quiet, fetchFn: respond(200, bad), locale: "zh" })).toBe(1);
+  });
+});

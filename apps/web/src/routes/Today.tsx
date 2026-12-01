@@ -1,3 +1,5 @@
+import { drawnNames } from "../cards";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { nextLocalMidnight } from "@astro/draw";
 import { CardBack } from "@astro/ui";
 import type { ReactNode } from "react";
@@ -45,7 +47,7 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
     const next = nextLocalMidnight(new Date(), today.timeZone);
     note = t("app.today.drawn_note", {
       time: next.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: today.timeZone }),
-      day: weekdayOf(next, today.timeZone)
+      day: weekdayOf(next, today.timeZone, t.locale)
     });
     action = <a className="btn-ghost" href={`/reading/${today.sessionId}`}>{t("app.today.see_reading")}</a>;
   }
@@ -83,7 +85,7 @@ export default function TodayPage() {
       <div data-page className="flex flex-col gap-5 lg:gap-6">
 
         <div className="flex flex-col gap-1 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
-          <Greeting timeZone={zone} initial={localGreeting(zone ?? "UTC")} />
+          <Greeting timeZone={zone} initial={localGreeting(zone ?? "UTC", new Date(), t.locale)} />
           {zone ? <p className="m-0 hidden text-sm text-muted lg:block">{t("app.today.resets", { zone })}</p> : null}
         </div>
         {user ? null : <p className="-mt-2 m-0 text-haze">{t("app.today.title")}</p>}
@@ -157,7 +159,7 @@ export default function TodayPage() {
                     <a key={d.sessionId} href={`/check-in/${d.sessionId}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-gold/10 py-2 text-moon no-underline last:border-0">
                       <span className="text-sm">
                         {t("app.today.check_in_one")}
-                        <span className="block text-xs text-muted">{t("app.today.check_in_item", { date: formatDate(d.completedAt, zone ?? "UTC") })}</span>
+                        <span className="block text-xs text-muted">{t("app.today.check_in_item", { date: formatDate(d.completedAt, zone ?? "UTC", t.locale) })}</span>
                       </span>
                       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#D8B46A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                     </a>
@@ -171,8 +173,8 @@ export default function TodayPage() {
                 {recent.length ? (
                   recent.map((r) => (
                     <a key={r.id} href={r.own ? `/own/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-gold/10 py-3 text-moon no-underline">
-                      <span className="text-sm">{r.cardNames.join(" · ")}</span>
-                      <span className="text-xs text-muted">{formatDate(r.localDay)} · {r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
+                      <span className="text-sm">{drawnNames(r, t)}</span>
+                      <span className="text-xs text-muted">{formatDate(r.localDay, "UTC", t.locale)} · {r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
                     </a>
                   ))
                 ) : (
@@ -187,6 +189,7 @@ export default function TodayPage() {
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinejoin="round" /></svg>
           {t("app.promise.link")}
         </a>
+        <LanguageSwitch />
       </div>
   );
 }

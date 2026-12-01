@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./app": "./src/app.ts",
-    "./dates": "./src/dates.ts"
+    "./dates": "./src/dates.ts",
+    "./zh": "./src/zh/index.ts",
+    "./zh/app": "./src/zh/app.ts"
   },
   "scripts": {
     "lint": "eslint .",

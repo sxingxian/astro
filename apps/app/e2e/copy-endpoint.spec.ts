@@ -16,7 +16,9 @@ test("the landing build endpoint: 204 before any publish, then the newest landin
   const res = await request.get("/api/copy/landing");
   expect(res.status()).toBe(200);
   expect(res.headers()["cache-control"]).toBe("public, max-age=60");
-  expect(await res.json()).toEqual({ version: Number(row!.id), overrides: { "landing.hero.note": "A new note" } });
+  expect(await res.json()).toEqual({ version: Number(row!.id), locale: "en", overrides: { "landing.hero.note": "A new note" } });
+  // /zh/ asks for Chinese: nothing published in Chinese yet.
+  expect((await request.get("/api/copy/landing?locale=zh")).status()).toBe(204);
 });
 
 test("a preview link shows draft wording with a bar, uncached and unindexed; an expired one shows live wording", async ({ page }) => {

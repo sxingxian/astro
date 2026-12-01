@@ -107,6 +107,7 @@ describe("fitText", () => {
 describe("firstSentence", () => {
   it("keeps the first full sentence", () => {
     expect(firstSentence("Something ended. Then more.")).toBe("Something ended.");
+    expect(firstSentence("你曾经的一次跃出推动了许多事。接下来还有更多。")).toBe("你曾经的一次跃出推动了许多事。");
     expect(firstSentence("No full stop here")).toBe("No full stop here");
   });
 });

@@ -8,7 +8,8 @@ import { z } from "zod";
 
 const DEFAULT_URL = "https://astroapp.midnightpoetry.studio/api/copy/landing";
 const TIMEOUT_MS = 10_000;
-const Body = z.object({ version: z.number().int().min(0), overrides: z.record(z.string(), z.string()) });
+// `locale` is new (Plan 5 Part 4a): an API from before it has no Chinese wording to give.
+const Body = z.object({ version: z.number().int().min(0), overrides: z.record(z.string(), z.string()), locale: z.enum(["en", "zh"]).optional() });
 
 function write(path, data) {
   mkdirSync(dirname(path), { recursive: true });
@@ -17,15 +18,16 @@ function write(path, data) {
   renameSync(tmp, path); // all at once: a half-written file is never left behind
 }
 
-/** Returns the exit code. Only writes the file when everything checked out. */
-export async function run({ env = process.env, fetchFn = fetch, outPath, log = console }) {
+/** Returns the exit code. Only writes the file when everything checked out. `locale`: which language's wording. */
+export async function run({ env = process.env, fetchFn = fetch, outPath, log = console, locale = "en" }) {
   if (env.COPY_SOURCE === "defaults") {
     write(outPath, { version: 0, overrides: {} });
     log.log("fetch-copy: COPY_SOURCE=defaults, building with the default wording");
     return 0;
   }
   const { catalogue, validateOverride } = await import("@astro/copy");
-  const url = env.COPY_SOURCE_URL || DEFAULT_URL;
+  const base = env.COPY_SOURCE_URL || DEFAULT_URL;
+  const url = locale === "zh" ? `${base}${base.includes("?") ? "&" : "?"}locale=zh` : base;
   let res;
   try {
     res = await fetchFn(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -52,6 +54,12 @@ export async function run({ env = process.env, fetchFn = fetch, outPath, log = c
     log.error("fetch-copy: the published wording isn't in the expected shape");
     return 1;
   }
+  if (locale === "zh" && parsed.data.locale !== "zh") {
+    // An app from before Chinese answers with English: build /zh/ with the Chinese defaults instead.
+    write(outPath, { version: 0, overrides: {} });
+    log.warn("fetch-copy: the app has no Chinese wording yet, building /zh/ with the Chinese defaults");
+    return 0;
+  }
   const overrides = {};
   for (const [key, value] of Object.entries(parsed.data.overrides)) {
     const entry = catalogue[key];
@@ -67,7 +75,7 @@ export async function run({ env = process.env, fetchFn = fetch, outPath, log = c
     overrides[key] = value;
   }
   write(outPath, { version: parsed.data.version, overrides });
-  log.log(`fetch-copy: wrote version ${parsed.data.version} with ${Object.keys(overrides).length} change(s)`);
+  log.log(`fetch-copy: wrote ${locale} version ${parsed.data.version} with ${Object.keys(overrides).length} change(s)`);
   return 0;
 }
 
@@ -76,6 +84,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.error("fetch-copy: this Node can't read TypeScript. Use Node 22.18 or later (NODE_VERSION=22).");
     process.exit(1);
   }
-  const outPath = join(dirname(fileURLToPath(import.meta.url)), "../content/published.json");
-  process.exit(await run({ outPath }));
+  const content = join(dirname(fileURLToPath(import.meta.url)), "../content");
+  const en = await run({ outPath: join(content, "published.json") });
+  const zh = en === 0 ? await run({ outPath: join(content, "published.zh.json"), locale: "zh" }) : en;
+  process.exit(zh);
 }

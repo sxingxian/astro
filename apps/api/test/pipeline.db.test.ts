@@ -4,6 +4,7 @@ import { encryptKey } from "@astro/server";
 import { resetAndMigrate } from "@astro/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
+import { zhEmail } from "@astro/copy/zh";
 import { admin, closeAll, dbUrl, env, freshIp, http, person } from "./helpers";
 import { awaitingReading, DRAFT, FAIL, fakeAi, fakeQueue, fakeStripe, MASTER, paidEnv, PASS, seedPaidSetup, stripeSignature } from "./paid-fixtures";
 
@@ -70,6 +71,21 @@ describe("the reading pipeline", () => {
     expect(new Set(Object.values(after.services!).map((s) => s.company)).size).toBe(3);
     expect(after.draft?.paragraphs).toHaveLength(3);
     expect(mails.map((m) => m.subject)).toEqual(["Your reading is ready"]);
+  });
+
+  it("writes a reading bought in Chinese in Chinese: Chinese names and meanings, both checkers told, email in Chinese", async () => {
+    const r = await writingReading();
+    await admin`update paid_reading set locale = 'zh' where id = ${r.id}`;
+    await admin`update "user" set locale = 'zh' where id = ${r.uid}`;
+    const ai = fakeAi({ writer: [{ text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] });
+    await drain(ai);
+    expect((await row(r.id)).status).toBe("ready");
+    const [writer, c1, c2] = [ai.bodies.find((b) => b.path.includes("/anthropic/"))!, ai.bodies.find((b) => b.path.includes("/openai/"))!, ai.bodies.find((b) => b.path.includes("google-ai-studio"))!];
+    expect(writer.body).toContain("Simplified Chinese");
+    // Each card under its Chinese name with the English beside it, and its Chinese meaning.
+    expect(writer.body).toMatch(/\p{Script=Han}+ \([A-Z][a-z]+[^)]*\), (upright|reversed)\. Astro's meaning: \p{Script=Han}/u);
+    for (const b of [c1, c2]) expect(b.body).toContain("written in Simplified Chinese");
+    expect(mails.map((m) => m.subject)).toEqual([zhEmail["email.ready.subject"]]);
   });
 
   it.runIf(process.env.CPU_REPORT)("cpu: warm runs", async () => {

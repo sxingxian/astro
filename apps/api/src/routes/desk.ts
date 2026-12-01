@@ -2,7 +2,7 @@ import { answerFollowUp, sendReply, saveDraft } from "@astro/app-core/paid/reade
 import { accept, claim, deskLists, deskRequest, pass, release } from "@astro/app-core/paid/reader/desk";
 import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/reader/draw";
 import { deskEarnings } from "@astro/app-core/paid/reader/earnings";
-import { deskProfile, monthTotal, saveProfile, setSwitches } from "@astro/app-core/paid/reader/profile";
+import { deskProfile, monthTotal, saveProfile, setLanguages, setSwitches } from "@astro/app-core/paid/reader/profile";
 import { readerStatus } from "@astro/app-core/readers";
 import { deskReviews, reportReview } from "@astro/app-core/reviews";
 import { schema } from "@astro/db";
@@ -93,6 +93,14 @@ export function deskRoutes(app: App) {
   );
 
   app.put(
+    "/desk/languages",
+    change(z.object({ languages: z.array(z.enum(["en", "zh"])).min(1).max(2) }), async (c, w, body) => {
+      await setLanguages(c.get("db")(), w.uid, body.languages, now(c));
+      return ok(c);
+    })
+  );
+
+  app.put(
     "/desk/switches",
     change(z.object({ takingRequests: z.boolean(), checkDefault: z.boolean() }), async (c, w, body) => {
       await setSwitches(c.get("db")(), w.uid, body, now(c));
@@ -102,7 +110,7 @@ export function deskRoutes(app: App) {
 
   app.get(
     "/desk/:id",
-    read(async (c, w) => c.json(await deskRequest(c.get("db")(), w.uid, id(c))))
+    read(async (c, w) => c.json(await deskRequest(c.get("db")(), w.uid, id(c), w.locale)))
   );
 
   for (const [verb, act] of [["accept", accept], ["pass", pass], ["claim", claim], ["release", release]] as const)

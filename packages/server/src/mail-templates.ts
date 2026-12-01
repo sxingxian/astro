@@ -1,9 +1,9 @@
-import { catalogue, fill, type EmailKey } from "@astro/copy";
+import { catalogue, fill, type EmailKey, type Locale } from "@astro/copy";
 import type { Mail } from "./mail";
 import { formatDate } from "@astro/copy/dates";
 
 /** Email wording lookup. The app passes its published wording; without one, the catalogue defaults are used. */
-export type EmailT = (key: EmailKey, values?: Readonly<Record<string, string>>) => string;
+export type EmailT = ((key: EmailKey, values?: Readonly<Record<string, string>>) => string) & { readonly locale?: Locale };
 export const defaultEmailT: EmailT = (key, values) => fill(catalogue[key].default, values ?? {});
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
@@ -33,13 +33,13 @@ const ROLE_WORDS: Record<string, EmailKey> = {
   reader: "email.invite.role_reader"
 };
 
-const formatDay = (d: Date) => formatDate(d); // "01 Jan 2016", the one date format
+const formatDay = (d: Date, t: EmailT) => formatDate(d, "UTC", t.locale ?? "en"); // "01 Jan 2016", or "2016年1月1日"
 
 /** An invitation to join Astro's team. The link opens the app, where the person signs in and sets up 2-step sign-in. */
 export function inviteEmail(to: string, role: string, url: string, expiresAt: Date, t: EmailT = defaultEmailT): Mail {
   const words = ROLE_WORDS[role];
   const title = t("email.invite.title", { role: words ? t(words) : role });
-  const lines = [t("email.invite.line1"), t("email.invite.line2", { date: formatDay(expiresAt) })];
+  const lines = [t("email.invite.line1"), t("email.invite.line2", { date: formatDay(expiresAt, t) })];
   return { to, subject: t("email.invite.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.invite.button"), url }) };
 }
 
@@ -47,21 +47,21 @@ export function inviteEmail(to: string, role: string, url: string, expiresAt: Da
 export function roleOfferEmail(to: string, roles: { reader: boolean; portalRole: "admin" | "moderator" | null }, url: string, expiresAt: Date, t: EmailT = defaultEmailT): Mail {
   const words = [roles.portalRole ? t(`email.offer.role_${roles.portalRole}`) : null, roles.reader ? t("email.offer.role_reader") : null].filter((w): w is string => Boolean(w));
   const title = t("email.offer.title", { roles: words.join(` ${t("email.offer.and")} `) });
-  const lines = [t("email.offer.line1"), t("email.offer.line2", { date: formatDay(expiresAt) })];
+  const lines = [t("email.offer.line1"), t("email.offer.line2", { date: formatDay(expiresAt, t) })];
   return { to, subject: t("email.offer.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.offer.button"), url }) };
 }
 
 /** Tells the owner an AI service key changed. Never includes the key. */
 export function aiKeyChangedEmail(to: string, details: { service: string; last4: string; by: string; at: Date }, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ai_key.title");
-  const lines = [t("email.ai_key.line1", { service: details.service, by: details.by, date: formatDay(details.at), last4: details.last4 }), t("email.ai_key.line2")];
+  const lines = [t("email.ai_key.line1", { service: details.service, by: details.by, date: formatDay(details.at, t), last4: details.last4 }), t("email.ai_key.line2")];
   return { to, subject: t("email.ai_key.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
 }
 
 /** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
 export function readingReadyEmail(to: string, spread: "one" | "three", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ready.title");
-  const lines = [t("email.ready.line1", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day) }), t("email.ready.line2")];
+  const lines = [t("email.ready.line1", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }), t("email.ready.line2")];
   return { to, subject: t("email.ready.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.ready.button"), url }) };
 }
 
@@ -77,7 +77,7 @@ export function refundedEmail(to: string, amount: string, url: string, t: EmailT
  * heading with the count, who and when, then one line per price.
  */
 export function priceChangedEmail(to: string, d: { changes: { what: string; from: string; to: string }[]; by: string; at: Date }, t: EmailT = defaultEmailT): Mail {
-  const date = formatDay(d.at);
+  const date = formatDay(d.at, t);
   const one = d.changes.length === 1 ? d.changes[0]! : null;
   const count = String(d.changes.length);
   const title = one ? t("email.price_changed.title") : t("email.price_changed.title_many", { count });
@@ -91,7 +91,7 @@ export function priceChangedEmail(to: string, d: { changes: { what: string; from
 /** Tells the owner an order was refunded from the portal. */
 export function manualRefundEmail(to: string, d: { amount: string; account: string; by: string; reason: string; at: Date }, t: EmailT = defaultEmailT): Mail {
   const title = t("email.manual_refund.title");
-  const lines = [t("email.manual_refund.line1", { amount: d.amount, account: d.account, by: d.by, reason: d.reason, date: formatDay(d.at) }), t("email.manual_refund.line2")];
+  const lines = [t("email.manual_refund.line1", { amount: d.amount, account: d.account, by: d.by, reason: d.reason, date: formatDay(d.at, t) }), t("email.manual_refund.line2")];
   return { to, subject: t("email.manual_refund.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
 }
 
@@ -124,7 +124,7 @@ export const readerOfferedEmail = (to: string, firstName: string, spread: "one" 
   simple(t, to, "reader_offered", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase(), hours: String(hours) }, url);
 /** Tells the person a real reader's reply is ready. Never includes the question or the reply. */
 export const readerReadyEmail = (to: string, spread: "one" | "three", day: Date, url: string, t: EmailT = defaultEmailT): Mail =>
-  simple(t, to, "reader_ready", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day) }, url);
+  simple(t, to, "reader_ready", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }, url);
 /** A reading staff gave to this reader. First name and spread only. */
 export const readerAssignedEmail = (to: string, firstName: string, spread: "one" | "three", url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_assigned", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase() }, url);

@@ -3,6 +3,10 @@ import { bigint, bigserial, boolean, char, check, customType, date, index, integ
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
+/** The languages Astro is written in (Plan 5 Part 4a). Drafts, previews and versions are per language. */
+export const LOCALES = ["en", "zh"] as const;
+export type Locale = (typeof LOCALES)[number];
+
 /* ---------- Better Auth (property names match Better Auth's field names) ---------- */
 
 export const user = pgTable("user", {
@@ -18,8 +22,10 @@ export const user = pgTable("user", {
   timeZoneChangedAt: ts("time_zone_changed_at"),
   checkInsEnabled: boolean("check_ins_enabled").notNull().default(true),
   /** Set by staff (admin portal). A disabled person can't sign in and has no sessions. */
-  disabledAt: ts("disabled_at")
-});
+  disabledAt: ts("disabled_at"),
+  /** The language they use Astro in: "en" or "zh" (Plan 5 Part 4a). */
+  locale: text("locale", { enum: LOCALES }).notNull().default("en")
+}, (t) => [check("user_locale_check", sql`${t.locale} in ('en', 'zh')`)]);
 
 export const session = pgTable(
   "session",
@@ -378,31 +384,42 @@ export const authSchema = { user, session, account, verification, twoFactor, rat
 export const TEXT_KINDS = ["landing", "app", "meanings", "terms", "privacy", "guidelines"] as const;
 export type TextKind = (typeof TEXT_KINDS)[number];
 
-/** A draft override for one key (catalogue key, or "<card>.<field>" for meanings). Live only once published. */
+/** A draft override for one key (catalogue key, or "<card>.<field>" for meanings) in one language. Live only once published. */
 export const textOverride = pgTable(
   "text_override",
   {
-    key: text("key").primaryKey(),
+    key: text("key").notNull(),
+    locale: text("locale", { enum: LOCALES }).notNull().default("en"),
     kind: text("kind", { enum: TEXT_KINDS }).notNull(),
     value: text("value").notNull(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
   },
-  (t) => [check("text_override_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`)]
+  (t) => [
+    primaryKey({ name: "text_override_key_locale_pk", columns: [t.key, t.locale] }),
+    check("text_override_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`),
+    check("text_override_locale_check", sql`${t.locale} in ('en', 'zh')`)
+  ]
 );
 
-/** A published set of overrides for one kind. The newest row per kind is live; older rows are history. */
+/** A published set of overrides for one kind and language. The newest row per kind and language is live; older rows are history. */
 export const textVersion = pgTable(
   "text_version",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
     kind: text("kind", { enum: TEXT_KINDS }).notNull(),
+    locale: text("locale", { enum: LOCALES }).notNull().default("en"),
     snapshot: jsonb("snapshot").$type<Record<string, string>>().notNull(),
     publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" }),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
     note: text("note")
   },
-  (t) => [check("text_version_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`), index("text_version_kind_idx").on(t.kind, t.id)]
+  (t) => [
+    check("text_version_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`),
+    check("text_version_locale_check", sql`${t.locale} in ('en', 'zh')`),
+    index("text_version_kind_idx").on(t.kind, t.id),
+    index("text_version_kind_locale_idx").on(t.kind, t.locale, t.id)
+  ]
 );
 
 /** A draft snapshot the app shows for 30 minutes to whoever has the id (?astro-preview=<id>). */
@@ -411,10 +428,11 @@ export const textPreview = pgTable(
   {
     id: text("id").primaryKey(),
     kind: text("kind", { enum: TEXT_KINDS }).notNull(),
+    locale: text("locale", { enum: LOCALES }).notNull().default("en"),
     snapshot: jsonb("snapshot").$type<Record<string, string>>().notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull()
   },
-  (t) => [check("text_preview_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`)]
+  (t) => [check("text_preview_kind_check", sql`${t.kind} in ('landing', 'app', 'meanings', 'terms', 'privacy', 'guidelines')`), check("text_preview_locale_check", sql`${t.locale} in ('en', 'zh')`)]
 );
 
 /* ---------- Paid readings (Plan 4 Part 2a) ---------- */
@@ -469,6 +487,8 @@ export const paidReading = pgTable(
     refundId: text("refund_id"),
     /** A problem the person reported: { kind, note, at }. */
     problem: jsonb("problem"),
+    /** The language it was bought in: its AI reading (and any challenge) is written in it (Plan 5 Part 4a). */
+    locale: text("locale", { enum: LOCALES }).notNull().default("en"),
     timeZone: text("time_zone").notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -504,6 +524,7 @@ export const paidReading = pgTable(
     check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
     check("paid_reading_spread_check", sql`${t.spread} in ('one', 'three')`),
     check("paid_reading_currency_check", inList(t.currency, CURRENCIES)),
+    check("paid_reading_locale_check", sql`${t.locale} in ('en', 'zh')`),
     check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),
     check("paid_reading_step_check", sql`${t.step} is null or ${inList(t.step, PAID_STEPS)}`),
     check("paid_reading_refund_reason_check", sql`${t.refundReason} is null or ${inList(t.refundReason, REFUND_REASONS)}`),
@@ -583,13 +604,16 @@ export const readerProfile = pgTable(
     checkLocked: boolean("check_locked").notNull().default(true),
     /** When this reader was last emailed about new queued requests. */
     digestAt: ts("digest_at"),
+    /** The languages they read in, shown on their Ask card (Plan 5 Part 4a). */
+    languages: text("languages").array().notNull().default(sql`'{en}'::text[]`),
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [
     check("reader_profile_display_name_check", sql`${t.displayName} is null or char_length(${t.displayName}) between 2 and 40`),
     check("reader_profile_bio_check", sql`${t.bio} is null or char_length(${t.bio}) <= 300`),
     check("reader_profile_pending_name_check", sql`${t.pendingDisplayName} is null or char_length(${t.pendingDisplayName}) between 2 and 40`),
-    check("reader_profile_pending_bio_check", sql`${t.pendingBio} is null or char_length(${t.pendingBio}) <= 300`)
+    check("reader_profile_pending_bio_check", sql`${t.pendingBio} is null or char_length(${t.pendingBio}) <= 300`),
+    check("reader_profile_languages_check", sql`cardinality(${t.languages}) between 1 and 2 and ${t.languages} <@ array['en', 'zh']::text[]`)
   ]
 );
 

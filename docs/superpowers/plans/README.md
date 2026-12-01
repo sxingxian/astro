@@ -9,5 +9,6 @@ Each plan delivers working, tested software on its own branch and pull request.
 | 3 | [Admin portal](2026-11-26-admin-portal.md) | Part A: the admin Worker on /admin* (Cloudflare Access, invite-only staff, required 2-step, step-up codes), roles (owner, admin, moderator, reader), Users, Site settings, Dashboard, audit log, AI services with encrypted keys and three roles (writer, two checkers) with fallbacks. Part B: editing all wording (landing rebuilt on publish, app live), card meanings (owner only), drafts, previews and history | Part A built (PR pending); Part B next |
 | 4 | Paid readings | Stripe Checkout with prices per currency, webhooks, AI readings written and cross-checked by three companies, "Challenge this reading", human-reader requests in the app | Later |
 | 5 | Growth | Share cards, draw for a friend, log your own physical deck, "Read it yourself first" learning mode, Simplified Chinese with seasonal spreads, PWA | Later |
+| 5.4a | [Chinese](2026-12-01-plan5-part4a.md) | Simplified Chinese everywhere: wording, card names and meanings, dates, emails, AI readings, the `/zh/` landing page; per-language publishing and Find a line in the portal; Chinese contact filter | Built (PR pending) |
 
 Each plan after plan 1 is written once the plan before it has merged, so it can build on the real code.

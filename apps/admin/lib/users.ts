@@ -16,6 +16,8 @@ export interface UserFacts {
   /** Their portal role, if any, and whether they hold the reader role: so the portal can offer roles. */
   staffRole: string | null;
   reader: boolean;
+  /** The language they read Astro in: "en" or "zh". */
+  locale: string;
 }
 
 /** Exact, case-insensitive email match. No partial matches and no list, so staff can't browse people. */
@@ -28,6 +30,7 @@ export async function findUser(db: Db, email: string): Promise<UserFacts | null>
       emailVerified: schema.user.emailVerified,
       twoFactorEnabled: schema.user.twoFactorEnabled,
       disabledAt: schema.user.disabledAt,
+      locale: schema.user.locale,
       lastSignInAt: sql<string | null>`(select max(created_at) from session s where s.user_id = "user".id)`,
       readingCount: sql<number>`(select count(*)::int from draw_session d where d.user_id = "user".id and d.status = 'complete')`,
       staffRole: sql<string | null>`(select role from staff_role s where s.user_id = "user".id and s.revoked_at is null)`,

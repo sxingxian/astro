@@ -51,7 +51,7 @@ export default function OwnDrawPage() {
     : POSITIONS.flatMap((pos, i) => {
         const m = texts[i * 2];
         const c = texts[i * 2 + 1];
-        return m && c ? [pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos).theme] : [];
+        return m && c ? [pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos, t.locale).theme] : [];
       });
 
   async function remove() {
@@ -68,7 +68,7 @@ export default function OwnDrawPage() {
     if (!c) return null;
     return (
       <div key={i} className="flex flex-col items-center gap-1.5">
-        <CardFace id={c.card.id} size="sm" reversed={c.reversed} label={reading.spread === "three" && i % 2 ? t("app.card.clarifier") : undefined} />
+        <CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} label={reading.spread === "three" && i % 2 ? t("app.card.clarifier") : undefined} />
         <span className="text-center font-display text-sm leading-tight">{c.card.name}</span>
         {c.reversed ? <span className="card-reversed">{t("app.card.reversed")}</span> : null}
       </div>
@@ -80,7 +80,7 @@ export default function OwnDrawPage() {
       <header className="flex flex-col gap-2 lg:col-span-2">
         <span className="inline-flex min-h-[26px] items-center gap-1.5 self-start rounded-full border border-gold/35 px-2.5 text-xs text-gold">
           <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
-          {t("app.own.label")} · {formatDate(reading.localDay)}
+          {t("app.own.label")} · {formatDate(reading.localDay, "UTC", t.locale)}
         </span>
         <h1 className="m-0 font-display text-[clamp(1.625rem,6vw,2.5rem)] font-medium leading-tight">{heading}</h1>
       </header>
@@ -99,7 +99,7 @@ export default function OwnDrawPage() {
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
-          input={{ label: t("app.share.label_own"), date: formatDate(reading.localDay), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")]), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+          input={{ label: t("app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
         <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>
@@ -113,7 +113,7 @@ export default function OwnDrawPage() {
             const m = texts[i * 2];
             const c = texts[i * 2 + 1];
             if (!m || !c) return null;
-            const text = pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos);
+            const text = pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos, t.locale);
             return (
               <section key={pos} aria-labelledby={`own-${pos}`} className="panel flex flex-col gap-1.5 p-4">
                 <span className="eyebrow">{t(LABEL[pos])}</span>
@@ -147,7 +147,7 @@ export default function OwnDrawPage() {
                 <li key={r.id}>
                   <a href={r.status === "picking" ? `/ask/${r.id}/pick` : `/ask/${r.id}`} className="panel flex flex-col gap-0.5 p-3 text-moon no-underline">
                     <span className="truncate font-display text-lg leading-tight">{r.question}</span>
-                    <span className="text-xs text-muted">{t("app.journal.ai_reading")} · {formatDate(r.createdAt)}</span>
+                    <span className="text-xs text-muted">{t("app.journal.ai_reading")} · {formatDate(r.createdAt, "UTC", t.locale)}</span>
                   </a>
                 </li>
               ))}

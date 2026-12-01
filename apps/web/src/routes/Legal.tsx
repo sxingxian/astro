@@ -15,9 +15,13 @@ export default function LegalPage({ page }: { page: "terms" | "privacy" | "guide
   if (!legal) return <Loading />;
   return (
       <article data-page className="legal flex max-w-[720px] flex-col gap-6">
-        <DocView doc={legal.doc} />
+        {/* Legal pages stay English until the lawyer approves a Chinese version (owner, 1 Dec). */}
+        {t.locale === "zh" ? <p role="note" className="m-0 rounded-xl border border-gold/25 bg-gold/5 px-4 py-3 text-sm leading-relaxed">{t("app.legal.english_note")}</p> : null}
+        <div lang="en-GB" className="contents">
+          <DocView doc={legal.doc} />
+        </div>
         {legal.version > 0 && legal.publishedAt ? (
-          <p className="m-0 text-sm text-muted">{t("app.legal.updated", { date: formatDate(legal.publishedAt) })}</p>
+          <p className="m-0 text-sm text-muted">{t("app.legal.updated", { date: formatDate(legal.publishedAt, "UTC", t.locale) })}</p>
         ) : null}
       </article>
   );

@@ -4,11 +4,12 @@ import type { PaidView } from "@astro/app-core/paid/checkout";
 import { formatDate } from "@astro/copy/dates";
 import { postJson } from "@/lib/client";
 import { useState } from "react";
-import { useT } from "../CopyProvider";
+import { useLocale, useT } from "../CopyProvider";
 
 /** "How was this reading?" (mockup B3): stars and an optional short comment, once per delivered reader reading. */
 export function ReviewForm({ view, onChange, timeZone }: { view: PaidView; onChange: () => Promise<unknown>; timeZone?: string }) {
   const t = useT();
+  const locale = useLocale();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +71,7 @@ export function ReviewForm({ view, onChange, timeZone }: { view: PaidView; onCha
         </label>
       ) : null}
       <p className="m-0 text-xs leading-relaxed text-muted">
-        {t("app.reviews.note", { name })} {r.until ? t("app.reviews.until", { date: formatDate(r.until, timeZone) }) : null}
+        {t("app.reviews.note", { name })} {r.until ? t("app.reviews.until", { date: formatDate(r.until, timeZone, locale) }) : null}
       </p>
       {error ? (
         <p role="alert" className="m-0 text-sm text-error">

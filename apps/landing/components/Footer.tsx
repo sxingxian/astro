@@ -1,8 +1,9 @@
-import { copy, copyVersion } from "@/content/copy";
-import { links } from "@/content/site";
+import { wording, type Locale } from "@/content/copy";
+import { linksFor } from "@/content/site";
 
-export function Footer() {
-  const version = copyVersion();
+export function Footer({ lang = "en" }: { lang?: Locale } = {}) {
+  const { copy, version } = wording(lang);
+  const links = linksFor(lang);
   return (
     <footer className="border-t border-gold/10">
       <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-6 px-5 py-12 text-[13px] text-muted sm:px-10">

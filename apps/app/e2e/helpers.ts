@@ -116,7 +116,8 @@ export async function problems(page: Page, width: number): Promise<string[]> {
     // Text squeezed to one word per line (the old Today cards on a small phone, "Three / pairs" on desktop).
     for (const el of scope.querySelectorAll("p, h1, h2, h3")) {
       if (!shown(el)) continue;
-      const words = (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
+      // A Chinese character counts as a word: Chinese has no spaces between words.
+      const words = ((el.textContent ?? "").trim().match(/\p{Script=Han}|[^\s\p{Script=Han}]+/gu) ?? []).length;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
       const lines = Math.round(el.getBoundingClientRect().height / lh);
       if (words >= 2 && lines >= words) out.push(`text squeezed to a word per line: "${el.textContent?.trim().slice(0, 40)}"`);

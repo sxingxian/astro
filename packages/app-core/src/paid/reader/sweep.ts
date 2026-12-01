@@ -1,3 +1,4 @@
+import { emailWording } from "../../copy";
 import { rowsOf, sql, type AnyDb } from "@astro/db";
 import { followUpDelayedEmail, getSettings, ownerFollowUpMissedEmail, ownerNoReaderEmail, readerHoldEndingEmail, readerQueueDigestEmail, type Mail } from "@astro/server";
 import type { SendMany } from "../types";
@@ -40,7 +41,8 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
   const take = <T>(rows: T[]) => ((left -= rows.length), (out.used += rows.length), rows);
   const run = async <T>(q: ReturnType<typeof sql>) => (left > 0 ? take(rowsOf<T>(await db.execute(q))) : []);
   const s = await getSettings(db, ["reader_deadline_hours"] as const);
-  const owner = async () => rowsOf<{ email: string }>(await db.execute(sql`select u.email from "user" u join staff_role s on s.user_id = u.id where s.role = 'owner' and s.revoked_at is null limit 1`))[0]?.email ?? null;
+  const owner = async () => rowsOf<{ email: string; locale: string }>(await db.execute(sql`select u.email, u.locale from "user" u join staff_role s on s.user_id = u.id where s.role = 'owner' and s.revoked_at is null limit 1`))[0] ?? null;
+  const words = (locale: string) => emailWording(db, locale);
   const send = (m: Mail) => deps.mail(m).catch(() => console.error("astro-api: sweep email not sent", m.subject));
 
   // 1. An offer nobody accepted in time goes to the open queue.
@@ -68,7 +70,7 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
   if (refunds.length) {
     await deps.sendMany(refunds.map((r) => ({ readingId: r.id, step: "refund" as const, tries: 0 })));
     const to = await owner();
-    if (to) for (const r of refunds) await send(ownerNoReaderEmail(to, ref(r.id)));
+    if (to) for (const r of refunds) await send(ownerNoReaderEmail(to.email, ref(r.id), await words(to.locale)));
   }
 
   // 4. A follow-up its reader missed: open to any reader until the deadline; missed again, the person gets an
@@ -78,16 +80,16 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
       where id in (select id from paid_reading where kind = 'reader' and status = 'follow_up' and hold_until < ${at}::timestamptz and misses = 0 order by hold_until limit ${left})
         and status = 'follow_up' and misses = 0 returning id`)
   ).length;
-  const missed = await run<{ id: string; email: string }>(sql`update paid_reading r set reader_id = null, hold_until = null, hold_warned_at = null, misses = r.misses + 1, progress_at = ${at}::timestamptz
+  const missed = await run<{ id: string; email: string; locale: string }>(sql`update paid_reading r set reader_id = null, hold_until = null, hold_warned_at = null, misses = r.misses + 1, progress_at = ${at}::timestamptz
     from "user" u
     where r.id in (select id from paid_reading where kind = 'reader' and status = 'follow_up' and hold_until < ${at}::timestamptz and misses > 0 order by hold_until limit ${left})
-      and r.status = 'follow_up' and r.hold_until < ${at}::timestamptz and u.id = r.user_id returning r.id, u.email`);
+      and r.status = 'follow_up' and r.hold_until < ${at}::timestamptz and u.id = r.user_id returning r.id, u.email, u.locale`);
   out.followUpsMissed = missed.length;
   if (missed.length) {
     const to = await owner();
     for (const m of missed) {
-      await send(followUpDelayedEmail(m.email));
-      if (to) await send(ownerFollowUpMissedEmail(to, ref(m.id)));
+      await send(followUpDelayedEmail(m.email, await words(m.locale)));
+      if (to) await send(ownerFollowUpMissedEmail(to.email, ref(m.id), await words(to.locale)));
     }
   }
 
@@ -100,16 +102,16 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
   ).length;
 
   // 5. Holds ending within 2 hours: one reminder each (a new hold clears hold_warned_at).
-  const warned = await run<{ email: string }>(sql`update paid_reading r set hold_warned_at = ${at}::timestamptz
+  const warned = await run<{ email: string; locale: string }>(sql`update paid_reading r set hold_warned_at = ${at}::timestamptz
     from "user" u
     where r.id in (select id from paid_reading where kind = 'reader' and status in ('claimed', 'reader_picking', 'follow_up') and reader_id is not null and hold_warned_at is null
         and hold_until > ${at}::timestamptz and hold_until <= ${new Date(now.getTime() + 2 * H).toISOString()}::timestamptz order by hold_until limit ${left})
-      and r.hold_warned_at is null and u.id = r.reader_id returning u.email`);
+      and r.hold_warned_at is null and u.id = r.reader_id returning u.email, u.locale`);
   out.warned = warned.length;
-  for (const w of warned) await send(readerHoldEndingEmail(w.email, `${deps.appUrl}/desk`));
+  for (const w of warned) await send(readerHoldEndingEmail(w.email, `${deps.appUrl}/desk`, await words(w.locale)));
 
   // 6. Queue digest: each reader taking requests hears about new open requests at most once an hour.
-  const digests = await run<{ email: string; n: number }>(sql`
+  const digests = await run<{ email: string; locale: string; n: number }>(sql`
     with due as (
       select p.user_id, count(r.id)::int as n
       from reader_profile p
@@ -125,8 +127,8 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
     update reader_profile p set digest_at = ${at}::timestamptz
     from due, "user" u
     where p.user_id = due.user_id and u.id = p.user_id and u.disabled_at is null
-    returning u.email, due.n`);
+    returning u.email, u.locale, due.n`);
   out.digests = digests.length;
-  for (const d of digests) await send(readerQueueDigestEmail(d.email, Number(d.n), `${deps.appUrl}/desk`));
+  for (const d of digests) await send(readerQueueDigestEmail(d.email, Number(d.n), `${deps.appUrl}/desk`, await words(d.locale)));
   return out;
 }

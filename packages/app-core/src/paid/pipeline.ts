@@ -1,3 +1,4 @@
+import { emailWording } from "../copy";
 import { and, eq, schema, type AnyDb } from "@astro/db";
 import { readerFlaggedEmail, readingReadyEmail, type Mail } from "@astro/server";
 import { drawnCards, isOwnDeck } from "./cards";
@@ -40,7 +41,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
   const [r] = await db
-    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email })
+    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale })
     .from(schema.paidReading)
     .innerJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, msg.readingId));
@@ -57,18 +58,19 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     await db.update(schema.paidReading).set({ services }).where(eq(schema.paidReading.id, r.id));
   }
   const role = ROLE_OF[msg.step];
-  const cards = await drawnCards(db, r.drawSessionId, r.spread);
+  const lang = r.lang === "zh" ? "zh" : "en";
+  const cards = await drawnCards(db, r.drawSessionId, r.spread, lang);
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
   const ownDeck = (msg.step === "write" || msg.step === "revise") && (await isOwnDeck(db, r.drawSessionId));
   const prompt =
     msg.step === "write"
-      ? writerPrompt(r.question, cards, ownDeck)
+      ? writerPrompt(r.question, cards, ownDeck, lang)
       : msg.step === "revise"
-        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck)
+        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang)
         : msg.step === "check_1"
-          ? checker1Prompt(cards, draft!)
-          : checker2Prompt(cards, draft!);
+          ? checker1Prompt(cards, draft!, undefined, lang)
+          : checker2Prompt(cards, draft!, undefined, lang);
 
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
@@ -105,7 +107,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     return;
   }
   if (await advance(db, r.id, msg, { checks: nextChecks, status: "ready", step: null, readyAt: now }, now)) {
-    await deps.mail(readingReadyEmail(r.email, r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`)).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
+    await deps.mail(readingReadyEmail(r.email, r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
 }
 
@@ -136,7 +138,8 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
       followUpQuestion: pr.followUpQuestion,
       followUpDraft: pr.followUpDraft,
       drawSessionId: pr.drawSessionId,
-      readerEmail: schema.user.email
+      readerEmail: schema.user.email,
+      readerLocale: schema.user.locale
     })
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.readerId))
@@ -177,7 +180,7 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   }
   if (!check.pass) {
     if (await backToReader({ kind: "flagged", issues: check.issues })) {
-      await deps.mail(readerFlaggedEmail(r.readerEmail, `${deps.appUrl}/desk`)).catch(() => console.error("astro-api: flagged email not sent", r.id));
+      await deps.mail(readerFlaggedEmail(r.readerEmail, `${deps.appUrl}/desk`, await emailWording(db, r.readerLocale))).catch(() => console.error("astro-api: flagged email not sent", r.id));
     }
     return;
   }

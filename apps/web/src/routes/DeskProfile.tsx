@@ -70,6 +70,49 @@ function ProfileForm({ data }: { data: DeskData }) {
         ) : null}
         <button type="submit" className="btn-gold" disabled={busy || !valid} aria-busy={busy || undefined}>{t("app.desk.profile_save")}</button>
       </form>
+      {p ? <Languages initial={p.languages} /> : null}
     </div>
+  );
+}
+
+const LANGUAGES = [
+  { id: "en", name: "English", lang: "en" },
+  { id: "zh", name: "中文", lang: "zh-Hans" }
+] as const;
+
+/** The languages a reader reads in: saved on each tap (no approval), shown on their card in Ask. */
+function Languages({ initial }: { initial: string[] }) {
+  const { t } = useSession();
+  const [chosen, setChosen] = useState<string[]>(initial.length ? initial : ["en"]);
+  const [state, setState] = useState<"saved" | "one" | "failed" | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function toggle(id: string) {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    if (!next.length) return setState("one");
+    setBusy(true);
+    setState(null);
+    const res = await postJson("/api/desk/languages", { languages: next }, {}, "PUT");
+    setBusy(false);
+    if (!res.ok) return setState("failed");
+    setChosen(next);
+    setState("saved");
+  }
+  return (
+    <fieldset className="panel m-0 flex min-w-0 flex-col gap-3 p-5">
+      <legend className="float-left mb-1 p-0 text-sm font-medium text-haze">{t("app.desk.languages")}</legend>
+      <div className="flex flex-wrap gap-2">
+        {LANGUAGES.map((l) => (
+          <button key={l.id} type="button" lang={l.lang} aria-pressed={chosen.includes(l.id)} disabled={busy} onClick={() => void toggle(l.id)} className={`min-h-11 rounded-full border px-3.5 text-sm ${chosen.includes(l.id) ? "border-gold bg-gold text-night" : "border-gold/25 text-haze"}`}>
+            {l.name}
+          </button>
+        ))}
+      </div>
+      <span className="text-xs text-muted">{t("app.desk.languages_note")}</span>
+      {state ? (
+        <p role={state === "saved" ? "status" : "alert"} className={`m-0 text-sm ${state === "saved" ? "text-ok" : "text-error"}`}>
+          {state === "saved" ? t("app.desk.languages_saved") : state === "one" ? t("app.desk.languages_one") : t("app.common.went_wrong")}
+        </p>
+      ) : null}
+    </fieldset>
   );
 }

@@ -1,3 +1,4 @@
+import { emailWording } from "../../copy";
 import { eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { HttpError, noContact, ownerProfileWaitingEmail } from "@astro/server";
 import { readerStatus } from "../../readers";
@@ -8,6 +9,8 @@ export interface DeskProfile {
   displayName: string | null;
   bio: string;
   focus: string[];
+  /** The languages they read in; saved at once (no approval: it is a choice from a list, not free text). */
+  languages: string[];
   approved: boolean;
   /** A change waiting for the owner's approval, if any. */
   pending: { displayName: string | null; bio: string | null; focus: string[] | null } | null;
@@ -33,6 +36,7 @@ export async function deskProfile(db: AnyDb, readerId: string): Promise<{ profil
       displayName: p.displayName,
       bio: p.bio ?? "",
       focus: p.focus ?? [],
+      languages: p.languages ?? ["en"],
       approved: p.approvedAt !== null,
       pending: pending ? { displayName: p.pendingDisplayName, bio: p.pendingBio, focus: p.pendingFocus } : null
     },
@@ -53,8 +57,17 @@ export async function saveProfile(db: AnyDb, notify: Notify, readerId: string, i
   const focus = [...new Set(input.focus)].filter((f) => (schema.READER_FOCUS as readonly string[]).includes(f)).slice(0, 3);
   const pending = { pendingDisplayName: displayName, pendingBio: bio, pendingFocus: focus, updatedAt: now };
   await db.insert(schema.readerProfile).values({ userId: readerId, ...pending }).onConflictDoUpdate({ target: schema.readerProfile.userId, set: pending });
-  const [owner] = rowsOf<{ email: string }>(await db.execute(sql`select u.email from "user" u join staff_role s on s.user_id = u.id where s.role = 'owner' and s.revoked_at is null limit 1`));
-  if (owner) await notify.mail(ownerProfileWaitingEmail(owner.email, displayName)).catch(() => console.error("astro-api: profile email not sent"));
+  const [owner] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select u.email, u.locale from "user" u join staff_role s on s.user_id = u.id where s.role = 'owner' and s.revoked_at is null limit 1`));
+  if (owner) await notify.mail(ownerProfileWaitingEmail(owner.email, displayName, await emailWording(db, owner.locale))).catch(() => console.error("astro-api: profile email not sent"));
+}
+
+/** The languages a reader reads in: one or both of English and Chinese. Needs a profile. */
+export async function setLanguages(db: AnyDb, readerId: string, languages: readonly ("en" | "zh")[], now: Date): Promise<void> {
+  await reader(db, readerId);
+  const chosen = (["en", "zh"] as const).filter((l) => languages.includes(l));
+  if (!chosen.length) throw new HttpError(400, "invalid_input", { fields: ["languages"] });
+  const saved = await db.update(schema.readerProfile).set({ languages: chosen, updatedAt: now }).where(eq(schema.readerProfile.userId, readerId)).returning({ id: schema.readerProfile.userId });
+  if (!saved.length) throw new HttpError(409, "no_profile");
 }
 
 /** "Taking requests" and the default for "Check with AI". Taking requests needs an approved profile. */

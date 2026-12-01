@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { cardIn } from "@astro/cards";
 import type { Suit } from "@astro/cards";
 import type { T } from "@astro/copy";
 import type { Patterns, PatternRange } from "@astro/app-core/patterns";
@@ -32,7 +32,7 @@ export function patternsCopy(p: Patterns, range: PatternRange, t: T): PatternsCo
     };
   }
   const top = p.repeats[0];
-  const topCard = top ? getCard(top.cardId) : null;
+  const topCard = top ? cardIn(top.cardId, t.locale ?? "en") : null;
   const [first, second] = p.elements;
   const quietest = p.elements.at(-1);
   const minors = p.elements.reduce((n, e) => n + e.count, 0);

@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FormError } from "../FormError";
+import { Excerpt, firstMatch, type Match } from "./find";
+import { textHref } from "./href";
 import { changes, checkText, textError } from "./shared";
 import { HistoryPanel, LivePanel, type Live, type Version } from "./VersionPanels";
-import { postJson } from "@/lib/client";
+import { BASE, postJson } from "@/lib/client";
 
 type Tab = "landing" | "app" | "email";
 
@@ -19,10 +22,21 @@ export interface Item {
   placeholders: readonly string[];
   draft: string | null;
   live: string | null;
+  /** In Chinese: the English beside it. */
+  english?: string;
 }
+
+type Locale = "en" | "zh";
+/** A line found on another tab, from GET /api/text/screen. */
+type Found = { tab: Tab; key: string; group: string; label: string; match: Match };
+
+const TAB_NAMES: Record<Tab, string> = { landing: "Landing page", app: "App", email: "Emails" };
 
 interface Props {
   tab: Tab;
+  locale: Locale;
+  /** The line to open first (from a "Find a line" result on another tab). */
+  initialKey?: string;
   items: Item[];
   pending: { key: string; title: string }[];
   live: Live | null;
@@ -45,12 +59,13 @@ const PREVIEW_PATH: Record<string, string> = {
 };
 
 const current = (i: Item) => i.draft ?? i.live ?? i.default;
-const matches = (i: Item, q: string) => [i.label, i.group, i.default, i.draft ?? "", i.live ?? ""].some((s) => s.toLowerCase().includes(q));
+/** Where a line matches: its text as shown (in this language), the English beside it, its key, then its name. */
+const matchOf = (i: Item, q: string) => firstMatch([current(i), i.english, i.default, i.key, i.label, i.group], q);
 
-export function TextClient({ tab, items, pending, live, history, appUrl }: Props) {
+export function TextClient({ tab, locale, initialKey, items, pending, live, history, appUrl }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string>(items[0]?.key ?? "");
+  const [selected, setSelected] = useState<string>(items.some((i) => i.key === initialKey) ? initialKey! : (items[0]?.key ?? ""));
   const item = items.find((i) => i.key === selected) ?? items[0];
   const [value, setValue] = useState(item ? current(item) : "");
   const [busy, setBusy] = useState(false);
@@ -62,11 +77,40 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
 
   const pendingKeys = useMemo(() => new Set(pending.map((p) => p.key)), [pending]);
   const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const map = new Map<string, Item[]>();
-    for (const i of items) if (!q || matches(i, q)) map.set(i.group, [...(map.get(i.group) ?? []), i]);
+    const map = new Map<string, { item: Item; match: Match | null }[]>();
+    for (const i of items) {
+      const match = query.trim() ? matchOf(i, query) : null;
+      if (!query.trim() || match) map.set(i.group, [...(map.get(i.group) ?? []), { item: i, match }]);
+    }
     return [...map];
   }, [items, query]);
+
+  // Nothing here: look on the other tabs, one request at a time (each the same read as opening that tab).
+  const [elsewhere, setElsewhere] = useState<{ query: string; found: Found[]; searching: boolean } | null>(null);
+  const q = query.trim();
+  useEffect(() => {
+    if (!q || groups.length) return setElsewhere(null);
+    let stop = false;
+    const timer = setTimeout(async () => {
+      const found: Found[] = [];
+      setElsewhere({ query: q, found, searching: true });
+      for (const other of (["landing", "app", "email"] as const).filter((t) => t !== tab)) {
+        const res = await fetch(`${BASE}/api/text/screen?tab=${other}&lang=${locale}`, { credentials: "same-origin" }).catch(() => null);
+        if (stop) return;
+        const data = res?.ok ? ((await res.json()) as { items: { key: string; group: string; label: string; text: string; english?: string }[] }) : null;
+        for (const i of data?.items ?? []) {
+          const match = firstMatch([i.text, i.english, i.key, i.label, i.group], q);
+          if (match) found.push({ tab: other, key: i.key, group: i.group, label: i.label, match });
+        }
+        setElsewhere({ query: q, found: [...found], searching: true });
+      }
+      if (!stop) setElsewhere({ query: q, found, searching: false });
+    }, 300);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [q, groups.length, tab, locale]);
 
   if (!item) return null;
   const multiline = item.default.includes("\n");
@@ -89,7 +133,7 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
 
   const save = () =>
     run(async () => {
-      const res = await postJson("/api/text/draft", { key: item.key, value });
+      const res = await postJson("/api/text/draft", { key: item.key, value, locale });
       if (!res.ok) return setError(textError(res));
       setNotice("Draft saved. Publish when you're ready.");
       router.refresh();
@@ -97,7 +141,7 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
 
   const useDefault = () =>
     run(async () => {
-      const res = await postJson("/api/text/draft", { key: item.key, useDefault: true });
+      const res = await postJson("/api/text/draft", { key: item.key, useDefault: true, locale });
       if (!res.ok) return setError(textError(res));
       setValue(item.default);
       setNotice("Back to the default. Publish to make it live.");
@@ -107,10 +151,10 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
   const preview = () =>
     run(async () => {
       if (value !== current(item) && check.ok) {
-        const saved = await postJson("/api/text/draft", { key: item.key, value });
+        const saved = await postJson("/api/text/draft", { key: item.key, value, locale });
         if (!saved.ok) return setError(textError(saved));
       }
-      const res = await postJson<{ id: string }>("/api/text/preview", { kind: "app" });
+      const res = await postJson<{ id: string }>("/api/text/preview", { kind: "app", locale });
       if (!res.ok) return setError(textError(res));
       const path = PREVIEW_PATH[item.group] ?? "/today";
       window.open(`${appUrl}${path}?astro-preview=${encodeURIComponent(res.data.id)}`, "_blank", "noopener,noreferrer");
@@ -122,7 +166,7 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
     setBusy(true);
     setPublished(null);
     setPublishError(null);
-    const res = await postJson<{ version: number; rebuild: { status: number } | null }>("/api/text/publish", { kind: tab === "landing" ? "landing" : "app", note });
+    const res = await postJson<{ version: number; rebuild: { status: number } | null }>("/api/text/publish", { kind: tab === "landing" ? "landing" : "app", note, locale });
     setBusy(false);
     if (!res.ok) return setPublishError(textError(res));
     const status = res.data.rebuild?.status;
@@ -137,29 +181,36 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
     router.refresh();
   }
 
-  const publishTitle = tab === "landing" ? "Publish the landing page" : "Publish the app and emails";
+  const inChinese = locale === "zh" ? " in 中文" : "";
+  const publishTitle = tab === "landing" ? `Publish the landing page${inChinese}` : `Publish the app and emails${inChinese}`;
 
   return (
     <div className="flex flex-wrap items-start gap-5">
       <section className="panel flex max-w-[300px] flex-[1_1_250px] flex-col gap-3 p-4" aria-label="Text to edit">
-        <label className="field">
-          Search the wording
-          <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto">
-          {groups.length === 0 ? <p className="m-0 text-[13px] text-muted">Nothing matches.</p> : null}
+        <div className="flex flex-col gap-1">
+          <label className="field">
+            Find a line
+            <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby="find-hint" />
+          </label>
+          <span id="find-hint" className="text-xs text-muted">Paste words you saw{locale === "zh" ? " (中文 or English)" : ""}, or a line&apos;s key.</span>
+        </div>
+        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto" aria-live="polite">
+          {groups.length === 0 ? <Elsewhere state={elsewhere} locale={locale} /> : null}
           {groups.map(([group, list]) => (
             <div key={group} role="group" aria-label={group} className="flex flex-col gap-0.5">
               <span className="label px-1 pb-1">{group}</span>
-              {list.map((i) => (
+              {list.map(({ item: i, match }) => (
                 <button
                   key={i.key}
                   type="button"
                   aria-pressed={i.key === item.key}
                   onClick={() => pick(i)}
-                  className={`flex min-h-11 items-center justify-between gap-2 rounded-[10px] px-3 text-left text-sm ${i.key === item.key ? "bg-nebula text-moon" : "text-haze"}`}
+                  className={`flex min-h-11 items-center justify-between gap-2 rounded-[10px] px-3 py-1.5 text-left text-sm ${i.key === item.key ? "bg-nebula text-moon" : "text-haze"}`}
                 >
-                  <span>{i.label}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span>{i.label}</span>
+                    {match ? <Excerpt match={match} /> : null}
+                  </span>
                   {pendingKeys.has(i.key) ? <span className="pill">Draft</span> : null}
                 </button>
               ))}
@@ -174,13 +225,19 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
             <h2 id="editor-h" className="m-0 text-base font-semibold">{item.label} · {item.group}</h2>
             <span className="text-[13px] text-muted">{item.where}</span>
           </div>
+          {item.english !== undefined ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="label">English</span>
+              <p lang="en" className="m-0 whitespace-pre-wrap rounded-[10px] bg-deep px-3.5 py-3 text-[15px] text-muted">{item.english}</p>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1.5">
-            <span className="label">Default</span>
-            <p className="m-0 whitespace-pre-wrap rounded-[10px] bg-deep px-3.5 py-3 text-[15px] text-muted">{item.default}</p>
+            <span className="label">{locale === "zh" ? "Default (中文)" : "Default"}</span>
+            <p lang={locale === "zh" ? "zh-Hans" : undefined} className="m-0 whitespace-pre-wrap rounded-[10px] bg-deep px-3.5 py-3 text-[15px] text-muted">{item.default}</p>
           </div>
           <label className="field">
             {multiline ? "Your text (a new line starts a new line)" : "Your text"}
-            <textarea className="input min-h-24 resize-y text-base" rows={multiline ? 3 : 2} value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="text-checks" />
+            <textarea lang={locale === "zh" ? "zh-Hans" : undefined} className="input min-h-24 resize-y text-base" rows={multiline ? 3 : 2} value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="text-checks" />
           </label>
           <ul id="text-checks" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[13px] text-haze">
             <li className={check.tooLong ? "text-[#F0A0A0]" : undefined}>
@@ -257,6 +314,24 @@ export function TextClient({ tab, items, pending, live, history, appUrl }: Props
         <LivePanel live={live} landing={tab === "landing"} />
         <HistoryPanel versions={history} liveId={live?.id ?? null} canRestore />
       </aside>
+    </div>
+  );
+}
+
+/** What "Find a line" found on the other tabs, as links that open the line there. */
+function Elsewhere({ state, locale }: { state: { query: string; found: Found[]; searching: boolean } | null; locale: Locale }) {
+  if (!state) return <p className="m-0 text-[13px] text-muted">Nothing matches.</p>;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="m-0 text-[13px] text-muted">{state.searching ? "Not on this tab. Looking on the others…" : state.found.length ? "Not on this tab. Found on:" : "Nothing matches on any tab."}</p>
+      {state.found.slice(0, 30).map((f) => (
+        <Link key={`${f.tab}-${f.key}`} href={textHref(f.tab, locale, f.key)} className="flex min-h-11 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm text-haze no-underline hover:bg-nebula">
+          <span>
+            {TAB_NAMES[f.tab]} · {f.group} · {f.label}
+          </span>
+          <Excerpt match={f.match} />
+        </Link>
+      ))}
     </div>
   );
 }

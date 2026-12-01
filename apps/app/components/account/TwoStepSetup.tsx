@@ -74,7 +74,7 @@ export function TwoStepSetup({ enabled: initial }: { enabled: boolean }) {
       <form onSubmit={confirm} className="flex flex-col gap-4">
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.tfa.scan")}</p>
         <img src={setup.qr} alt={t("app.tfa.qr_alt")} width={180} height={180} className="rounded-xl" data-testid="totp-uri" data-uri={setup.totpURI} />
-        <p className="m-0 text-sm text-muted">{t("app.tfa.cant_scan")} <code className="break-all text-moon">{setup.secret}</code></p>
+        <p className="m-0 text-sm text-muted">{t("app.tfa.cant_scan")} <code translate="no" className="break-all text-moon">{setup.secret}</code></p>
         <div className="field">
           <label htmlFor="tfa-code">{t("app.tfa.code")}</label>
           <input id="tfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} className="input tracking-[0.3em]" />

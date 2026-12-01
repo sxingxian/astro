@@ -54,3 +54,14 @@ describe("card catalogue", () => {
     }
   });
 });
+
+describe("Chinese names", () => {
+  it("names all 78 cards in Chinese, each once, with three keywords", async () => {
+    const { cardKeywords, cardName } = await import("../src/index");
+    const names = allCards.map((c) => cardName(c.id, "zh"));
+    expect(new Set(names).size).toBe(78);
+    for (const [i, n] of names.entries()) expect(n, allCards[i]!.id).toMatch(/^\p{Script=Han}+$/u);
+    for (const c of allCards) expect(cardKeywords(c.id, "zh").every((k) => /^\p{Script=Han}+$/u.test(k)), c.id).toBe(true);
+    expect([cardName("the-fool", "zh"), cardName("ace-of-cups", "zh"), cardName("queen-of-swords", "zh"), cardName("the-star")]).toEqual(["愚者", "圣杯王牌", "宝剑王后", "The Star"]);
+  });
+});

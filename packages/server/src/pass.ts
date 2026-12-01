@@ -20,6 +20,8 @@ export interface Pass {
   ev: boolean;
   /** Two-step on. */
   tf: boolean;
+  /** The person's language; a change reaches the pass at once (the change re-signs it). */
+  lc: "en" | "zh";
   /** Expiry, seconds since the epoch. */
   exp: number;
 }
@@ -50,7 +52,7 @@ const tokenHash = async (token: string) => b64url(new Uint8Array(await crypto.su
 
 /** A pass for this person, bound to their session token. */
 export async function signPass(who: Omit<Pass, "th" | "exp">, sessionToken: string, secret: string, now = Date.now()): Promise<string> {
-  const payload: Pass = { uid: who.uid, sid: who.sid, reader: who.reader, tz: who.tz, email: who.email, ev: who.ev, tf: who.tf, th: await tokenHash(sessionToken), exp: Math.floor(now / 1000) + PASS_TTL_S };
+  const payload: Pass = { uid: who.uid, sid: who.sid, reader: who.reader, tz: who.tz, email: who.email, ev: who.ev, tf: who.tf, lc: who.lc, th: await tokenHash(sessionToken), exp: Math.floor(now / 1000) + PASS_TTL_S };
   const body = b64url(enc.encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await keyFor(secret), enc.encode(body)));
   return `${body}.${b64url(sig)}`;
@@ -73,7 +75,7 @@ export async function readPass(cookie: string | undefined, sessionToken: string 
     return null;
   }
   const ok =
-    typeof p.uid === "string" && p.uid !== "" && typeof p.sid === "string" && p.sid !== "" && typeof p.th === "string" && typeof p.reader === "boolean" && typeof p.tz === "string" && typeof p.email === "string" && typeof p.ev === "boolean" && typeof p.tf === "boolean" && typeof p.exp === "number";
+    typeof p.uid === "string" && p.uid !== "" && typeof p.sid === "string" && p.sid !== "" && typeof p.th === "string" && typeof p.reader === "boolean" && typeof p.tz === "string" && typeof p.email === "string" && typeof p.ev === "boolean" && typeof p.tf === "boolean" && (p.lc === "en" || p.lc === "zh") && typeof p.exp === "number";
   if (!ok) return null;
   if (p.exp! * 1000 <= now) return null;
   if (p.th !== (await tokenHash(sessionToken))) return null;

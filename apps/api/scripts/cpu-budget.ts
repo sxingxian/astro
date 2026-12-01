@@ -127,13 +127,13 @@ async function seedPaid(): Promise<void> {
   await sql.end();
 }
 
-async function testPerson({ reader = false } = {}): Promise<{ cookie: string; email: string }> {
+async function testPerson({ reader = false, locale = "en" } = {}): Promise<{ cookie: string; email: string }> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
   const uid = randomUUID();
   const email = `cpu-${uid}@example.com`;
   const token = randomUUID().replace(/-/g, "");
   const prehash = createHash("sha256").update(PASSWORD).digest("base64");
-  await sql`insert into "user" (id, email, name, email_verified, time_zone) values (${uid}, ${email}, '', true, 'Asia/Singapore')`;
+  await sql`insert into "user" (id, email, name, email_verified, time_zone, locale) values (${uid}, ${email}, '', true, 'Asia/Singapore', ${locale})`;
   await sql`insert into account (id, account_id, provider_id, user_id, password) values (${randomUUID()}, ${uid}, 'credential', ${uid}, 'bcrypt-sha256$' || crypt(${prehash}, gen_salt('bf', 12)))`;
   await sql`insert into session (id, token, user_id, expires_at, surface) values (${randomUUID()}, ${token}, ${uid}, ${new Date(Date.now() + 3_600_000)}, 'app')`;
   if (reader) {
@@ -222,7 +222,7 @@ interface Profile {
 
 /** CPU time (ms) the Worker spent on one request: sampled time outside idle. */
 interface Call {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT";
   path: string;
   cookie?: string;
   body?: () => object;
@@ -235,7 +235,7 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 let ip = 0;
 function call({ method = "GET", path, cookie, body, raw, headers: extra }: Call) {
   const headers: Record<string, string> = cookie ? { cookie } : {};
-  if (method === "POST") Object.assign(headers, { origin: ORIGIN, "content-type": "application/json", "cf-connecting-ip": `198.51.100.${(ip++ % 250) + 1}` });
+  if (method !== "GET") Object.assign(headers, { origin: ORIGIN, "content-type": "application/json", "cf-connecting-ip": `198.51.100.${(ip++ % 250) + 1}` });
   Object.assign(headers, extra ?? {});
   return fetch(`${ORIGIN}${path}`, { method, headers, body: raw ?? (body ? JSON.stringify(body()) : undefined), signal: AbortSignal.timeout(15_000) });
 }
@@ -333,6 +333,15 @@ try {
     const first = await call({ path: "/api/me", cookie });
     const withPass = `${cookie}; astro.pass=${/astro\.pass=([^;]*)/.exec(first.headers.get("set-cookie") ?? "")?.[1]}`;
     await check("/api/legal/terms (public)", { path: "/api/legal/terms" }, (r) => r.status === 200, budget);
+    // Chinese (Plan 5 Part 4a): the session with Chinese wording and Chinese defaults filled in, for an account and a
+    // guest, and changing the language (a database write and a fresh pass).
+    const zh = await testPerson({ locale: "zh" });
+    const zhFirst = await call({ path: "/api/me", cookie: zh.cookie });
+    const zhPass = `${zh.cookie}; astro.pass=${/astro\.pass=([^;]*)/.exec(zhFirst.headers.get("set-cookie") ?? "")?.[1]}`;
+    await check("/api/session (Chinese, with pass)", { path: "/api/session", cookie: zhPass }, (r) => r.status === 200 && r.pass === "hit", budget);
+    await check("/api/session (Chinese guest)", { path: "/api/session", cookie: "astro-locale=zh" }, (r) => r.status === 200, budget);
+    await check("PUT /api/locale (with pass)", { method: "PUT", path: "/api/locale", cookie: zhPass, body: () => ({ locale: "zh" }) }, (r) => r.status === 200, budget);
+    await check("/api/promise (Chinese)", { path: "/api/promise?locale=zh" }, (r) => r.status === 200, budget);
     // Ask options read prices and check the AI setup (three services from three companies) each time.
     await seedPaid();
     await check("/api/ask/options (with pass)", { path: "/api/ask/options", cookie: withPass }, (r) => r.status === 200, budget);

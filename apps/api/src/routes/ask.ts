@@ -191,7 +191,7 @@ export function askRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy }
+        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

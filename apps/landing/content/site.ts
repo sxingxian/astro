@@ -11,6 +11,16 @@ export const links = {
   deeperHuman: `${APP_URL}/deeper?tier=human`
 } as const;
 
+/** The app's links from a page in one language: from the Chinese page they open the app in Chinese (?lang=zh). */
+export function linksFor(lang: "en" | "zh"): Record<keyof typeof links, string> {
+  if (lang === "en") return links;
+  const withLang = (url: string) => `${url}${url.includes("?") ? "&" : "?"}lang=zh`;
+  return Object.fromEntries(Object.entries(links).map(([k, v]) => [k, withLang(v)])) as Record<keyof typeof links, string>;
+}
+
+/** Each language's landing page, for hreflang and the language link. */
+export const PAGES = { en: "/", zh: "/zh/" } as const;
+
 export const chapterIds = ["top", "deck", "pairs", "thread", "promise", "deeper"] as const;
 
 export const deckCardId = "the-star";

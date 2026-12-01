@@ -5,13 +5,14 @@ import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/jou
 import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
 import { and, desc, eq, schema } from "@astro/db";
-import { catalogue, type LandingKey } from "@astro/copy";
+import { asLocale, catalogue, defaultFor, type LandingKey } from "@astro/copy";
+import { zh } from "@astro/copy/zh";
 import { isTimeZone } from "@astro/draw";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { authFor } from "../auth";
-import { clearPass, type App, type C } from "../context";
-import { fail, mutation } from "../mutate";
+import { clearPass, rememberLocale, who, whoFresh, type App, type C } from "../context";
+import { fail, mutation, sameOrigin } from "../mutate";
 
 /**
  * Adds Better Auth's Set-Cookie headers (a replaced session) to this response. Through `c.header`, because Hono
@@ -65,6 +66,24 @@ export function writeRoutes(app: App) {
       }
     })
   );
+
+  /**
+   * The language, for anyone: an account saves it (and its pass is re-signed, so the next request reads it); every
+   * browser also keeps it in a cookie, so it stays after signing out.
+   */
+  app.put("/locale", async (c) => {
+    if (!sameOrigin(c)) return fail(c, 403, "forbidden");
+    const parsed = z.object({ locale: z.enum(["en", "zh"]) }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return fail(c, 400, "invalid_input", { fields: ["locale"] });
+    const { locale } = parsed.data;
+    const w = await who(c);
+    if (w) {
+      await c.get("db")().update(schema.user).set({ locale }).where(eq(schema.user.id, w.uid));
+      await whoFresh(c);
+    }
+    rememberLocale(c, locale);
+    return c.json({ ok: true, locale });
+  });
 
   app.post(
     "/account/check-ins",
@@ -188,30 +207,36 @@ export function writeRoutes(app: App) {
     )
   );
 
-  /** Published landing wording, read by the landing build. Public; 204 when nothing is published yet. */
+  /**
+   * Published landing wording, read by the landing build: English, or Chinese with ?locale=zh (for /zh/). Public;
+   * 204 when nothing is published yet in that language. Says its language, so a build can tell.
+   */
   app.get("/copy/landing", async (c) => {
+    const locale = asLocale(c.req.query("locale"));
     const [row] = await c.get("db")()
       .select({ id: schema.textVersion.id, snapshot: schema.textVersion.snapshot })
       .from(schema.textVersion)
-      .where(eq(schema.textVersion.kind, "landing"))
+      .where(and(eq(schema.textVersion.kind, "landing"), eq(schema.textVersion.locale, locale)))
       .orderBy(desc(schema.textVersion.id))
       .limit(1);
     // Public and read-only (it is on the landing page anyway), read by the landing build.
     c.header("Cache-Control", "public, max-age=60");
     if (!row) return c.body(null, 204);
-    return c.json({ version: row.id, overrides: row.snapshot });
+    return c.json({ version: row.id, locale, overrides: row.snapshot });
   });
 
   // The Astro promise in the app (Plan 5 Part 2): the landing page's four promises, so both always say the same.
+  // In the language asked for (?locale=zh), so each language's URL can be cached on its own.
   app.get("/promise", async (c) => {
+    const locale = asLocale(c.req.query("locale"));
     const [row] = await c.get("db")()
       .select({ snapshot: schema.textVersion.snapshot })
       .from(schema.textVersion)
-      .where(eq(schema.textVersion.kind, "landing"))
+      .where(and(eq(schema.textVersion.kind, "landing"), eq(schema.textVersion.locale, locale)))
       .orderBy(desc(schema.textVersion.id))
       .limit(1);
     const overrides = (row?.snapshot ?? {}) as Record<string, unknown>;
-    const text = (key: LandingKey) => (typeof overrides[key] === "string" ? (overrides[key] as string) : catalogue[key].default);
+    const text = (key: LandingKey) => (typeof overrides[key] === "string" ? (overrides[key] as string) : defaultFor(catalogue[key], locale, zh));
     c.header("Cache-Control", "public, max-age=60");
     return c.json({
       title: text("landing.promise.title"),

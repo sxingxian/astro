@@ -55,7 +55,7 @@ function OwnAskForm({ id, data }: { id: string; data: OwnDrawData }) {
         <span className="eyebrow">{t("app.own.ask_cards", { spread: spreadName })}</span>
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {cards.map((c) => (
-            <li key={c.cardId}><CardFace id={c.cardId} size="sm" reversed={c.orientation === "reversed"} className="!h-20 !w-[52px]" /></li>
+            <li key={c.cardId}><CardFace locale={t.locale} id={c.cardId} size="sm" reversed={c.orientation === "reversed"} className="!h-20 !w-[52px]" /></li>
           ))}
         </ul>
       </div>

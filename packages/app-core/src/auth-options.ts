@@ -1,3 +1,4 @@
+import { asLocale } from "@astro/copy";
 import { isTimeZone } from "@astro/draw";
 import { buildAuthOptions, type AuthDeps, type MailTemplates } from "@astro/server";
 import type { BetterAuthOptions } from "better-auth";
@@ -63,7 +64,7 @@ export function authOptions(env: AppEnv, deps: AuthDeps, templates: AuthTemplate
     // Clean the timezone before Better Auth sees the body, so new and duplicate sign-ups answer identically.
     before: async (ctx) => {
       if (ctx.path === "/sign-up/email" && ctx.body && typeof ctx.body === "object") {
-        return { context: { body: { ...(ctx.body as Record<string, unknown>), timeZone: cleanZone((ctx.body as { timeZone?: unknown }).timeZone) } } };
+        return { context: { body: { ...(ctx.body as Record<string, unknown>), timeZone: cleanZone((ctx.body as { timeZone?: unknown }).timeZone), locale: asLocale((ctx.body as { locale?: unknown }).locale) } } };
       }
     }
   });
@@ -74,7 +75,9 @@ export function authOptions(env: AppEnv, deps: AuthDeps, templates: AuthTemplate
         ...base.user.additionalFields,
         timeZone: { type: "string", required: false, defaultValue: "UTC", input: true },
         timeZoneChangedAt: { type: "date", required: false, input: false },
-        checkInsEnabled: { type: "boolean", required: false, defaultValue: true, input: false }
+        checkInsEnabled: { type: "boolean", required: false, defaultValue: true, input: false },
+        // The browser's language at sign-up ("en" or "zh"); changed afterwards only through PUT /api/locale.
+        locale: { type: "string", required: false, defaultValue: "en", input: true }
       }
     },
     disabledPaths: DISABLED_PATHS,
@@ -82,7 +85,7 @@ export function authOptions(env: AppEnv, deps: AuthDeps, templates: AuthTemplate
       ...base.databaseHooks,
       user: {
         create: {
-          before: async (user) => ({ data: { ...user, timeZone: cleanZone((user as { timeZone?: unknown }).timeZone) } })
+          before: async (user) => ({ data: { ...user, timeZone: cleanZone((user as { timeZone?: unknown }).timeZone), locale: asLocale((user as { locale?: unknown }).locale) } })
         },
         update: {
           // The timezone changes only through /api/account/time-zone (once a week); Better Auth never writes it.
@@ -90,6 +93,7 @@ export function authOptions(env: AppEnv, deps: AuthDeps, templates: AuthTemplate
             const rest = { ...(data as Record<string, unknown>) };
             delete rest.timeZone;
             delete rest.timeZoneChangedAt;
+            delete rest.locale;
             return { data: rest };
           }
         }

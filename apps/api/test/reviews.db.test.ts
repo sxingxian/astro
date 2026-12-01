@@ -205,7 +205,12 @@ describe("the contact filter", () => {
     "https://luna.example",
     "call +65 9123 4567",
     "9123-4567",
-    "dm @luna_reads"
+    "dm @luna_reads",
+    "加我微信 luna88",
+    "QQ：１２３４５６７８",
+    "ｌｕｎａ＠ｇｍａｉｌ．ｃｏｍ",
+    "扣扣找我"
   ])("catches %s", (text) => expect(containsContact(text)).toBe(true));
+  it.each(["解读很温柔，也很准确。谢谢！", "欢迎参加我们的活动，收获很多。", "五颗星，推荐给朋友。"])("passes Chinese: %s", (text) => expect(containsContact(text)).toBe(false));
   it.each(["4 out of 5", "at 3 pm she said so", "Spot on. Thank you!", "Read on 12 Nov 2026", "e.g. the Star"])("passes %s", (text) => expect(containsContact(text)).toBe(false));
 });

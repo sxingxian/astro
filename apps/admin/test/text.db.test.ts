@@ -126,7 +126,7 @@ describe("legal documents", () => {
     expect(after!.n).toBe(before!.n);
     const logged: { action: string; summary?: unknown }[] = [];
     const p = await createPreview(db, admin, "privacy", clock, async (e) => void logged.push(e));
-    expect(logged).toEqual([expect.objectContaining({ action: "text.preview", entity: "text_preview", summary: { kind: "privacy" } })]);
+    expect(logged).toEqual([expect.objectContaining({ action: "text.preview", entity: "text_preview", summary: { kind: "privacy", locale: "en" } })]);
     const [pv] = await db.$client<{ snapshot: Record<string, string> }[]>`select snapshot from text_preview where id = ${p.id}`;
     expect(Object.keys(pv!.snapshot)).toEqual(["legal.privacy"]);
   });
@@ -206,5 +206,63 @@ describe("restore and preview", () => {
     await saveDraft(db, admin, "email.invite.subject", "Join the Astro team");
     await publish(db, admin, "app", "", deps());
     expect((await emailT(db))("email.invite.subject")).toBe("Join the Astro team");
+  });
+});
+
+describe("each language on its own (Plan 5 Part 4a)", () => {
+  const langDeps = () => deps({ now: (clock = new Date(clock.getTime() + 3 * 60_000)) });
+
+  it("keeps English and Chinese drafts of the same key apart, and publishes each language on its own", async () => {
+    await saveDraft(db, admin, "app.today.title", "Today, freshly", "en");
+    await saveDraft(db, admin, "app.today.title", "今天，新鲜", "zh");
+    const rows = await db.$client<{ locale: string; value: string }[]>`select locale, value from text_override where key = 'app.today.title' order by locale`;
+    expect(rows.map((r) => [r.locale, r.value])).toEqual([["en", "Today, freshly"], ["zh", "今天，新鲜"]]);
+    const zh = await publish(db, admin, "app", "", langDeps(), "zh");
+    expect(zh).toMatchObject({ kind: "app", locale: "zh" });
+    const [v] = await db.$client<{ locale: string; snapshot: Record<string, string> }[]>`select locale, snapshot from text_version where id = ${zh.version}`;
+    expect(v).toEqual({ locale: "zh", snapshot: expect.objectContaining({ "app.today.title": "今天，新鲜" }) });
+    expect(Object.values(v!.snapshot)).not.toContain("Today, freshly");
+    await useDefault(db, admin, "app.today.title", "zh");
+    const left = await db.$client<{ locale: string }[]>`select locale from text_override where key = 'app.today.title'`;
+    expect(left.map((r) => r.locale)).toEqual(["en"]);
+  });
+
+  it("restoring a Chinese version leaves the English drafts alone", async () => {
+    await saveDraft(db, admin, "app.journal.title", "日记本", "zh");
+    const old = await publish(db, admin, "app", "", langDeps(), "zh");
+    await saveDraft(db, admin, "app.journal.title", "Your journal, kept", "en");
+    await saveDraft(db, admin, "app.journal.title", "我的日记", "zh");
+    const restored = await restore(db, owner, old.version, langDeps());
+    expect(restored).toMatchObject({ locale: "zh" });
+    const rows = await db.$client<{ locale: string; value: string }[]>`select locale, value from text_override where key = 'app.journal.title' order by locale`;
+    expect(rows.map((r) => [r.locale, r.value])).toEqual([["en", "Your journal, kept"], ["zh", "日记本"]]);
+  });
+
+  it("a Chinese landing publish rebuilds the landing page too", async () => {
+    await saveDraft(db, admin, "landing.hero.note", "每天一张牌。", "zh");
+    calls = [];
+    const r = await publish(db, admin, "landing", "", langDeps(), "zh");
+    expect(r.rebuild).toEqual({ status: 200 });
+    expect(calls).toEqual([HOOK]);
+  });
+
+  it("previews hold one language's drafts", async () => {
+    await saveDraft(db, admin, "app.today.title", "预览中的今天", "zh");
+    const p = await createPreview(db, admin, "app", clock, async () => {}, "zh");
+    const [row] = await db.$client<{ locale: string; snapshot: Record<string, string> }[]>`select locale, snapshot from text_preview where id = ${p.id}`;
+    expect(row).toEqual({ locale: "zh", snapshot: expect.objectContaining({ "app.today.title": "预览中的今天" }) });
+  });
+
+  it("legal pages stay English", async () => {
+    await expect(saveDraft(db, owner, "legal.terms", "{}", "zh")).rejects.toThrow(/no_translation/);
+    await expect(publish(db, owner, "terms", "", langDeps(), "zh")).rejects.toThrow(/no_translation/);
+  });
+
+  it("the Text screen shows Chinese defaults with the English beside them", async () => {
+    const { textScreen } = await import("@/lib/text");
+    const screen = await textScreen(db, "app", "zh");
+    const today = screen.items.find((i) => i.key === "app.tabs.today")!;
+    expect(today.default).toBe("今日");
+    expect(today.english).toBe("Today");
   });
 });

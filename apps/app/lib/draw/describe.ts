@@ -1,4 +1,4 @@
-import { getCard, type Card } from "@astro/cards";
+import { cardIn, type Card } from "@astro/cards";
 import type { Meaning } from "@astro/meanings";
 import type { Orientation } from "@astro/draw";
 import type { T } from "@astro/copy";
@@ -20,7 +20,7 @@ const ELEMENT = { fire: "app.card.fire", water: "app.card.water", air: "app.card
  * meanings (meaningOf, from getMeanings()). Server-only: meanings never ship to the browser.
  */
 export function describe(cardId: string, orientation: Orientation, t: T, meaningOf: (cardId: string) => Meaning): CardText {
-  const card = getCard(cardId);
+  const card = cardIn(cardId, t.locale ?? "en"); // the name and keywords in the page's language
   const meaning = meaningOf(cardId);
   const reversed = orientation === "reversed";
   return {

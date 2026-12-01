@@ -15,6 +15,14 @@ const INVISIBLE = /[\u0080-\u009F\u061C\u180E\u200B-\u200F\u2028-\u202E\u2060-\u
 // A web address: links in emails come only from Astro's own {placeholders}.
 // In any script, with the full-width dots some keyboards type (пример.рф, 例え。テスト).
 const WEB_ADDRESS = /https?:\/\/|www\.|(?<![\p{L}\p{N}_-])[\p{L}\p{N}-]+([.。．｡][\p{L}\p{N}-]+)*[.。．｡]\p{L}{2,}(?![\p{L}\p{N}])/iu;
+// In Chinese, "。" ends a sentence: "Astro。请确认" is two sentences, not a web address. A "。" followed by a Chinese
+// character is read as a break between sentences; "example。com" and "例子.中国" still count as addresses.
+const SENTENCE_STOP = /。(?=\p{Script=Han})/gu;
+
+/** Whether text holds a web address (in any script), not counting Chinese full stops between sentences. */
+export function hasWebAddress(text: string): boolean {
+  return WEB_ADDRESS.test(text.replace(SENTENCE_STOP, " "));
+}
 
 /**
  * Whether an override can replace an entry's default. Markup is allowed as plain text: every surface renders
@@ -28,7 +36,7 @@ export function validateOverride(entry: CopyEntry, value: string): { ok: true } 
   if (value.trim() === "") return { ok: false, reason: "empty" };
   if (CONTROL.test(value)) return { ok: false, reason: "control_chars" };
   if (INVISIBLE.test(value)) return { ok: false, reason: "invisible_chars" };
-  if (entry.surface === "email" && WEB_ADDRESS.test(value)) return { ok: false, reason: "links" };
+  if (entry.surface === "email" && hasWebAddress(value)) return { ok: false, reason: "links" };
   // Only where the default has one: never in email subjects, buttons or labels.
   if (/[\r\n]/.test(value) && !entry.default.includes("\n")) return { ok: false, reason: "line_breaks" };
   if (value.length > entry.max) return { ok: false, reason: "too_long" };

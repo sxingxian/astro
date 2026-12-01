@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
 
 /** Sign-in and its friends. Phones: a plain column. Desktop: a framed card in the middle of the screen. */
 export function AuthShell({ title, lede, children, footer }: { title: string; lede?: string; children: ReactNode; footer?: ReactNode }) {
@@ -16,6 +17,9 @@ export function AuthShell({ title, lede, children, footer }: { title: string; le
         {children}
       </div>
       {footer ? <div className="text-sm text-haze lg:text-center">{footer}</div> : null}
+      <div className="lg:self-center">
+        <LanguageSwitch />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { cardName, getCard } from "@astro/cards";
 import type { CSSProperties } from "react";
 import { glyphFor } from "./glyphs";
 
@@ -12,6 +12,8 @@ interface Props {
   reversedLabel?: string;
   className?: string;
   style?: CSSProperties;
+  /** The language of the card's name. */
+  locale?: "en" | "zh";
 }
 
 const sizes = {
@@ -20,13 +22,14 @@ const sizes = {
   sm: { box: "w-[92px] h-[150px] px-1.5 py-2.5", num: "text-[10px]", glyph: 36, name: "text-sm" }
 } as const;
 
-export function CardFace({ id, size = "md", label, reversed = false, reversedLabel, className = "", style }: Props) {
+export function CardFace({ id, size = "md", label, reversed = false, reversedLabel, className = "", style, locale = "en" }: Props) {
   const card = getCard(id);
+  const name = cardName(id, locale);
   const s = sizes[size];
   const face = (
     <div
       role="img"
-      aria-label={reversed ? `${card.name}, reversed` : card.name}
+      aria-label={reversed ? `${name}${locale === "zh" ? "，逆位" : ", reversed"}` : name}
       className={`card-face ${s.box} ${className}`}
       style={reversed ? { ...style, transform: "rotate(180deg)" } : style}
       data-reversed={reversed || undefined}
@@ -35,7 +38,7 @@ export function CardFace({ id, size = "md", label, reversed = false, reversedLab
       <svg width={s.glyph} height={s.glyph} viewBox="0 0 64 60" aria-hidden="true">
         <path d={glyphFor(card.id, card.suit)} fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className={`w-full text-balance font-display leading-tight [overflow-wrap:anywhere] ${s.name}`}>{card.name}</span>
+      <span className={`w-full text-balance font-display leading-tight [overflow-wrap:anywhere] ${s.name}`}>{name}</span>
     </div>
   );
   if (!reversed || !reversedLabel) return face;

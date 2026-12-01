@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { cardName } from "@astro/cards";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { CardFace } from "@astro/ui";
@@ -57,7 +57,7 @@ export default function PatternsPage() {
 
       {early ? (
         <p className="m-0 rounded-xl bg-gold/8 px-4 py-3 text-sm leading-relaxed text-moon">
-          <span className="font-semibold">{t("app.patterns.waiting")}.</span> {t("app.patterns.waiting_repeats")}
+          <span className="font-semibold">{t("app.patterns.waiting")}{t.locale === "zh" ? "。" : "."}</span> {t("app.patterns.waiting_repeats")}
         </p>
       ) : null}
 
@@ -67,8 +67,8 @@ export default function PatternsPage() {
           <ul className="m-0 flex list-none gap-3 p-0">
             {p.repeats.map((r) => (
               <li key={r.cardId} className="flex flex-1 flex-col items-center gap-2">
-                <CardFace id={r.cardId} size="sm" />
-                <span className="text-xs text-muted">{r.count === 2 ? t("app.patterns.shown_twice") : t("app.patterns.shown_n", { n: String(r.count) })}<span className="sr-only"> · {getCard(r.cardId).name}</span></span>
+                <CardFace locale={t.locale} id={r.cardId} size="sm" />
+                <span className="text-xs text-muted">{r.count === 2 ? t("app.patterns.shown_twice") : t("app.patterns.shown_n", { n: String(r.count) })}<span className="sr-only"> · {cardName(r.cardId, t.locale)}</span></span>
               </li>
             ))}
           </ul>

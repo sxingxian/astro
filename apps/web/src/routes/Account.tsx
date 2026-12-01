@@ -1,3 +1,4 @@
+import { LanguageSwitch } from "@/components/LanguageSwitch";
 import type { ReactNode } from "react";
 import { ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
@@ -57,7 +58,7 @@ export default function AccountPage() {
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {sessions.map((s) => (
             <li key={s.id} className="flex min-h-11 items-center justify-between gap-3">
-              <span>{deviceName(s.userAgent, t)}<span className="block text-sm text-muted">{s.id === user.sessionId ? t("app.account.this_device") : t("app.account.since", { date: formatDate(s.createdAt, user.timeZone) })}</span></span>
+              <span>{deviceName(s.userAgent, t)}<span className="block text-sm text-muted">{s.id === user.sessionId ? t("app.account.this_device") : t("app.account.since", { date: formatDate(s.createdAt, user.timeZone, t.locale) })}</span></span>
               {s.id === user.sessionId ? null : <RevokeSession sessionId={s.id} device={deviceName(s.userAgent, t)} />}
             </li>
           ))}
@@ -67,6 +68,9 @@ export default function AccountPage() {
       <Group id="preferences" title={t("app.account.preferences")}>
         <TimeZoneForm current={user.timeZone} zones={zones} />
         <CheckInsToggle enabled={user.checkInsEnabled} />
+        <div className="border-t border-gold/10 pt-4">
+          <LanguageSwitch note />
+        </div>
       </Group>
 
       {reader ? (

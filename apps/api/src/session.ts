@@ -48,6 +48,7 @@ export interface SessionInfo {
   email: string;
   emailVerified: boolean;
   twoFactor: boolean;
+  locale: "en" | "zh";
 }
 
 /**
@@ -58,7 +59,7 @@ export interface SessionInfo {
 export async function lookupSession(db: AnyDb, token: string): Promise<SessionInfo | null> {
   const keepFor = sql.raw(`interval '${APP_SESSION_HOURS} hours'`);
   const refreshWithin = sql.raw(`interval '${APP_SESSION_HOURS - APP_SESSION_UPDATE_HOURS} hours'`);
-  const [row] = rowsOf<{ uid: string; sid: string; reader: boolean; time_zone: string | null; email: string; email_verified: boolean; two_factor_enabled: boolean | null }>(
+  const [row] = rowsOf<{ uid: string; sid: string; reader: boolean; time_zone: string | null; email: string; email_verified: boolean; two_factor_enabled: boolean | null; locale: string }>(
     await db.execute(sql`
       with refreshed as (
         update session set expires_at = now() + ${keepFor}, updated_at = now()
@@ -70,12 +71,12 @@ export async function lookupSession(db: AnyDb, token: string): Promise<SessionIn
         select id, user_id from session
         where token = ${token} and surface = 'app' and expires_at > now() and not exists (select 1 from refreshed)
       )
-      select u.id as uid, c.id as sid, u.time_zone, u.email, u.email_verified, u.two_factor_enabled,
+      select u.id as uid, c.id as sid, u.time_zone, u.email, u.email_verified, u.two_factor_enabled, u.locale,
              exists(select 1 from reader_role r where r.user_id = u.id and r.revoked_at is null) as reader
       from current c join "user" u on u.id = c.user_id
       where u.disabled_at is null`)
   );
   return row
-    ? { uid: row.uid, sid: row.sid, reader: Boolean(row.reader), timeZone: row.time_zone ?? "UTC", email: row.email, emailVerified: Boolean(row.email_verified), twoFactor: Boolean(row.two_factor_enabled) }
+    ? { uid: row.uid, sid: row.sid, reader: Boolean(row.reader), timeZone: row.time_zone ?? "UTC", email: row.email, emailVerified: Boolean(row.email_verified), twoFactor: Boolean(row.two_factor_enabled), locale: row.locale === "zh" ? "zh" : "en" }
     : null;
 }

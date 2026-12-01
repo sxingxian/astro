@@ -72,6 +72,8 @@ export interface CheckoutInput {
   spread: Spread;
   country: string | null;
   tz: string;
+  /** The person's language when buying: the AI writes the reading in it. */
+  locale?: "en" | "zh";
   /** A real reader instead of AI (default AI). */
   kind?: "ai" | "reader";
   /** The reader the person chose, or none for anyone. Reader readings only. */
@@ -153,7 +155,7 @@ export async function startCheckout(
   if (!priceId) return { refused: "paused" };
   const [row] = await db
     .insert(schema.paidReading)
-    .values({ userId: input.userId, kind, pickedBy, chosenReaderId: chosen, drawSessionId: ownDraw, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), createdAt: now, progressAt: now })
+    .values({ userId: input.userId, kind, pickedBy, chosenReaderId: chosen, drawSessionId: ownDraw, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), locale: input.locale ?? "en", createdAt: now, progressAt: now })
     .returning({ id: schema.paidReading.id });
   const id = row!.id;
   const session = await createCheckoutSession(

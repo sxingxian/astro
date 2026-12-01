@@ -44,3 +44,13 @@ describe("formatMonth()", () => {
     expect(formatMonth("nope")).toBe("");
   });
 });
+
+describe("Chinese dates", () => {
+  it("writes days, weekdays and months the Chinese way", () => {
+    expect(formatDate("2026-12-01", "UTC", "zh")).toBe("2026年12月1日");
+    expect(formatDate(new Date("2026-11-28T20:30:00Z"), "Asia/Singapore", "zh")).toBe("2026年11月29日");
+    expect(weekdayOf(new Date("2026-11-28T20:30:00Z"), "Asia/Singapore", "zh")).toBe("星期日");
+    expect(formatMonth("2026-09", "zh")).toBe("2026年9月");
+    expect(formatDate("not a date", "UTC", "zh")).toBe("");
+  });
+});
