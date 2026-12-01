@@ -48,3 +48,24 @@ test("nothing is offered when the portal turns challenges off", async ({ page })
   await readyReading(page);
   await expect(page.getByRole("region", { name: "See it another way" })).toHaveCount(0);
 });
+
+test("a paid challenge goes through Stripe Checkout, then is written under the reading", async ({ page }) => {
+  await sql`update app_setting set value = '"paid"'::jsonb where key = 'challenge_mode'`;
+  const amounts: Record<string, number> = {};
+  for (const spread of ["one", "three"] as const)
+    for (const [currency, amount] of [["sgd", 200], ["usd", 200]] as const) {
+      const id = `price_${currency}_challenge_${spread}`;
+      await sql`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('challenge', ${spread}, ${currency}, 'live', ${amount}, ${id})`;
+      amounts[id] = amount;
+    }
+  await fetch("http://127.0.0.1:8798/v1/test/amounts", { method: "POST", body: JSON.stringify(amounts) });
+  await signUpVerified(page, uniqueEmail("challenge-paid"));
+  await readyReading(page);
+  const reading = page.url();
+  const box = page.getByRole("region", { name: "See it another way" });
+  await box.getByRole("button", { name: /^Challenge this reading · (S|US)\$ 2\.00$/ }).click();
+  // The stand-in's checkout page pays as it opens, then returns to the reading.
+  await expect(page).toHaveURL(reading, { timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Another way to read these cards" })).toBeVisible({ timeout: 60_000 });
+  await sql`update app_setting set value = '"free"'::jsonb where key = 'challenge_mode'`;
+});

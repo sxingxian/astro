@@ -52,12 +52,22 @@ const READER_FIELDS: { key: Exclude<keyof ReaderSettings, "reader_reading_on_sal
   { key: "reader_share_percent", label: "Reader's share (%)", hint: "0 to 100. Applies to readings delivered after a change.", min: 0, max: 100 }
 ];
 
-export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings }) {
+type ChallengeMode = "off" | "free" | "paid";
+const CHALLENGE_MODES: { value: ChallengeMode; label: string; hint: string }[] = [
+  { value: "off", label: "Off", hint: "Not offered." },
+  { value: "free", label: "Free", hint: "Once per AI reading, at no charge." },
+  { value: "paid", label: "Paid", hint: "Once per AI reading, for the price below." }
+];
+
+export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings, challengeMode: initialChallenge }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings; challengeMode: ChallengeMode }) {
   const [prices, setPrices] = useState(initial);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<Mode>(initialMode);
   const ai = prices.filter((p) => p.product === "ai_reading" && p.mode === view);
   const reader = prices.filter((p) => p.product === "reader_reading" && p.mode === view);
+  const challengeRows = prices.filter((p) => p.product === "challenge" && p.mode === view);
+  const [challenge, setChallenge] = useState<ChallengeMode>(initialChallenge);
+  const [savedChallenge, setSavedChallenge] = useState<ChallengeMode>(initialChallenge);
   const stripeConnected = connected[view];
   const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(initial.map((p) => [key(p), toText(p.pendingMinor ?? p.amountMinor)])));
   const [rs, setRs] = useState(() => Object.fromEntries(READER_FIELDS.map((f) => [f.key, String(readerSettings[f.key])])) as Record<string, string>);
@@ -65,7 +75,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const [readerSaved, setReaderSaved] = useState({ onSale: readerSettings.reader_reading_on_sale, rs });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | null>(null);
+  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | "challenge" | null>(null);
   const other: Mode = mode === "test" ? "live" : "test";
   const [onSale, setOnSale] = useState(initialOnSale);
   const [limit, setLimit] = useState(String(initialLimit));
@@ -77,8 +87,8 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     const dirty = amount !== null && (amount !== p.amountMinor || p.syncError || !p.stripePriceId);
     return dirty ? [{ product: p.product, spread: p.spread, currency: p.currency, mode: p.mode, amountMinor: amount }] : [];
   });
-  const [priceTab, setPriceTab] = useState<"ai_reading" | "reader_reading">("ai_reading");
-  const changes = changesFor(priceTab === "ai_reading" ? ai : reader);
+  const [priceTab, setPriceTab] = useState<PriceView["product"]>("ai_reading");
+  const changes = changesFor(priceTab === "ai_reading" ? ai : priceTab === "challenge" ? challengeRows : reader);
   const invalidIn = (rows: PriceView[]) => rows.some((p) => (draft[key(p)] ?? "") !== "" && toMinor(draft[key(p)] ?? "") === null);
   const sellingChanged = onSale !== saved.onSale || limit !== saved.limit || ownLimit !== saved.ownLimit;
 
@@ -89,6 +99,15 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     setPrices(res.data.prices);
     setError(res.data.failed ? `${res.data.failed} ${res.data.failed === 1 ? "price" : "prices"} couldn't be synced. The old price keeps selling. Try again.` : null);
     setNotice(res.data.saved ? `Saved and synced ${res.data.saved} ${res.data.saved === 1 ? "price" : "prices"}. The owner has been emailed.` : null);
+    return null;
+  }
+
+  async function saveChallenge(code: string): Promise<string | null> {
+    const res = await postJson("/api/settings", { values: { challenge_mode: challenge }, code });
+    if (!res.ok) return res.data.error ?? "server_error";
+    setAsking(null);
+    setSavedChallenge(challenge);
+    setNotice("Saved. Readings that already have a challenge keep it.");
     return null;
   }
 
@@ -132,7 +151,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const sellable = prices.filter((p) => p.product === "ai_reading" && p.mode === mode).every((p) => p.stripePriceId);
   const readerSellable = prices.filter((p) => p.product === "reader_reading" && p.mode === mode).every((p) => p.stripePriceId);
   const readerChanged = readerOnSale !== readerSaved.onSale || READER_FIELDS.some((f) => rs[f.key] !== readerSaved.rs[f.key]);
-  const priceTable = (rows: PriceView[], product: "ai_reading" | "reader_reading") => (
+  const priceTable = (rows: PriceView[], product: PriceView["product"]) => (
     <>
       <div className="overflow-x-auto">
         <table className="grid stack sm:min-w-[620px]">
@@ -202,6 +221,36 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         {priceTable(ai, "ai_reading")}
       </section>
 
+      <section className="panel flex flex-col gap-4 p-5" aria-labelledby="challenge-h">
+        <div className="flex flex-col gap-1">
+          <h2 id="challenge-h" className="m-0 text-base font-semibold">Challenge this reading · {MODE[view]} prices</h2>
+          <p className="m-0 text-sm text-haze">Under a ready AI reading: the strongest other way to read the same cards, written and checked like the reading. Never on real readers&apos; readings.</p>
+        </div>
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="sr-only">Challenge this reading</legend>
+          <div className="flex flex-wrap gap-2">
+            {CHALLENGE_MODES.map((m) => (
+              <label key={m.value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm ${challenge === m.value ? "border-gold bg-gold/10" : "border-gold/25"}`}>
+                <input type="radio" name="challenge-mode" value={m.value} checked={challenge === m.value} onChange={() => setChallenge(m.value)} className="accent-[#D8B26E]" />
+                {m.label}
+              </label>
+            ))}
+          </div>
+          <span className="text-xs text-muted">{CHALLENGE_MODES.find((m) => m.value === challenge)?.hint} A challenge already asked for finishes whatever you choose.</span>
+        </fieldset>
+        <div>
+          <button type="button" className="btn btn-gold" disabled={challenge === savedChallenge} onClick={() => setAsking("challenge")}>Save</button>
+        </div>
+        {challenge === "paid" || savedChallenge === "paid" ? (
+          <>
+            <p className="m-0 rounded-xl border border-gold/25 px-4 py-3 text-sm text-haze">Stripe keeps about S$0.50 plus 3.4% of each payment, so fees under S$2 lose much of their value. Failed paid challenges are refunded automatically.</p>
+            {priceTable(challengeRows, "challenge")}
+          </>
+        ) : (
+          <p className="m-0 text-xs text-muted">Stripe keeps about S$0.50 plus 3.4% of each payment, so fees under S$2 lose much of their value. Prices appear here when you choose Paid.</p>
+        )}
+      </section>
+
       <section className="panel flex flex-col gap-4 p-5" aria-labelledby="sell-h">
         <h2 id="sell-h" className="m-0 text-base font-semibold">AI readings: selling</h2>
         <div className="flex min-h-11 items-center justify-between gap-3">
@@ -256,6 +305,14 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         </div>
       </section>
       <StepUpDialog
+        open={asking === "challenge"}
+        description={<>Set Challenge this reading to {CHALLENGE_MODES.find((m) => m.value === challenge)?.label}? It applies to readings without a challenge yet.</>}
+        confirmLabel="Save"
+        onConfirm={saveChallenge}
+        onCancel={() => setAsking(null)}
+        messages={ERRORS}
+      />
+      <StepUpDialog
         open={asking === "reader"}
         description={<>Save the real reader settings? {readerOnSale !== readerSaved.onSale ? (readerOnSale ? "Reader readings go on sale now." : "Reader readings stop selling now.") : null}</>}
         confirmLabel="Save"
@@ -275,7 +332,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
       />
       <StepUpDialog
         open={asking === "prices"}
-        description={<>Save {changes.length} {MODE[view]} {priceTab === "reader_reading" ? "reader " : ""}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
+        description={<>Save {changes.length} {MODE[view]} {priceTab === "reader_reading" ? "reader " : priceTab === "challenge" ? "challenge " : ""}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
         confirmLabel="Save and sync"
         onConfirm={savePrices}
         onCancel={() => setAsking(null)}

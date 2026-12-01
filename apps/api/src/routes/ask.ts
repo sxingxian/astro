@@ -1,7 +1,7 @@
 import { pick } from "@astro/app-core/draw/service";
 import { createMailer } from "@astro/app-core/mail";
 import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
-import { requestChallenge } from "@astro/app-core/paid/challenge";
+import { confirmChallenge, requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
@@ -74,6 +74,10 @@ export function askRoutes(app: App) {
       await confirmFromStripe({ db, stripeFor, send: sendOf(env), notify: notifyOf(c, env), now: new Date(c.get("now")()) }, id);
       view = (await getPaidReading(db, w.uid, id, now)) ?? view;
     }
+    if (view.challenge?.status === "awaiting_payment" && stripeFor) {
+      await confirmChallenge({ db, stripeFor, send: sendOf(env), now }, id);
+      view = (await getPaidReading(db, w.uid, id, now)) ?? view;
+    }
     if ((view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") || view.challenge?.status === "writing") await nudge(c, env);
     return c.json(view);
   });
@@ -125,8 +129,10 @@ export function askRoutes(app: App) {
     "/ask/:id/challenge",
     mutation(z.object({}), async (c, { user }) => {
       const env = c.get("env");
-      const out = await requestChallenge({ db: c.get("db")(), send: sendOf(env), now: new Date(c.get("now")()) }, user.uid, c.req.param("id") ?? "");
+      const out = await requestChallenge({ db: c.get("db")(), send: sendOf(env), now: new Date(c.get("now")()), stripeFor: stripeOf(c, env), appUrl: env.APP_URL }, user.uid, c.req.param("id") ?? "");
       switch (out.outcome) {
+        case "checkout":
+          return c.json({ url: out.url });
         case "writing":
           await nudge(c, env);
           return c.json({ status: "writing" });

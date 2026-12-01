@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, lt, lte, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import { pick } from "../draw/service";
+import { challengeSweep } from "./challenge";
 import { cardsPicked } from "./checkout";
 import { readerSweep, type ReaderSweepResult } from "./reader/sweep";
 import type { PipelineDeps } from "./pipeline";
@@ -18,7 +19,7 @@ export const SWEEP_MAX = 20;
 export async function sweep(
   deps: Pick<PipelineDeps, "db" | "send" | "sendMany" | "mail" | "appUrl">,
   now: Date
-): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number; readers: ReaderSweepResult }> {
+): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number; readers: ReaderSweepResult; challenges: number }> {
   const { db, send, sendMany } = deps;
   const notify = { mail: deps.mail, appUrl: deps.appUrl };
   const at = (ms: number) => new Date(now.getTime() - ms);
@@ -52,7 +53,9 @@ export async function sweep(
     left -= unpicked.length;
   }
   const readers = await readerSweep({ db, sendMany, mail: deps.mail, appUrl: deps.appUrl }, now, left);
-  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked, readers };
+  // Challenges: five bulk updates and one send, whatever is due; their own cap keeps the returned rows small.
+  const challenges = await challengeSweep({ db, sendMany }, now, SWEEP_MAX);
+  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked, readers, challenges };
 }
 
 /** A random position not picked yet. */
