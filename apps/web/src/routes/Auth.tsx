@@ -4,13 +4,19 @@ import { ResetForm } from "@/components/ResetForm";
 import { SignInForm } from "@/components/SignInForm";
 import { SignUpForm } from "@/components/SignUpForm";
 import { TwoStepChallenge } from "@/components/TwoStepChallenge";
+import { nextFrom } from "@/lib/sign-in-next";
+import { Navigate } from "react-router";
 import { useSession, useTitle } from "../session";
+
+/** Already signed in: sign-in and sign-up open the screen asked for (`next`), or Today. */
+const SignedIn = () => <Navigate to={nextFrom(window.location.search) ?? "/today"} replace />;
 
 // Ported from apps/app/app/(auth)/*/page.tsx (same markup). The Turnstile settings come from the session.
 
 export function SignInPage() {
-  const { t, config } = useSession();
+  const { t, config, user } = useSession();
   useTitle(t("app.sign_in.meta"));
+  if (user) return <SignedIn />;
   return (
     <AuthShell
       title={t("app.sign_in.title")}
@@ -29,8 +35,9 @@ export function SignInPage() {
 }
 
 export function SignUpPage() {
-  const { t, config } = useSession();
+  const { t, config, user } = useSession();
   useTitle(t("app.sign_up.meta"));
+  if (user) return <SignedIn />;
   return <SignUpForm mode={config.turnstileMode} siteKey={config.turnstileSiteKey} />;
 }
 

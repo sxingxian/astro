@@ -126,3 +126,16 @@ test("resetting the password signs out every other device", async ({ page, brows
   expect(await after.json()).toBeNull();
   await other.close();
 });
+
+test("signed in already: sign-in and sign-up go straight on, to the screen asked for or Today", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("signed-in"));
+  await page.goto("/sign-in");
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/sign-up");
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/sign-in?next=%2Fjournal");
+  await expect(page).toHaveURL(/\/journal$/);
+  // Never off to another site.
+  await page.goto("/sign-in?next=https%3A%2F%2Fevil.example");
+  await expect(page).toHaveURL(/\/today$/);
+});
