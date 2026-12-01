@@ -99,6 +99,22 @@ export async function replaceKey(db: Db, actorId: string, id: string, key: strin
   return { ...cur, last4 };
 }
 
+const ROLE_LABEL: Record<AiRole, string> = { writer: "Writer", checker_1: "Checker 1", checker_2: "Checker 2" };
+
+/**
+ * Deletes a service and its stored key. Its role spots go with it (the slots cascade), leaving those spots empty
+ * until the owner picks another service. Readings already using it move to their next fallback. Returns what the
+ * audit and the owner's email need, including which spots were emptied ("Writer · Main").
+ */
+export async function deleteService(db: Db, id: string): Promise<{ provider: Provider; name: string; company: string; model: string; spots: string[] }> {
+  const [cur] = await db.select({ provider: schema.aiService.provider, name: schema.aiService.name, company: schema.aiService.company, model: schema.aiService.model }).from(schema.aiService).where(eq(schema.aiService.id, id));
+  if (!cur) throw new HttpError(404, "not_found");
+  const slots = await db.select({ role: schema.aiRoleSlot.role, position: schema.aiRoleSlot.position }).from(schema.aiRoleSlot).where(eq(schema.aiRoleSlot.serviceId, id)).orderBy(schema.aiRoleSlot.role, schema.aiRoleSlot.position);
+  await db.delete(schema.aiService).where(eq(schema.aiService.id, id));
+  const spots = slots.map((s) => `${ROLE_LABEL[s.role as AiRole]} · ${s.position === 0 ? "Main" : `Fallback ${s.position}`}`);
+  return { ...cur, spots };
+}
+
 const TESTS_PER_HOUR = 10;
 
 /** At most 10 connection tests an hour per owner, so the button can't run up a provider bill. */

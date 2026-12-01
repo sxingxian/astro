@@ -1,4 +1,4 @@
-import { aiKeyChangedEmail } from "@astro/server";
+import { aiKeyChangedEmail, aiServiceDeletedEmail } from "@astro/server";
 import { z } from "zod";
 import { getMailer, type Staff } from "./auth";
 import { ownerEmail } from "./ai";
@@ -11,13 +11,20 @@ export const serviceFields = z.object({
   provider: z.enum(["anthropic", "openai", "gemini", "openai_compatible"]),
   name: z.string().trim().min(1).max(60),
   company: z.string().trim().min(1).max(60),
-  model: z.string().trim().regex(/^[A-Za-z0-9._:/-]{1,100}$/),
+  // Cloudflare Workers AI names start with @ ("@cf/moonshotai/kimi-k2.6"); @ is allowed only there.
+  model: z.string().trim().regex(/^@?[A-Za-z0-9._:/-]{1,100}$/),
   baseUrl: z.string().max(300).nullish(),
   enabled: z.boolean().default(true)
 });
 export const apiKey = z.string().trim().min(8).max(500).regex(/^[\x21-\x7e]+$/);
 
 /** Emails the owner whenever a key changes, so a change they didn't make is noticed. */
+export async function alertOwnerDeleted(actor: Staff, service: string): Promise<void> {
+  if (getEnv().OWNER_ALERTS !== "on") return;
+  const to = await ownerEmail(getDb());
+  if (to) await getMailer().send(aiServiceDeletedEmail(to, { service, by: actor.email, at: new Date() }, await emailT(getDb())));
+}
+
 export async function alertOwner(actor: Staff, service: string, last4: string): Promise<void> {
   if (getEnv().OWNER_ALERTS !== "on") return;
   const to = await ownerEmail(getDb());

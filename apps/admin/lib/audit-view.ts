@@ -133,6 +133,8 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
       return { what: "Added an AI service", details: `${s.name} · ${s.company} · ${s.model}` };
     case "ai.service_update":
       return { what: "Changed an AI service", details: `${s.name} · ${s.company} · ${s.model}${s.enabled === false ? " · turned off" : ""}` };
+    case "ai.service_delete":
+      return { what: "Deleted an AI service", details: `${s.name} · ${s.company} · ${s.model}${s.spots ? ` · emptied ${s.spots}` : ""} · owner emailed` };
     case "ai.key_change":
       return { what: "Replaced an AI key", details: `${s.provider} · key ending ${s.last4} · owner emailed` };
     case "ai.test":

@@ -58,6 +58,13 @@ export function aiKeyChangedEmail(to: string, details: { service: string; last4:
   return { to, subject: t("email.ai_key.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
 }
 
+/** Tells the owner an AI service and its key were deleted in the portal. */
+export function aiServiceDeletedEmail(to: string, details: { service: string; by: string; at: Date }, t: EmailT = defaultEmailT): Mail {
+  const title = t("email.ai_deleted.title");
+  const lines = [t("email.ai_deleted.line1", { service: details.service, by: details.by, date: formatDay(details.at) }), t("email.ai_deleted.line2")];
+  return { to, subject: t("email.ai_deleted.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
+}
+
 /** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
 export function readingReadyEmail(to: string, spread: "one" | "three" | "season", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ready.title");
