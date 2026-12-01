@@ -113,7 +113,7 @@ describe("savePrices", () => {
 
   it("lists every product, spread and currency, unset ones included", async () => {
     const all = await listPrices(db);
-    expect(all).toHaveLength(16);
+    expect(all).toHaveLength(24);
     expect(all.find((p) => p.product === "reader_reading" && p.spread === "one" && p.currency === "sgd" && p.mode === "live")?.amountMinor).toBeNull();
   });
 

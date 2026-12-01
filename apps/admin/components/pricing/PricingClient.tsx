@@ -7,7 +7,7 @@ import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
 export interface PriceView {
-  product: "ai_reading" | "reader_reading";
+  product: "ai_reading" | "reader_reading" | "challenge";
   spread: "one" | "three";
   currency: "sgd" | "usd";
   mode: Mode;
