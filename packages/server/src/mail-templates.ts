@@ -72,11 +72,20 @@ export function refundedEmail(to: string, amount: string, url: string, t: EmailT
   return { to, subject: t("email.refunded.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.refunded.button"), url }) };
 }
 
-/** Tells the owner a price changed in the portal. */
-export function priceChangedEmail(to: string, d: { what: string; from: string; to: string; by: string; at: Date }, t: EmailT = defaultEmailT): Mail {
-  const title = t("email.price_changed.title");
-  const lines = [t("email.price_changed.line1", { what: d.what, from: d.from, to: d.to, by: d.by, date: formatDay(d.at) }), t("email.price_changed.line2")];
-  return { to, subject: t("email.price_changed.subject"), text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
+/**
+ * Tells the owner about prices changed in one save, in one email. One change reads as a sentence; several get a
+ * heading with the count, who and when, then one line per price.
+ */
+export function priceChangedEmail(to: string, d: { changes: { what: string; from: string; to: string }[]; by: string; at: Date }, t: EmailT = defaultEmailT): Mail {
+  const date = formatDay(d.at);
+  const one = d.changes.length === 1 ? d.changes[0]! : null;
+  const count = String(d.changes.length);
+  const title = one ? t("email.price_changed.title") : t("email.price_changed.title_many", { count });
+  const lines = one
+    ? [t("email.price_changed.line1", { ...one, by: d.by, date }), t("email.price_changed.line2")]
+    : [t("email.price_changed.summary", { by: d.by, date }), ...d.changes.map((c) => t("email.price_changed.item", { ...c })), t("email.price_changed.line2")];
+  const subject = one ? t("email.price_changed.subject") : t("email.price_changed.subject_many", { count });
+  return { to, subject, text: `${title}\n\n${lines.join("\n")}\n`, html: layout(t, title, lines) };
 }
 
 /** Tells the owner an order was refunded from the portal. */
