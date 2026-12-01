@@ -113,15 +113,34 @@ export async function requestChallenge(deps: ChallengeDeps, userId: string, read
         .where(and(eq(rc.paidReadingId, readingId), eq(rc.status, "failed"), eq(rc.attempts, 1), isNull(rc.amountMinor)))
         .returning({ id: rc.paidReadingId })
     : c
-      ? await db
-          .update(rc)
-          .set({ status: "writing", step: "write", tries: 0, amountMinor: null, currency: null, stripeMode: null, stripeSessionId: null, createdAt: now, progressAt: now })
-          .where(and(eq(rc.paidReadingId, readingId), eq(rc.status, "expired")))
-          .returning({ id: rc.paidReadingId })
+      ? (await (c.status === "awaiting_payment" ? closeCheckout(deps, c) : true))
+        ? await db
+            .update(rc)
+            .set({ status: "writing", step: "write", tries: 0, amountMinor: null, currency: null, stripeMode: null, stripeSessionId: null, paymentIntent: null, createdAt: now, progressAt: now })
+            .where(and(eq(rc.paidReadingId, readingId), inArray(rc.status, ["expired", "awaiting_payment"]), eq(rc.createdAt, c.createdAt)))
+            .returning({ id: rc.paidReadingId })
+        : []
       : await db.insert(rc).values({ paidReadingId: readingId, status: "writing", step: "write", createdAt: now, progressAt: now }).onConflictDoNothing().returning({ id: rc.paidReadingId });
   if (!started.length) return { outcome: "exists" };
   await deps.send({ readingId, step: "write", tries: 0, challenge: true });
   return { outcome: "writing" };
+}
+
+/**
+ * Closes a challenge's unpaid checkout at Stripe, with the key of the mode it was opened in. False when it can't be
+ * closed (no key, or Stripe says it was completed): never offer a second way to pay, or a free one, beside it.
+ */
+async function closeCheckout(deps: ChallengeDeps, c: Row): Promise<boolean> {
+  if (!c.stripeSessionId) return true;
+  const own = c.stripeMode ? deps.stripeFor?.(c.stripeMode) : null;
+  if (!own) return false;
+  try {
+    await expireCheckoutSession(own, c.stripeSessionId);
+    return true;
+  } catch (e) {
+    if (!(e instanceof StripeError)) throw e;
+    return e.code === "checkout_session_expired" || e.status === 404;
+  }
 }
 
 /** A paid challenge's checkout: reuses one still open, otherwise closes it and opens a new one. */
@@ -136,13 +155,7 @@ async function paidCheckout(deps: ChallengeDeps, r: ReadingRef & { email: string
     if (!own) return { outcome: "paused" };
     const s = await retrieveCheckoutSession(own, c.stripeSessionId).catch(() => null);
     if (s && s.payment_status !== "paid" && s.url && c.amountMinor === price.amount && c.stripeMode === price.mode) return { outcome: "checkout", url: s.url };
-    try {
-      await expireCheckoutSession(own, c.stripeSessionId);
-    } catch (e) {
-      // Already completed or closed: leave it to the webhook; never offer a second payment beside it.
-      if (!(e instanceof StripeError)) throw e;
-      if (e.code !== "checkout_session_expired" && e.status !== 404) return { outcome: "paused" };
-    }
+    if (!(await closeCheckout(deps, c))) return { outcome: "paused" };
   }
   const fields = { status: "awaiting_payment" as const, step: null, amountMinor: price.amount, currency: r.currency, stripeMode: price.mode, stripeSessionId: null, paymentIntent: null, createdAt: now, progressAt: now };
   const claimed = c

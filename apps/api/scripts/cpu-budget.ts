@@ -98,7 +98,7 @@ async function readyAiReading(email: string): Promise<string> {
 /** Three reviews of a reader, from three delivered readings (Plan 5 Part 3). */
 async function reviewsOf(readerEmail: string, by: string): Promise<string> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
-  const [{ id }] = (await sql<{ id: string }[]>`select id from "user" where email = ${readerEmail}`) as [{ id: string }];
+  const id = (await sql<{ id: string }[]>`select id from "user" where email = ${readerEmail}`)[0]!.id;
   await sql`insert into reader_profile (user_id, display_name, approved_at) values (${id}, 'Cpu', now()) on conflict (user_id) do update set approved_at = now()`;
   for (const stars of [5, 4, 4]) {
     const [r] = await sql<{ id: string }[]>`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, time_zone, local_day, reader_id, reply, delivered_at)

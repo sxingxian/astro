@@ -255,7 +255,8 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
 }
 
 /** "Challenge this reading" (mockups B1, B2): once per ready AI reading, as the portal sets it. */
-const CHALLENGE_LIVE = new Set(["writing", "refunding", "awaiting_payment"]);
+/** Polled while written or refunded. Not while a checkout is open: the page confirms that with Stripe once, on load. */
+const CHALLENGE_LIVE = new Set(["writing", "refunding"]);
 function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView) => void }) {
   const { t, user } = useSession();
   const [busy, setBusy] = useState(false);
@@ -291,7 +292,7 @@ function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView)
         </p>
       </section>
     );
-  const writing = c.status === "writing" || c.status === "awaiting_payment";
+  const writing = c.status === "writing";
   const failed = c.status === "failed" || c.status === "refunding" || c.status === "refunded";
   const retryLater = c.retryAt && Date.parse(c.retryAt) > Date.now();
   const time = c.retryAt ? new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", timeZone: user?.timeZone }).format(new Date(c.retryAt)) : "";

@@ -242,6 +242,16 @@ describe("paid challenges", () => {
     expect(new Set(keys).size).toBe(2);
   });
 
+  it("closes an unpaid checkout and starts a free challenge when the portal has switched to Free", async () => {
+    const r = await readyReading();
+    const { session } = await charged(r);
+    await setMode("free");
+    expect((await view(r.id, r.cookie)).challenge).toMatchObject({ offer: "free" });
+    expect((await challenge(r.id, r.cookie)).status).toBe(200);
+    expect(await full(r.id)).toMatchObject({ status: "writing", amount_minor: null });
+    expect(stripe.calls.some((x) => x.method === "POST" && x.path === `/v1/checkout/sessions/${session}/expire`)).toBe(true);
+  });
+
   it("asking again while the checkout is open returns the same checkout", async () => {
     const r = await readyReading();
     const first = await charged(r);
