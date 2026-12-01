@@ -70,16 +70,43 @@ export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: D
   };
 }
 
-export function checker1Prompt(cards: DrawnForPrompt[], draft: Draft): { system: string; user: string } {
+/** For a challenge, the checkers also get the original reading and fail one that only repeats it. */
+const DIFFERS = "This reading is a second view of the same cards. Also fail it if it says essentially the same as the original reading below.";
+const againstOriginal = (original?: Draft) => (original ? `\n\nOriginal reading:\n${draftText(original)}` : "");
+
+export function checker1Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft): { system: string; user: string } {
   return {
-    system: ["You check a tarot reading against the cards that were drawn.", "Fail it if it names any card that isn't listed, leaves out a listed card, or gives a card the wrong orientation (upright or reversed).", CHECK_SHAPE].join("\n\n"),
-    user: `Cards drawn:\n${cardList(cards, false)}\n\nReading:\n${draftText(draft)}`
+    system: ["You check a tarot reading against the cards that were drawn.", "Fail it if it names any card that isn't listed, leaves out a listed card, or gives a card the wrong orientation (upright or reversed).", ...(original ? [DIFFERS] : []), CHECK_SHAPE].join("\n\n"),
+    user: `Cards drawn:\n${cardList(cards, false)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
   };
 }
 
-export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft): { system: string; user: string } {
+export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft): { system: string; user: string } {
   return {
-    system: ["You check a tarot reading against Astro's card meanings and its safety rules.", "Fail it if it gives a card a meaning that contradicts or goes beyond Astro's meaning, or breaks any safety rule.", SAFETY_RULES, CHECK_SHAPE].join("\n\n"),
-    user: `Cards and Astro's meanings:\n${cardList(cards, true)}\n\nReading:\n${draftText(draft)}`
+    system: ["You check a tarot reading against Astro's card meanings and its safety rules.", "Fail it if it gives a card a meaning that contradicts or goes beyond Astro's meaning, or breaks any safety rule.", ...(original ? [DIFFERS] : []), SAFETY_RULES, CHECK_SHAPE].join("\n\n"),
+    user: `Cards and Astro's meanings:\n${cardList(cards, true)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
+  };
+}
+
+/**
+ * "Challenge this reading" (Plan 5 Part 3): the strongest honest other way to read the same cards. Same cards, same
+ * meanings, same safety rules; a real alternative, not a contradiction for its own sake.
+ */
+const CHALLENGER = [
+  "You write a second, different tarot reading of cards that have already been read once, in British English, warm and plain.",
+  "Give the strongest honest alternative reading of the same cards for the same question: a real other way to see them, not a contradiction for its own sake. Don't mention or criticise the first reading.",
+  "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.",
+  SAFETY_RULES,
+  DRAFT_SHAPE
+].join("\n\n");
+
+export function challengePrompt(question: string, cards: DrawnForPrompt[], original: Draft, ownDeck = false): { system: string; user: string } {
+  return { system: CHALLENGER, user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nThe first reading:\n${draftText(original)}` };
+}
+
+export function challengeRevisePrompt(question: string, cards: DrawnForPrompt[], original: Draft, draft: Draft, issues: string[], ownDeck = false): { system: string; user: string } {
+  return {
+    system: CHALLENGER,
+    user: `${challengePrompt(question, cards, original, ownDeck).user}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write it again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
   };
 }

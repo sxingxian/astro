@@ -1,3 +1,4 @@
+import { markChallengeExpired, markChallengePaid, markChallengeRefunded } from "@astro/app-core/paid/challenge";
 import { markExpired, markPaid, markRefunded } from "@astro/app-core/paid/checkout";
 import { eq, schema } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
@@ -35,24 +36,28 @@ export function stripeRoutes(app: App) {
     if ((await db.select({ id: schema.stripeEvent.id }).from(schema.stripeEvent).where(eq(schema.stripeEvent.id, event.id))).length) return c.json({ ok: true, repeat: true });
 
     const o = event.data.object as Obj;
-    const readingId = str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id);
+    // A challenge's checkout (Plan 5 Part 3) names its reading as challenge_for and never as reading_id.
+    const challengeFor = str((o.metadata as Obj | undefined)?.challenge_for);
+    const readingId = challengeFor ? null : (str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id));
     switch (event.type) {
       case "checkout.session.completed":
+        if (challengeFor && o.payment_status === "paid") await markChallengePaid(db, sendOf(env), challengeFor, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode);
         if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode, notifyOf(c, env));
         break;
       case "checkout.session.expired":
+        if (challengeFor) await markChallengeExpired(db, challengeFor, String(o.id), now);
         if (readingId) await markExpired(db, readingId, String(o.id), now);
         break;
       case "charge.refunded": {
         const pi = str(o.payment_intent);
         const refund = ((o.refunds as { data?: Obj[] } | undefined)?.data ?? [])[0];
-        if (pi) await markRefunded(db, pi, str(refund?.id), now);
+        if (pi) await Promise.all([markRefunded(db, pi, str(refund?.id), now), markChallengeRefunded(db, pi, str(refund?.id), now)]);
         break;
       }
       case "refund.updated": {
         const pi = str(o.payment_intent);
         // A failed refund stays "refunding": the sweep tries again with the same idempotency key.
-        if (pi && o.status === "succeeded") await markRefunded(db, pi, str(o.id), now);
+        if (pi && o.status === "succeeded") await Promise.all([markRefunded(db, pi, str(o.id), now), markChallengeRefunded(db, pi, str(o.id), now)]);
         break;
       }
       default:

@@ -2,6 +2,7 @@ import type { AskOptions } from "@astro/app-core/paid/checkout";
 import type { ReaderOptions } from "@astro/app-core/paid/reader/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
 import { postJson } from "@/lib/client";
+import { ReviewsSheet } from "@/components/reviews/ReviewsSheet";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
@@ -90,6 +91,7 @@ function AskForm() {
   const ai = useData<AskOptions>("/api/ask/options");
   const readers = useData<ReaderOptions>("/api/ask/options?kind=reader");
   const [draft, setDraft] = useState(readDraft);
+  const [reviewsOf, setReviewsOf] = useState<{ id: string; displayName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused>(null);
   useEffect(() => saveDraft(draft), [draft]);
@@ -216,8 +218,24 @@ function AskForm() {
               <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.which_reader")}</legend>
               <ReaderButton on={chosen === null} onClick={() => setDraft((d) => ({ ...d, readerId: null }))} mark={<Star />} name={t("app.ask.any_reader")} text={t("app.ask.any_reader_text")} focus={[]} />
               {reader.readers.map((r) => (
-                <ReaderButton key={r.id} on={chosen === r.id} onClick={() => (setDraft((d) => ({ ...d, readerId: r.id })), setRefused(null))} mark={r.displayName.slice(0, 1).toUpperCase()} name={r.displayName} text={r.bio} focus={r.focus} />
+                <div key={r.id} className="flex flex-col gap-1">
+                  <ReaderButton
+                    on={chosen === r.id}
+                    onClick={() => (setDraft((d) => ({ ...d, readerId: r.id })), setRefused(null))}
+                    mark={r.displayName.slice(0, 1).toUpperCase()}
+                    name={r.displayName}
+                    rating={r.rating ? t("app.reviews.rating", { average: r.rating.average.toFixed(1), count: String(r.rating.count) }) : t("app.reviews.new_reader")}
+                    text={r.bio}
+                    focus={r.focus}
+                  />
+                  {r.rating ? (
+                    <button type="button" className="min-h-11 self-start px-1 text-sm text-gold underline-offset-4 hover:underline" onClick={() => setReviewsOf(r)}>
+                      {t("app.reviews.read")}
+                    </button>
+                  ) : null}
+                </div>
               ))}
+              {reviewsOf ? <ReviewsSheet readerId={reviewsOf.id} name={reviewsOf.displayName} open onClose={() => setReviewsOf(null)} /> : null}
               <span className="text-xs text-muted">{t("app.ask.readers_note")}</span>
             </fieldset>
           ) : null}
@@ -294,7 +312,7 @@ function Choice({ name, on, onSelect, title, aside, disabled, compact, children 
 }
 
 /** A reader to choose (or "any reader"). The bio is the owner-approved text, shown as plain text. */
-function ReaderButton({ on, onClick, mark, name, text, focus }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; text: string; focus: string[] }) {
+function ReaderButton({ on, onClick, mark, name, rating, text, focus }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[] }) {
   const { t } = useSession();
   return (
     <button
@@ -308,6 +326,7 @@ function ReaderButton({ on, onClick, mark, name, text, focus }: { on: boolean; o
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold">{name}</span>
+        {rating ? <span className="text-xs text-gold">{rating}</span> : null}
         {text ? <span className="text-[13px] leading-relaxed text-haze">{text}</span> : null}
         {focus.length ? (
           <span className="flex flex-wrap gap-1.5">

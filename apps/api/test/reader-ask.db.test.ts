@@ -53,7 +53,7 @@ describe("reader reading options", () => {
     await admin`update reader_role set revoked_at = now() where user_id = ${revoked.uid}`;
     const o = await options(p.cookie);
     expect(o).toMatchObject({ state: "open", currency: "sgd", prices: { one: 2000, three: 3500 }, acceptHours: 12, deadlineHours: 48, limit: 5 });
-    expect(o.readers).toEqual([{ id: luna.uid, displayName: "Luna", bio: "Gentle, practical readings.", focus: ["love", "career"] }]);
+    expect(o.readers).toEqual([{ id: luna.uid, displayName: "Luna", bio: "Gentle, practical readings.", focus: ["love", "career"], rating: null }]);
     expect(JSON.stringify(o)).not.toContain(unapproved.uid);
     expect(JSON.stringify(o)).not.toContain(resting.uid);
     await seedReaderSetup({ onSale: false });

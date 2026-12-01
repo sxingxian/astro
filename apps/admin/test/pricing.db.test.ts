@@ -111,9 +111,17 @@ describe("savePrices", () => {
     await expect(savePrices(db, { ...deps(), stripeFor: () => null }, owner, [{ product: "ai_reading", spread: "one", currency: "usd", mode: "test", amountMinor: 300 }], new Date())).rejects.toMatchObject({ status: 409, code: "stripe_not_connected" });
   });
 
+  it("syncs challenge prices like reading prices, as their own Stripe product", async () => {
+    await savePrices(db, deps(), owner, [{ product: "challenge", spread: "three", currency: "usd", mode: "test", amountMinor: 200 }], new Date());
+    expect(stripe.calls.map((c) => c.path)).toEqual(["/v1/products", "/v1/prices"]);
+    expect(decodeURIComponent(stripe.calls[0]!.body)).toContain("challenge");
+    const p = (await listPrices(db)).find((x) => x.product === "challenge" && x.spread === "three" && x.currency === "usd" && x.mode === "test")!;
+    expect(p).toMatchObject({ amountMinor: 200, stripePriceId: expect.stringMatching(/^price_/) });
+  });
+
   it("lists every product, spread and currency, unset ones included", async () => {
     const all = await listPrices(db);
-    expect(all).toHaveLength(16);
+    expect(all).toHaveLength(24);
     expect(all.find((p) => p.product === "reader_reading" && p.spread === "one" && p.currency === "sgd" && p.mode === "live")?.amountMinor).toBeNull();
   });
 

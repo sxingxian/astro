@@ -20,7 +20,7 @@ describe("settings registry", () => {
   it("has a valid default for every setting, and an action that guards it", () => {
     for (const [key, def] of Object.entries(SETTINGS)) {
       expect(parseSetting(key as keyof typeof SETTINGS, def.default).success, key).toBe(true);
-      expect(def.action, key).toMatch(/^(settings|ai|pricing|business)\.edit$/);
+      expect(def.action, key).toMatch(/^((settings|ai|pricing|business)\.edit|reviews\.comments)$/);
     }
     expect(SETTINGS.ai_daily_cap_usd.action).toBe("ai.edit");
     expect(SETTINGS.maintenance_mode.action).toBe("settings.edit");

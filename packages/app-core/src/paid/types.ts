@@ -11,6 +11,8 @@ export type StepMessage = {
   tries: number;
   /** Screening only: when the reader sent the reply (ms). After 30 minutes without an AI service it goes back to them. */
   since?: number;
+  /** A "Challenge this reading" step (Plan 5 Part 3), on the reading's reading_challenge row. */
+  challenge?: true;
 };
 
 /** Runs the paid readings sweep, then queues the next one (no cron trigger; see sweepLease). */

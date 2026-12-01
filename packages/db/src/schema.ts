@@ -425,7 +425,7 @@ export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question",
 /** What a reader says they focus on (profile tags). */
 export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 export const CURRENCIES = ["sgd", "usd"] as const;
-export const PRODUCTS = ["ai_reading", "reader_reading"] as const;
+export const PRODUCTS = ["ai_reading", "reader_reading", "challenge"] as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -645,4 +645,74 @@ export const dailyCount = pgTable(
     n: integer("n").notNull().default(0)
   },
   (t) => [primaryKey({ columns: [t.day, t.name], name: "daily_count_day_name_pk" }), check("daily_count_name_check", inList(t.name, COUNT_NAMES))]
+);
+
+/** "Challenge this reading" (Plan 5 Part 3): at most one per AI reading, written and checked like the reading. */
+export const CHALLENGE_STATUSES = ["awaiting_payment", "writing", "ready", "failed", "refunding", "refunded", "expired"] as const;
+export const CHALLENGE_STEPS = ["write", "check_1", "check_2", "revise"] as const;
+export const readingChallenge = pgTable(
+  "reading_challenge",
+  {
+    paidReadingId: uuid("paid_reading_id")
+      .primaryKey()
+      .references(() => paidReading.id, { onDelete: "cascade" }),
+    status: text("status", { enum: CHALLENGE_STATUSES }).notNull(),
+    step: text("step", { enum: CHALLENGE_STEPS }),
+    tries: smallint("tries").notNull().default(0),
+    revised: boolean("revised").notNull().default(false),
+    /** A free challenge that failed may be asked again once: this counts the runs. */
+    attempts: smallint("attempts").notNull().default(1),
+    services: jsonb("services"),
+    draft: jsonb("draft"),
+    checks: jsonb("checks"),
+    failedAt: ts("failed_at"),
+    /** Paid challenges only: what was charged, in which Stripe mode, and the payment and refund. */
+    amountMinor: integer("amount_minor"),
+    currency: text("currency", { enum: CURRENCIES }),
+    stripeMode: text("stripe_mode", { enum: STRIPE_MODES }),
+    stripeSessionId: text("stripe_session_id").unique(),
+    paymentIntent: text("payment_intent"),
+    refundId: text("refund_id"),
+    paidAt: ts("paid_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    progressAt: ts("progress_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("reading_challenge_status_check", inList(t.status, CHALLENGE_STATUSES)),
+    check("reading_challenge_step_check", sql`${t.step} is null or ${inList(t.step, CHALLENGE_STEPS)}`),
+    index("reading_challenge_status_idx").on(t.status, t.progressAt)
+  ]
+);
+
+/** Reviews of real readers (Plan 5 Part 3): one per reader reading, from the person who received it. */
+export const readerReview = pgTable(
+  "reader_review",
+  {
+    paidReadingId: uuid("paid_reading_id")
+      .primaryKey()
+      .references(() => paidReading.id, { onDelete: "cascade" }),
+    /** What the reader's Desk reports a review by: never the reading's id. */
+    ref: uuid("ref").notNull().defaultRandom().unique(),
+    readerId: text("reader_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stars: smallint("stars").notNull(),
+    comment: text("comment"),
+    commentStatus: text("comment_status", { enum: ["shown", "removed"] }).notNull().default("shown"),
+    reportNote: text("report_note"),
+    reportedAt: ts("reported_at"),
+    removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
+    removedAt: ts("removed_at"),
+    createdAt: ts("created_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("reader_review_stars_check", sql`${t.stars} between 1 and 5`),
+    check("reader_review_comment_check", sql`${t.comment} is null or char_length(${t.comment}) between 1 and 280`),
+    check("reader_review_comment_status_check", sql`${t.commentStatus} in ('shown', 'removed')`),
+    check("reader_review_report_note_check", sql`${t.reportNote} is null or char_length(${t.reportNote}) <= 180`),
+    index("reader_review_reader_idx").on(t.readerId, t.createdAt)
+  ]
 );

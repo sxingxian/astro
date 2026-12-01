@@ -5,6 +5,7 @@ const NAV: { href: string; label: string; action: Action }[] = [
   { href: "/orders", label: "Orders and refunds", action: "orders.view" },
   { href: "/readers", label: "Readers", action: "readers.view" },
   { href: "/earnings", label: "Earnings", action: "earnings.pay" },
+  { href: "/reviews", label: "Reviews", action: "reviews.moderate" },
   { href: "/pricing", label: "Pricing", action: "pricing.edit" },
   { href: "/text", label: "Text", action: "text.edit" },
   { href: "/cards", label: "Card library", action: "meanings.view" },

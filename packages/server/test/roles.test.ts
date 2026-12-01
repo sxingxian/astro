@@ -25,7 +25,10 @@ const MATRIX: Record<Action, [boolean, boolean, boolean, boolean]> = {
   "readers.approve": [true, false, false, false],
   "earnings.pay": [true, false, false, false],
   "readers.view": [true, true, false, false],
-  "orders.assign": [true, true, false, false]
+  "orders.assign": [true, true, false, false],
+  // Plan 5 Part 3 (1 Dec): every portal role moderates review comments; owner and admin switch comments on or off.
+  "reviews.moderate": [true, true, true, false],
+  "reviews.comments": [true, true, false, false]
 };
 const ROLES: Role[] = ["owner", "admin", "moderator", "reader"];
 

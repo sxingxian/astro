@@ -31,6 +31,9 @@ export const SETTINGS = {
   reader_share_percent: { schema: z.number().int().min(0).max(100), default: 60, action: "pricing.edit" },
   reader_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 5, action: "pricing.edit" },
   /** Paid AI readings of own-deck draws per person per local day (Plan 5 Part 1); separate from Ask's limit. */
+  // Plan 5 Part 3: "Challenge this reading" (once per AI reading) and comments on reader reviews.
+  challenge_mode: { schema: z.enum(["off", "free", "paid"]), default: "free", action: "pricing.edit" },
+  review_comments_on: { schema: z.boolean(), default: true, action: "reviews.comments" },
   own_ai_per_person_per_day: { schema: z.number().int().min(0).max(50), default: 10, action: "pricing.edit" },
   // Business details shown in the legal pages. Legal pages can't be published while any is empty.
   business_name: { schema: z.string().trim().max(120), default: "", action: "business.edit" },

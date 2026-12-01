@@ -78,6 +78,12 @@ export async function exportPage(db: AnyDb, userId: string, part: ExportPart, cu
     .limit(EXPORT_PAGE + 1);
   const page = rows.slice(0, EXPORT_PAGE);
   const names = await readerNames(db, page.map((r) => r.readerId).filter((x): x is string => x !== null));
+  const rr = schema.readerReview;
+  const reviews = page.length
+    ? new Map(
+        (await db.select({ id: rr.paidReadingId, stars: rr.stars, comment: rr.comment, createdAt: rr.createdAt }).from(rr).where(and(eq(rr.userId, userId), inArray(rr.paidReadingId, page.map((r) => r.id))))).map((v) => [v.id, { stars: v.stars, comment: v.comment, date: v.createdAt.toISOString().slice(0, 10) }])
+      )
+    : new Map();
   const out = page.map((r) => {
     const delivered = r.kind === "reader" ? r.reply !== null && r.status !== "refunding" && r.status !== "refunded" : r.status === "ready";
     const text = (delivered ? ((r.kind === "reader" ? r.reply : r.draft) as Draft | null) : null) ?? null;
@@ -90,7 +96,8 @@ export async function exportPage(db: AnyDb, userId: string, part: ExportPart, cu
       price: { amount: (r.amountMinor / 100).toFixed(2), currency: r.currency.toUpperCase() },
       reading: text ? [...text.paragraphs, ...(text.closing ? [text.closing] : [])] : null,
       readerName: r.readerId ? (names.get(r.readerId) ?? null) : null,
-      followUp: r.kind === "reader" && delivered && r.followUpQuestion ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null } : null
+      followUp: r.kind === "reader" && delivered && r.followUpQuestion ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null } : null,
+      review: reviews.get(r.id) ?? null
     };
   });
   const last = page.at(-1);

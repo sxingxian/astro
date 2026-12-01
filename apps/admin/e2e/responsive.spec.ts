@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ownIp, signInAs } from "./helpers";
 import { seedPerson } from "./seed";
 
-const PAGES = ["/admin", "/admin/orders", "/admin/readers", "/admin/earnings", "/admin/pricing", "/admin/text", "/admin/cards", "/admin/ai", "/admin/settings", "/admin/users", "/admin/team", "/admin/audit"];
+const PAGES = ["/admin", "/admin/orders", "/admin/readers", "/admin/earnings", "/admin/reviews", "/admin/pricing", "/admin/text", "/admin/cards", "/admin/ai", "/admin/settings", "/admin/users", "/admin/team", "/admin/audit"];
 
 test.beforeEach(async ({ page }) => ownIp(page));
 

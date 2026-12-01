@@ -1,3 +1,4 @@
+import { DeskReviews } from "@/components/reviews/DeskReviews";
 import type { Doc } from "@astro/copy";
 import type { DeskLists, MineItem, OfferedItem, QueueItem } from "@astro/app-core/paid/reader/desk";
 import type { DeskProfile, DeskSwitches } from "@astro/app-core/paid/reader/profile";
@@ -92,6 +93,7 @@ export default function DeskPage() {
             ) : null}
             {approved && data.switches ? <Switches initial={data.switches} /> : null}
             {approved && data.lists ? <Lists lists={data.lists} /> : null}
+            {approved ? <DeskReviews /> : null}
           </div>
           <section aria-labelledby="log-h" className="panel flex flex-col gap-3 p-5 lg:p-6">
             <h2 id="log-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.log_title")}</h2>

@@ -92,7 +92,7 @@ describe("exportPage", () => {
     const mine = await all("readings", p.uid);
     expect(mine.rows).toHaveLength(120);
     const paid = (await all("paid", p.uid)).rows;
-    expect(paid).toEqual([{ date: "2026-11-06", kind: "ai", spread: "one", question: "Will it work?", status: "ready", price: { amount: "7.00", currency: "SGD" }, reading: ["A first paragraph.", "More.", "Go well."], readerName: null, followUp: null }]);
+    expect(paid).toEqual([{ date: "2026-11-06", kind: "ai", spread: "one", question: "Will it work?", status: "ready", price: { amount: "7.00", currency: "SGD" }, reading: ["A first paragraph.", "More.", "Go well."], readerName: null, followUp: null, review: null }]);
     const account = (await exportPage(http, p.uid, "account", null, false)).rows[0] as Record<string, unknown>;
     expect(Object.keys(account).sort()).toEqual(["email", "joined", "name", "timeZone"]);
     const banned = /password|secret|salt|token|stripe|session|user_?id|guest|fingerprint|payment/i;

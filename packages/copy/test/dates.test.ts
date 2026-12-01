@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, weekdayOf } from "../src/dates.ts";
+import { formatDate, formatMonth, weekdayOf } from "../src/dates.ts";
 
 // One way to show a date everywhere (owner, 28 Nov): "01 Jan 2016". Built by hand, so no browser or language
 // setting can change it (en-GB alone would write "1 Jan" in places and "Sept" for September).
@@ -34,5 +34,13 @@ describe("weekdayOf()", () => {
     const lateUtc = new Date("2026-11-28T20:30:00Z");
     expect(weekdayOf(lateUtc, "UTC")).toBe("Saturday");
     expect(weekdayOf(lateUtc, "Asia/Singapore")).toBe("Sunday");
+  });
+});
+
+describe("formatMonth()", () => {
+  it("shows a month as formatDate does, and nothing for a broken one", () => {
+    expect(formatMonth("2026-11")).toBe("Nov 2026");
+    expect(formatMonth("2026-01")).toBe("Jan 2026");
+    expect(formatMonth("nope")).toBe("");
   });
 });

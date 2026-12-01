@@ -1,7 +1,9 @@
 import { pick } from "@astro/app-core/draw/service";
 import { createMailer } from "@astro/app-core/mail";
 import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
+import { confirmChallenge, requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
+import { deleteReview, postReview, readerReviews } from "@astro/app-core/reviews";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
 import { nudgeSweep } from "@astro/app-core/paid/sweep";
@@ -65,14 +67,19 @@ export function askRoutes(app: App) {
     const db = c.get("db")();
     const env = c.get("env");
     const id = c.req.param("id");
-    let view = await getPaidReading(db, w.uid, id);
+    const now = new Date(c.get("now")());
+    let view = await getPaidReading(db, w.uid, id, now);
     if (!view) return fail(c, 404, "not_found");
     const stripeFor = stripeOf(c, env);
     if (view.status === "awaiting_payment" && stripeFor) {
       await confirmFromStripe({ db, stripeFor, send: sendOf(env), notify: notifyOf(c, env), now: new Date(c.get("now")()) }, id);
-      view = (await getPaidReading(db, w.uid, id)) ?? view;
+      view = (await getPaidReading(db, w.uid, id, now)) ?? view;
     }
-    if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
+    if (view.challenge?.status === "awaiting_payment" && stripeFor) {
+      await confirmChallenge({ db, stripeFor, send: sendOf(env), now }, id);
+      view = (await getPaidReading(db, w.uid, id, now)) ?? view;
+    }
+    if ((view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") || view.challenge?.status === "writing") await nudge(c, env);
     return c.json(view);
   });
 
@@ -117,6 +124,56 @@ export function askRoutes(app: App) {
       return c.json({ ok: true });
     })
   );
+
+  // "Challenge this reading": once per ready AI reading; free, paid or off as the portal sets it.
+  app.post(
+    "/ask/:id/challenge",
+    mutation(z.object({}), async (c, { user }) => {
+      const env = c.get("env");
+      const out = await requestChallenge({ db: c.get("db")(), send: sendOf(env), now: new Date(c.get("now")()), stripeFor: stripeOf(c, env), appUrl: env.APP_URL }, user.uid, c.req.param("id") ?? "");
+      switch (out.outcome) {
+        case "checkout":
+          return c.json({ url: out.url });
+        case "writing":
+          await nudge(c, env);
+          return c.json({ status: "writing" });
+        case "wait":
+          return c.json({ error: "wait", retryAt: out.retryAt.toISOString() }, 429);
+        case "missing":
+          return fail(c, 404, "not_found");
+        case "exists":
+          return fail(c, 409, "exists");
+        case "off":
+          return fail(c, 403, "off");
+        case "paused":
+          return fail(c, 503, "paused");
+      }
+    })
+  );
+
+  // A review of the real reader who read a delivered reading: once, within 30 days (Plan 5 Part 3).
+  app.post(
+    "/ask/:id/review",
+    mutation(z.object({ stars: z.number().int().min(1).max(5), comment: z.string().max(280).optional() }), async (c, { user, body }) => {
+      const out = await postReview(c.get("db")(), user.uid, c.req.param("id") ?? "", body, new Date(c.get("now")()));
+      if (out === "ok") return c.json({ ok: true });
+      if (out === "missing") return fail(c, 404, "not_found");
+      if (out === "exists" || out === "late") return fail(c, 409, out);
+      return fail(c, 422, out);
+    })
+  );
+  app.post(
+    "/ask/:id/review/delete",
+    mutation(z.object({}), async (c, { user }) => {
+      await deleteReview(c.get("db")(), user.uid, c.req.param("id") ?? "");
+      return c.json({ ok: true });
+    })
+  );
+  app.get("/readers/:id/reviews", async (c) => {
+    if (!(await who(c))) return fail(c, 401, "signed_out");
+    const out = await readerReviews(c.get("db")(), c.req.param("id"));
+    return out ? c.json(out) : fail(c, 404, "not_found");
+  });
 
   // "Report a problem" on a ready reading: once, for the owner or admin to look at in Orders and refunds.
   app.post(

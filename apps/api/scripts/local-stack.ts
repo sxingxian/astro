@@ -76,7 +76,7 @@ const stripeFake = createServer(async (req, res) => {
     const price = form.get("line_items[0][price]") ?? "";
     // Prices seeded for the tests are named price_<currency>_<spread>; the app checks the amount it charged.
     const [, currency = "usd"] = price.split("_");
-    const s = { mode: modeOf(req.headers.authorization), id, object: "checkout.session", url: `http://127.0.0.1:${STRIPE_PORT}/pay/${id}`, status: "open", payment_status: "unpaid", currency, amount_total: PRICE_AMOUNT[price] ?? null, client_reference_id: form.get("client_reference_id"), metadata: { reading_id: form.get("metadata[reading_id]") }, success_url: form.get("success_url"), cancel_url: form.get("cancel_url"), price };
+    const s = { mode: modeOf(req.headers.authorization), id, object: "checkout.session", url: `http://127.0.0.1:${STRIPE_PORT}/pay/${id}`, status: "open", payment_status: "unpaid", currency, amount_total: PRICE_AMOUNT[price] ?? null, client_reference_id: form.get("client_reference_id"), metadata: Object.fromEntries([...form].filter(([k]) => k.startsWith("metadata[")).map(([k, v]) => [k.slice(9, -1), v])), success_url: form.get("success_url"), cancel_url: form.get("cancel_url"), price };
     sessions.set(id, s);
     return send(200, s);
   }
