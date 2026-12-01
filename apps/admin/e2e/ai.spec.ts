@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => ownIp(page));
 const KEY = "sk-ant-test-THISISTHESECRET-9f3Q";
 
 test("the owner adds a service; the key is encrypted, never shown again, and the owner is emailed", async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
   const owner = await seedPerson({ email: `owner-ai-${Date.now()}@example.com`, role: "owner", twoStep: true });
   await signInAs(context, baseURL, owner.id);
   const bodies: string[] = [];
@@ -22,37 +23,56 @@ test("the owner adds a service; the key is encrypted, never shown again, and the
   await expect(page.getByRole("status", { name: "Readiness" })).toContainText("Not ready");
 
   await page.getByRole("button", { name: "Add a service" }).click();
-  const form = page.getByRole("form", { name: "Add a service" });
+  const form = page.getByRole("dialog", { name: "Add a service" });
   await form.getByLabel("Type").selectOption("anthropic");
+  // Choosing a type fills in its name and company.
+  await expect(form.getByLabel("Name")).toHaveValue("Anthropic");
+  await expect(form.getByLabel("Company")).toHaveValue("Anthropic");
   await form.getByLabel("Name").fill("Anthropic Claude");
-  await form.getByLabel("Company").fill("Anthropic");
   await form.getByLabel("Model").fill("claude-test");
   await form.getByLabel("Key").fill(KEY);
-  await form.getByRole("button", { name: "Save service" }).click();
+  await form.getByRole("button", { name: "Add and test" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
   await dialog.getByLabel("6-digit code").fill(owner.totp!.generate());
-  await dialog.getByRole("button", { name: "Save the key" }).click();
+  await dialog.getByRole("button", { name: "Add and test" }).click();
+  await expect(form).toBeHidden();
 
+  // Added, then tested straight away: every row has the same two actions.
   const row = page.getByRole("row", { name: /Anthropic Claude/ });
   await expect(row).toContainText("••••9f3Q");
-  await row.getByRole("button", { name: "Test" }).click();
-  await expect(row).toContainText("Test passed");
+  await expect(row).toContainText("Working");
+  await expect(row.getByRole("button")).toHaveText(["Test", "Edit"]);
+  await row.getByRole("button", { name: "Test Anthropic Claude" }).click();
+  await expect(row).toContainText("Tested just now");
+
+  // Edit: a new key, in the same popup, with one code.
+  await row.getByRole("button", { name: "Edit Anthropic Claude" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit Anthropic Claude" });
+  await expect(edit.getByLabel("New key")).toHaveAttribute("placeholder", "Leave empty to keep ••••9f3Q");
+  await expect(edit.getByRole("switch", { name: "In use" })).toHaveAttribute("aria-checked", "true");
+  await edit.getByLabel("New key").fill("sk-ant-test-SECONDSECRET-7Kx2");
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await page.waitForTimeout(msToNextStep()); // each code works once
+  await dialog.getByLabel("6-digit code").fill(owner.totp!.generate());
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(row).toContainText("••••7Kx2");
 
   await page.reload();
   const html = await page.content();
-  expect(html).toContain("9f3Q");
+  expect(html).toContain("7Kx2");
   expect(html).not.toContain("THISISTHESECRET");
+  expect(html).not.toContain("SECONDSECRET");
   expect(bodies.length).toBeGreaterThan(0);
-  for (const b of bodies) expect(b).not.toContain("THISISTHESECRET");
+  for (const b of bodies) expect(b).not.toMatch(/THISISTHESECRET|SECONDSECRET/);
 
   const [stored] = await sql<{ key_ciphertext: Buffer; key_last4: string }[]>`select key_ciphertext, key_last4 from ai_service where name = 'Anthropic Claude'`;
-  expect(stored?.key_last4).toBe("9f3Q");
+  expect(stored?.key_last4).toBe("7Kx2");
   expect(stored?.key_ciphertext.toString("utf8")).not.toContain("THISISTHESECRET");
   const [mail] = await sql<{ subject: string; text: string }[]>`select subject, text from mail_outbox where "to" = ${owner.email} order by created_at desc limit 1`;
   expect(mail?.subject).toBe("Astro: an AI service key was changed");
   expect(mail?.text).not.toContain("THISISTHESECRET");
-  const [entry] = await sql<{ summary: Record<string, string> }[]>`select summary from audit_log where actor_id = ${owner.id} and action = 'ai.key_change'`;
-  expect(entry?.summary).toMatchObject({ provider: "anthropic", last4: "9f3Q" });
+  const changes = await sql<{ summary: Record<string, string> }[]>`select summary from audit_log where actor_id = ${owner.id} and action = 'ai.key_change' order by id`;
+  expect(changes.map((c) => c.summary.last4)).toEqual(["9f3Q", "7Kx2"]);
 });
 
 test("a failing test shows the provider's error without the key", async ({ page, context, baseURL }) => {
@@ -60,19 +80,22 @@ test("a failing test shows the provider's error without the key", async ({ page,
   await signInAs(context, baseURL, owner.id);
   await page.goto("/admin/ai");
   await page.getByRole("button", { name: "Add a service" }).click();
-  const form = page.getByRole("form", { name: "Add a service" });
+  const form = page.getByRole("dialog", { name: "Add a service" });
   await form.getByLabel("Type").selectOption("openai");
   await form.getByLabel("Name").fill("Broken");
-  await form.getByLabel("Company").fill("OpenAI");
+  await expect(form.getByLabel("Company")).toHaveValue("OpenAI");
   await form.getByLabel("Model").fill("bad-model");
   await form.getByLabel("Key").fill(KEY);
-  await form.getByRole("button", { name: "Save service" }).click();
+  await form.getByRole("button", { name: "Add and test" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
   await dialog.getByLabel("6-digit code").fill(owner.totp!.generate());
-  await dialog.getByRole("button", { name: "Save the key" }).click();
+  await dialog.getByRole("button", { name: "Add and test" }).click();
   const row = page.getByRole("row", { name: /Broken/ });
-  await row.getByRole("button", { name: "Test" }).click();
+  // Plain words first; the service's own message under Details.
   await expect(row).toContainText("Key rejected");
+  await expect(row).toContainText("Check the key, then paste it again under Edit → New key.");
+  await row.getByText("Details").click();
+  await page.setViewportSize({ width: 390, height: 900 });
   await expect(row).toContainText("[redacted]");
   await expect(row).not.toContainText("THISISTHESECRET");
 });
