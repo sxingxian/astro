@@ -1,5 +1,5 @@
 {
-  "id": "dbbb3dea-640a-459d-946f-f8170d297eeb",
+  "id": "004cbe13-c29f-44ce-b849-d7e2a15fdd36",
   "prevId": "d21f7dee-2066-441e-8d64-1c6886382c7b",
   "version": "7",
   "dialect": "postgresql",
@@ -953,7 +953,7 @@
         },
         "draw_session_deck_check": {
           "name": "draw_session_deck_check",
-          "value": "\"draw_session\".\"deck\" = 'astro' or (\"draw_session\".\"deck\" = 'astro_marseille' and \"draw_session\".\"source\" = 'sealed') or (\"draw_session\".\"deck\" = 'medieval_feathers' and \"draw_session\".\"source\" in ('reader_deck', 'own_deck'))"
+          "value": "\"draw_session\".\"deck\" = 'astro' or (\"draw_session\".\"deck\" = 'medieval_feathers' and \"draw_session\".\"source\" in ('reader_deck', 'own_deck'))"
         },
         "draw_session_question_check": {
           "name": "draw_session_question_check",
@@ -1352,6 +1352,19 @@
         "failures": {
           "name": "failures",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held": {
+          "name": "held",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "captured_at": {
+          "name": "captured_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -3838,13 +3851,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'astro'"
-        },
-        "deck": {
-          "name": "deck",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'astro'"
         }
       },
       "indexes": {},
@@ -3861,10 +3867,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "user_deck_check": {
-          "name": "user_deck_check",
-          "value": "\"user\".\"deck\" in ('astro', 'astro_marseille')"
-        },
         "user_locale_check": {
           "name": "user_locale_check",
           "value": "\"user\".\"locale\" in ('en', 'zh')"

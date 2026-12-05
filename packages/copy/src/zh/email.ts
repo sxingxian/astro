@@ -59,6 +59,11 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.ready.spread_three": "三组对牌",
   "email.ready.spread_season": "节令牌阵",
 
+  "email.released.subject": "你的 Astro 解读：你没有被扣款",
+  "email.released.title": "你没有被扣款",
+  "email.released.line1": "我们没能完成你的解读，所以已解除你卡上预授权的 {amount}，没有扣任何款项。",
+  "email.released.line2": "银行可能需要几天时间从你的账单中移除这笔预授权。",
+  "email.released.button": "打开日记",
   "email.refunded.subject": "你的款项已退还",
   "email.refunded.title": "你的款项已退还",
   "email.refunded.line1": "我们没能给你一份通过核对的解读，因此已全额退还你支付的 {amount}。",
@@ -146,6 +151,10 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.owner_no_reader.title": "没有塔罗师接下一份解读",
   "email.owner_no_reader.line1": "解读 {ref} 没有塔罗师按时接单，因此正在全额退款。",
   "email.owner_no_reader.line2": "请登录管理后台查看订单与退款。",
+  "email.owner_ai_paused.subject": "Astro：AI 解读已暂停",
+  "email.owner_ai_paused.title": "AI 解读已暂停",
+  "email.owner_ai_paused.line1": "过去 6 小时内有 {count} 份 AI 解读因 AI 无法完成而退款，所以 Astro 暂时停止出售 AI 解读。",
+  "email.owner_ai_paused.line2": "每个 AI 服务通过测试后会自动恢复，Astro 每 15 分钟会测试一次。你也可以现在到管理后台的 AI 设置中测试。",
 
   "email.owner_follow_up_missed.subject": "Astro：一个追问没有得到回答",
   "email.owner_follow_up_missed.title": "一个追问没有得到回答",

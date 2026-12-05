@@ -66,7 +66,25 @@ describe("live mode", () => {
     await seedPaidSetup({ mode: "live" });
     const member = await person();
     const res = await app().request("/api/ask/options", { headers: { "cf-connecting-ip": freshIp(), "cf-ipcountry": "SG", cookie: member.cookie } }, paidEnv(queue, { STRIPE_LIVE_SECRET_KEY: undefined, STRIPE_LIVE_WEBHOOK_SECRET: undefined }));
-    expect(((await res.json()) as { state: string }).state).toBe("paused");
+    const body = await res.json();
+    expect(body).toMatchObject({ state: "paused" });
+    expect(body).not.toHaveProperty("checks"); // customers never see why
+  });
+
+  it("tells staff, and only staff, what's missing while paused", async () => {
+    await seedPaidSetup({ mode: "live" });
+    const env = paidEnv(queue, { STRIPE_LIVE_WEBHOOK_SECRET: undefined });
+    const get = async (cookie: string, kind = "") => (await app().request(`/api/ask/options${kind}`, { headers: { "cf-connecting-ip": freshIp(), "cf-ipcountry": "SG", cookie } }, env)).json();
+    const member = await person();
+    expect(await get(member.cookie)).not.toHaveProperty("checks");
+    const owner = await person();
+    await staff(owner.uid);
+    expect(await get(owner.cookie)).toMatchObject({ state: "paused", checks: [{ id: "mode", ok: true }, { id: "keys", ok: false }, { id: "prices", ok: true }, { id: "on_sale", ok: true }, { id: "ai", ok: true }, { id: "safety", ok: true }] });
+    expect(await get(owner.cookie, "?kind=reader")).toMatchObject({ state: "paused", checks: expect.arrayContaining([{ id: "keys", ok: false }, { id: "readers", ok: false }]) });
+    // Once it's open, nobody is sent the list.
+    const open = await (await app().request("/api/ask/options", { headers: { "cf-connecting-ip": freshIp(), "cf-ipcountry": "SG", cookie: owner.cookie } }, paidEnv(queue))).json();
+    expect(open).toMatchObject({ state: "open" });
+    expect(open).not.toHaveProperty("checks");
   });
 });
 

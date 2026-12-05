@@ -13,7 +13,7 @@ const LANGS: Record<Locale, string> = { en: "en", zh: "zh-Hans" };
  * English / 中文. Saves the choice (on the account, and in this browser) and reloads the page, so every screen,
  * date and card shows in the new language at once.
  */
-export function LanguageSwitch({ note = false }: { note?: boolean }) {
+export function LanguageSwitch({ note = false, row = false }: { note?: boolean; row?: boolean }) {
   const t = useT();
   const current = useLocale();
   const [busy, setBusy] = useState(false);
@@ -27,6 +27,26 @@ export function LanguageSwitch({ note = false }: { note?: boolean }) {
     setBusy(false);
     setFailed(true);
   };
+  const status = (
+    <>
+      {busy ? <p role="status" className="m-0 text-sm text-haze">{t("app.language.saving")}</p> : null}
+      {failed ? <p role="alert" className="error-text m-0">{t("app.language.failed")}</p> : null}
+    </>
+  );
+  // A settings row: the choice as a small two-way switch on the right.
+  if (row)
+    return (
+      <div role="group" aria-label={t("app.language.label")} className="flex flex-col items-end gap-1">
+        <span className="flex rounded-full border border-accent/25 p-0.5 text-sm">
+          {(["en", "zh"] as const).map((l) => (
+            <button key={l} type="button" lang={LANGS[l]} aria-pressed={l === current} disabled={busy} onClick={() => void choose(l)} className={`min-h-9 rounded-full px-3 ${l === current ? "bg-accent font-semibold text-night" : "text-haze"}`}>
+              {NAMES[l]}
+            </button>
+          ))}
+        </span>
+        {status}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label={t("app.language.label")} className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">

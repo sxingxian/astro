@@ -18,10 +18,12 @@ export interface DashboardCounts {
   ownLogs: number;
   /** Plan 5 day totals (no person recorded): share images made, data downloads, readings deleted. */
   shareImages: number;
-  /** Paid readings past payment, by when they were paid. */
+  /** Paid readings past payment and not refunded, by when they were paid. */
   paidBought: number;
   paidAi: number;
   paidReader: number;
+  /** Paid in the range but refunded (or being refunded): money given back, so not counted as bought. */
+  paidRefunded: number;
   downloads: number;
   deleted: number;
 }
@@ -45,9 +47,10 @@ export async function getDashboard(db: Db, range: DashboardRange, now = new Date
             and b.local_day < a.local_day and b.local_day >= a.local_day - 7)) as "comingBack",
       (select count(*)::int from draw_session where user_id is null and status = 'complete' and completed_at >= ${since}::timestamptz) as "guestDraws",
       (select count(*)::int from draw_session where kind = 'own' and status = 'complete' and completed_at >= ${since}::timestamptz) as "ownLogs",
-      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired')) as "paidBought",
-      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired') and kind = 'ai') as "paidAi",
-      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired') and kind = 'reader') as "paidReader",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired', 'refunding', 'refunded')) as "paidBought",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired', 'refunding', 'refunded') and kind = 'ai') as "paidAi",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status not in ('awaiting_payment', 'expired', 'refunding', 'refunded') and kind = 'reader') as "paidReader",
+      (select count(*)::int from paid_reading where paid_at >= ${since}::timestamptz and status in ('refunding', 'refunded')) as "paidRefunded",
       (select coalesce(sum(n), 0)::int from daily_count where name = 'share_image' and day >= ${since}::date) as "shareImages",
       (select coalesce(sum(n), 0)::int from daily_count where name = 'data_download' and day >= ${since}::date) as "downloads",
       (select coalesce(sum(n), 0)::int from daily_count where name = 'reading_deleted' and day >= ${since}::date) as "deleted"`);

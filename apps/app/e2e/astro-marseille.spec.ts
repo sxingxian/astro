@@ -31,11 +31,16 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   // Not offered: Account shows no deck choice and Today keeps the 78-card wording.
   await page.goto("/account");
   await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your deck" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Your deck/ })).toHaveCount(0);
 
   await offer(true);
   await page.goto("/account");
-  const choice = page.getByRole("radiogroup", { name: "Your deck" });
+  // A row in Preferences shows the current deck and opens the choice in a popup, like the other settings.
+  const row = page.getByRole("button", { name: /^Your deck/ });
+  await expect(row).toContainText("Astro deck");
+  await row.click();
+  const popup = page.getByRole("dialog", { name: "Your deck" });
+  const choice = popup.getByRole("radiogroup", { name: "Your deck" });
   await expect(choice.getByRole("radio", { name: /Astro deck/ })).toBeChecked();
   await expect(choice.getByText("80 cards · Marseille order · line art")).toBeVisible();
   // The sample card is La Justice in line art.
@@ -54,6 +59,11 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await choice.getByText("Astro Marseille", { exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro Marseille.");
   await expect(marseille).toBeChecked();
+  // Closing the popup, the row shows what was saved; /account#deck (Today's "Change deck") opens it directly.
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(row).toContainText("Astro Marseille");
+  await page.goto("/account#deck");
+  await expect(page.getByRole("dialog", { name: "Your deck" })).toBeVisible();
 
   // Today (B1): the deck tag, the way back to the choice, and the 80-card wording.
   await page.goto("/today");
@@ -96,7 +106,7 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await expect(page.getByText("Matches ✓")).toHaveCount(2);
 
   // Switching back counts from the next draw: today's cards keep their own deck on Today.
-  await page.goto("/account");
+  await page.goto("/account#deck");
   await choice.getByText("Astro deck", { exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro deck.");
   await page.goto("/today");
@@ -133,7 +143,8 @@ test("Account shows at once while the line art is still loading, and draws it wh
   });
   await page.goto("/account");
   await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
-  const choice = page.getByRole("radiogroup", { name: "Your deck" });
+  await page.getByRole("button", { name: /^Your deck/ }).click();
+  const choice = page.getByRole("dialog", { name: "Your deck" }).getByRole("radiogroup", { name: "Your deck" });
   await expect(choice.getByRole("radio", { name: /Astro Marseille/ })).toBeVisible();
   await expect(choice.getByTestId("deck-sample-placeholder")).toHaveCount(1);
   release();
@@ -147,8 +158,9 @@ test("Account still works when the line art fails to download", async ({ page })
   await routeArt(page, (route) => route.abort());
   await page.goto("/account");
   await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
-  await expect(page.getByText("Delete your account and everything in it.")).toBeVisible();
-  const choice = page.getByRole("radiogroup", { name: "Your deck" });
+  await expect(page.getByRole("button", { name: "Delete account" })).toBeVisible();
+  await page.getByRole("button", { name: /^Your deck/ }).click();
+  const choice = page.getByRole("dialog", { name: "Your deck" }).getByRole("radiogroup", { name: "Your deck" });
   await expect(choice.getByTestId("deck-sample-placeholder")).toHaveCount(1);
   await expect(choice.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(0);
   // The choice still saves.

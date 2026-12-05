@@ -185,7 +185,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
  * Starts today's reading, or returns it if it exists (`daily_limit` once it's complete). One database call (the
  * `start_draw` function, migration 0008: lock, today's reading, guest cap, inserts), so it works over Neon's HTTPS
  * driver, after reading the settings and the person's deck side by side. A new reading is shuffled from that deck
- * (migration 0022 stores it); a reading already started for today comes back on its own deck, so changing deck never
+ * (migration 0023 stores it); a reading already started for today comes back on its own deck, so changing deck never
  * gives another draw.
  */
 export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Date = new Date()): Promise<StartResult> {

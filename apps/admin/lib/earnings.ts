@@ -22,6 +22,8 @@ export interface MonthRow {
   /** This month's earned lines and reversals (negative). */
   earned: number;
   reversed: number;
+  /** Readings earned this month. */
+  readings: number;
   /** Everything still unpaid up to and including this month (a month that came to less than nothing carries on). */
   toPay: number;
   payout: { total: number; note: string | null; paidAt: string } | null;
@@ -31,11 +33,12 @@ export interface MonthRow {
 export async function monthEarnings(db: Db, staff: Staff, month: string): Promise<MonthRow[]> {
   allow(staff);
   if (!MONTH.test(month)) throw new HttpError(400, "bad_month");
-  const rows = rowsOf<{ reader_id: string; name: string | null; email: string; currency: "sgd" | "usd"; earned: number; reversed: number; to_pay: number; total: number | null; note: string | null; paid_at: string | null }>(
+  const rows = rowsOf<{ reader_id: string; name: string | null; email: string; currency: "sgd" | "usd"; earned: number; reversed: number; readings: number; to_pay: number; total: number | null; note: string | null; paid_at: string | null }>(
     await db.execute(sql`
       select e.reader_id, p.display_name as name, u.email, e.currency,
         coalesce(sum(e.amount_minor) filter (where e.kind = 'earned' and e.month = ${month}::date), 0)::int as earned,
         coalesce(sum(e.amount_minor) filter (where e.kind = 'reversed' and e.month = ${month}::date), 0)::int as reversed,
+        (count(*) filter (where e.kind = 'earned' and e.month = ${month}::date))::int as readings,
         coalesce(sum(e.amount_minor) filter (where e.payout_id is null and e.month <= ${month}::date), 0)::int as to_pay,
         po.total_minor as total, po.note, po.paid_at
       from reader_earning e
@@ -54,6 +57,7 @@ export async function monthEarnings(db: Db, staff: Staff, month: string): Promis
     currency: r.currency,
     earned: Number(r.earned),
     reversed: Number(r.reversed),
+    readings: Number(r.readings),
     toPay: Number(r.to_pay),
     payout: r.total !== null ? { total: Number(r.total), note: r.note, paidAt: new Date(r.paid_at!).toISOString() } : null
   }));

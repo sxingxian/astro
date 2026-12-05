@@ -1,8 +1,7 @@
 ALTER TABLE "draw_session" DROP CONSTRAINT "draw_session_deck_check";--> statement-breakpoint
 ALTER TABLE "user" ADD COLUMN "deck" text DEFAULT 'astro' NOT NULL;--> statement-breakpoint
 ALTER TABLE "draw_session" ADD CONSTRAINT "draw_session_deck_check" CHECK ("draw_session"."deck" = 'astro' or ("draw_session"."deck" = 'astro_marseille' and "draw_session"."source" = 'sealed') or ("draw_session"."deck" = 'medieval_feathers' and "draw_session"."source" in ('reader_deck', 'own_deck')));--> statement-breakpoint
-ALTER TABLE "user" ADD CONSTRAINT "user_deck_check" CHECK ("user"."deck" in ('astro', 'astro_marseille'));
---> statement-breakpoint
+ALTER TABLE "user" ADD CONSTRAINT "user_deck_check" CHECK ("user"."deck" in ('astro', 'astro_marseille'));--> statement-breakpoint
 -- start_draw (0009) with a trailing p_deck, stored on the new draw_session. The 11-argument function stays, so the Worker
 -- still running during a deploy can start draws (they store 'astro').
 CREATE OR REPLACE FUNCTION start_draw(

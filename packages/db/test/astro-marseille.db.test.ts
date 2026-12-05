@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resetAndMigrate } from "./helpers";
 
-// Astro Marseille: the deck columns and the start_draw overload (migration 0022).
+// Astro Marseille: the deck columns and the start_draw overload (migration 0023).
 
 const url = process.env.DATABASE_URL_TEST;
 if (!url) throw new Error("DATABASE_URL_TEST is not set");

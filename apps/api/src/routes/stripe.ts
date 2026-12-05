@@ -2,12 +2,22 @@ import { markChallengeExpired, markChallengePaid, markChallengeRefunded } from "
 import { markExpired, markPaid, markRefunded } from "@astro/app-core/paid/checkout";
 import { eq, schema } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
-import { verifyWebhook } from "@astro/server";
+import { retrievePaymentIntent, verifyWebhook, type StripeConfig } from "@astro/server";
 import type { App } from "../context";
-import { notifyOf, nudge, sendOf } from "./ask";
+import { notifyOf, nudge, sendOf, stripeOf } from "./ask";
 
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : null);
+
+/**
+ * A held card (capture_method manual) leaves the checkout "unpaid" until it's charged, so Stripe itself is asked: the
+ * payment counts only if its card is held for exactly the checkout's amount. Never trusted from the event alone.
+ */
+async function cardHeld(cfg: StripeConfig | null, pi: string | null, amount: unknown): Promise<boolean> {
+  if (!cfg || !pi) return false;
+  const p = await retrievePaymentIntent(cfg, pi).catch(() => null);
+  return p?.status === "requires_capture" && p.amount === amount;
+}
 
 /**
  * Stripe's webhook. Only a correctly signed event within 5 minutes is read. Each change happens only from the state
@@ -42,7 +52,7 @@ export function stripeRoutes(app: App) {
     switch (event.type) {
       case "checkout.session.completed":
         if (challengeFor && o.payment_status === "paid") await markChallengePaid(db, sendOf(env), challengeFor, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode);
-        if (readingId && o.payment_status === "paid") await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode, notifyOf(c, env));
+        if (readingId && (o.payment_status === "paid" || (o.status === "complete" && (await cardHeld(stripeOf(c, env)?.(mode) ?? null, str(o.payment_intent), o.amount_total))))) await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode, notifyOf(c, env));
         break;
       case "checkout.session.expired":
         if (challengeFor) await markChallengeExpired(db, challengeFor, String(o.id), now);

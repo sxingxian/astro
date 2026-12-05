@@ -76,7 +76,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
           <a className="btn-ghost" href={`/${base}/${reading.sessionId}`}>{base === "season" ? spreadName : t("app.own.label")}</a>
         </div>
       ) : state ? (
-        <AskState state={state} limit={options.limit} resetsAt={options.resetsAt} onEdit={() => setRefused(null)} />
+        <AskState state={state} limit={options.limit} resetsAt={options.resetsAt} onEdit={() => setRefused(null)} why={{ checks: options.checks, mode: options.mode, currency: options.currency }} />
       ) : (
         <>
           <div className="field">

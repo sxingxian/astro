@@ -190,7 +190,7 @@ Not used. Showing the Medieval Feathers images in Astro would need a written lic
 Where the build differs from or extends the plan above:
 
 - **Fingerprint** is unchanged. The order of the 80 ids proves which deck was shuffled, so no deck id is added.
-- **The switch** is in Site settings (**Offer Astro Marseille**), with a preview of three cards, not on a Card library → Decks page. The Card library has a deck switch (Astro / Astro Marseille) for the meanings. Migration 0022. Admins can flip it as well as the owner (it's guarded by `settings.edit`, like the other site settings); 8.5 said owner only.
+- **The switch** is in Site settings (**Offer Astro Marseille**), with a preview of three cards, not on a Card library → Decks page. The Card library has a deck switch (Astro / Astro Marseille) for the meanings. Migration 0023 (0022 went to card holds, PR #96). Admins can flip it as well as the owner (it's guarded by `settings.edit`, like the other site settings); 8.5 said owner only.
 - **Share images** keep card names. No art is drawn on them for any deck yet.
 - **Readers' readings** stay on the Astro deck whoever picks (ledger R7). The deck choice covers a person's own draws and AI readings only.
 - **Extra screens show Marseille faces:** check-ins and the ask pages, so faces never mismatch. CardFace hides Part A's feather mark when line art shows. Verify has one extra wording line ("{deck} · {count} cards", key `app.deck.am.verify`).

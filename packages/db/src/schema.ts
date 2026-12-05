@@ -508,6 +508,12 @@ export const paidReading = pgTable(
     problem: jsonb("problem"),
     /** Each failed AI try: [{ at, step, company, failure, error }]. Never the reply itself; staff see it in Orders. */
     failures: jsonb("failures"),
+    /**
+     * The card was only held at checkout (capture_method manual): it's charged once the reading is delivered
+     * (capturedAt), and a reading that fails before then lets the hold go, so there's no refund and no Stripe fee.
+     */
+    held: boolean("held").notNull().default(false),
+    capturedAt: ts("captured_at"),
     /** The language it was bought in: its AI reading (and any challenge) is written in it (Plan 5 Part 4a). */
     locale: text("locale", { enum: LOCALES }).notNull().default("en"),
     timeZone: text("time_zone").notNull(),

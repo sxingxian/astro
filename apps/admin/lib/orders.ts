@@ -21,6 +21,9 @@ export interface OrderRow {
   problem: { kind: string; at: string } | null;
   /** Each failed AI try on an AI reading: when, which step, which company and why. Never the reply. */
   failures: Failure[];
+  /** The card was only held at checkout; capturedAt says when it was charged (never, for a hold that was let go). */
+  held: boolean;
+  capturedAt: Date | null;
   createdAt: Date;
   paidAt: Date | null;
   readyAt: Date | null;
@@ -60,6 +63,8 @@ const columns = {
   refundReason: p.refundReason,
   problem: p.problem,
   failures: p.failures,
+  held: p.held,
+  capturedAt: p.capturedAt,
   createdAt: p.createdAt,
   paidAt: p.paidAt,
   readyAt: p.readyAt,

@@ -30,10 +30,11 @@ function useAction() {
   return { busy, error, note, run };
 }
 
-export function ChangePassword() {
+/** In a popup (`onCancel` given) the form shows at once and Cancel closes the popup. */
+export function ChangePassword({ onCancel }: { onCancel?: () => void } = {}) {
   const t = useT();
   const { busy, error, note, run } = useAction();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onCancel));
   const next = useNewPassword({ label: "app.common.new_password", confirmLabel: "app.common.confirm_new_password", id: "pw-next" });
   if (!open)
     return (
@@ -66,7 +67,7 @@ export function ChangePassword() {
       {note ? <p role="status" className="m-0 text-sm text-accent">{note}</p> : null}
       <div className="actions">
         <button type="submit" className="btn-primary" disabled={busy}>{t("app.account.save_password")}</button>
-        <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("app.account.cancel")}</button>
+        <button type="button" className="btn-ghost" onClick={() => (onCancel ? onCancel() : setOpen(false))}>{t("app.account.cancel")}</button>
       </div>
     </form>
   );
@@ -205,9 +206,9 @@ export function SignOutButton() {
 }
 
 /** A reader giving up their own role. Their log is locked, not deleted. */
-export function GiveUpReader() {
+export function GiveUpReader({ onCancel }: { onCancel?: () => void } = {}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onCancel));
   const { busy, error, run } = useAction();
   if (!open) return <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>{t("app.account.give_up")}</button>;
   return (
@@ -220,15 +221,15 @@ export function GiveUpReader() {
           if (!res.ok) throw new Error(t("app.common.went_wrong"));
           window.location.assign("/account");
         })}>{t("app.account.give_up_confirm")}</button>
-        <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("app.account.cancel")}</button>
+        <button type="button" className="btn-ghost" onClick={() => (onCancel ? onCancel() : setOpen(false))}>{t("app.account.cancel")}</button>
       </div>
     </div>
   );
 }
 
-export function DeleteAccount() {
+export function DeleteAccount({ onCancel }: { onCancel?: () => void } = {}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onCancel));
   const { busy, error, run } = useAction();
   if (!open) return <button type="button" className="btn-ghost border-error/60 text-error" onClick={() => setOpen(true)}>{t("app.account.delete")}</button>;
   return (
@@ -247,7 +248,7 @@ export function DeleteAccount() {
       <FormError message={error} />
       <div className="actions">
         <button type="submit" className="btn-primary bg-error" disabled={busy}>{t("app.account.delete_button")}</button>
-        <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("app.account.cancel")}</button>
+        <button type="button" className="btn-ghost" onClick={() => (onCancel ? onCancel() : setOpen(false))}>{t("app.account.cancel")}</button>
       </div>
     </form>
   );
@@ -262,7 +263,7 @@ export function BirthdayForm({ current }: { current: string | null }) {
   const monthName = (m: number) => (locale === "zh" ? `${m}月` : MONTHS[m - 1]!); // as formatDate shows months
   const two = (n: number) => String(n).padStart(2, "0");
   return (
-    <form id="birthday" className="flex scroll-mt-6 flex-col gap-3" onSubmit={(e) => {
+    <form className="flex flex-col gap-3" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       const birthday = `${String(f.get("month"))}-${String(f.get("day"))}`;
@@ -273,7 +274,6 @@ export function BirthdayForm({ current }: { current: string | null }) {
         return t("app.account.birthday_saved");
       });
     }}>
-      <h3 className="m-0 text-base font-semibold">{t("app.account.birthday")}</h3>
       <div className="flex gap-3">
         <div className="field flex-1">
           <label htmlFor="bd-month">{t("app.account.birthday_month")}</label>

@@ -33,7 +33,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Guest draws", value: n(c.guestDraws), note: "Today's card without an account" },
     { label: "Own-deck logs", value: n(c.ownLogs), note: "Draws logged from people's own decks" },
     { label: "Share images", value: n(c.shareImages), note: "Made with Share or Save" },
-    { label: "Paid readings bought", value: n(c.paidBought), note: `${n(c.paidAi)} AI · ${n(c.paidReader)} reader` },
+    { label: "Paid readings bought", value: n(c.paidBought), note: `${n(c.paidAi)} AI · ${n(c.paidReader)} reader${c.paidRefunded ? ` · ${n(c.paidRefunded)} refunded, not counted` : ""}` },
     { label: "Data downloads", value: n(c.downloads), note: "From Account → Privacy" },
     { label: "Readings deleted", value: n(c.deleted), note: "Free readings deleted one by one" }
   ];

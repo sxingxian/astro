@@ -1,4 +1,4 @@
-import type { AskOptions } from "@astro/app-core/paid/checkout";
+import type { AskOptions, PauseCheck } from "@astro/app-core/paid/checkout";
 import type { ReaderOptions } from "@astro/app-core/paid/reader/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
 import { postJson } from "@/lib/client";
@@ -152,7 +152,7 @@ function AskForm() {
     );
   };
 
-  const blocked = state === "support" || state === "paused" || state === "limit" ? <AskState state={state} limit={data.limit} resetsAt={data.resetsAt} onEdit={() => setRefused(null)} /> : null;
+  const blocked = state === "support" || state === "paused" || state === "limit" ? <AskState state={state} limit={data.limit} resetsAt={data.resetsAt} onEdit={() => setRefused(null)} reader={isReader} why={{ checks: data.checks, mode: data.mode, currency: data.currency }} /> : null;
   const payArea = blocked ?? (
     <div className="flex flex-col gap-3">
       {data.mode === "test" ? (
@@ -368,7 +368,7 @@ const Clock = () => (
 );
 
 /** What replaces the pay button when the person can't pay (mockup P2). */
-export function AskState({ state, limit, resetsAt, onEdit }: { state: "support" | "paused" | "limit"; limit: number; resetsAt: string; onEdit: () => void }) {
+export function AskState({ state, limit, resetsAt, onEdit, reader = false, why }: { state: "support" | "paused" | "limit"; limit: number; resetsAt: string; onEdit: () => void; reader?: boolean; why?: Why }) {
   const { t, user } = useSession();
   const zone = user?.timeZone ?? "UTC";
   if (state === "support")
@@ -407,8 +407,46 @@ export function AskState({ state, limit, resetsAt, onEdit }: { state: "support" 
   }
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
-      <h2 className="m-0 font-display text-2xl font-medium">{t("app.ask.paused_title")}</h2>
-      <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.paused_text")}</p>
+      <h2 className="m-0 font-display text-2xl font-medium">{t(reader ? "app.ask.reader_paused_title" : "app.ask.paused_title")}</h2>
+      <p className="m-0 text-sm leading-relaxed text-haze">{t(reader ? "app.ask.reader_paused_text" : "app.ask.paused_text")}</p>
+      {why?.checks ? <WhyPaused {...why} checks={why.checks} reader={reader} /> : null}
     </div>
+  );
+}
+
+type Why = { checks?: PauseCheck[]; mode: "test" | "live"; currency: string };
+
+/** Staff only (the server sends the list to staff alone): each thing a paid reading needs, met or not, with the fix. */
+function WhyPaused({ checks, mode, currency, reader }: Required<Why> & { reader: boolean }) {
+  const { t } = useSession();
+  const m = t(mode === "live" ? "app.ask.why_live" : "app.ask.why_test");
+  const M = mode.toUpperCase();
+  const text: Record<PauseCheck["id"], [string, string?]> = {
+    mode: [t("app.ask.why_mode", { mode: m })],
+    keys: [t("app.ask.why_keys", { mode: m, worker: "astro-api" }), t("app.ask.why_keys_fix", { key: `STRIPE_${M}_SECRET_KEY`, hook: `STRIPE_${M}_WEBHOOK_SECRET`, worker: "astro-api" })],
+    prices: [t("app.ask.why_prices", { mode: m, currency: currency.toUpperCase() }), t("app.ask.why_prices_fix", { mode: m })],
+    on_sale: [t(reader ? "app.ask.why_on_sale_reader" : "app.ask.why_on_sale_ai"), t("app.ask.why_on_sale_fix")],
+    ai: [t("app.ask.why_ai"), t("app.ask.why_ai_fix")],
+    safety: [t("app.ask.why_safety"), t("app.ask.why_safety_fix")],
+    readers: [t("app.ask.why_readers"), t("app.ask.why_readers_fix")]
+  };
+  return (
+    <section aria-label={t("app.ask.why_title")} className="rounded-xl border border-dashed border-accent/35 px-3.5 py-3">
+      <p className="m-0 text-xs font-semibold">
+        {t("app.ask.why_title")} <span className="font-normal text-muted">· {t("app.ask.why_staff")}</span>
+      </p>
+      <ul className="m-0 mt-1 flex list-none flex-col p-0">
+        {checks.map(({ id, ok }) => (
+          <li key={id} className="flex items-start gap-2.5 border-t border-white/5 py-2 text-sm first:border-t-0">
+            <span aria-hidden="true" className={`mt-0.5 flex-none ${ok ? "text-[#7FD9B5]" : "text-[#F0997B]"}`}>{ok ? "✓" : "✕"}</span>
+            <span>
+              <span className="sr-only">{t(ok ? "app.ask.why_done" : "app.ask.why_missing")} </span>
+              {text[id][0]}
+              {!ok && text[id][1] ? <span className="block text-xs text-muted">{text[id][1]}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

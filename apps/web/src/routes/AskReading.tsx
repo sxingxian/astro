@@ -627,12 +627,15 @@ function Refunded({ view }: { view: PaidView }) {
   const { t } = useSession();
   const reason = view.refundReason ?? "manual";
   const done = view.status === "refunded";
+  // A held card that was let go: nothing was taken, so it's not a refund.
+  const released = done && !view.charged;
+  const amount = formatMoney(view.amount, view.currency);
   return (
     <div data-page className="flex flex-col gap-6">
-      <h1 className="m-0 font-display text-[34px] font-medium leading-tight lg:text-5xl">{done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <h1 className="m-0 font-display text-[34px] font-medium leading-tight lg:text-5xl">{released ? t("app.paid.released_title") : done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <section className="panel flex flex-col gap-4 p-5 lg:p-6">
-          <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
+          <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{released ? t(reason === "no_reader" ? "app.paid.released_no_reader" : reason === "cancelled" ? "app.paid.released_cancelled" : "app.paid.released_text") : t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
           <blockquote className="m-0 rounded-[14px] bg-night px-4 py-3.5 font-display text-xl leading-snug">“{view.question}”</blockquote>
           <div className="actions">
             <a className="btn-primary" href="/ask">
@@ -644,7 +647,7 @@ function Refunded({ view }: { view: PaidView }) {
           </div>
         </section>
         <section className="flex flex-col gap-3">
-          <Rows rows={[[t("app.paid.row_refunded"), t("app.paid.row_refunded_value", { amount: formatMoney(view.amount, view.currency) })], [t("app.paid.row_when"), t("app.paid.row_when_value")]]} />
+          <Rows rows={released ? [[t("app.paid.row_released"), t("app.paid.row_released_value", { amount })], [t("app.paid.row_when"), t("app.paid.row_released_when")]] : [[t("app.paid.row_refunded"), t("app.paid.row_refunded_value", { amount })], [t("app.paid.row_when"), t("app.paid.row_when_value")]]} />
           <p className="m-0 text-xs text-muted">{t("app.paid.emailed")}</p>
         </section>
       </div>
