@@ -1,17 +1,17 @@
-import { cardName, deckCards, deckNumeral, getCard, mfHasTitle, mfTitleKey, type Card, type DeckId } from "@astro/cards";
+import { cardName, deckCards, deckNumeral, getCard, mfHasTitle, mfTitleKey, type Card, type CardDeck, type DeckId } from "@astro/cards";
 import type { AppKey } from "@astro/copy";
 
 /** Reads one app wording; both `useT()` and the session's `t` fit. */
 type Tr = (key: AppKey) => string;
 
 /** How a card of a physical Medieval Feathers deck is printed, for `CardFace`'s `deck`; undefined for Astro's deck. */
-export function deckFace(t: Tr, deck: DeckId | undefined, id: string): { numeral: string; title: string | null } | undefined {
+export function deckFace(t: Tr, deck: CardDeck | undefined, id: string): { numeral: string; title: string | null } | undefined {
   if (deck !== "medieval_feathers") return undefined;
   return { numeral: deckNumeral(deck, getCard(id)), title: mfHasTitle(id) ? t(mfTitleKey(id) as AppKey) : null };
 }
 
 /** A card's name as text: "La Justice · Justice" for a titled Medieval Feathers card, otherwise Astro's name. */
-export function deckCardName(t: Tr, locale: "en" | "zh" | undefined, deck: DeckId | undefined, id: string): string {
+export function deckCardName(t: Tr, locale: "en" | "zh" | undefined, deck: CardDeck | undefined, id: string): string {
   const astro = cardName(id, locale);
   const title = deckFace(t, deck, id)?.title;
   return title && title !== astro ? `${title} · ${astro}` : astro;

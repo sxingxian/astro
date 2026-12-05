@@ -1,4 +1,4 @@
-import { getCard } from "@astro/cards";
+import { getCard, type CardDeck } from "@astro/cards";
 import { and, desc, eq, inArray, isNotNull, lt, or, schema, sql, type AnyDb } from "@astro/db";
 
 export type JournalFilter = "all" | "one" | "three" | "paid" | "own";
@@ -91,7 +91,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { id: string; localDay: string; spread: "one" | "three" | "season"; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: "astro" | "medieval_feathers"; aiCount?: number | null };
+type ListRow = { id: string; localDay: string; spread: "one" | "three" | "season"; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);

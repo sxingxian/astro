@@ -1,9 +1,10 @@
 import { deleteReading } from "@astro/app-core/trust";
-import { setBirthday, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
+import { setBirthday, setDeck, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
 import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
+import { DRAW_DECKS } from "@astro/cards";
 import { and, desc, eq, schema } from "@astro/db";
 import { asLocale, catalogue, defaultFor, type LandingKey } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
@@ -115,6 +116,15 @@ export function writeRoutes(app: App) {
     mutation(z.object({ birthday: z.string().refine(isBirthday) }), async (c, { user, body }) => {
       const result = await setBirthday(c.get("db")(), user.uid, body.birthday, new Date(c.get("now")()));
       return result.ok ? c.json({ ok: true }) : fail(c, 429, "too_soon", { nextChange: result.nextChange });
+    })
+  );
+
+  /** The deck the person's sealed draws use, from their next draw. Only while the owner offers Astro Marseille. */
+  app.put(
+    "/account/deck",
+    mutation(z.object({ deck: z.enum(DRAW_DECKS) }), async (c, { user, body }) => {
+      await setDeck(c.get("db")(), user.uid, body.deck);
+      return c.json({ ok: true, deck: body.deck });
     })
   );
 

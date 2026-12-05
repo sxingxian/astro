@@ -128,7 +128,7 @@ export const drawSession = pgTable(
     /** Astro's sealed deck, or cards drawn from a physical deck by a reader or by the person (can't be verified). */
     source: text("source", { enum: ["sealed", "reader_deck", "own_deck"] }).notNull().default("sealed"),
     /** The deck the cards came from: "astro" or "astro_marseille" for sealed draws, a physical deck for logged ones. */
-    deck: text("deck", { enum: ["astro", "medieval_feathers"] }).notNull().default("astro"),
+    deck: text("deck", { enum: ["astro", "astro_marseille", "medieval_feathers"] }).notNull().default("astro"),
     /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
     question: text("question"),
     createdAt: ts("created_at").notNull().defaultNow(),

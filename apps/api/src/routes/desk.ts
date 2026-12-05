@@ -125,7 +125,7 @@ export function deskRoutes(app: App) {
 
   app.post(
     "/desk/:id/pick",
-    change(z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(3) }), async (c, w, body) =>
+    change(z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) }), async (c, w, body) =>
       c.json(await readerPickSealed(c.get("db")(), w.uid, id(c), body.stage, body.positions, now(c)))
     )
   );

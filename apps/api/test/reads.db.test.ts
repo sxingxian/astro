@@ -1,4 +1,5 @@
 import { dueCheckIns } from "@astro/app-core/check-ins";
+import { drawDeckFor } from "@astro/app-core/deck-choice";
 import { findToday, getReading, pick, startDraw } from "@astro/app-core/draw/service";
 import { getNote, listReadings, setNote } from "@astro/app-core/journal";
 import { computePatterns } from "@astro/app-core/patterns";
@@ -77,7 +78,7 @@ describe("screen reads: same data as the Next.js pages, one database request eac
     const r = await measured("/api/today", m.cookie);
     expect(r.status).toBe(200);
     expect(r.body).toEqual(
-      json({ signedIn: true, one: await findToday(tcp, m.actor, "one"), three: await findToday(tcp, m.actor, "three"), due: await dueCheckIns(tcp, m.uid), recent: (await listReadings(tcp, m.uid, { limit: 3 })).items, reader: await readerStatus(tcp, m.uid), paid: null, ...(await seasonsFor(tcp, m.uid, "Asia/Singapore")) })
+      json({ signedIn: true, one: await findToday(tcp, m.actor, "one"), three: await findToday(tcp, m.actor, "three"), due: await dueCheckIns(tcp, m.uid), recent: (await listReadings(tcp, m.uid, { limit: 3 })).items, reader: await readerStatus(tcp, m.uid), paid: null, ...(await seasonsFor(tcp, m.uid, "Asia/Singapore")), deck: await drawDeckFor(tcp, m.uid) })
     );
     expect(r.body.due.length).toBe(2);
     expect(r.requests).toBe(1);
@@ -156,7 +157,7 @@ describe("screen reads: same data as the Next.js pages, one database request eac
   it("signed out: every member screen is 401", async () => {
     for (const path of ["/api/journal", "/api/patterns", "/api/account", "/api/check-in/x"]) expect((await get(path)).status).toBe(401);
     // Today is for guests too: signed out, it shows only a guest's one-card reading (none here).
-    expect(await (await get("/api/today")).json()).toEqual({ signedIn: false, one: null, three: null, due: [], recent: [], reader: null, seasons: [], addBirthday: false });
+    expect(await (await get("/api/today")).json()).toEqual({ signedIn: false, one: null, three: null, due: [], recent: [], reader: null, seasons: [], addBirthday: false, deck: "astro" });
   });
 
   it("a guest who drew today sees that reading on Today, found by their guest cookie", async () => {

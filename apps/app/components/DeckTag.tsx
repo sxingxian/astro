@@ -1,10 +1,10 @@
 "use client";
 
-import type { DeckId } from "@astro/cards";
+import type { CardDeck } from "@astro/cards";
 import { useT } from "./CopyProvider";
 
 /** "Your Medieval Feathers deck" under a reading's cards and on its Journal entry; nothing for Astro's deck. */
-export function DeckTag({ deck, className = "" }: { deck: DeckId | undefined; className?: string }) {
+export function DeckTag({ deck, className = "" }: { deck: CardDeck | undefined; className?: string }) {
   const t = useT();
   if (deck !== "medieval_feathers") return null;
   return (

@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, rowsOf, schema, sql, type AnyDb } from "@astro/d
 import { localDay, nextLocalMidnight } from "@astro/draw";
 import { createCheckoutSession, expireCheckoutSession, getSettings, HttpError, retrieveCheckoutSession, StripeError, type StripeConfig } from "@astro/server";
 import type { StripeMode } from "@astro/db/schema";
+import { drawDeckShape, deckOfferedSql } from "../deck-choice";
 import { getReading, newDecks, type Reading } from "../draw/service";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
@@ -213,7 +214,10 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
       mode: schema.paidReading.stripeMode,
       kind: schema.paidReading.kind,
       pickedBy: schema.paidReading.pickedBy,
-      drawSessionId: schema.paidReading.drawSessionId
+      drawSessionId: schema.paidReading.drawSessionId,
+      // The person's deck and the Astro Marseille switch, read with the reading (no extra round trip).
+      userDeck: sql<string | null>`(select deck from "user" where id = ${schema.paidReading.userId})`,
+      deckOffered: deckOfferedSql
     })
     .from(schema.paidReading)
     .where(eq(schema.paidReading.id, readingId));
@@ -247,7 +251,9 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     return "writing";
   }
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
-  const decks = JSON.stringify(await newDecks(r.spread, rate));
+  // An AI reading uses the person's chosen deck, as their own draws do; a reader's reading stays on the Astro deck (§8.2).
+  const deck = r.kind === "ai" ? drawDeckShape([{ deck: r.userDeck, offered: r.deckOffered }]) : "astro";
+  const decks = JSON.stringify(await newDecks(r.spread, rate, deck));
   const sid = crypto.randomUUID();
   const done = rowsOf<{ session_id: string }>(
     await db.execute(sql`
@@ -257,8 +263,8 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
         where id = ${readingId}::uuid and status in ('awaiting_payment', 'expired')
         returning user_id, spread, time_zone, local_day
       ), s as (
-        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, created_at)
-        select ${sid}::uuid, user_id, spread, local_day, time_zone, 'picking', 'paid', ${now.toISOString()}::timestamptz from r
+        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, deck, created_at)
+        select ${sid}::uuid, user_id, spread, local_day, time_zone, 'picking', 'paid', ${deck}, ${now.toISOString()}::timestamptz from r
         returning id
       )
       insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint)

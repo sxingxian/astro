@@ -3,7 +3,7 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { cardName } from "@astro/cards";
-import type { DeckId } from "@astro/cards";
+import type { CardDeck } from "@astro/cards";
 import { CardFace } from "@astro/ui";
 import { deckFace } from "@/lib/deck";
 import type { PaidView } from "@astro/app-core/paid/checkout";
@@ -189,7 +189,7 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
 }
 
 /** The drawn cards, drawn as the free readings draw them: the face turns over once, a reversed card lies upside down. */
-function CardRow({ cards, deck }: { cards: Card[]; deck?: DeckId }) {
+function CardRow({ cards, deck }: { cards: Card[]; deck?: CardDeck }) {
   const { t } = useSession();
   return (
     <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">

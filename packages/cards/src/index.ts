@@ -8,7 +8,7 @@ export type { Arcana, Card, Element, Suit } from "./types";
 export { majors, minors };
 export { DECKS, DRAW_DECKS, deckCards, deckExtras, deckNumeral, drawPools, inDeck, isDeck, isDrawDeck, isMarseille, mfHasTitle, mfTitleKey, type CardDeck, type DeckId, type DrawDeckId } from "./decks";
 
-/** Astro's 78 cards: the sealed deck every Astro draw is shuffled from. */
+/** Astro's 78 cards: the Astro deck. Sealed draws shuffle from `drawPools(deck)`, which also covers Astro Marseille. */
 export const allCards: readonly Card[] = [...majors, ...minors];
 
 // The Medieval Feathers extras are known by id everywhere (names, meanings) but never shuffled into Astro's deck.
