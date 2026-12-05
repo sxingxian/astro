@@ -656,7 +656,7 @@ If a later change makes a Worker use another shared package, its Include list gr
 
 1. **Stripe (sandbox):** sign in at dashboard.stripe.com and make sure **Test mode** is on.
    - **Settings → Business → Public details:** business name **Astro**, statement descriptor **ASTRO READING**.
-   - **Developers → API keys → Create restricted key**, named `astro-api`, with exactly: **Checkout Sessions: Write**, **Refunds: Write**, **Payment Intents: Read**. Everything else stays **None**. Copy the key (it starts `rk_test_`).
+   - **Developers → API keys → Create restricted key**, named `astro-api`, with exactly: **Checkout Sessions: Write**, **Refunds: Write**, **Payment Intents: Write**. Everything else stays **None**. (Write, not Read: the app charges a held card once the reading is delivered, and lets the hold go if it isn't. See §32.) Copy the key (it starts `rk_test_`).
    - **Create restricted key** again, named `astro-admin`, with exactly: **Products: Write**, **Prices: Write**. Copy it.
    - **Developers → Webhooks → Add endpoint:** address `https://astroapp.midnightpoetry.studio/api/stripe/webhook`, events `checkout.session.completed`, `checkout.session.expired`, `charge.refunded` and `refund.updated`. Open the new endpoint and copy its **Signing secret** (it starts `whsec_`).
 2. **Cloudflare → Storage & databases → Queues → Create queue:** name `astro-readings` → **Create**. (Free plan. Readings are written one step per message, and the 5-minute sweep that looks after stuck, unpaid and unpicked readings runs through it too, so Astro needs none of the account's 5 scheduled jobs. It uses about 900 of the 10,000 free queue operations a day.)
@@ -878,3 +878,29 @@ Numbers aren't editable: they follow the Marseille order (Justice VIII, Strength
 - Only astro-api's build updates the database. When a release changes it, the portal and app may show errors for a few minutes, until that build finishes (Workers & Pages → astro-api → Deployments says Success). Refresh after that.
 - Developer setup and commands are in `docs/DEVELOPMENT.md`; they aren't needed to deploy.
 - To do: pin GitHub Actions to exact commit SHAs.
+
+## 32. Card holds and the AI safety stop
+
+> **Why:** a refund costs you Stripe's fee, which Stripe doesn't return. Now a paid reading's card is only **held** at checkout and **charged once the reading is delivered**. A reading that fails first lets the hold go: no refund, and the person is told they weren't charged. And AI sales stop by themselves before a reading would fail.
+
+**Before "merge"** (in the browser, about 5 minutes):
+
+1. **Stripe → Developers → API keys**, in **Test mode**: open the `astro-api` restricted key → **Edit** → set **Payment Intents** to **Write** → **Save**. The key stays the same, so nothing changes in Cloudflare.
+2. Switch Stripe to **Live mode** and do the same for the live `astro-api` key, if you've made one.
+3. Tell Claude it's done, then say **"merge"**. The database update runs by itself in astro-api's build (§20).
+
+Without step 1 and 2, the app can't charge a delivered reading (it logs "charge failed" and the person keeps the reading), so don't skip them.
+
+**How it works:**
+
+- **Checkout:** cards only (that's what can be held), including Apple Pay and Google Pay. The hold shows on the person's statement as pending.
+- **AI readings** are charged the moment they're ready. **Reader readings** are charged within 5 minutes of delivery. Any reading still open after 6 days is charged then, because a card hold lasts about 7 days. A failure after that is a normal refund.
+- **A failure before the charge** lets the hold go. **Orders and refunds** shows "Not charged: hold let go", and the person gets a "you weren't charged" email. Refunds of delivered readings, and problem reports, are normal refunds as before.
+- **AI safety stop:**
+  - A service that fails inside a paid reading is skipped until it passes a test.
+  - With exactly 3 companies, one failure pauses AI sales.
+  - The app retests paused services every 15 minutes and resumes sales once they pass.
+  - Two AI refunds within 6 hours pause AI sales, and you're emailed. Sales resume once every AI service passes a test, either automatically or by testing them in **AI settings**.
+  - Staff see the reason in the **Why it's paused** box on Ask.
+
+Paid challenges (§26) still charge at checkout, as before.

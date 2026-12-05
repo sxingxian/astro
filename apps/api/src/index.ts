@@ -8,6 +8,8 @@ import { checkEnv, stripeForEnv, type RawEnv } from "./env";
 import { createMailer } from "@astro/app-core/mail";
 import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
 import { claimSweep, sweep, SWEEP_EVERY_S } from "@astro/app-core/paid/sweep";
+import { retestPaused } from "@astro/app-core/paid/services";
+import { captureDue } from "@astro/app-core/paid/capture";
 import type { QueueMessage } from "@astro/app-core/paid/types";
 import { askRoutes } from "./routes/ask";
 import { deskRoutes } from "./routes/desk";
@@ -169,6 +171,10 @@ export async function handleQueue(batch: MessageBatch<QueueMessage>, deps: Queue
         if (await claimSweep(deps.db, now)) {
           await deps.sendSweep(SWEEP_EVERY_S);
           console.log("astro-api: sweep", JSON.stringify(await sweep(deps, now)));
+          // Paused AI services get a small test, so AI sales resume by themselves once they work again.
+          console.log("astro-api: retested", await retestPaused(deps, now));
+          // Held cards of delivered readings (and holds about to run out) are charged.
+          console.log("astro-api: charged", await captureDue(deps, now));
         }
       } catch (e) {
         console.error("astro-api: sweep failed", e instanceof Error ? e.name : "error");

@@ -14,12 +14,13 @@ test("a refunded AI reading shows each failed try in a popup, never the reading"
     { at: new Date().toISOString(), step: "write", company: "Google", failure: "server", error: "503 The model is overloaded." },
     { at: new Date().toISOString(), step: "write", company: "Google", failure: "unusable", error: "The reply wasn't in the shape asked for (it may have run out of room)." }
   ];
-  await sql`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, refund_reason, stripe_mode, time_zone, local_day, failures)
-    values (${person.id}, 'ai', 'one', 'A private question', 'sgd', 700, 'refunded', 'no_service', 'test', 'Asia/Singapore', ${new Date().toISOString().slice(0, 10)}, ${sql.json(failures)})`;
+  await sql`insert into paid_reading (user_id, kind, spread, question, currency, amount_minor, status, refund_reason, stripe_mode, time_zone, local_day, failures, held)
+    values (${person.id}, 'ai', 'one', 'A private question', 'sgd', 700, 'refunded', 'no_service', 'test', 'Asia/Singapore', ${new Date().toISOString().slice(0, 10)}, ${sql.json(failures)}, true)`;
   await signInAs(context, baseURL, owner.id);
   await page.goto(`/admin/orders?email=${encodeURIComponent(person.email)}`);
   const row = page.getByRole("row", { name: new RegExp(person.email) });
   await expect(row).toContainText("No AI service");
+  await expect(row).toContainText("Not charged: hold let go"); // the card was only held, so nothing was taken
   await row.getByRole("button", { name: "2 failed AI tries" }).click();
   const popup = page.getByRole("dialog", { name: "Failed AI tries" });
   await expect(popup).toContainText("Busy or down · Google");

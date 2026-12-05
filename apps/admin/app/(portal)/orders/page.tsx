@@ -43,7 +43,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </div>
         <button type="submit" className="btn">Filter</button>
       </form>
-      <OrdersTable orders={items.map((o) => ({ ...o, createdAt: o.createdAt.toISOString(), paidAt: o.paidAt?.toISOString() ?? null, readyAt: o.readyAt?.toISOString() ?? null, refundedAt: o.refundedAt?.toISOString() ?? null }))} statusLabels={STATUS} canRefund={can(staff.role, "orders.refund")} canAssign={can(staff.role, "orders.assign")} readers={readers} />
+      <OrdersTable orders={items.map((o) => ({ ...o, createdAt: o.createdAt.toISOString(), paidAt: o.paidAt?.toISOString() ?? null, readyAt: o.readyAt?.toISOString() ?? null, refundedAt: o.refundedAt?.toISOString() ?? null, capturedAt: o.capturedAt?.toISOString() ?? null }))} statusLabels={STATUS} canRefund={can(staff.role, "orders.refund")} canAssign={can(staff.role, "orders.assign")} readers={readers} />
       <span className="text-[13px] text-muted">
         Showing {items.length} {items.length === 1 ? "order" : "orders"}
         {nextCursor ? <> · <Link href={`/orders?${next.toString()}`}>Older orders</Link></> : null}

@@ -140,7 +140,8 @@ export async function seedPaidSetup({ onSale = true, mode = "live" as "test" | "
     const [row] = await sql<{ id: string }[]>`insert into ai_service (provider, name, company, model, enabled, last_test_ok, timeout_ms)
       values (${providers[i]!}, ${`Company ${i + 1}`}, ${`Company ${i + 1}`}, ${`model-${i}`}, true, true, 5000) returning id`;
     const box = await encryptKey("0".repeat(64), `key-${i}-0123456789abcdef`, row!.id);
-    await sql`update ai_service set key_ciphertext = ${Buffer.from(box.ciphertext)}, key_iv = ${Buffer.from(box.iv)}, key_last4 = 'cdef' where id = ${row!.id}`;
+    // Tested just now and passed, as the sweep's retest leaves them: earlier tests' refunds don't keep AI sales stopped.
+    await sql`update ai_service set key_ciphertext = ${Buffer.from(box.ciphertext)}, key_iv = ${Buffer.from(box.iv)}, key_last4 = 'cdef', last_test_at = now() where id = ${row!.id}`;
     ids.push(row!.id);
   }
   const roles = ["writer", "checker_1", "checker_2"] as const;

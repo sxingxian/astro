@@ -79,7 +79,7 @@ describe("live mode", () => {
     expect(await get(member.cookie)).not.toHaveProperty("checks");
     const owner = await person();
     await staff(owner.uid);
-    expect(await get(owner.cookie)).toMatchObject({ state: "paused", checks: [{ id: "mode", ok: true }, { id: "keys", ok: false }, { id: "prices", ok: true }, { id: "on_sale", ok: true }, { id: "ai", ok: true }] });
+    expect(await get(owner.cookie)).toMatchObject({ state: "paused", checks: [{ id: "mode", ok: true }, { id: "keys", ok: false }, { id: "prices", ok: true }, { id: "on_sale", ok: true }, { id: "ai", ok: true }, { id: "safety", ok: true }] });
     expect(await get(owner.cookie, "?kind=reader")).toMatchObject({ state: "paused", checks: expect.arrayContaining([{ id: "keys", ok: false }, { id: "readers", ok: false }]) });
     // Once it's open, nobody is sent the list.
     const open = await (await app().request("/api/ask/options", { headers: { "cf-connecting-ip": freshIp(), "cf-ipcountry": "SG", cookie: owner.cookie } }, paidEnv(queue))).json();

@@ -1,4 +1,5 @@
 import { emailWording } from "../copy";
+import { captureReading } from "./capture";
 import { and, eq, schema, sql, type AnyDb } from "@astro/db";
 import { readerFlaggedEmail, readingReadyEmail, type Mail, type WorkersAi } from "@astro/server";
 import { drawnCards, isOwnDeck } from "./cards";
@@ -113,6 +114,8 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     return;
   }
   if (await advance(db, r.id, msg, { checks: nextChecks, status: "ready", step: null, readyAt: now }, now)) {
+    // Delivered: now the held card is charged (the sweep tries again if Stripe doesn't answer).
+    await captureReading(deps, r.id, now);
     await deps.mail(readingReadyEmail(r.email, r.season ? "season" : r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
 }
