@@ -19,6 +19,8 @@ export interface OrderRow {
   status: (typeof schema.PAID_STATUSES)[number];
   refundReason: (typeof schema.REFUND_REASONS)[number] | null;
   problem: { kind: string; at: string } | null;
+  /** Each failed AI try on an AI reading: when, which step, which company and why. Never the reply. */
+  failures: Failure[];
   createdAt: Date;
   paidAt: Date | null;
   readyAt: Date | null;
@@ -29,6 +31,8 @@ export interface OrderRow {
   /** An AI reading of a draw the person logged from their own deck. */
   ownDeck: boolean;
 }
+
+export type Failure = { at: string; step: string; company: string; failure: string; error: string };
 
 export interface OrderDeps {
   /** Hands the refund to the app's queue; astro-api makes the Stripe refund. */
@@ -55,6 +59,7 @@ const columns = {
   status: p.status,
   refundReason: p.refundReason,
   problem: p.problem,
+  failures: p.failures,
   createdAt: p.createdAt,
   paidAt: p.paidAt,
   readyAt: p.readyAt,
@@ -69,9 +74,10 @@ function allow(staff: Staff, action: "orders.view" | "orders.refund") {
 }
 
 /** Only the kind and time of a reported problem; the person's note stays with the reading. */
-const shape = (r: Omit<OrderRow, "problem"> & { problem: unknown }): OrderRow => {
+const shape = (r: Omit<OrderRow, "problem" | "failures"> & { problem: unknown; failures: unknown }): OrderRow => {
   const pr = r.problem as { kind?: unknown; at?: unknown } | null;
-  return { ...r, problem: pr && typeof pr.kind === "string" ? { kind: pr.kind, at: String(pr.at ?? "") } : null };
+  const failures = (Array.isArray(r.failures) ? r.failures : []).map((f: Record<string, unknown>) => ({ at: String(f.at ?? ""), step: String(f.step ?? ""), company: String(f.company ?? ""), failure: String(f.failure ?? ""), error: String(f.error ?? "") }));
+  return { ...r, problem: pr && typeof pr.kind === "string" ? { kind: pr.kind, at: String(pr.at ?? "") } : null, failures };
 };
 
 /** Newest first, 25 a page. Filter by status or by the person's exact email. */

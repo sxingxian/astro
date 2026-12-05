@@ -27,12 +27,16 @@ export interface OrderView {
   readerId: string | null;
   /** An AI reading of a draw logged from the person's own deck. */
   ownDeck?: boolean;
+  /** Each failed AI try: when, which step, which company and why. */
+  failures?: { at: string; step: string; company: string; failure: string; error: string }[];
 }
 
 const REFUNDABLE = new Set(["picking", "writing", "ready", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"]);
 /** Reader readings staff can give to a reader (or move to another). */
 const ASSIGNABLE = new Set(["offered", "queued", "claimed", "reader_picking", "follow_up"]);
 const REASON: Record<string, string> = { checks_failed: "Didn't pass checks", no_service: "No AI service", unsafe_question: "Unsafe question", stuck: "Stuck", amount_mismatch: "Amount mismatch", manual: "By staff", no_reader: "No reader in time", cancelled: "Cancelled while waiting" };
+const STEP: Record<string, string> = { write: "Writing", revise: "Rewriting", check_1: "First check", check_2: "Second check" };
+const FAILURE: Record<string, string> = { timeout: "No answer in time", server: "Busy or down", quota: "Out of credit or today's allowance", auth: "Key or plan refused", unusable: "Reply not usable", other: "Failed" };
 const ASSIGN_ERRORS: Record<string, string> = { not_a_reader: "That reader can't take requests now (role, guidelines or profile).", not_assignable: "This reading can't be assigned now.", forbidden: "Your role can't assign readings." };
 const ERRORS: Record<string, string> = {
   not_refundable: "This order can't be refunded now. It may already be refunding.",
@@ -60,6 +64,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
     setPick("");
   }
   const current = orders.find((o) => o.id === assigning);
+  const [why, setWhy] = useState<OrderView | null>(null);
   const [target, setTarget] = useState<OrderView | null>(null);
   const [reason, setReason] = useState("");
 
@@ -97,6 +102,11 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
                   {statusLabels[o.status] ?? o.status}
                   {o.refundReason ? <span className="block text-xs text-muted">{REASON[o.refundReason] ?? o.refundReason}</span> : null}
                   {o.problem ? <span className="block text-xs text-[#E2B96D]">Problem reported</span> : null}
+                  {o.failures?.length ? (
+                    <button type="button" className="block mt-1 text-xs text-gold underline underline-offset-2" onClick={() => setWhy(o)}>
+                      {o.failures.length === 1 ? "1 failed AI try" : `${o.failures.length} failed AI tries`}
+                    </button>
+                  ) : null}
                 </td>
                 <td className="actions text-right">
                   <span className="flex justify-end gap-2">
@@ -129,6 +139,23 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
               <button type="button" className="btn" onClick={() => { setAssigning(null); setAssignError(null); }}>Cancel</button>
             </div>
           </form>
+        ) : null}
+      </Modal>
+      <Modal open={why !== null} title="Failed AI tries" onClose={() => setWhy(null)}>
+        {why ? (
+          <div className="flex flex-col gap-4">
+            <p className="m-0 text-sm text-haze leading-relaxed">Each try that failed on this reading, oldest first. A reading is refunded after three failed tries at one step, or when no service is left to try.</p>
+            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+              {why.failures?.map((f, i) => (
+                <li key={i} className="rounded-[10px] border border-white/10 p-3 text-sm">
+                  <span className="block font-medium">{FAILURE[f.failure] ?? f.failure} · {f.company}</span>
+                  <span className="block text-xs text-muted">{STEP[f.step] ?? f.step} · <LocalTime iso={f.at} /></span>
+                  <span className="mt-1 block break-words font-mono text-xs text-haze">{f.error}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="m-0 text-xs text-muted">To see whether a service works now, test it in AI settings.</p>
+          </div>
         ) : null}
       </Modal>
       <StepUpDialog

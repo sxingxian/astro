@@ -64,14 +64,19 @@ export function statusOf(s: ServiceView, live?: Test): { label: string; tone: To
     if (/not found|404|no such model|5007|invalid model|doesn't know this model/i.test(detail)) return { label: "Model not found", tone: "bad" as const, line: "Check the model name under Edit.", detail };
     return { label: "Test failed", tone: "bad" as const, line: "See the details, or test again.", detail };
   };
+  const [failure = "other", ...rest] = (s.lastError ?? "other:").split(":");
+  const detail = rest.join(":").trim();
+  // A paid reading's call failed after the last test: say so until the service is tested again.
+  const inReading = s.lastErrorAt && (!s.lastTestAt || s.lastErrorAt > s.lastTestAt) ? `Failed in a paid reading ${when(s.lastErrorAt)}.` : null;
   if (live) return live.ok ? { label: "Working", tone: "ok", line: "Tested just now" } : failed(live.failure ?? "other", live.error ?? "");
   if (!s.enabled) return { label: "Off", tone: "off", line: "Every role skips it." };
-  if (s.cooldownUntil && new Date(s.cooldownUntil) > new Date()) return { label: "Resting", tone: "warn", line: `After a failure it's skipped until ${new Date(s.cooldownUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.` };
-  if (s.lastTestOk === true) return { label: "Working", tone: "ok", line: s.lastTestAt ? `Tested ${when(s.lastTestAt)}` : undefined };
-  if (s.lastTestOk === false) {
-    const [failure = "other", ...rest] = (s.lastError ?? "other:").split(":");
-    return failed(failure, rest.join(":").trim());
+  if (s.cooldownUntil && new Date(s.cooldownUntil) > new Date()) return { label: "Resting", tone: "warn", line: `${inReading ? `${inReading} It's` : "After a failure it's"} skipped until ${new Date(s.cooldownUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`, detail: inReading ? detail : undefined };
+  if (inReading) {
+    const f = failed(failure, detail);
+    return { ...f, line: `${inReading} ${f.line ?? ""}`.trim() };
   }
+  if (s.lastTestOk === true) return { label: "Working", tone: "ok", line: s.lastTestAt ? `Tested ${when(s.lastTestAt)}` : undefined };
+  if (s.lastTestOk === false) return failed(failure, detail);
   return { label: "Not tested", tone: "off", line: "Test it before using it in a role." };
 }
 

@@ -363,6 +363,8 @@ export const aiService = pgTable(
     lastTestAt: ts("last_test_at"),
     lastTestOk: boolean("last_test_ok"),
     lastError: text("last_error"),
+    /** When a paid reading's call last failed (lastError then holds why); shown until the next test. */
+    lastErrorAt: ts("last_error_at"),
     cooldownUntil: ts("cooldown_until"),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: ts("updated_at").notNull().defaultNow()
@@ -495,6 +497,8 @@ export const paidReading = pgTable(
     refundId: text("refund_id"),
     /** A problem the person reported: { kind, note, at }. */
     problem: jsonb("problem"),
+    /** Each failed AI try: [{ at, step, company, failure, error }]. Never the reply itself; staff see it in Orders. */
+    failures: jsonb("failures"),
     /** The language it was bought in: its AI reading (and any challenge) is written in it (Plan 5 Part 4a). */
     locale: text("locale", { enum: LOCALES }).notNull().default("en"),
     timeZone: text("time_zone").notNull(),

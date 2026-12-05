@@ -14,6 +14,7 @@ export interface PublicService {
   lastTestAt: Date | null;
   lastTestOk: boolean | null;
   lastError: string | null;
+  lastErrorAt: Date | null;
   cooldownUntil: Date | null;
 }
 
@@ -29,6 +30,7 @@ const PUBLIC = {
   lastTestAt: schema.aiService.lastTestAt,
   lastTestOk: schema.aiService.lastTestOk,
   lastError: schema.aiService.lastError,
+  lastErrorAt: schema.aiService.lastErrorAt,
   cooldownUntil: schema.aiService.cooldownUntil
 };
 
@@ -91,7 +93,7 @@ export async function updateService(db: Db, actorId: string, id: string, input: 
   const retest = baseUrl !== cur.baseUrl || input.model !== cur.model;
   await db
     .update(schema.aiService)
-    .set({ name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, updatedBy: actorId, updatedAt: new Date(), ...(retest ? { lastTestOk: null, lastError: null } : {}) })
+    .set({ name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, updatedBy: actorId, updatedAt: new Date(), ...(retest ? { lastTestOk: null, lastError: null, lastErrorAt: null } : {}) })
     .where(eq(schema.aiService.id, id));
 }
 
@@ -104,7 +106,7 @@ export async function replaceKey(db: Db, actorId: string, id: string, key: strin
   const last4 = key.slice(-4);
   await db
     .update(schema.aiService)
-    .set({ keyCiphertext: Buffer.from(box.ciphertext), keyIv: Buffer.from(box.iv), keyLast4: last4, lastTestOk: null, lastError: null, cooldownUntil: null, updatedBy: actorId, updatedAt: new Date() })
+    .set({ keyCiphertext: Buffer.from(box.ciphertext), keyIv: Buffer.from(box.iv), keyLast4: last4, lastTestOk: null, lastError: null, lastErrorAt: null, cooldownUntil: null, updatedBy: actorId, updatedAt: new Date() })
     .where(eq(schema.aiService.id, id));
   return { ...cur, last4 };
 }
