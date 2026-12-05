@@ -40,9 +40,20 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await expect(choice.getByText("80 cards · Marseille order · line art")).toBeVisible();
   // The sample card is La Justice in line art.
   await expect(choice.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(1);
-  await choice.getByText("Astro Marseille", { exact: true }).click();
-  await expect(choice.getByRole("radio", { name: /Astro Marseille/ })).toBeChecked();
+  // By keyboard: the arrow key chooses, and focus stays on the chosen deck while and after it saves.
+  await choice.getByRole("radio", { name: /Astro deck/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  const marseille = choice.getByRole("radio", { name: /Astro Marseille/ });
+  await expect(marseille).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro Marseille.");
+  await expect(marseille).toBeChecked();
+  await expect(marseille).toBeFocused();
+  // And by pointer, back and forth.
+  await choice.getByText("Astro deck", { exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro deck.");
+  await choice.getByText("Astro Marseille", { exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro Marseille.");
+  await expect(marseille).toBeChecked();
 
   // Today (B1): the deck tag, the way back to the choice, and the 80-card wording.
   await page.goto("/today");
@@ -83,6 +94,14 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await page.getByRole("link", { name: "Verify this shuffle" }).click();
   await expect(page.getByText("Astro Marseille · 80 cards")).toBeVisible();
   await expect(page.getByText("Matches ✓")).toHaveCount(2);
+
+  // Switching back counts from the next draw: today's cards keep their own deck on Today.
+  await page.goto("/account");
+  await choice.getByText("Astro deck", { exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro deck.");
+  await page.goto("/today");
+  await expect(page.getByText("One card from the full deck of 80")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change deck" })).toBeVisible();
 
   // The Journal tags both readings.
   await page.goto("/journal");

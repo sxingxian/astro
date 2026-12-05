@@ -1,4 +1,4 @@
-import { drawnNames, spreadLabel } from "../cards";
+import { drawnNames, spreadLabel, todayDeck } from "../cards";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { nextLocalMidnight } from "@astro/draw";
 import { CardBack, AstroMark } from "@astro/ui";
@@ -109,6 +109,8 @@ export default function TodayPage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { one, three, recent } = data;
+  // Today's card keeps the deck it was drawn from; the next draw's deck shows only before it starts.
+  const deck = todayDeck(one, data.deck);
   const due = data.due.map((d) => ({ ...d, completedAt: new Date(d.completedAt) }));
   const zone = user?.timeZone ?? null;
   const footer = (
@@ -165,15 +167,15 @@ export default function TodayPage() {
 
             {(data.seasons ?? []).map((s) => <SeasonCard key={s.key} t={t} season={s} signedIn={Boolean(user)} />)}
 
-            {data.deck === "astro_marseille" ? (
+            {deck === "astro_marseille" ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="leading-none"><DeckTag deck={data.deck} /></span>
+                <span className="leading-none"><DeckTag deck={deck} /></span>
                 <a href="/account#deck" className="flex min-h-11 items-center text-sm">{t("app.deck.am.change")}</a>
               </div>
             ) : null}
 
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">
-              <SpreadCard t={t} count={1} title={t("app.today.one_title")} sub={t(data.deck === "astro_marseille" ? "app.deck.am.today_one_sub" : "app.today.one_sub")} today={one} start={{ href: "/draw/one", label: t("app.today.one_button") }} />
+              <SpreadCard t={t} count={1} title={t("app.today.one_title")} sub={t(deck === "astro_marseille" ? "app.deck.am.today_one_sub" : "app.today.one_sub")} today={one} start={{ href: "/draw/one", label: t("app.today.one_button") }} />
               <SpreadCard
                 t={t}
                 count={3}

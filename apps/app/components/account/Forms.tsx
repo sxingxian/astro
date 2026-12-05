@@ -149,19 +149,27 @@ export function DeckChoice({ current, art, labelledBy }: { current: DrawDeckId; 
   const [deck, setDeck] = useState(current);
   const { busy, error, note, run } = useAction();
   const name = (d: DrawDeckId) => t(d === "astro" ? "app.deck.astro" : "app.deck.am.name");
-  const choose = (next: DrawDeckId) =>
+  // Chosen at once and put back if the save fails. The radios stay enabled while it saves, so keyboard and screen
+  // reader focus stays on the chosen deck; a change made meanwhile is ignored.
+  const choose = (next: DrawDeckId) => {
+    if (busy) return;
+    const was = deck;
+    setDeck(next);
     void run(async () => {
       const res = await postJson("/api/account/deck", { deck: next }, {}, "PUT");
-      if (!res.ok) throw new Error(t("app.account.save_failed"));
-      setDeck(next);
+      if (!res.ok) {
+        setDeck(was);
+        throw new Error(t("app.account.save_failed"));
+      }
       return t("app.deck.am.saved", { deck: name(next) });
     });
+  };
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-labelledby={labelledBy} className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-labelledby={labelledBy} aria-busy={busy || undefined} className="grid gap-3 sm:grid-cols-2">
         {DRAW_DECKS.map((d) => (
-          <label key={d} className={`flex items-center gap-4 rounded-2xl border bg-ink p-3.5 ${deck === d ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} ${busy ? "opacity-70" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
-            <input type="radio" name="deck" checked={deck === d} disabled={busy} onChange={() => choose(d)} className="sr-only" />
+          <label key={d} className={`flex items-center gap-4 rounded-2xl border bg-ink p-3.5 ${deck === d ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
+            <input type="radio" name="deck" checked={deck === d} onChange={() => choose(d)} className="sr-only" />
             {/* A sample of the deck's faces, scaled from the small card (92 × 150). */}
             <span aria-hidden="true" className="relative block h-[98px] w-[60px] flex-none">
               <span className="absolute left-0 top-0 origin-top-left scale-[0.652]">

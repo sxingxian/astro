@@ -122,7 +122,8 @@ describe("changing deck", () => {
     expect(start.decks[0].size).toBe(78);
     expect((await post("/api/draw/pick", { sessionId: start.sessionId, stage: "single", positions: [5] }, p.cookie)).status).toBe(200);
     expect((await put("/api/account/deck", { deck: "astro_marseille" }, p.cookie)).status).toBe(200);
-    expect((await json(await get("/api/today", p.cookie))).deck).toBe("astro_marseille");
+    // The next draw's deck changes; today's card keeps its own, which Today shows beside it.
+    expect(await json(await get("/api/today", p.cookie))).toMatchObject({ deck: "astro_marseille", one: { sessionId: start.sessionId, deck: "astro" } });
     const again = await post("/api/draw/start", { spread: "one" }, p.cookie);
     expect(again.status).toBe(409);
     expect(await json(again)).toMatchObject({ error: "daily_limit", sessionId: start.sessionId });
