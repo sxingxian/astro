@@ -1,0 +1,1 @@
+export { marseilleArt } from "./art";

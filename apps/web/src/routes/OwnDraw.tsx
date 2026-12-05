@@ -14,6 +14,8 @@ import { deckFace } from "@/lib/deck";
 import { postJson } from "@/lib/client";
 import { describe } from "@/lib/draw/describe";
 import { Failed, Loading, useData } from "../data";
+import { isMarseille } from "@astro/cards";
+import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
@@ -29,15 +31,18 @@ const done = (status: string) => status === "expired" || status === "refunded";
 export default function OwnDrawPage() {
   const { id = "" } = useParams();
   const { t } = useSession();
-  const meaningOf = useMeaning();
   useTitle(t("app.own.label"));
   const { data, error } = useData<OwnDrawData>(`/api/own/${encodeURIComponent(id)}`);
+  // A logged Medieval Feathers draw reads with Astro Marseille's meanings (spec §8.4), loaded before the page shows.
+  const marseilleDeck = data ? isMarseille(data.reading.deck) : false;
+  const marseille = useMarseille(marseilleDeck);
+  const meaningOf = useMeaning(data?.reading.deck);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [privateNow, setPrivateNow] = useState<boolean | null>(null);
   if (error) return <Failed error={error} />;
-  if (!data) return <Loading />;
+  if (!data || (marseilleDeck && !marseille)) return <Loading />;
   const { reading, question, note, aiReadings, options } = data;
   const inUse = aiReadings.some((r) => !done(r.status));
   const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs

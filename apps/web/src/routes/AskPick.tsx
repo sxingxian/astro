@@ -19,7 +19,7 @@ export default function AskPickPage() {
   }, [data, ready]);
   if (error) return <Failed error={error} />;
   if (!data || !data.reading || !ready) return <Loading />;
-  const paid = { readingId: data.id, state: { sessionId: data.reading.sessionId, status: data.reading.status, decks: data.reading.decks } };
+  const paid = { readingId: data.id, state: { sessionId: data.reading.sessionId, status: data.reading.status, deck: data.reading.deck, decks: data.reading.decks } };
   return (
     <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
       {data.spread === "one" ? <DrawOne mode={config.turnstileMode} siteKey={config.turnstileSiteKey} paid={paid} /> : <DrawThree paid={paid} />}

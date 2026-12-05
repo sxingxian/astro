@@ -1,10 +1,12 @@
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { Sheet } from "@/components/Sheet";
 import { useEffect, useState, type ReactNode } from "react";
-import { BirthdayForm, ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
+import { BirthdayForm, ChangePassword, CheckInsToggle, DeckChoice, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
+import type { DrawDeckId } from "@astro/cards";
 import { Failed, Loading, refreshData, useData } from "../data";
+import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle, type T } from "../session";
 import { formatDate, MONTHS } from "@astro/copy/dates";
 import { AstroMark } from "@astro/ui";
@@ -13,10 +15,13 @@ interface AccountData {
   user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; twoFactorEnabled: boolean; birthday: string | null };
   sessions: { id: string; userAgent: string | null; createdAt: string }[];
   reader: boolean;
+  /** The deck the person's own draws use (kept while it isn't offered), and whether the owner offers the choice. */
+  deck: DrawDeckId;
+  deckOffered: boolean;
 }
 
-// The popups a row can open. Links elsewhere open one directly: /account#two-step, /account#birthday.
-const SHEETS = ["two-step", "password", "devices", "time-zone", "birthday", "download", "give-up", "delete"] as const;
+// The popups a row can open. Links elsewhere open one directly: /account#two-step, /account#birthday, /account#deck.
+const SHEETS = ["deck", "two-step", "password", "devices", "time-zone", "birthday", "download", "give-up", "delete"] as const;
 type SheetId = (typeof SHEETS)[number];
 
 /** A time zone's Chinese name: the general one, else the specific one, else the offset ("GMT+5" has no Chinese name). */
@@ -42,7 +47,8 @@ const ICONS: Record<string, string> = {
   lang: "M4 5h9M8.5 3v2M11 5c-1 4-3.5 7-7 8.5M6 9c1.5 2 3.5 3.5 6 4.5M13 21l4-9 4 9M14.5 18h5",
   repeat: "M4 12a8 8 0 0113.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 01-13.7 5.6L4 15M4 20v-5h5",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
-  reader: "M12 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"
+  reader: "M12 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5",
+  cards: "M8 4h9a1.5 1.5 0 011.5 1.5v12A1.5 1.5 0 0117 19H8a1.5 1.5 0 01-1.5-1.5v-12A1.5 1.5 0 018 4zM6.5 7L4.6 7.6a1.5 1.5 0 00-1 1.8l2.9 10.1"
 };
 const Icon = ({ name }: { name: string }) => (
   <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-nebula text-accent">
@@ -78,6 +84,9 @@ export default function AccountPage() {
   useTitle(t("app.account.meta"));
   const { data, error } = useData<AccountData>("/api/account");
   const [sheet, setSheet] = useState<SheetId | null>(null);
+  // The deck choice's sample card is drawn in Astro Marseille's line art, fetched only while the choice is offered.
+  // The page doesn't wait for it: the sample stays plain until it arrives, or if it fails.
+  const art = useMarseilleArt(data?.deckOffered === true, { optional: true });
   useEffect(() => {
     const fromHash = () => {
       const hash = window.location.hash.slice(1);
@@ -119,6 +128,7 @@ export default function AccountPage() {
       </Group>
 
       <Group id="preferences" title={t("app.account.preferences")}>
+        {data.deckOffered ? <Row icon="cards" label={t("app.deck.am.account_title")} value={t(data.deck === "astro" ? "app.deck.astro" : "app.deck.am.name")} onOpen={() => setSheet("deck")} /> : null}
         <Row icon="globe" label={t("app.account.tz")} value={zone} onOpen={() => setSheet("time-zone")} />
         <Row icon="cake" label={t("app.account.birthday")} value={birthday} onOpen={() => setSheet("birthday")} />
         <div className={ROW}>
@@ -147,6 +157,7 @@ export default function AccountPage() {
         <button type="button" className="min-h-11 px-4 text-sm text-error" onClick={() => setSheet("delete")}>{t("app.account.delete")}</button>
       </div>
 
+      {data.deckOffered ? popup("deck", t("app.deck.am.account_title"), <DeckChoice current={data.deck} art={art} labelledBy="deck-h" />) : null}
       {popup("two-step", t("app.account.two_step"), <TwoStepSetup enabled={user.twoFactorEnabled} />)}
       {popup("password", t("app.account.password"), <ChangePassword onCancel={close} />)}
       {popup(

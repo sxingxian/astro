@@ -39,7 +39,7 @@ export const sendOf = (env: Env): Send => async (m, opts) => {
   if (env.paid) await env.paid.readings.send(m, opts);
 };
 
-const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(3) });
+const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) });
 
 const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
 

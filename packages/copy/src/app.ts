@@ -1175,4 +1175,18 @@ export const app = {
   "app.deck.mf.knight_of_pentacles": { group: "Medieval Feathers deck", label: "Title: Knight of Pentacles", where: "Cards logged from a Medieval Feathers deck", default: "Cavalier de Deniers", max: S },
   "app.deck.mf.queen_of_pentacles": { group: "Medieval Feathers deck", label: "Title: Queen of Pentacles", where: "Cards logged from a Medieval Feathers deck", default: "Reine de Deniers", max: S },
   "app.deck.mf.king_of_pentacles": { group: "Medieval Feathers deck", label: "Title: King of Pentacles", where: "Cards logged from a Medieval Feathers deck", default: "Roi de Deniers", max: S },
+
+  // Astro Marseille: the deck people can choose for Astro's own draws (Medieval Feathers Part B)
+  "app.deck.am.name": { group: "Astro Marseille", label: "Deck name", where: "Account, Today, Journal and Verify", default: "Astro Marseille", max: S },
+  "app.deck.am.account_title": { group: "Astro Marseille", label: "Account: heading", where: "Account, the deck choice", default: "Your deck", max: S },
+  "app.deck.am.account_note": { group: "Astro Marseille", label: "Account: note", where: "Account, under the deck choice", default: "Used for your daily card, Three pairs, seasonal spreads and AI readings, from your next draw.", max: M },
+  "app.deck.am.astro_detail": { group: "Astro Marseille", label: "Account: Astro deck detail", where: "Account, the deck choice", default: "78 cards · Astro's own art", max: S },
+  "app.deck.am.marseille_detail": { group: "Astro Marseille", label: "Account: Astro Marseille detail", where: "Account, the deck choice", default: "80 cards · Marseille order · line art", max: S },
+  "app.deck.am.saved": { group: "Astro Marseille", label: "Account: saved", where: "Account, after choosing a deck", default: "Saved. From your next draw: {deck}.", max: M },
+  "app.deck.am.change": { group: "Astro Marseille", label: "Today: change deck link", where: "Today, beside the deck tag", default: "Change deck", max: S },
+  "app.deck.am.today_one_sub": { group: "Astro Marseille", label: "Today: one card description", where: "Today, first card, with Astro Marseille", default: "One card from the full deck of 80", max: M },
+  "app.deck.am.fan_one": { group: "Astro Marseille", label: "Deck name (screen readers)", where: "Drawing one card from Astro Marseille", default: "Shuffled deck, 80 cards face down", max: M },
+  "app.deck.am.trumps_label": { group: "Astro Marseille", label: "Trumps step: label", where: "Three pairs, first step, and Verify", default: "Trumps · 24 cards", max: S },
+  "app.deck.am.season_note": { group: "Astro Marseille", label: "Seasonal spread: note", where: "Drawing a seasonal spread, under the button", default: "One deck of 80, shuffled before you chose. You can check it after the reading.", max: M },
+  "app.deck.am.verify": { group: "Astro Marseille", label: "Verify: deck and count", where: "Verify, under the heading", default: "{deck} · {count} cards", max: S },
 } as const satisfies Record<`app.${string}`, EntrySpec>;

@@ -109,6 +109,13 @@ async function reviewsOf(readerEmail: string, by: string): Promise<string> {
   return id;
 }
 
+/** Turns a boolean site setting on or off. */
+async function setSetting(key: string, on: boolean): Promise<void> {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  await sql`insert into app_setting (key, value) values (${key}, ${String(on)}::text::jsonb) on conflict (key) do update set value = excluded.value`;
+  await sql.end();
+}
+
 /** Three AI services from three companies with role slots, prices, and AI readings on sale. */
 async function seedPaid(): Promise<void> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
@@ -127,13 +134,13 @@ async function seedPaid(): Promise<void> {
   await sql.end();
 }
 
-async function testPerson({ reader = false, locale = "en", birthday = null as string | null } = {}): Promise<{ cookie: string; email: string }> {
+async function testPerson({ reader = false, locale = "en", birthday = null as string | null, deck = "astro" } = {}): Promise<{ cookie: string; email: string }> {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
   const uid = randomUUID();
   const email = `cpu-${uid}@example.com`;
   const token = randomUUID().replace(/-/g, "");
   const prehash = createHash("sha256").update(PASSWORD).digest("base64");
-  await sql`insert into "user" (id, email, name, email_verified, time_zone, locale, birthday) values (${uid}, ${email}, '', true, 'Asia/Singapore', ${locale}, ${birthday})`;
+  await sql`insert into "user" (id, email, name, email_verified, time_zone, locale, birthday, deck) values (${uid}, ${email}, '', true, 'Asia/Singapore', ${locale}, ${birthday}, ${deck})`;
   await sql`insert into account (id, account_id, provider_id, user_id, password) values (${randomUUID()}, ${uid}, 'credential', ${uid}, 'bcrypt-sha256$' || crypt(${prehash}, gen_salt('bf', 12)))`;
   await sql`insert into session (id, token, user_id, expires_at, surface) values (${randomUUID()}, ${token}, ${uid}, ${new Date(Date.now() + 3_600_000)}, 'app')`;
   if (reader) {
@@ -303,8 +310,8 @@ try {
   }
 
   /** A new person each time, with a sign-in cookie (and pass) and, if asked, today's reading started. */
-  async function freshPerson(spread?: "one" | "three", birthday: string | null = null) {
-    const p = await testPerson({ birthday });
+  async function freshPerson(spread?: "one" | "three", birthday: string | null = null, deck = "astro") {
+    const p = await testPerson({ birthday, deck });
     const me = await call({ path: "/api/me", cookie: p.cookie });
     const cookie = `${p.cookie}; astro.pass=${/astro\.pass=([^;]*)/.exec(me.headers.get("set-cookie") ?? "")?.[1]}`;
     if (!spread) return { cookie, sessionId: "" };
@@ -374,6 +381,9 @@ try {
     // Returns today's three-card reading in progress after the first call (start_draw takes the lock each time).
     await check("POST /api/draw/start (today's reading again)", { method: "POST", path: "/api/draw/start", cookie: withPass, body: () => ({ spread: "three" }) }, (r) => r.status === 200, budget * 2);
     await check("POST /api/draw/start fresh (shuffle and save)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson()).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
+    // Astro Marseille offered and chosen: 24 trumps and 56 Minors shuffled, same budget.
+    await setSetting("astro_marseille", true);
+    await check("POST /api/draw/start fresh (Astro Marseille)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson(undefined, null, "astro_marseille")).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
     // Seasonal spreads (Plan 5 Part 4b): a birthday today opens the Birthday spread (one deck of 78, three picks).
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
     const seasonKey = `birthday-${today.slice(0, 4)}`;

@@ -14,8 +14,13 @@ interface Props {
   style?: CSSProperties;
   /** The language of the card's name. */
   locale?: "en" | "zh";
-  /** A card from a physical Medieval Feathers deck: its printed number and title (null when untitled, as XIII is). */
-  deck?: { numeral: string; title: string | null };
+  /**
+   * A Marseille card: its printed number and title (null when untitled, as XIII is), and for Astro Marseille its
+   * drawing (`art`, as below). Without a drawing the card is from a physical Medieval Feathers deck and gets the quill.
+   */
+  deck?: { numeral: string; title: string | null; art?: string };
+  /** An Astro Marseille drawing: only ever a value from `marseilleArt`, which replaces the glyph. */
+  art?: string;
 }
 
 const sizes = {
@@ -27,8 +32,9 @@ const sizes = {
 // A plain quill, the same for every card: marks a card from the person's Medieval Feathers deck (no deck artwork).
 const FEATHER = "M17 3c-6 1-10 6-11 13l-2 5M6 16c3 0 7-2 9-6M9 11c2 0 4-1 5-3";
 
-export function CardFace({ id, size = "md", label, reversed = false, reversedLabel, className = "", style, locale = "en", deck }: Props) {
+export function CardFace({ id, size = "md", label, reversed = false, reversedLabel, className = "", style, locale = "en", deck, art: artProp }: Props) {
   const card = getCard(id);
+  const art = artProp ?? deck?.art;
   const astro = cardName(id, locale);
   // A deck title leads, with Astro's name underneath; without one the card reads as Astro's.
   const title = deck?.title && deck.title !== astro ? deck.title : null;
@@ -43,14 +49,19 @@ export function CardFace({ id, size = "md", label, reversed = false, reversedLab
       data-reversed={reversed || undefined}
     >
       <span className={`card-num ${s.num}`}>{label ?? deck?.numeral ?? card.numeral}</span>
-      {deck ? (
+      {deck && !art ? (
         <svg className="card-mark" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
           <path d={FEATHER} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       ) : null}
-      <svg width={s.glyph} height={s.glyph} viewBox="0 0 64 60" aria-hidden="true">
-        <path d={glyphFor(card.id, card.suit)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {art ? (
+        // The strings in marseilleArt are fixed code checked by test/marseille.test.ts, never user text.
+        <svg width={s.glyph} height={s.glyph * 1.25} viewBox="0 0 160 200" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
+      ) : (
+        <svg width={s.glyph} height={s.glyph} viewBox="0 0 64 60" aria-hidden="true">
+          <path d={glyphFor(card.id, card.suit)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
       <span className={`w-full text-balance font-display font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] ${s.name}`}>{title ?? astro}</span>
       {title ? <span className={`-mt-1 w-full text-balance leading-tight opacity-70 ${s.sub}`}>{astro}</span> : null}
     </div>

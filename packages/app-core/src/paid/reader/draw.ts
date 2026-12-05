@@ -28,7 +28,8 @@ async function heldBy(db: AnyDb, readerId: string, readingId: string): Promise<H
 async function sealedSession(db: AnyDb, readerId: string, readingId: string, r: Held, now: Date): Promise<string> {
   if (r.drawSessionId) return r.drawSessionId;
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
-  const decks = JSON.stringify(await newDecks(r.spread, rate));
+  // Readers' sealed picks stay on the Astro deck, whatever deck the person chose (§8.2).
+  const decks = JSON.stringify(await newDecks(r.spread, rate, "astro"));
   const sid = crypto.randomUUID();
   await db.execute(sql`
     with r as (

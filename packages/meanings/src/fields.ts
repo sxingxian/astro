@@ -35,9 +35,12 @@ export function fieldText(m: Meaning, field: MeaningField): string | undefined {
   }
 }
 
-/** A meaning with overrides applied (keys "<cardId>.<field>"). Fields the card doesn't have are ignored. */
-export function applyOverrides(m: Meaning, overrides: Readonly<Record<string, string>>): Meaning {
-  const o = (field: MeaningField) => overrides[`${m.cardId}.${field}`];
+/**
+ * A meaning with overrides applied (keys "<prefix><cardId>.<field>"). Astro's set has no prefix; the Astro Marseille
+ * set uses "marseille.". Fields the card doesn't have are ignored.
+ */
+export function applyOverrides(m: Meaning, overrides: Readonly<Record<string, string>>, prefix = ""): Meaning {
+  const o = (field: MeaningField) => overrides[`${prefix}${m.cardId}.${field}`];
   return {
     ...m,
     upright: { summary: o("upright.summary") ?? m.upright.summary, body: o("upright.body") !== undefined ? paragraphs(o("upright.body")!) : m.upright.body },

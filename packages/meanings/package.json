@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./zh": "./src/zh/index.ts"
+    "./zh": "./src/zh/index.ts",
+    "./marseille": "./src/marseille/index.ts",
+    "./marseille/zh": "./src/marseille/zh/index.ts"
   },
   "scripts": {
     "lint": "eslint .",

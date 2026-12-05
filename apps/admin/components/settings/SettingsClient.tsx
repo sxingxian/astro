@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FormError } from "../FormError";
 import { PageHeader } from "../PageHeader";
 import { StepUpDialog } from "../StepUpDialog";
@@ -17,6 +17,7 @@ export interface SiteSettings {
   season_mid_autumn: boolean;
   season_new_year: boolean;
   season_birthday: boolean;
+  astro_marseille: boolean;
 }
 
 type SeasonSwitch = "season_lny" | "season_mid_autumn" | "season_new_year" | "season_birthday";
@@ -40,6 +41,7 @@ interface Draft {
   season_mid_autumn: boolean;
   season_new_year: boolean;
   season_birthday: boolean;
+  astro_marseille: boolean;
 }
 
 const LABELS: Record<string, string> = {
@@ -53,6 +55,7 @@ const LABELS: Record<string, string> = {
   season_mid_autumn: "Mid-Autumn",
   season_new_year: "New Year's Eve",
   season_birthday: "Birthday",
+  astro_marseille: "Astro Marseille",
 };
 
 const toDraft = (s: SiteSettings): Draft => ({
@@ -66,6 +69,7 @@ const toDraft = (s: SiteSettings): Draft => ({
   season_mid_autumn: s.season_mid_autumn,
   season_new_year: s.season_new_year,
   season_birthday: s.season_birthday,
+  astro_marseille: s.astro_marseille,
 });
 
 // Text that isn't a number stays text, so the server rejects it by name instead of it silently becoming 0.
@@ -88,9 +92,10 @@ const fromDraft = (d: Draft) => ({
   season_mid_autumn: d.season_mid_autumn,
   season_new_year: d.season_new_year,
   season_birthday: d.season_birthday,
+  astro_marseille: d.astro_marseille,
 });
 
-export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; nextOpen: Record<string, string> }) {
+export function SettingsClient({ initial, nextOpen, marseillePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode }) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const [busy, setBusy] = useState(false);
@@ -343,6 +348,38 @@ export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; n
             Lunar New Year and Mid-Autumn dates come from a checked table to
             2035.
           </span>
+        </section>
+        <section
+          className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]"
+          aria-labelledby="marseille-h"
+        >
+          <h2 id="marseille-h" className="m-0 text-base font-semibold">
+            Astro Marseille
+          </h2>
+          <p className="m-0 text-sm text-muted">
+            A second deck for accounts: the 78 cards with the traditional
+            Marseille numbers and titles, plus La Foundre and Le Consultant,
+            80 in all. People choose it in their own settings, and a change
+            counts from their next draw. Guests always draw the Astro deck.
+            Turning this off puts everyone back on the Astro deck at once; each
+            person&apos;s choice is kept for when it&apos;s back on.
+          </p>
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <span id="marseille-switch" className="text-sm">Offer Astro Marseille</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.astro_marseille}
+              aria-labelledby="marseille-switch"
+              onClick={() => set("astro_marseille", !draft.astro_marseille)}
+              className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.astro_marseille ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.astro_marseille ? "translate-x-5 bg-night" : "bg-moon"}`}
+              />
+            </button>
+          </div>
+          {marseillePreview}
         </section>
       </form>
       <StepUpDialog

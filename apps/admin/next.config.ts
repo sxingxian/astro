@@ -6,7 +6,7 @@ const config: NextConfig = {
   basePath: "/admin",
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ["@astro/copy", "@astro/cards", "@astro/meanings", "@astro/tokens", "@astro/db", "@astro/server", "@astro/draw"]
+  transpilePackages: ["@astro/copy", "@astro/cards", "@astro/meanings", "@astro/tokens", "@astro/db", "@astro/server", "@astro/draw", "@astro/ui"]
 };
 
 export default config;

@@ -1,9 +1,10 @@
-import { cardName, getCard, mfHasTitle, mfTitleKey } from "@astro/cards";
+import { cardName, getCard, isMarseille, mfHasTitle, mfTitleKey, type CardDeck } from "@astro/cards";
 import { catalogue, defaultFor } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
 import { eq, schema, type AnyDb } from "@astro/db";
 import { SEASON_POSITIONS, seasonOf, type SeasonKind } from "@astro/draw";
 import { applyOverrides, pairText } from "@astro/meanings";
+import { marseilleMeaningIn } from "@astro/meanings/marseille/zh";
 import { meaningIn } from "@astro/meanings/zh";
 import { liveSnapshot } from "../copy";
 import type { DrawnForPrompt } from "./prompts";
@@ -28,12 +29,16 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     const d = decks.find((x) => x.stage === stage);
     return (d?.picks ?? []).map((p) => ({ cardId: d!.order[p]!, reversed: d!.orientations[p] === "reversed" }));
   };
-  const meaningOf = (id: string) => applyOverrides(meaningIn(id, locale), overrides);
-  // A Medieval Feathers draw also gives each card its deck title (as published in the portal), so it can be named either way.
-  const mf = session[0]?.deck === "medieval_feathers";
-  const titles = mf ? await liveSnapshot(db, "app", true, locale) : {};
+  // Both Marseille decks use Astro Marseille's meanings (with their "marseille." overrides); Astro's own deck keeps Astro's.
+  const deck: CardDeck = session[0]?.deck ?? "astro";
+  const marseille = isMarseille(deck);
+  const meaningOf = (id: string) => (marseille ? applyOverrides(marseilleMeaningIn(id, locale), overrides, "marseille.") : applyOverrides(meaningIn(id, locale), overrides));
+  // A Marseille draw also gives each card its French title (as published in the portal), so it can be named either way.
+  const titles = marseille ? await liveSnapshot(db, "app", true, locale) : {};
+  // Only a logged Medieval Feathers draw is described as drawn from that physical deck.
+  const mf = deck === "medieval_feathers";
   const titleOf = (id: string) => {
-    if (!mf || !mfHasTitle(id)) return null;
+    if (!marseille || !mfHasTitle(id)) return null;
     const key = mfTitleKey(id) as keyof typeof catalogue;
     return titles[key] ?? defaultFor(catalogue[key], locale, zh);
   };

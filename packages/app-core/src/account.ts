@@ -1,5 +1,8 @@
+import { isDrawDeck, type DrawDeckId } from "@astro/cards";
 import { and, eq, isNull, lt, ne, or, schema, type AnyDb } from "@astro/db";
 import { isBirthday, isTimeZone } from "@astro/draw";
+import { HttpError } from "@astro/server";
+import { deckOfferedSql } from "./deck-choice";
 
 const WEEK = 7 * 86_400_000;
 
@@ -47,4 +50,14 @@ export async function setBirthday(db: AnyDb, userId: string, birthday: string, n
   const [row] = await db.select({ birthday: u.birthday, at: u.birthdaySetAt }).from(u).where(eq(u.id, userId)).limit(1);
   if (row?.birthday === birthday) return { ok: true };
   return { ok: false, nextChange: new Date((row?.at ?? now).getTime() + span).toISOString() };
+}
+
+/**
+ * Saves the deck the person's sealed draws use from their next draw (Astro Marseille). Only while the owner offers
+ * it: one conditional update, so the switch is checked in the same statement. Refused with `409 deck_off` otherwise.
+ */
+export async function setDeck(db: AnyDb, userId: string, deck: DrawDeckId): Promise<void> {
+  if (!isDrawDeck(deck)) throw new RangeError("not a draw deck");
+  const updated = await db.update(schema.user).set({ deck }).where(and(eq(schema.user.id, userId), deckOfferedSql)).returning({ id: schema.user.id });
+  if (!updated.length) throw new HttpError(409, "deck_off");
 }

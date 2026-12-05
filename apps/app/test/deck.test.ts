@@ -1,5 +1,6 @@
 import { catalogue, defaultFor, type AppKey } from "@astro/copy";
 import { describe, expect, it } from "vitest";
+import { marseilleArt } from "@astro/ui/marseille";
 import { deckCardName, deckFace, searchCards } from "@/lib/deck";
 
 // Reads the default wording, with one portal override, as the pages' `t` would.
@@ -15,6 +16,18 @@ describe("Medieval Feathers cards on screen", () => {
     expect(deckCardName(t, "en", "medieval_feathers", "two-of-swords")).toBe("Deux d'Épées · Two of Swords");
     expect(deckCardName(t, "en", "astro", "two-of-swords")).toBe("Two of Swords");
     expect(deckCardName(t, "en", "medieval_feathers", "la-foundre")).toBe("La Foundre");
+  });
+
+  it("gives Astro Marseille cards their numeral, title and loaded line art", () => {
+    expect(deckFace(t, "astro_marseille", "justice", marseilleArt)).toEqual({ numeral: "VIII", title: "La Iustice", art: marseilleArt["justice"] });
+    expect(deckFace(t, "astro_marseille", "death", marseilleArt)).toEqual({ numeral: "XIII", title: null, art: marseilleArt["death"] });
+    expect(deckFace(t, "astro_marseille", "la-foundre", marseilleArt)?.art).toContain("<");
+    // Before the art's chunk has loaded: the numeral and title, no art yet.
+    expect(deckFace(t, "astro_marseille", "justice")).toEqual({ numeral: "VIII", title: "La Iustice" });
+    // Only Astro Marseille gets the art; Astro's deck has no face of its own.
+    expect(deckFace(t, "medieval_feathers", "justice", marseilleArt)).toEqual({ numeral: "VIII", title: "La Iustice" });
+    expect(deckFace(t, "astro", "justice", marseilleArt)).toBeUndefined();
+    expect(deckCardName(t, "en", "astro_marseille", "two-of-swords")).toBe("Deux d'Épées · Two of Swords");
   });
 
   it("finds cards by title without accents, by printed number, and by Astro's name", () => {

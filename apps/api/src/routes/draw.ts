@@ -9,7 +9,7 @@ import { isSecure } from "../env";
 import { fail, failure, sameOrigin } from "../mutate";
 
 const StartBody = z.object({ spread: z.enum(["one", "three"]), timeZone: z.string().max(64).optional(), turnstileToken: z.string().max(2048).optional() });
-const PickBody = z.object({ sessionId: z.uuid(), stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(77)).min(1).max(4) }); // 4: the Lunar New Year spread
+const PickBody = z.object({ sessionId: z.uuid(), stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(4) }); // 4: the Lunar New Year spread
 
 /** The person behind a read or pick: a signed-in member, or a guest with an existing guest cookie. */
 async function actorOf(c: C): Promise<Actor | null> {

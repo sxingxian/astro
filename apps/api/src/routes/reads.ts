@@ -1,4 +1,5 @@
 import { dueCheckInsQuery, dueCheckInsShape } from "@astro/app-core/check-ins";
+import { deckOfferedSql, drawDeckQuery, drawDeckShape, isOffered } from "@astro/app-core/deck-choice";
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
@@ -90,18 +91,20 @@ export function readRoutes(app: App) {
       const one = guestHash ? findTodayShape(await findTodayQuery(c.get("db")(), { kind: "guest", guestHash, ipHash: "", timeZone: "UTC" }, "one"), now) : null;
       const tz = c.req.query("tz") ?? "";
       const seasons = await guestSeasons(c.get("db")(), isTimeZone(tz) ? tz : "UTC", now);
-      return c.json({ signedIn: false, one, three: null, due: [], recent: [], reader: null, seasons, addBirthday: false });
+      // Guests always draw the Astro deck.
+      return c.json({ signedIn: false, one, three: null, due: [], recent: [], reader: null, seasons, addBirthday: false, deck: "astro" });
     }
     const db = c.get("db")();
     const actor: Actor = { kind: "user", userId: w.uid, timeZone: w.tz };
-    const [one, three, due, recent, reader, paid, seasons] = await runBatch(db, [
+    const [one, three, due, recent, reader, paid, seasons, deck] = await runBatch(db, [
       findTodayQuery(db, actor, "one"),
       findTodayQuery(db, actor, "three"),
       dueCheckInsQuery(db, w.uid, now),
       listReadingsQuery(db, w.uid, { limit: 3 }),
       readerStatusQuery(db, w.uid),
       unfinishedPaidQuery(db, w.uid),
-      seasonsQuery(db, w.uid, w.tz, now)
+      seasonsQuery(db, w.uid, w.tz, now),
+      drawDeckQuery(db, w.uid)
     ] as const);
     return c.json({
       signedIn: true,
@@ -111,7 +114,9 @@ export function readRoutes(app: App) {
       recent: listReadingsShape(recent, 3).items,
       reader: readerStatusShape(reader),
       paid: paid[0] ?? null,
-      ...seasonsShape(seasons, w.tz, now)
+      ...seasonsShape(seasons, w.tz, now),
+      // The deck the person's next draw is shuffled from (today's readings keep their own).
+      deck: drawDeckShape(deck)
     });
   });
 
@@ -167,7 +172,7 @@ export function readRoutes(app: App) {
     const db = c.get("db")();
     const [user, sessions, reader] = await runBatch(db, [
       db
-        .select({ name: schema.user.name, checkInsEnabled: schema.user.checkInsEnabled, timeZoneChangedAt: schema.user.timeZoneChangedAt, twoFactorEnabled: schema.user.twoFactorEnabled, birthday: schema.user.birthday, birthdaySetAt: schema.user.birthdaySetAt })
+        .select({ name: schema.user.name, checkInsEnabled: schema.user.checkInsEnabled, timeZoneChangedAt: schema.user.timeZoneChangedAt, twoFactorEnabled: schema.user.twoFactorEnabled, birthday: schema.user.birthday, birthdaySetAt: schema.user.birthdaySetAt, deck: schema.user.deck, deckOffered: deckOfferedSql })
         .from(schema.user)
         .where(eq(schema.user.id, w.uid))
         .limit(1),
@@ -184,7 +189,10 @@ export function readRoutes(app: App) {
     return c.json({
       user: { id: w.uid, sessionId: w.sid, email: w.email, name: u.name, timeZone: w.tz, timeZoneChangedAt: u.timeZoneChangedAt, checkInsEnabled: u.checkInsEnabled, twoFactorEnabled: Boolean(u.twoFactorEnabled), birthday: u.birthday, birthdaySetAt: u.birthdaySetAt },
       sessions,
-      reader: readerStatusShape(reader).reader
+      reader: readerStatusShape(reader).reader,
+      // The person's chosen deck (kept while the switch is off) and whether the owner offers the choice.
+      deck: u.deck,
+      deckOffered: isOffered(u.deckOffered)
     });
   });
 

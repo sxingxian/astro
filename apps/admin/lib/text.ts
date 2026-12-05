@@ -1,8 +1,10 @@
-import { allCards, cardName, deckExtras } from "@astro/cards";
+import { allCards, cardName, deckCards, deckExtras, deckNumeral, mfHasTitle, mfTitleKey } from "@astro/cards";
 import { catalogue, defaultFor, entriesFor, fill, isCopyKey, validateOverride, type CopyEntry, type Locale } from "@astro/copy";
 import { zh as zhWording } from "@astro/copy/zh";
 import { and, desc, eq, schema, sql, type Db } from "@astro/db";
 import { fieldText, getMeaning, MEANING_FIELDS, type MeaningField } from "@astro/meanings";
+import { marseilleMeaning } from "@astro/meanings/marseille";
+import { marseilleMeaningIn } from "@astro/meanings/marseille/zh";
 import { meaningIn } from "@astro/meanings/zh";
 import { can, defaultEmailT, HttpError, type AuditEntry, type EmailT, type Role } from "@astro/server";
 import { requireLegalDetails } from "./business";
@@ -40,6 +42,15 @@ const LANDING_GAP_MS = 2 * 60_000;
 const PREVIEW_MS = 30 * 60_000;
 const HOOK_TIMEOUT_MS = 10_000;
 const MEANING_KEY = /^([a-z0-9-]+)\.(.+)$/;
+/** Astro Marseille's meaning overrides are "marseille.<cardId>.<field>", beside Astro's own "<cardId>.<field>". */
+const MARSEILLE_PREFIX = "marseille.";
+
+/** A card's meaning key split into its deck, card and field. Not checked against the cards: see entryFor. */
+function splitMeaningKey(key: string): { deck: ScreenDeck; cardId: string; field: string } | null {
+  const marseille = key.startsWith(MARSEILLE_PREFIX);
+  const m = MEANING_KEY.exec(marseille ? key.slice(MARSEILLE_PREFIX.length) : key);
+  return m ? { deck: marseille ? "astro_marseille" : "astro", cardId: m[1]!, field: m[2]! } : null;
+}
 
 /** The kind and rules for an editable key: catalogue wording, or a card meaning field "<cardId>.<field>". */
 export function entryFor(key: string): { kind: TextKind; entry: CopyEntry } | null {
@@ -48,17 +59,18 @@ export function entryFor(key: string): { kind: TextKind; entry: CopyEntry } | nu
     const kind: TextKind = entry.surface === "landing" ? "landing" : entry.surface === "legal" ? (key.slice("legal.".length) as LegalKind) : "app";
     return { kind, entry };
   }
-  const m = MEANING_KEY.exec(key);
-  const spec = m && MEANING_FIELDS.find((f) => f.field === m[2]);
+  const m = splitMeaningKey(key);
+  const spec = m && MEANING_FIELDS.find((f) => f.field === m.field);
   if (!m || !spec) return null;
   let current: string | undefined;
   try {
-    current = fieldText(getMeaning(m[1]!), spec.field);
+    // An unknown card id throws: Astro Marseille's 80 cards are the only ones its keys can name.
+    current = fieldText(m.deck === "astro_marseille" ? marseilleMeaning(m.cardId) : getMeaning(m.cardId), spec.field);
   } catch {
     return null;
   }
   if (current === undefined) return null; // e.g. "as_clarifier" on a Major
-  return { kind: "meanings", entry: { key, surface: "app", group: m[1]!, label: spec.label, where: "Card library", default: current, max: spec.max, placeholders: [] } };
+  return { kind: "meanings", entry: { key, surface: "app", group: m.deck === "astro_marseille" ? `${MARSEILLE_PREFIX}${m.cardId}` : m.cardId, label: spec.label, where: "Card library", default: current, max: spec.max, placeholders: [] } };
 }
 
 function requireKind(actor: Actor, kind: TextKind, verb: "edit" | "publish"): void {
@@ -380,34 +392,65 @@ export interface CardField {
   english?: string;
 }
 
-/** Everything the Card library shows: the list of cards, one card's fields, what's waiting to publish, and history. */
-export async function cardScreen(db: Db, cardId: string, locale: Locale = "en") {
+/** The deck the Card library shows: Astro's own 78, or Astro Marseille's 80. */
+export type ScreenDeck = "astro" | "astro_marseille";
+
+/** Each Marseille card's printed title in one language: published app wording, else the default. XIII has none. */
+export async function marseilleTitles(db: Db, locale: Locale): Promise<Map<string, string>> {
+  const published = (await liveOf(db, "app", locale))?.snapshot ?? {};
+  const titles = new Map<string, string>();
+  for (const c of deckCards("astro_marseille")) {
+    if (!mfHasTitle(c.id)) continue;
+    const key = mfTitleKey(c.id);
+    if (isCopyKey(key)) titles.set(c.id, published[key] ?? defaultFor(catalogue[key], locale, zhWording));
+  }
+  return titles;
+}
+
+/**
+ * Everything the Card library shows: the list of cards, one card's fields, what's waiting to publish, and history.
+ * Astro Marseille lists its 80 cards (the two extras with the Majors) with their numerals and titles, and keeps its
+ * meanings under "marseille." keys. Drafts of both decks publish together as one "meanings" version.
+ */
+export async function cardScreen(db: Db, cardId: string, locale: Locale = "en", deck: ScreenDeck = "astro") {
+  const marseille = deck === "astro_marseille";
   const [drafts, live] = await Promise.all([draftsOf(db, "meanings", locale), liveOf(db, "meanings", locale)]);
   const published = live?.snapshot ?? {};
   const pending = pendingKeys(drafts, published);
-  const changed = new Set(pending.map((k) => k.slice(0, k.indexOf("."))));
+  // Titles are needed for the list, and for Marseille lines in the pending list of either deck.
+  const titles = marseille || pending.some((k) => k.startsWith(MARSEILLE_PREFIX)) ? await marseilleTitles(db, locale) : null;
+  const prefix = marseille ? MARSEILLE_PREFIX : "";
+  const changed = new Set(pending.flatMap((k) => { const s = splitMeaningKey(k); return s && s.deck === deck ? [s.cardId] : []; }));
   // Both names on every card, so the library can be searched in either language.
-  // The Medieval Feathers extras sit with the Majors: the deck counts them as trumps.
-  const library = [...allCards, ...deckExtras];
-  const cards = library.map((c) => ({ id: c.id, name: cardName(c.id, locale), english: c.name, chinese: cardName(c.id, "zh"), numeral: c.numeral, group: c.suit ?? "majors", draft: changed.has(c.id) }));
-  const card = library.find((c) => c.id === cardId) ?? allCards[0]!;
-  const meaning = meaningIn(card.id, locale);
-  const englishMeaning = getMeaning(card.id);
+  // Astro lists its own 78. La Foundre and Le Consultant are edited under Astro Marseille only: Medieval Feathers
+  // logs read their "marseille." keys. Marseille lists them with the Majors.
+  const library = marseille ? deckCards(deck) : allCards;
+  const numeral = (c: (typeof library)[number]) => (marseille ? deckNumeral(deck, c) : c.numeral);
+  const shown = (id: string) => titles?.get(id) ?? cardName(id, locale);
+  const inList = (id: string) => (marseille ? shown(id) : cardName(id, locale));
+  const cards = library.map((c) => ({ id: c.id, name: inList(c.id), english: c.name, chinese: cardName(c.id, "zh"), numeral: numeral(c), group: c.suit ?? "majors", draft: changed.has(c.id) }));
+  const card = library.find((c) => c.id === cardId) ?? library[0]!;
+  const meaning = marseille ? marseilleMeaningIn(card.id, locale) : meaningIn(card.id, locale);
+  const englishMeaning = marseille ? marseilleMeaning(card.id) : getMeaning(card.id);
   const fields: CardField[] = MEANING_FIELDS.flatMap((f) => {
     const text = fieldText(meaning, f.field);
     if (text === undefined) return [];
-    const key = `${card.id}.${f.field}`;
+    const key = `${prefix}${card.id}.${f.field}`;
     return [{ key, field: f.field, label: f.label, max: f.max, default: text, draft: drafts[key] ?? null, live: published[key] ?? null, ...(locale === "en" ? {} : { english: fieldText(englishMeaning, f.field) }) }];
   });
-  const name = (id: string) => (library.some((c) => c.id === id) ? cardName(id, locale) : id);
+  // Pending covers both decks, since one publish carries both. Marseille lines say so.
+  // The extras stay known so an old unprefixed draft of them still shows its name.
+  const known = new Set([...allCards, ...deckExtras].map((c) => c.id));
+  const name = (id: string, of: ScreenDeck) => (known.has(id) ? (of === "astro_marseille" ? shown(id) : cardName(id, locale)) : id);
   return {
+    deck,
     cards,
-    card: { id: card.id, name: cardName(card.id, locale), numeral: card.numeral },
+    card: { id: card.id, name: inList(card.id), numeral: numeral(card) },
     fields,
     pending: pending.map((key) => {
-      const [id, ...rest] = key.split(".");
-      const label = MEANING_FIELDS.find((f) => f.field === rest.join("."))?.label ?? rest.join(".");
-      return { key, title: `${name(id!)} · ${label}` };
+      const s = splitMeaningKey(key)!;
+      const label = MEANING_FIELDS.find((f) => f.field === s.field)?.label ?? s.field;
+      return { key, title: `${s.deck === "astro_marseille" ? "Astro Marseille · " : ""}${name(s.cardId, s.deck)} · ${label}` };
     }),
     live: live ? { id: live.id, publishedAt: live.publishedAt.toISOString(), rebuildStatus: null } : null,
     history: await historyRows(db, "meanings", locale)

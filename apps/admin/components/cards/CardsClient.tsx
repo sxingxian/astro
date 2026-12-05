@@ -33,9 +33,11 @@ export interface Field {
 }
 
 type Locale = "en" | "zh";
+type Deck = "astro" | "astro_marseille";
 
 interface Props {
   locale: Locale;
+  deck: Deck;
   cards: CardRow[];
   group: string;
   card: { id: string; name: string; numeral: string };
@@ -69,24 +71,30 @@ const NOUN: Record<string, string> = {
 
 const current = (f: Field) => f.draft ?? f.live ?? f.default;
 const cardTitle = (c: { numeral: string; name: string }) => (c.numeral ? `${c.numeral} · ${c.name}` : c.name);
-const cardHref = (id: string, group: string, locale: Locale) => `/cards?card=${id}&group=${group}${locale === "zh" ? "&lang=zh" : ""}`;
+const deckQuery = (deck: Deck) => (deck === "astro_marseille" ? "&deck=astro_marseille" : "");
+const cardHref = (id: string, group: string, locale: Locale, deck: Deck) => `/cards?card=${id}&group=${group}${deckQuery(deck)}${locale === "zh" ? "&lang=zh" : ""}`;
+const DECKS: { id: Deck; label: string }[] = [
+  { id: "astro", label: "Astro" },
+  { id: "astro_marseille", label: "Astro Marseille" }
+];
 
 type Meanings = Record<string, string[]>;
-let meaningsText: Promise<Record<Locale, Meanings>> | null = null;
+const meaningsText: Partial<Record<Deck, Promise<Record<Locale, Meanings>>>> = {};
 /**
  * Every card's built-in meanings in both languages, for searching inside them. Loaded in the browser on the first
  * search, as static files: no request reaches the portal's Worker.
  */
-function loadMeanings(): Promise<Record<Locale, Meanings>> {
-  meaningsText ??= Promise.all([import("@astro/meanings"), import("@astro/meanings/zh")]).then(([en, zh]) => {
+function loadMeanings(deck: Deck): Promise<Record<Locale, Meanings>> {
+  const sources = deck === "astro_marseille" ? Promise.all([import("@astro/meanings/marseille"), import("@astro/meanings/marseille/zh")]).then(([en, zh]) => [en.marseilleMeanings, zh.marseilleZhMeanings] as const) : Promise.all([import("@astro/meanings"), import("@astro/meanings/zh")]).then(([en, zh]) => [en.allMeanings, zh.zhMeanings] as const);
+  meaningsText[deck] ??= sources.then(([en, zh]) => {
     const texts = (m: { upright: { summary: string; body: string[] }; reversed: { summary: string; body: string[] }; asTheme?: string; asClarifier?: string; positions: Record<string, string> }) =>
       [m.upright.summary, ...m.upright.body, m.reversed.summary, ...m.reversed.body, m.asTheme ?? "", m.asClarifier ?? "", ...Object.values(m.positions)];
-    return { en: Object.fromEntries(en.allMeanings.map((m) => [m.cardId, texts(m)])), zh: Object.fromEntries(zh.zhMeanings.map((m) => [m.cardId, texts(m)])) };
+    return { en: Object.fromEntries(en.map((m) => [m.cardId, texts(m)])), zh: Object.fromEntries(zh.map((m) => [m.cardId, texts(m)])) };
   });
-  return meaningsText;
+  return meaningsText[deck]!;
 }
 
-export function CardsClient({ locale, cards, group, card, fields, pending, live, history, canEdit }: Props) {
+export function CardsClient({ locale, deck, cards, group, card, fields, pending, live, history, canEdit }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.key, current(f)])));
@@ -98,8 +106,8 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
   const q = query.trim();
   const [meanings, setMeanings] = useState<Record<Locale, Meanings> | null>(null);
   useEffect(() => {
-    if (q && !meanings) void loadMeanings().then(setMeanings, () => undefined);
-  }, [q, meanings]);
+    if (q && !meanings) void loadMeanings(deck).then(setMeanings, () => undefined);
+  }, [q, meanings, deck]);
   // By name in either language, else inside the meanings (this language first, then English).
   const found: { card: CardRow; match: Match | null }[] = q
     ? cards.flatMap((c): { card: CardRow; match: Match | null }[] => {
@@ -171,11 +179,23 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
             </label>
             <span id="card-find-hint" className="text-xs text-muted">A name or words from a meaning, in English or 中文.</span>
           </div>
+          <nav aria-label="Deck" className="flex flex-wrap gap-1.5">
+            {DECKS.map((d) => (
+              <Link
+                key={d.id}
+                href={`/cards?${d.id === "astro" ? "" : `deck=${d.id}`}${locale === "zh" ? `${d.id === "astro" ? "" : "&"}lang=zh` : ""}`}
+                aria-current={d.id === deck ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] no-underline ${d.id === deck ? "border-nebula bg-nebula text-moon" : "border-accent/25 text-haze"}`}
+              >
+                {d.label}
+              </Link>
+            ))}
+          </nav>
           <nav aria-label="Card groups" className="flex flex-wrap gap-1.5">
             {GROUPS.map((g) => (
               <Link
                 key={g.id}
-                href={`/cards?group=${g.id}${locale === "zh" ? "&lang=zh" : ""}`}
+                href={`/cards?group=${g.id}${deckQuery(deck)}${locale === "zh" ? "&lang=zh" : ""}`}
                 aria-current={g.id === group && !q ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] no-underline ${g.id === group && !q ? "border-nebula bg-nebula text-moon" : "border-accent/25 text-haze"}`}
               >
@@ -188,7 +208,7 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
             {found.map(({ card: c, match }) => (
               <li key={c.id}>
                 <Link
-                  href={cardHref(c.id, c.group, locale)}
+                  href={cardHref(c.id, c.group, locale, deck)}
                   aria-current={c.id === card.id ? "true" : undefined}
                   className={`flex min-h-11 items-center justify-between gap-2 rounded-[10px] px-3 py-1.5 text-sm no-underline ${c.id === card.id ? "bg-nebula text-moon" : "text-haze"}`}
                 >

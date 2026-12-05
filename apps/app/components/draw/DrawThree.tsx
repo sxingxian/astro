@@ -51,7 +51,7 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
   return (
     <PickerLayout
       eyebrow={t("app.draw.three_step", { n: stage === "majors" ? "1" : "2" })}
-      note={stage === "majors" ? t("app.draw.majors_label") : t("app.draw.minors_label")}
+      note={stage === "minors" ? t("app.draw.minors_label") : state?.deck === "astro_marseille" ? t("app.deck.am.trumps_label") : t("app.draw.majors_label")}
       title={stage === "majors" ? t("app.draw.majors_title") : t("app.draw.minors_title")}
       lede={stage === "majors" ? t("app.draw.majors_lede") : t("app.draw.minors_lede")}
       slots={POSITIONS.map((p, i) => ({ label: t(p), filled: selected[i] !== undefined }))}

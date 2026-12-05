@@ -84,3 +84,25 @@ describe("Medieval Feathers deck", () => {
     expect(deckNumeral("astro", getCard("justice"))).toBe("XI");
   });
 });
+
+describe("Astro Marseille deck", () => {
+  it("draws from 80 ids with 24 trumps and 56 minors, against Astro's 78 / 22 / 56", async () => {
+    const { drawPools } = await import("../src/index");
+    const m = drawPools("astro_marseille");
+    expect([m.all.length, m.trumps.length, m.minors.length]).toEqual([80, 24, 56]);
+    expect(m.trumps).toContain("la-foundre");
+    const a = drawPools("astro");
+    expect([a.all.length, a.trumps.length, a.minors.length]).toEqual([78, 22, 56]);
+    expect(a.all).not.toContain("le-consultant");
+  });
+
+  it("uses the Marseille numerals and counts as a Marseille deck", async () => {
+    const { deckNumeral, isMarseille, inDeck, DRAW_DECKS } = await import("../src/index");
+    expect(deckNumeral("astro_marseille", getCard("justice"))).toBe("VIII");
+    expect(isMarseille("astro")).toBe(false);
+    expect(isMarseille("medieval_feathers")).toBe(true);
+    expect(isMarseille("astro_marseille")).toBe(true);
+    expect(inDeck("astro_marseille", "le-consultant")).toBe(true);
+    expect(DRAW_DECKS).toEqual(["astro", "astro_marseille"]);
+  });
+});

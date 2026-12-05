@@ -1,5 +1,6 @@
 "use client";
 
+import type { CardDeck } from "@astro/cards";
 import { localTimeZone, postJson } from "../client";
 
 export interface DeckState {
@@ -12,6 +13,8 @@ export interface DeckState {
 export interface StartState {
   sessionId: string;
   status: "picking" | "complete" | "deleted";
+  /** The deck being drawn from, for the fan's wording (80 cards for Astro Marseille); Astro's when not given. */
+  deck?: CardDeck;
   decks: DeckState[];
 }
 

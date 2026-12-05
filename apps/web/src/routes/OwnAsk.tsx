@@ -6,6 +6,7 @@ import { useLocation, useParams } from "react-router";
 import { kindOf, seasonName } from "@/lib/season";
 import { postJson } from "@/lib/client";
 import { Failed, Loading, useData } from "../data";
+import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle } from "../session";
 import { AskState, checkoutUrl } from "./Ask";
 import type { OwnDrawData } from "./OwnDraw";
@@ -20,8 +21,10 @@ export default function OwnAskPage() {
   const { id = "" } = useParams();
   const base = useLocation().pathname.startsWith("/season/") ? "season" : "own";
   const { data, error } = useData<OwnDrawData>(`/api/${base}/${encodeURIComponent(id)}`);
+  // An Astro Marseille spread's cards are drawn in its line art (its own file), loaded before the page shows.
+  const art = useMarseilleArt(data?.reading.deck === "astro_marseille");
   if (error) return <Failed error={error} />;
-  if (!data) return <Loading />;
+  if (!data || (data.reading.deck === "astro_marseille" && !art)) return <Loading />;
   return <OwnAskForm id={id} data={data} base={base} />;
 }
 
@@ -32,6 +35,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused>(null);
   const { reading, options } = data;
+  const art = useMarseilleArt(reading.deck === "astro_marseille") ?? undefined; // already loaded by the page
   const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
   const priceText = price === null ? "" : formatMoney(price, options.currency);
   const spreadName = reading.spread === "season" ? seasonName(kindOf(reading.season), t) : t(reading.spread === "one" ? "app.journal.one" : "app.journal.three");
@@ -61,7 +65,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
         <span className="eyebrow">{base === "season" ? spreadName : t("app.own.ask_cards", { spread: spreadName })}</span>
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {cards.map((c) => (
-            <li key={c.cardId}><CardFace locale={t.locale} id={c.cardId} size="sm" reversed={c.orientation === "reversed"} className="!h-20 !w-[52px]" deck={deckFace(t, reading.deck, c.cardId)} /></li>
+            <li key={c.cardId}><CardFace locale={t.locale} id={c.cardId} size="sm" reversed={c.orientation === "reversed"} className="!h-20 !w-[52px]" deck={deckFace(t, reading.deck, c.cardId, art)} /></li>
           ))}
         </ul>
       </div>

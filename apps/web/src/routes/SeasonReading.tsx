@@ -5,7 +5,10 @@ import type { SeasonDrawView } from "@astro/app-core/seasons";
 import { formatDate } from "@astro/copy/dates";
 import { useState } from "react";
 import { useParams } from "react-router";
+import { isMarseille } from "@astro/cards";
+import { DeckTag } from "@/components/DeckTag";
 import { FlipCard } from "@/components/draw/FlipCard";
+import { deckFace } from "@/lib/deck";
 import { DeleteReading } from "@/components/journal/DeleteReading";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
 import { ShareButton } from "@/components/share/ShareButton";
@@ -13,6 +16,7 @@ import { sharePositions } from "@/lib/share/input";
 import { describe } from "@/lib/draw/describe";
 import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/lib/season";
 import { Failed, Loading, useData } from "../data";
+import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
@@ -23,12 +27,15 @@ export type SeasonData = SeasonDrawView & { options: AskOptions };
 export default function SeasonReadingPage() {
   const { id = "" } = useParams();
   const { t } = useSession();
-  const meaningOf = useMeaning();
   useTitle(t("app.season.meta"));
   const [privateNow, setPrivateNow] = useState<boolean | null>(null);
   const { data, error } = useData<SeasonData>(`/api/season/${encodeURIComponent(id)}`);
+  // An Astro Marseille spread waits for its line art and meanings (their own files) before it shows.
+  const marseilleDeck = data ? isMarseille(data.reading.deck) : false;
+  const marseille = useMarseille(marseilleDeck);
+  const meaningOf = useMeaning(data?.reading.deck);
   if (error) return <Failed error={error} />;
-  if (!data) return <Loading />;
+  if (!data || (marseilleDeck && !marseille)) return <Loading />;
   const { reading, note, aiReadings, options } = data;
   if (reading.status !== "complete") {
     go(`/season/draw/${encodeURIComponent(reading.season ?? "")}`, { replace: true });
@@ -54,12 +61,13 @@ export default function SeasonReadingPage() {
           {cards.map((c, i) => (
             <li key={i} className="flex flex-col items-center gap-1.5 text-center">
               <span className="eyebrow min-h-[2.5em] leading-tight">{names[i]}</span>
-              <FlipCard width={76} height={128} delay={i * 140}><CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} className="!h-full !w-full" /></FlipCard>
+              <FlipCard width={76} height={128} delay={i * 140}><CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, reading.deck, c.card.id, marseille?.art)} /></FlipCard>
               <span className="font-display text-sm leading-tight">{c.card.name}</span>
               {c.reversed ? <span className="card-reversed">{t("app.card.reversed")}</span> : null}
             </li>
           ))}
         </ol>
+        <DeckTag deck={reading.deck} />
 
         {cards.map((c, i) => {
           const pos = positions[i];

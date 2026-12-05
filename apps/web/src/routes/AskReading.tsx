@@ -3,7 +3,7 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { cardName } from "@astro/cards";
-import type { DeckId } from "@astro/cards";
+import type { CardDeck } from "@astro/cards";
 import { CardFace } from "@astro/ui";
 import { deckFace } from "@/lib/deck";
 import type { PaidView } from "@astro/app-core/paid/checkout";
@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { api } from "../api";
 import { Failed, Loading, useData } from "../data";
+import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle } from "../session";
 import { clearAskDraft } from "../ask-draft";
 
@@ -52,6 +53,8 @@ export default function AskReadingPage() {
     return () => clearInterval(timer);
   }, [path, view?.status, view?.kind, view?.challenge?.status]);
   const reload = () => api<PaidView>(path).then(setLive, () => undefined);
+  // An Astro Marseille reading's cards are drawn in its line art (its own file), loaded before the page shows.
+  const art = useMarseilleArt(view?.reading?.deck === "astro_marseille");
   useEffect(() => {
     if (view?.status === "picking") go(`/ask/${view.id}/pick`, { replace: true });
     // Paid for: the question is done, so the next Ask starts empty. Before payment (or if it expired) it's kept.
@@ -59,7 +62,7 @@ export default function AskReadingPage() {
   }, [view?.status, view?.id]);
 
   if (error) return <Failed error={error} />;
-  if (!view || view.status === "picking") return <Loading />;
+  if (!view || view.status === "picking" || (view.reading?.deck === "astro_marseille" && !art)) return <Loading />;
   if (view.status === "awaiting_payment") return <Confirming view={view} />;
   if (view.status === "writing") return <Progress view={view} />;
   if (view.kind === "reader" && WITH_READER.has(view.status)) return <ReaderProgress view={view} onChange={reload} />;
@@ -189,14 +192,15 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
 }
 
 /** The drawn cards, drawn as the free readings draw them: the face turns over once, a reversed card lies upside down. */
-function CardRow({ cards, deck }: { cards: Card[]; deck?: DeckId }) {
+function CardRow({ cards, deck }: { cards: Card[]; deck?: CardDeck }) {
   const { t } = useSession();
+  const art = useMarseilleArt(deck === "astro_marseille") ?? undefined; // already loaded by the page
   return (
     <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
       {cards.map((c, i) => (
         <li key={i} className="flex flex-col items-center gap-1.5">
           {c.label ? <span className="eyebrow">{c.label}</span> : null}
-          <FlipCard width={96} height={156} delay={i * 160}><CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, deck, c.id)} /></FlipCard>
+          <FlipCard width={96} height={156} delay={i * 160}><CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, deck, c.id, art)} /></FlipCard>
           <span className="max-w-28 text-center text-[11px] text-haze">
             {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
             {c.clarifier ? `+ ${c.clarifier}` : ""}
