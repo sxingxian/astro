@@ -1,50 +1,18 @@
 import { allCards, cardName, deckExtras } from "@astro/cards";
 import { describe, expect, it } from "vitest";
 import { pairText } from "../src/compose";
-import { MEANING_FIELDS, fieldText } from "../src/fields";
 import { getMeaning } from "../src/index";
 import { meaningIn, zhMeanings } from "../src/zh/index";
+import { chineseChecks } from "./checks";
 
 // Plan 5 Part 4a: every card's meaning in Chinese, shaped like the English and within the editor's limits.
-
-const chars = (s: string) => [...s.replace(/\s/g, "")].length;
-const banned = /必定|一定会|保证|诊断|治愈|治好|投资建议|官司/;
 
 describe("Chinese meanings", () => {
   it("covers the 78 cards and the two extras, each once", () => {
     expect(zhMeanings.map((m) => m.cardId).sort()).toEqual([...allCards, ...deckExtras].map((c) => c.id).sort());
   });
 
-  for (const zh of zhMeanings) {
-    const en = getMeaning(zh.cardId);
-    describe(zh.cardId, () => {
-      it("has the English's fields and paragraph counts", () => {
-        expect(zh.upright.body).toHaveLength(en.upright.body.length);
-        expect(zh.reversed.body).toHaveLength(en.reversed.body.length);
-        expect(zh.asTheme === undefined).toBe(en.asTheme === undefined);
-        expect(zh.asClarifier === undefined).toBe(en.asClarifier === undefined);
-      });
-
-      it("stays within the editor's limits, in Chinese only", () => {
-        for (const { field, max } of MEANING_FIELDS) {
-          const text = fieldText(zh, field);
-          if (text === undefined) continue;
-          expect(text.length, `${field}`).toBeLessThanOrEqual(max);
-          expect(text, field).not.toMatch(/[A-Za-z]/);
-          expect(text, field).not.toMatch(banned);
-        }
-      });
-
-      it("has summaries of 6–24 characters and lines of 12–60", () => {
-        for (const s of [zh.upright.summary, zh.reversed.summary]) expect(chars(s), s).toSatisfy((n: number) => n >= 6 && n <= 24);
-        for (const s of [...Object.values(zh.positions), zh.asTheme ?? zh.asClarifier ?? ""]) expect(chars(s), s).toSatisfy((n: number) => n >= 12 && n <= 60);
-      });
-
-      it("reads as a Chinese clarifier", () => {
-        if (zh.asClarifier !== undefined) expect(zh.asClarifier).toMatch(/^带来[^，]+，所以这个主题.+。$/);
-      });
-    });
-  }
+  for (const zh of zhMeanings) describe(zh.cardId, () => chineseChecks(zh, getMeaning(zh.cardId)));
 
   it("never repeats a summary", () => {
     const all = zhMeanings.flatMap((m) => [m.upright.summary, m.reversed.summary]);

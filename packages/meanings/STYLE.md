@@ -24,4 +24,4 @@ Every meaning in this package is original text written for Astro. Nothing is cop
 
 ## Checks
 
-`test/meanings.test.ts` enforces the lengths, the 78-card coverage, unique summaries and a list of phrases that sound like predictions or professional advice.
+`test/checks.ts` holds the per-card rules: the lengths, and a list of phrases that sound like predictions or professional advice (plus field and paragraph parity for Chinese). `test/meanings.test.ts` and `zh.test.ts` apply them to Astro's set, `marseille.test.ts` and `marseille-zh.test.ts` to Astro Marseille's, each also checking coverage and unique summaries.
