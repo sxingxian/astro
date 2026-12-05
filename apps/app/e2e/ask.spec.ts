@@ -32,7 +32,18 @@ test("pay, pick three pairs, watch it being checked, read it in the journal", as
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("What would you do if you trusted yourself a little more?")).toBeVisible();
   await expect(page.getByText("What should I focus on this month?")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Verify the shuffle" })).toBeVisible();
+  // The cards are drawn as the free readings draw them (numeral, symbol, name), not as blank name tiles.
+  await expect(page.locator(".card-face")).toHaveCount(3);
+  await expect(page.locator(".card-face svg")).toHaveCount(3);
+  const readingUrl = new URL(page.url()).pathname;
+  // Checking the shuffle leads back to this reading, not to the draw.
+  await page.getByRole("link", { name: "Verify the shuffle" }).click();
+  await expect(page).toHaveURL(/\/verify\?from=/);
+  await expect(page.locator("a", { hasText: "Back to the reading" })).toHaveAttribute("href", readingUrl);
+  await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute("href", readingUrl);
+  // The question was paid for, so a new Ask starts empty.
+  await page.goto("/ask");
+  await expect(page.getByLabel("Your question")).toHaveValue("");
 
   await page.goto("/journal?filter=paid");
   const item = page.getByRole("link", { name: /What should I focus on this month\?/ });

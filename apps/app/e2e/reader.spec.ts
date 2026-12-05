@@ -171,7 +171,7 @@ test("every reader screen passes the layout rules at 360 and 1280", async ({ pag
     }
   };
   await check(page, "/ask", async () => {
-    await page.getByText("A real reader", { exact: true }).click();
+    await page.getByRole("region", { name: "What would you like to ask?" }).getByText("A real reader", { exact: true }).click();
     await expect(page.getByText("Who picks the cards?")).toBeVisible();
   });
   await check(page, `/ask/${id}`, () => expect(page.getByText("Waiting for Iris to accept")).toBeVisible());

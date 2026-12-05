@@ -1,9 +1,9 @@
 import { cardName } from "@astro/cards";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { VerifyCheck } from "@/components/draw/VerifyCheck";
 import type { Reading } from "@astro/app-core/draw/service";
 import { Failed, Loading, useData } from "../data";
-import { go } from "../nav";
+import { go, verifyBack } from "../nav";
 import { useSession, useTitle } from "../session";
 
 // Ported from apps/app/app/reading/[id]/verify/page.tsx (same markup); data from GET /api/reading/:id.
@@ -11,6 +11,7 @@ const TITLE = { single: "app.verify.deck_single", majors: "app.verify.deck_major
 
 export default function VerifyPage() {
   const { id = "" } = useParams();
+  const { search } = useLocation();
   const { t } = useSession();
   useTitle(t("app.verify.meta"));
   const { data, error } = useData<{ reading: Reading; drawnBy?: { name: string | null; ownDeck: boolean } | null }>(`/api/reading/${encodeURIComponent(id)}`);
@@ -31,7 +32,7 @@ export default function VerifyPage() {
 
   return (
       <div data-page className="flex flex-col gap-6">
-        <a href={`/reading/${id}`} className="hidden text-sm lg:inline">{t("app.verify.back")}</a>
+        <a href={verifyBack(id, search)} className="hidden text-sm lg:inline">{t("app.verify.back")}</a>
         <div className="flex max-w-[720px] flex-col gap-2">
           <h1 className="m-0 font-display text-4xl font-medium lg:text-5xl">{t("app.verify.title")}</h1>
           <p className="m-0 leading-relaxed text-haze">{t("app.verify.lede")}</p>
