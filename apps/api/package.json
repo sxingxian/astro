@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@astro/config": "workspace:*",
+    "@astro/meanings": "workspace:*",
     "@types/node": "^22.20.5",
     "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.2",

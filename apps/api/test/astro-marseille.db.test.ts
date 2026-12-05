@@ -1,4 +1,7 @@
 import { drawPools } from "@astro/cards";
+import { drawnCards } from "@astro/app-core/paid/cards";
+import { getMeaning } from "@astro/meanings";
+import { marseilleMeaning } from "@astro/meanings/marseille";
 import { markPaid } from "@astro/app-core/paid/checkout";
 import { readerPickSealed } from "@astro/app-core/paid/reader/draw";
 import { resetAndMigrate } from "@astro/db/testing";
@@ -228,5 +231,47 @@ describe("paid readings", () => {
     const sid = await drawOf(held!.id);
     expect(await sessionDeck(sid)).toBe("astro");
     expect(await sizes(sid)).toEqual([["majors", 22], ["minors", 56]]);
+  });
+});
+
+describe("AI readings", () => {
+  /** A one-card draw of `justice` on the given deck. */
+  async function oneCard(deck: "astro" | "astro_marseille" | "medieval_feathers", orientation = "upright") {
+    const p = await person();
+    const [s] = await admin<{ id: string }[]>`insert into draw_session (user_id, spread, local_day, time_zone, status, kind, source, deck, completed_at)
+      values (${p.uid}, 'one', '2027-02-05', 'Asia/Singapore', 'complete', ${deck === "medieval_feathers" ? "own" : "paid"}, ${deck === "medieval_feathers" ? "own_deck" : "sealed"}, ${deck}, now()) returning id`;
+    await admin`insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint, picks) values (${s!.id}, 'single', ${["justice", "the-fool"]}, ${[orientation, "upright"]}, 'x', ${"0".repeat(32)}, ${[0]})`;
+    return s!.id;
+  }
+
+  it("an Astro Marseille draw gets the Marseille meaning, the French title, and no Medieval Feathers line", async () => {
+    const [c] = await drawnCards(http, await oneCard("astro_marseille"), "one");
+    expect(c!.meaning.startsWith(marseilleMeaning("justice").upright.summary.replace(/[.!?]$/, ""))).toBe(true);
+    expect(c!.meaning).not.toBe(getMeaning("justice").upright.summary);
+    expect(c!.alias).toBe("La Justice");
+    expect(c!.fromDeck).toBeUndefined();
+  });
+
+  it("uses the published marseille. override", async () => {
+    await admin`insert into text_version (kind, locale, snapshot, published_by) values ('meanings', 'en', ${admin.json({ "marseille.justice.upright.summary": "OWNER MARSEILLE JUSTICE" })}, null)`;
+    const sid = await oneCard("astro_marseille");
+    expect((await drawnCards(http, sid, "one"))[0]!.meaning.startsWith("OWNER MARSEILLE JUSTICE.")).toBe(true);
+    // The unprefixed Astro key is not applied to Marseille, and the Marseille one is not applied to Astro.
+    expect((await drawnCards(http, await oneCard("astro"), "one"))[0]!.meaning.startsWith("OWNER MARSEILLE JUSTICE")).toBe(false);
+    await admin`delete from text_version where kind = 'meanings'`;
+  });
+
+  it("a Medieval Feathers draw gets the Marseille meaning and keeps its deck line", async () => {
+    const [c] = await drawnCards(http, await oneCard("medieval_feathers"), "one");
+    expect(c!.meaning.startsWith(marseilleMeaning("justice").upright.summary.replace(/[.!?]$/, ""))).toBe(true);
+    expect(c!.alias).toBe("La Justice");
+    expect(c!.fromDeck).toBe("medieval_feathers");
+  });
+
+  it("an Astro draw is unchanged", async () => {
+    const [c] = await drawnCards(http, await oneCard("astro"), "one");
+    expect(c!.meaning.startsWith(getMeaning("justice").upright.summary.replace(/[.!?]$/, ""))).toBe(true);
+    expect(c!.alias).toBeUndefined();
+    expect(c!.fromDeck).toBeUndefined();
   });
 });
