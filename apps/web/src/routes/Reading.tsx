@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { CardFace } from "@astro/ui";
 import { useParams } from "react-router";
+import { isMarseille } from "@astro/cards";
+import { DeckTag } from "@/components/DeckTag";
 import { FlipCard } from "@/components/draw/FlipCard";
+import { deckFace } from "@/lib/deck";
 import { DeleteReading } from "@/components/journal/DeleteReading";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
 import { ShareButton } from "@/components/share/ShareButton";
@@ -12,6 +15,7 @@ import { ApiError } from "../api";
 import { Failed, Loading, useData } from "../data";
 import { go } from "../nav";
 import { pairText } from "@astro/meanings";
+import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
 import { useSession, useTitle, type T } from "../session";
 import { formatDate } from "@astro/copy/dates";
@@ -25,11 +29,14 @@ const dayLabel = (r: Reading, t: T) => formatDate(r.localDay, "UTC", t.locale);
 export default function ReadingPage() {
   const { id = "" } = useParams();
   const { t: tr, user } = useSession();
-  const meaningOf = useMeaning();
   useTitle(tr("app.reading.meta"));
   // The private switch can change on this page; a private reading has no Share button.
   const [privateNow, setPrivateNow] = useState<boolean | null>(null);
   const { data, error } = useData<{ reading: Reading; note: string | null }>(`/api/reading/${encodeURIComponent(id)}`);
+  // An Astro Marseille reading waits for its line art and meanings (their own files) before it shows.
+  const marseilleDeck = data ? isMarseille(data.reading.deck) : false;
+  const marseille = useMarseille(marseilleDeck);
+  const meaningOf = useMeaning(data?.reading.deck);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading, note } = data;
@@ -45,6 +52,9 @@ export default function ReadingPage() {
     go(reading.spread === "one" ? "/draw/one" : "/draw/three", { replace: true });
     return <Loading />;
   }
+  if (marseilleDeck && !marseille) return <Loading />;
+  // Astro Marseille's cards show its line art, Marseille numeral and French title over Astro's name (boards B3, B4).
+  const face = (cardId: string) => deckFace(tr, reading.deck, cardId, marseille?.art);
 
   const names: [string, string, string] = [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
   const positions = sharePositions(reading, names, tr.locale);
@@ -92,14 +102,17 @@ export default function ReadingPage() {
     const drawn = reading.decks[0]?.cards[0];
     if (!drawn) return <Failed error={new ApiError(404, "not_found")} />;
     const t = describe(drawn.cardId, drawn.orientation, tr, meaningOf);
+    const printed = face(drawn.cardId);
     return (
       <article data-page className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(220px,300px)_1fr] lg:items-start lg:gap-x-12">
         <p className="eyebrow lg:col-span-2">{tr("app.reading.one_eyebrow", { date: dayLabel(reading, tr) })}</p>
         <div className="flex flex-col items-start gap-2 py-2 lg:sticky lg:top-8 lg:row-span-4">
-          <FlipCard width={104} height={176}><CardFace locale={tr.locale} id={t.card.id} size="lg" reversed={t.reversed} /></FlipCard>
+          <FlipCard width={104} height={176}><CardFace locale={tr.locale} id={t.card.id} size="lg" reversed={t.reversed} deck={printed} /></FlipCard>
           {t.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
+          <DeckTag deck={reading.deck} className="mt-1" />
         </div>
         <header className="flex flex-col gap-2">
+          {printed ? <p className="m-0 font-mono text-sm tracking-[0.04em] text-gold">{[printed.numeral, printed.title].filter(Boolean).join(" · ")}</p> : null}
           <h1 className="m-0 font-display text-[clamp(2rem,8.6vw,3rem)] font-medium leading-none">{t.title}</h1>
           <p className="m-0 text-sm text-muted">{t.line}</p>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -137,11 +150,11 @@ export default function ReadingPage() {
             <h2 id={`h-${pos}`} className="eyebrow">{tr(LABEL[pos])}</h2>
             <div className="flex items-end gap-3">
               <div className="flex flex-col items-center gap-1.5">
-                <FlipCard width={92} height={156} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" /></FlipCard>
+                <FlipCard width={92} height={156} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" deck={face(m.card.id)} /></FlipCard>
                 {m.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
               <div className="flex flex-col items-center gap-1.5">
-                <FlipCard width={76} height={124} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" /></FlipCard>
+                <FlipCard width={76} height={124} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard>
                 {c.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
             </div>
@@ -161,6 +174,7 @@ export default function ReadingPage() {
         );
       })}
       </div>
+      <DeckTag deck={reading.deck} />
       {footer}
     </article>
   );

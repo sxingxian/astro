@@ -1,9 +1,11 @@
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import type { ReactNode } from "react";
-import { BirthdayForm, ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
+import { BirthdayForm, ChangePassword, CheckInsToggle, DeckChoice, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
+import type { DrawDeckId } from "@astro/cards";
 import { Failed, Loading, useData } from "../data";
+import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle, type T } from "../session";
 import { formatDate } from "@astro/copy/dates";
 import { AstroMark } from "@astro/ui";
@@ -12,6 +14,9 @@ interface AccountData {
   user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; twoFactorEnabled: boolean; birthday: string | null };
   sessions: { id: string; userAgent: string | null; createdAt: string }[];
   reader: boolean;
+  /** The deck the person's own draws use (kept while it isn't offered), and whether the owner offers the choice. */
+  deck: DrawDeckId;
+  deckOffered: boolean;
 }
 
 // Ported from apps/app/app/account/page.tsx (same markup); data from GET /api/account.
@@ -35,8 +40,10 @@ export default function AccountPage() {
   const { t } = useSession();
   useTitle(t("app.account.meta"));
   const { data, error } = useData<AccountData>("/api/account");
+  // The deck choice's sample card is drawn in Astro Marseille's line art, fetched only while the choice is offered.
+  const art = useMarseilleArt(data?.deckOffered === true);
   if (error) return <Failed error={error} />;
-  if (!data) return <Loading />;
+  if (!data || (data.deckOffered && !art)) return <Loading />;
   const { user, sessions, reader } = data;
   const zones = Intl.supportedValuesOf("timeZone");
 
@@ -49,6 +56,12 @@ export default function AccountPage() {
           <p className="m-0 text-sm text-haze">{user.email} · {t("app.account.verified")}</p>
         </div>
       </header>
+
+      {data.deckOffered && art ? (
+        <Group id="deck" title={t("app.deck.am.account_title")}>
+          <DeckChoice current={data.deck} art={art} labelledBy="g-deck" />
+        </Group>
+      ) : null}
 
       <Group id="security" title={t("app.account.security")}>
         <div id="two-step" className="flex flex-col gap-3 scroll-mt-6"><h3 className="m-0 text-base font-semibold">{t("app.account.two_step")}</h3><TwoStepSetup enabled={user.twoFactorEnabled} /></div>

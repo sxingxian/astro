@@ -1,16 +1,20 @@
-import { cardName, deckCards, deckNumeral, getCard, mfHasTitle, mfTitleKey, type Card, type CardDeck, type DeckId } from "@astro/cards";
+import { cardName, deckCards, deckNumeral, getCard, isMarseille, mfHasTitle, mfTitleKey, type Card, type CardDeck, type DeckId } from "@astro/cards";
 import type { AppKey } from "@astro/copy";
 
 /** Reads one app wording; both `useT()` and the session's `t` fit. */
 type Tr = (key: AppKey) => string;
 
-/** How a card of a physical Medieval Feathers deck is printed, for `CardFace`'s `deck`; undefined for Astro's deck. */
-export function deckFace(t: Tr, deck: CardDeck | undefined, id: string): { numeral: string; title: string | null } | undefined {
-  if (deck !== "medieval_feathers") return undefined;
-  return { numeral: deckNumeral(deck, getCard(id)), title: mfHasTitle(id) ? t(mfTitleKey(id) as AppKey) : null };
+/**
+ * How a Marseille card is printed, for `CardFace`'s `deck` and `art`: its numeral and title, and for Astro Marseille its
+ * line art once `art` (from `useMarseille`, a chunk of its own) has loaded. Undefined for Astro's deck.
+ */
+export function deckFace(t: Tr, deck: CardDeck | undefined, id: string, art?: Readonly<Record<string, string>>): { numeral: string; title: string | null; art?: string } | undefined {
+  if (!deck || !isMarseille(deck)) return undefined;
+  const face = { numeral: deckNumeral(deck, getCard(id)), title: mfHasTitle(id) ? t(mfTitleKey(id) as AppKey) : null };
+  return deck === "astro_marseille" && art ? { ...face, art: art[id] } : face;
 }
 
-/** A card's name as text: "La Justice · Justice" for a titled Medieval Feathers card, otherwise Astro's name. */
+/** A card's name as text: "La Justice · Justice" for a titled Marseille card, otherwise Astro's name. */
 export function deckCardName(t: Tr, locale: "en" | "zh" | undefined, deck: CardDeck | undefined, id: string): string {
   const astro = cardName(id, locale);
   const title = deckFace(t, deck, id)?.title;

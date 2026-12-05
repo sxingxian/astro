@@ -6,6 +6,9 @@ import { useLocale, useT } from "../CopyProvider";
 import { useNewPassword } from "../NewPassword";
 import { localTimeZone, postJson } from "@/lib/client";
 import { formatDate, MONTHS } from "@astro/copy/dates";
+import { DRAW_DECKS, type DrawDeckId } from "@astro/cards";
+import { CardFace } from "@astro/ui";
+import { deckFace } from "@/lib/deck";
 
 function useAction() {
   const t = useT();
@@ -131,6 +134,50 @@ export function CheckInsToggle({ enabled: initial }: { enabled: boolean }) {
         }} />
       </label>
       <FormError message={error} />
+    </div>
+  );
+}
+
+/**
+ * Account → Your deck (board F1): Astro's deck or Astro Marseille for the person's own draws, each with a sample card
+ * (Justice in each deck), from their next draw. Shown only while the owner offers Astro Marseille. `art` is the
+ * Marseille drawings, loaded by the page before it renders.
+ */
+export function DeckChoice({ current, art, labelledBy }: { current: DrawDeckId; art: Readonly<Record<string, string>>; labelledBy: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const [deck, setDeck] = useState(current);
+  const { busy, error, note, run } = useAction();
+  const name = (d: DrawDeckId) => t(d === "astro" ? "app.deck.astro" : "app.deck.am.name");
+  const choose = (next: DrawDeckId) =>
+    void run(async () => {
+      const res = await postJson("/api/account/deck", { deck: next }, {}, "PUT");
+      if (!res.ok) throw new Error(t("app.account.save_failed"));
+      setDeck(next);
+      return t("app.deck.am.saved", { deck: name(next) });
+    });
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="radiogroup" aria-labelledby={labelledBy} className="grid gap-3 sm:grid-cols-2">
+        {DRAW_DECKS.map((d) => (
+          <label key={d} className={`flex items-center gap-4 rounded-2xl border bg-ink p-3.5 ${deck === d ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} ${busy ? "opacity-70" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
+            <input type="radio" name="deck" checked={deck === d} disabled={busy} onChange={() => choose(d)} className="sr-only" />
+            {/* A sample of the deck's faces, scaled from the small card (92 × 150). */}
+            <span aria-hidden="true" className="relative block h-[98px] w-[60px] flex-none">
+              <span className="absolute left-0 top-0 origin-top-left scale-[0.652]">
+                <CardFace locale={locale} id="justice" size="sm" deck={deckFace(t, d, "justice", art)} />
+              </span>
+            </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="font-display text-xl leading-tight">{name(d)}</span>
+              <span className="text-sm text-haze">{t(d === "astro" ? "app.deck.am.astro_detail" : "app.deck.am.marseille_detail")}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="m-0 text-sm leading-relaxed text-muted">{t("app.deck.am.account_note")}</p>
+      <FormError message={error} />
+      {note ? <p role="status" className="m-0 text-sm text-accent">{note}</p> : null}
     </div>
   );
 }

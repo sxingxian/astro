@@ -58,6 +58,15 @@ describe("dueCheckIns", () => {
     expect((await dueCheckIns(db, u, now))[0]).toMatchObject({ cardId: "the-tower", position: "present" });
   });
 
+  it("names the deck the reading was shuffled from, for its face and meaning", async () => {
+    const u = await member("c-deck");
+    const astro = await reading(u, 8);
+    const marseille = await reading(u, 9);
+    await db.update(schema.drawSession).set({ deck: "astro_marseille" }).where(eq(schema.drawSession.id, marseille));
+    const due = await dueCheckIns(db, u, now);
+    expect(due.map((d) => [d.sessionId, d.deck])).toEqual([[marseille, "astro_marseille"], [astro, "astro"]]);
+  });
+
   it("never asks again once answered or skipped, and not at all when turned off", async () => {
     const u = await member("c-done");
     const a = await reading(u, 8);

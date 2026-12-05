@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, isNull, lte, schema, sql, type AnyDb } from "@astro/db";
+import type { CardDeck } from "@astro/cards";
 import type { Orientation } from "@astro/draw";
 
 export type Outcome = "fit" | "partly" | "not" | "skipped";
@@ -18,6 +19,8 @@ export interface DueCheckIn {
   cardId: string;
   orientation: Orientation;
   position: "present" | null;
+  /** The deck the reading was shuffled from, for the card's face and meaning (Astro Marseille has its own). */
+  deck: CardDeck;
 }
 
 const DAY = 86_400_000;
@@ -34,6 +37,7 @@ export function dueCheckInsQuery(db: AnyDb, userId: string, now: Date = new Date
       id: s.id,
       completedAt: s.completedAt,
       spread: s.spread,
+      drawDeck: s.deck,
       deck: sql<DueDeck | null>`(select json_build_object('stage', d.stage, 'order', d."order", 'orientations', d.orientations, 'picks', d.picks) from draw_deck d
         where d.session_id = ${s.id} and d.stage = case when ${s.spread} = 'one' then 'single' else 'majors' end)`
     })
@@ -55,13 +59,13 @@ export function dueCheckInsQuery(db: AnyDb, userId: string, now: Date = new Date
     .limit(limit);
 }
 
-export function dueCheckInsShape(rows: { id: string; completedAt: Date | null; spread: "one" | "three" | "season"; deck: DueDeck | null }[]): DueCheckIn[] {
+export function dueCheckInsShape(rows: { id: string; completedAt: Date | null; spread: "one" | "three" | "season"; drawDeck?: CardDeck; deck: DueDeck | null }[]): DueCheckIn[] {
   return rows.flatMap((r) => {
     if (r.spread === "season") return []; // daily draws only (the query asks for them)
     const deck = r.deck;
     const pos = r.spread === "one" ? deck?.picks?.[0] : deck?.picks?.[1];
     if (!deck || pos === undefined || pos === null || !r.completedAt) return [];
-    return [{ sessionId: r.id, completedAt: r.completedAt, spread: r.spread, cardId: deck.order[pos] as string, orientation: deck.orientations[pos] as Orientation, position: r.spread === "three" ? ("present" as const) : null }];
+    return [{ sessionId: r.id, completedAt: r.completedAt, spread: r.spread, cardId: deck.order[pos] as string, orientation: deck.orientations[pos] as Orientation, position: r.spread === "three" ? ("present" as const) : null, deck: r.drawDeck ?? "astro" }];
   });
 }
 

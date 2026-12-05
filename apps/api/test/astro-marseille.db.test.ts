@@ -57,6 +57,8 @@ describe("sealed draws from Astro Marseille", () => {
     const start = await json(await post("/api/draw/start", { spread: "one" }, p.cookie));
     expect(start.decks).toHaveLength(1);
     expect(start.decks[0]).toMatchObject({ stage: "single", size: 80, picks: [] });
+    // The draw screen knows the deck while the cards are face down (its 80-card wording).
+    expect(start.deck).toBe("astro_marseille");
     expect(await sessionDeck(start.sessionId)).toBe("astro_marseille");
     // The last position exists only in an 80-card deck.
     const picked = await post("/api/draw/pick", { sessionId: start.sessionId, stage: "single", positions: [79] }, p.cookie);
@@ -69,6 +71,11 @@ describe("sealed draws from Astro Marseille", () => {
     expect(deck.order).toHaveLength(80);
     expect([...deck.order].sort()).toEqual([...AM.all].sort());
     expect(await verifyCommitment(deck.order, deck.orientations, deck.salt, start.decks[0].fingerprint)).toBe(true);
+    // The Journal tags it, and Today's card carries its deck.
+    const item = (await json(await get("/api/journal", p.cookie))).items.find((x: { id: string }) => x.id === start.sessionId);
+    expect(item).toMatchObject({ drawDeck: "astro_marseille" });
+    expect(item.physicalDeck).toBeUndefined();
+    expect((await json(await get("/api/today", p.cookie))).one).toMatchObject({ sessionId: start.sessionId, deck: "astro_marseille" });
   });
 
   it("Three pairs shuffles 24 trumps and 56 Minors; trump position 23 is accepted and 24 refused", async () => {

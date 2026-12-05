@@ -1,6 +1,6 @@
 import type { app } from "../app.ts";
 
-/** App wording in Simplified Chinese, part 9: the Medieval Feathers deck; card titles stay French, as printed on the cards. */
+/** App wording in Simplified Chinese, part 9: the Medieval Feathers deck and Astro Marseille; card titles stay French, as printed on the cards. */
 export const zhApp9: Partial<Record<keyof typeof app, string>> = {
   "app.deck.row": "牌组",
   "app.deck.astro": "Astro 牌组",
@@ -90,4 +90,16 @@ export const zhApp9: Partial<Record<keyof typeof app, string>> = {
   "app.deck.mf.knight_of_pentacles": "Cavalier de Deniers",
   "app.deck.mf.queen_of_pentacles": "Reine de Deniers",
   "app.deck.mf.king_of_pentacles": "Roi de Deniers",
+  "app.deck.am.name": "Astro Marseille",
+  "app.deck.am.account_title": "你的牌组",
+  "app.deck.am.account_note": "用于每日一牌、三组配对、节令牌阵和 AI 解读，从下一次抽牌开始。",
+  "app.deck.am.astro_detail": "78 张 · Astro 原创画面",
+  "app.deck.am.marseille_detail": "80 张 · 马赛顺序 · 线描画面",
+  "app.deck.am.saved": "已保存。下一次抽牌将使用{deck}。",
+  "app.deck.am.change": "更换牌组",
+  "app.deck.am.today_one_sub": "从完整的 80 张牌中抽一张",
+  "app.deck.am.fan_one": "洗好的牌，80 张背面朝上",
+  "app.deck.am.trumps_label": "大牌 · 24 张",
+  "app.deck.am.season_note": "一副 80 张的牌，在你选牌前已洗好。读完后可以核对。",
+  "app.deck.am.verify": "{deck} · {count} 张",
 };

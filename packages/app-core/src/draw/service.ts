@@ -32,6 +32,8 @@ export interface StartResult {
   season: string | null;
   status: "picking" | "complete" | "deleted";
   timeZone: string;
+  /** The deck the cards came from: Astro's own ("astro", "astro_marseille") for sealed draws, a physical one for logs. Set when the draw starts, so the draw screen knows it while the cards are face down. */
+  deck: CardDeck;
   decks: DeckView[];
 }
 
@@ -40,8 +42,6 @@ export interface Reading extends StartResult {
   private: boolean;
   /** "own" for a draw logged from the person's own deck: no shuffle to verify. */
   kind: "daily" | "paid" | "own" | "season";
-  /** The deck the cards came from: Astro's own ("astro", "astro_marseille") for sealed draws, a physical one for logs. */
-  deck: CardDeck;
   createdAt: string;
   completedAt: string | null;
   /** Present only once the reading is complete. */
@@ -119,7 +119,7 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
 export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson };
 
 function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
-  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, decks: decks.map(deckView) };
+  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView) };
 }
 
 /** A spread's freshly shuffled, sealed decks (one per stage) from this deck's cards, ready to save. */
@@ -306,7 +306,6 @@ export function getReadingShape(rows: (SessionRow & { decks: DeckJson[] })[]): R
     localDay: s.localDay,
     private: s.private,
     kind: s.kind,
-    deck: s.deck,
     createdAt: s.createdAt.toISOString(),
     completedAt: s.completedAt ? s.completedAt.toISOString() : null
   };

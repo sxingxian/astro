@@ -51,7 +51,7 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
       fan={
         <>
           {needsCheck ? <div className="px-5 lg:px-0"><p className="mb-3 mt-0 text-sm text-haze">{t("app.draw.quick_check")}</p><Turnstile mode={mode} siteKey={siteKey} action="draw" onToken={onToken} /></div> : null}
-          {deck ? <FanPicker size={deck.size} selected={selected} limit={1} label={t("app.draw.fan_one")} onToggle={(i) => setSelected([i])} /> : null}
+          {deck ? <FanPicker size={deck.size} selected={selected} limit={1} label={t(state?.deck === "astro_marseille" ? "app.deck.am.fan_one" : "app.draw.fan_one")} onToggle={(i) => setSelected([i])} /> : null}
         </>
       }
       footer={

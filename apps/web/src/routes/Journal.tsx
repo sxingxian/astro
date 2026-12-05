@@ -5,6 +5,7 @@ import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { JournalSwitch } from "../shell/JournalSwitch";
 import { formatDate } from "@astro/copy/dates";
+import { deckTagKey } from "@/components/DeckTag";
 
 // Ported from apps/app/app/journal/page.tsx (same markup); data from GET /api/journal.
 const FILTERS = [
@@ -35,6 +36,9 @@ function Badge({ kind, t }: { kind: BadgeKind; t: T }) {
   const tone = kind === "ready" ? "border-ok/35 bg-ok/10 text-ok" : kind === "refunded" || kind === "refunding" ? "border-accent/35 bg-accent/10 text-accent" : kind === "pick" ? "border-accent/45 text-moon" : "border-haze/35 text-haze";
   return <span className={`flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs ${tone}`}>{t(`app.journal.badge_${kind}`)}</span>;
 }
+
+/** The tag's wording for an entry's deck: the person's Medieval Feathers deck or Astro Marseille; none for Astro's. */
+const deckOf = (it: JournalItem) => deckTagKey(it.physicalDeck ?? it.drawDeck);
 
 export default function JournalPage() {
   const { t } = useSession();
@@ -87,7 +91,7 @@ export default function JournalPage() {
             <li key={it.id}>
               <a href={it.own && !it.paid ? `/own/${it.id}` : it.paid ? `/ask/${it.paid.id}` : it.season ? `/season/${it.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{spreadLabel(it, t)}{it.private ? t("app.journal.private_suffix") : ""}{it.physicalDeck ? ` · ${t("app.deck.tag")}` : ""}</span>
+                  <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{spreadLabel(it, t)}{it.private ? t("app.journal.private_suffix") : ""}{deckOf(it) ? ` · ${t(deckOf(it)!)}` : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.own?.question ?? drawnNames(it, t)}</span>
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>

@@ -11,7 +11,7 @@ import { postJson } from "@/lib/client";
 import { kindOf, positionName, positionsOf, seasonName } from "@/lib/season";
 import { go } from "@/lib/go";
 
-/** A seasonal spread (Plan 5 Part 4b): one sealed deck of 78, a card per position, picked in one step. */
+/** A seasonal spread (Plan 5 Part 4b): one sealed deck (78, or Astro Marseille's 80), a card per position, picked in one step. */
 export function DrawSeason({ seasonKey }: { seasonKey: string }) {
   const t = useT();
   const locale = useLocale();
@@ -58,7 +58,7 @@ export function DrawSeason({ seasonKey }: { seasonKey: string }) {
             <FormError message={error} />
             <button type="button" className="btn-primary lg:self-start lg:px-10" disabled={selected.length !== count || busy} onClick={() => void turn()}>{t("app.season.turn")}</button>
             <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} />
-            <p className="m-0 text-xs text-muted">{t("app.season.pick_note")}</p>
+            <p className="m-0 text-xs text-muted">{t(state?.deck === "astro_marseille" ? "app.deck.am.season_note" : "app.season.pick_note")}</p>
           </>
         ) : (
           <>

@@ -1,0 +1,90 @@
+import { cardName, deckNumeral, getCard, mfHasTitle, mfTitleKey } from "@astro/cards";
+import { catalogue } from "@astro/copy";
+import { marseilleMeaning } from "@astro/meanings/marseille";
+import { expect, type Page } from "@playwright/test";
+import { pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+
+// Astro Marseille (spec §8.2–8.4, boards F1, B1–B4): chosen in Account, drawn from 80, read with its line art.
+const offer = (on: boolean) => sql`insert into app_setting (key, value) values ('astro_marseille', ${String(on)}::text::jsonb) on conflict (key) do update set value = excluded.value`;
+
+/** "VIII · La Justice": a card's Marseille numeral and title, as the reveal shows them. */
+function marseilleLine(id: string): string {
+  const title = mfHasTitle(id) ? catalogue[mfTitleKey(id) as keyof typeof catalogue].default : "";
+  return [deckNumeral("astro_marseille", getCard(id)), title].filter(Boolean).join(" · ");
+}
+
+/** The drawn cards of a reading, as the API gives them to its owner. */
+async function drawnCards(page: Page, id: string): Promise<{ cardId: string; orientation: "upright" | "reversed" }[]> {
+  const res = await page.request.get(`/api/reading/${id}`);
+  const { reading } = (await res.json()) as { reading: { deck: string; decks: { stage: string; cards: { cardId: string; orientation: "upright" | "reversed" }[] }[] } };
+  expect(reading.deck).toBe("astro_marseille");
+  return reading.decks.flatMap((d) => d.cards);
+}
+
+test.afterEach(async () => {
+  await sql`delete from app_setting where key = 'astro_marseille'`;
+});
+
+test("a member chooses Astro Marseille, draws from 80 cards and reads its line art and meaning", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("marseille"));
+
+  // Not offered: Account shows no deck choice and Today keeps the 78-card wording.
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your deck" })).toHaveCount(0);
+
+  await offer(true);
+  await page.goto("/account");
+  const choice = page.getByRole("radiogroup", { name: "Your deck" });
+  await expect(choice.getByRole("radio", { name: /Astro deck/ })).toBeChecked();
+  await expect(choice.getByText("80 cards · Marseille order · line art")).toBeVisible();
+  // The sample card is La Justice in line art.
+  await expect(choice.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(1);
+  await choice.getByText("Astro Marseille", { exact: true }).click();
+  await expect(choice.getByRole("radio", { name: /Astro Marseille/ })).toBeChecked();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro Marseille.");
+
+  // Today (B1): the deck tag, the way back to the choice, and the 80-card wording.
+  await page.goto("/today");
+  await expect(page.getByText("One card from the full deck of 80")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change deck" })).toHaveAttribute("href", "/account#deck");
+
+  // The draw (B2): 80 cards face down.
+  await page.getByRole("link", { name: "Draw today's card" }).click();
+  await expect(page.getByRole("group", { name: "Shuffled deck, 80 cards face down" })).toBeVisible();
+  await pickCard(page, 80, 80);
+  await page.getByRole("button", { name: "Turn the card" }).click();
+  await expect(page).toHaveURL(/\/reading\//);
+  const id = page.url().split("/reading/")[1]!;
+
+  // The reveal (B3): line art, the Marseille numeral and title over Astro's name, and the Marseille meaning.
+  const [card] = await drawnCards(page, id);
+  const astro = cardName(card!.cardId);
+  const face = page.getByRole("img", { name: new RegExp(`${astro}(, reversed)?$`) });
+  await expect(face.locator('svg[viewBox="0 0 160 200"]')).toHaveCount(1);
+  await expect(page.getByText(marseilleLine(card!.cardId), { exact: true }).first()).toBeVisible();
+  const meaning = marseilleMeaning(card!.cardId);
+  await expect(page.getByTestId("meaning-summary")).toHaveText((card!.orientation === "reversed" ? meaning.reversed : meaning.upright).summary);
+
+  // Verify: the deck from the reading, the count from the order.
+  await page.getByRole("link", { name: "Verify this shuffle" }).click();
+  await expect(page.getByText("Astro Marseille · 80 cards")).toBeVisible();
+  await expect(page.getByText("Matches ✓")).toHaveCount(1);
+
+  // Three pairs (B2, B4): the trumps step holds 24, and all six cards are drawn in line art.
+  await page.goto("/draw/three");
+  await expect(page.getByText("Trumps · 24 cards")).toBeVisible();
+  for (const n of [1, 12, 24]) await pickCard(page, n, 24);
+  await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
+  for (const n of [5, 30, 56]) await pickCard(page, n, 56);
+  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await expect(page).toHaveURL(/\/reading\//);
+  await expect(page.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(6);
+  await page.getByRole("link", { name: "Verify this shuffle" }).click();
+  await expect(page.getByText("Astro Marseille · 80 cards")).toBeVisible();
+  await expect(page.getByText("Matches ✓")).toHaveCount(2);
+
+  // The Journal tags both readings.
+  await page.goto("/journal");
+  await expect(page.getByText(/· Astro Marseille$/)).toHaveCount(2);
+});

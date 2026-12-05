@@ -4,6 +4,7 @@ import { VerifyCheck } from "@/components/draw/VerifyCheck";
 import type { Reading } from "@astro/app-core/draw/service";
 import { Failed, Loading, useData } from "../data";
 import { go, verifyBack } from "../nav";
+import { DeckTag } from "@/components/DeckTag";
 import { useSession, useTitle } from "../session";
 
 // Ported from apps/app/app/reading/[id]/verify/page.tsx (same markup); data from GET /api/reading/:id.
@@ -29,6 +30,9 @@ export default function VerifyPage() {
   const reveal = reading.reveal;
   const drawnBy = data.drawnBy ?? null;
   const name = drawnBy?.name ?? t("app.paid.reader_fallback");
+  const marseille = reading.deck === "astro_marseille";
+  // The deck from the reading, the count from the shuffled order itself: "Astro Marseille · 80 cards".
+  const count = reveal.reduce((n, r) => n + r.order.length, 0);
 
   return (
       <div data-page className="flex flex-col gap-6">
@@ -37,6 +41,7 @@ export default function VerifyPage() {
           <h1 className="m-0 font-display text-4xl font-medium lg:text-5xl">{t("app.verify.title")}</h1>
           <p className="m-0 leading-relaxed text-haze">{t("app.verify.lede")}</p>
         </div>
+        {marseille ? <DeckTag deck={reading.deck} label={t("app.deck.am.verify", { deck: t("app.deck.am.name"), count: String(count) })} /> : null}
         {drawnBy ? (
           <p role="note" className="m-0 max-w-[720px] rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-sm leading-relaxed">
             {drawnBy.ownDeck ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}
@@ -47,7 +52,7 @@ export default function VerifyPage() {
           {reveal.map((r) => {
             const deck = reading.decks.find((d) => d.stage === r.stage);
             if (!deck) return null;
-            return <VerifyCheck key={r.stage} title={t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => cardName(cid, t.locale))} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
+            return <VerifyCheck key={r.stage} title={marseille && r.stage === "majors" ? t("app.deck.am.trumps_label") : t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => cardName(cid, t.locale))} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
           })}
         </div>}
         {drawnBy?.ownDeck ? null : <p className="m-0 text-xs text-muted">{t("app.verify.footnote")}</p>}
