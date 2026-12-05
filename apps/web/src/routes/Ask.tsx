@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
+import { ASK_DRAFT as DRAFT } from "../ask-draft";
 
-const DRAFT = "astro.ask.draft";
 type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | null;
 type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader" };
 const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;

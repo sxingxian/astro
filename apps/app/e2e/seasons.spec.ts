@@ -53,7 +53,8 @@ test("a birthday spread: saved in Account, drawn from Today, read, kept once and
 
   // Verify works like the daily card: one sealed deck of 78.
   await page.getByRole("link", { name: "Verify this shuffle" }).click();
-  await expect(page).toHaveURL(new RegExp(`/reading/${id}/verify$`));
+  await expect(page).toHaveURL(new RegExp(`/reading/${id}/verify\\?from=/season/${id}$`));
+  await expect(page.locator("a", { hasText: "Back to the reading" })).toHaveAttribute("href", `/season/${id}`);
   await expect(page.getByText("Matches ✓").first()).toBeVisible();
 
   // Today now links to it; the Journal lists it by name.

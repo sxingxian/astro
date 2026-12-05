@@ -117,7 +117,7 @@ export default function SeasonReadingPage() {
       </div>
 
       <footer className="flex flex-col gap-4 lg:col-span-2">
-        <a href={`/reading/${reading.sessionId}/verify`}>{t("app.reading.verify_link")}</a>
+        <a href={`/reading/${reading.sessionId}/verify?from=/season/${encodeURIComponent(id)}`}>{t("app.reading.verify_link")}</a>
         {inUse ? null : <DeleteReading sessionId={reading.sessionId} confirmText={t("app.season.delete_confirm")} onDeleted={() => go("/journal", { replace: true })} />}
         <p className="m-0 text-xs text-muted">{t("app.reading.disclaimer")}</p>
       </footer>

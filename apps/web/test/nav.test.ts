@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appPath, go, setNavigator, shouldHandle } from "../src/nav";
+import { appPath, go, setNavigator, shouldHandle, verifyBack } from "../src/nav";
 
 const ORIGIN = "https://astroapp.example";
 
@@ -87,5 +87,18 @@ describe("go()", () => {
     go("/sign-up", { replace: true });
     expect(assign).toHaveBeenCalledWith("/today");
     expect(replace).toHaveBeenCalledWith("/sign-up");
+  });
+});
+
+describe("verifyBack", () => {
+  it("goes back to the AI or season reading that opened the check, else to the draw", () => {
+    expect(verifyBack("s1", "?from=/ask/0b6e1c2a-1111-4222-8333-444455556666")).toBe("/ask/0b6e1c2a-1111-4222-8333-444455556666");
+    expect(verifyBack("s1", "?from=/season/abc-123")).toBe("/season/abc-123");
+    expect(verifyBack("s1", "")).toBe("/reading/s1");
+  });
+  it("never goes anywhere else", () => {
+    for (const from of ["https://evil.example", "//evil.example/ask/x", "/ask/x/../../admin", "/account", "javascript:alert(1)", "/ask/x?y=1"]) {
+      expect(verifyBack("s1", `?from=${encodeURIComponent(from)}`)).toBe("/reading/s1");
+    }
   });
 });

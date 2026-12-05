@@ -21,6 +21,15 @@ const IN_APP: readonly RegExp[] = [
 ];
 
 /**
+ * Where the shuffle check goes back to: the reading that opened it (`?from=/ask/…` or `/season/…`), else the draw.
+ * Only those two kinds of path are taken, so the link can't be pointed anywhere else.
+ */
+export function verifyBack(id: string, search: string): string {
+  const from = new URLSearchParams(search).get("from");
+  return from && /^\/(ask|season)\/[A-Za-z0-9-]+$/.test(from) ? from : `/reading/${encodeURIComponent(id)}`;
+}
+
+/**
  * The path to open in place, or null when the browser should handle the link. `here` (path and search of the screen
  * now open) lets a jump to an anchor on the same screen stay with the browser.
  */

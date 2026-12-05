@@ -7,7 +7,7 @@ import { Failed, Main, ProgressLine, RouteLoading } from "./data";
 import { prefetch, within } from "./prefetch";
 import { dataPath } from "./screens";
 import { busy } from "./busy";
-import { interceptLinks, setNavigator } from "./nav";
+import { interceptLinks, setNavigator, verifyBack } from "./nav";
 import Maintenance from "./routes/Maintenance";
 import { ApiError } from "./api";
 import { useSession, type SessionUser } from "./session";
@@ -55,7 +55,7 @@ const TwoStepPage = lazy(() => import("./routes/Auth").then((m) => ({ default: m
  */
 interface Screen {
   tab?: ShellTab | ((user: SessionUser | null) => ShellTab);
-  back?: (params: Record<string, string | undefined>) => string;
+  back?: (params: Record<string, string | undefined>, search: string) => string;
   title?: AppKey;
 }
 
@@ -70,7 +70,7 @@ function ShellLayout() {
   // Opened directly while signed out: straight to sign-in, before the screen asks for data it can't have.
   if (!user && needsSignIn(pathname)) return <Navigate to={signInFor(`${pathname}${search}`)} replace />;
   return (
-    <AppShell current={tab} back={screen.back?.(match?.params ?? {})} title={screen.title ? t(screen.title) : undefined}>
+    <AppShell current={tab} back={screen.back?.(match?.params ?? {}, search)} title={screen.title ? t(screen.title) : undefined}>
       <Main>
         <Suspense fallback={<RouteLoading />}>
           <Outlet />
@@ -170,7 +170,6 @@ function RouteError() {
   return <Main>{failed ? <Failed error={null} /> : <RouteLoading />}</Main>;
 }
 
-const reading = (p: Record<string, string | undefined>) => `/reading/${encodeURIComponent(p.id ?? "")}`;
 
 export const router = createBrowserRouter([
   {
@@ -188,7 +187,7 @@ export const router = createBrowserRouter([
           { path: "/draw/one", element: <DrawOne />, handle: { tab: "today", back: () => "/today", title: "app.draw.one_meta" } satisfies Screen },
           { path: "/draw/three", element: <DrawThree />, handle: { tab: "today", back: () => "/today", title: "app.draw.three_meta" } satisfies Screen },
           { path: "/reading/:id", element: <Reading />, handle: { tab: "today", back: () => "/today", title: "app.reading.meta" } satisfies Screen },
-          { path: "/reading/:id/verify", element: <Verify />, handle: { tab: (u) => (u ? "journal" : "today"), back: reading, title: "app.verify.meta" } satisfies Screen },
+          { path: "/reading/:id/verify", element: <Verify />, handle: { tab: (u) => (u ? "journal" : "today"), back: (p, s) => verifyBack(p.id ?? "", s), title: "app.verify.meta" } satisfies Screen },
           { path: "/journal", element: <Journal />, handle: { tab: "journal" } satisfies Screen },
           { path: "/journal/patterns", element: <Patterns />, handle: { tab: "patterns" } satisfies Screen },
           { path: "/own/new", element: <OwnLog />, handle: { tab: "journal", back: () => "/journal", title: "app.own.log_meta" } satisfies Screen },

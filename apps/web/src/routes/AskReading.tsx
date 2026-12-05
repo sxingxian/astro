@@ -1,7 +1,9 @@
+import { FlipCard } from "@/components/draw/FlipCard";
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { cardName } from "@astro/cards";
+import { CardFace } from "@astro/ui";
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
 import type { Locale } from "@astro/copy";
@@ -14,6 +16,7 @@ import { useParams } from "react-router";
 import { api } from "../api";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
+import { clearAskDraft } from "../ask-draft";
 
 const POLL_MS = 2_000;
 /** A real reader takes hours, not seconds: their progress is asked for less often. */
@@ -49,6 +52,8 @@ export default function AskReadingPage() {
   const reload = () => api<PaidView>(path).then(setLive, () => undefined);
   useEffect(() => {
     if (view?.status === "picking") go(`/ask/${view.id}/pick`, { replace: true });
+    // Paid for: the question is done, so the next Ask starts empty. Before payment (or if it expired) it's kept.
+    if (view && view.status !== "awaiting_payment" && view.status !== "expired") clearAskDraft();
   }, [view?.status, view?.id]);
 
   if (error) return <Failed error={error} />;
@@ -164,12 +169,12 @@ function Progress({ view }: { view: PaidView }) {
   );
 }
 
-type Card = { label: string; name: string; reversed: boolean; clarifier?: string };
+type Card = { label: string; id: string; reversed: boolean; clarifier?: string };
 
 /** The drawn cards as the reading shows them: one card, or three positions with their clarifiers. */
 function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] {
   const decks = view.reading?.decks ?? [];
-  const named = (c: { cardId: string; orientation: string }) => ({ name: cardName(c.cardId, t.locale), reversed: c.orientation === "reversed" });
+  const named = (c: { cardId: string; orientation: string }) => ({ id: c.cardId, reversed: c.orientation === "reversed" });
   if (view.reading?.spread === "season") {
     const names = positionNames(t, view.reading);
     return (decks[0]?.cards ?? []).map((c, i) => ({ label: names[i] ?? "", ...named(c) }));
@@ -178,7 +183,26 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
   const majors = decks.find((d) => d.stage === "majors")?.cards ?? [];
   const minors = decks.find((d) => d.stage === "minors")?.cards ?? [];
   const labels = [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")];
-  return majors.map((m, i) => ({ label: labels[i] ?? "", ...named(m), clarifier: minors[i] ? `${named(minors[i]!).name}${minors[i]!.orientation === "reversed" ? ` · ${t("app.paid.reversed")}` : ""}` : undefined }));
+  return majors.map((m, i) => ({ label: labels[i] ?? "", ...named(m), clarifier: minors[i] ? `${cardName(minors[i]!.cardId, t.locale)}${minors[i]!.orientation === "reversed" ? ` · ${t("app.paid.reversed")}` : ""}` : undefined }));
+}
+
+/** The drawn cards, drawn as the free readings draw them: the face turns over once, a reversed card lies upside down. */
+function CardRow({ cards }: { cards: Card[] }) {
+  const { t } = useSession();
+  return (
+    <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
+      {cards.map((c, i) => (
+        <li key={i} className="flex flex-col items-center gap-1.5">
+          {c.label ? <span className="eyebrow">{c.label}</span> : null}
+          <FlipCard width={96} height={156} delay={i * 160}><CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" /></FlipCard>
+          <span className="max-w-28 text-center text-[11px] text-haze">
+            {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
+            {c.clarifier ? `+ ${c.clarifier}` : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The Share button for a delivered paid reading: its question and first paragraph are off until ticked. */
@@ -211,20 +235,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
       <p className="m-0 flex items-center gap-2.5 self-start rounded-xl border border-ok/35 bg-ok/10 px-3 py-2.5 text-sm">
         {t("app.paid.checked_badge")} <a href="#how">{t("app.paid.how_link")}</a>
       </p>
-      <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
-        {cards.map((c, i) => (
-          <li key={i} className="flex flex-col items-center gap-1.5">
-            {c.label ? <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{c.label}</span> : null}
-            <span className={`flex h-[156px] w-24 items-end justify-center rounded-[10px] border border-gold bg-[linear-gradient(180deg,#EDE6D6,#D9CFB8)] p-2 text-center text-night lg:h-[168px] lg:w-[104px] ${c.reversed ? "rotate-180" : ""}`}>
-              <span className={`font-display text-[17px] leading-none ${c.reversed ? "rotate-180" : ""}`}>{c.name}</span>
-            </span>
-            <span className="max-w-28 text-center text-[11px] text-haze">
-              {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
-              {c.clarifier ? `+ ${c.clarifier}` : ""}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <CardRow cards={cards} />
       <PaidShare view={view} text={view.draft?.paragraphs[0] ?? null} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={t("app.paid.meta")} className="flex flex-col gap-4">
@@ -254,7 +265,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
           {view.drawSource === "own_deck" ? (
             <p className="m-0 text-sm text-haze">{t("app.paid.drawn_own_deck_self")}</p>
           ) : view.reading ? (
-            <a href={`/reading/${view.reading.sessionId}/verify`} className="text-sm">
+            <a href={`/reading/${view.reading.sessionId}/verify?from=/ask/${encodeURIComponent(view.id)}`} className="text-sm">
               {t("app.paid.verify")} · {(view.reading.decks[0]?.fingerprint ?? "").slice(0, 4)}…{(view.reading.decks[0]?.fingerprint ?? "").slice(-4)}
             </a>
           ) : null}
@@ -458,20 +469,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
       </div>
-      <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
-        {cards.map((c, i) => (
-          <li key={i} className="flex flex-col items-center gap-1.5">
-            {c.label ? <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{c.label}</span> : null}
-            <span className={`flex h-[156px] w-24 items-end justify-center rounded-[10px] border border-gold bg-[linear-gradient(180deg,#EDE6D6,#D9CFB8)] p-2 text-center text-night lg:h-[168px] lg:w-[104px] ${c.reversed ? "rotate-180" : ""}`}>
-              <span className={`font-display text-[17px] leading-none ${c.reversed ? "rotate-180" : ""}`}>{c.name}</span>
-            </span>
-            <span className="max-w-28 text-center text-[11px] text-haze">
-              {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
-              {c.clarifier ? `+ ${c.clarifier}` : ""}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <CardRow cards={cards} />
       <PaidShare view={view} text={view.reply?.paragraphs[0] ?? null} />
       {view.pickedBy === "reader" ? (
         <p className="m-0 self-start rounded-xl border border-gold/25 bg-gold/5 px-3 py-2.5 text-sm text-haze">
@@ -496,7 +494,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
           <FollowUp view={view} name={name} onChange={onChange} />
           <ReviewForm view={view} onChange={async () => await onChange()} timeZone={user?.timeZone} />
           <div className="flex justify-between gap-3 text-sm">
-            {view.reading && view.drawSource !== "reader_deck" ? <a href={`/reading/${view.reading.sessionId}/verify`}>{t("app.paid.verify")}</a> : <span />}
+            {view.reading && view.drawSource !== "reader_deck" ? <a href={`/reading/${view.reading.sessionId}/verify?from=/ask/${encodeURIComponent(view.id)}`}>{t("app.paid.verify")}</a> : <span />}
           </div>
           <Report view={view} />
         </aside>
