@@ -78,7 +78,7 @@ export default function OwnDrawPage() {
   return (
     <article data-page className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10 lg:gap-y-6">
       <header className="flex flex-col gap-2 lg:col-span-2">
-        <span className="inline-flex min-h-[26px] items-center gap-1.5 self-start rounded-full border border-gold/35 px-2.5 text-xs text-gold">
+        <span className="inline-flex min-h-[26px] items-center gap-1.5 self-start rounded-full border border-accent/35 px-2.5 text-xs text-accent">
           <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
           {t("app.own.label")} · {formatDate(reading.localDay, "UTC", t.locale)}
         </span>
@@ -128,11 +128,11 @@ export default function OwnDrawPage() {
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-8">
         {price !== null ? (
-          <section aria-labelledby="own-ai" className="flex flex-col gap-2.5 rounded-[18px] border border-gold bg-ink p-4">
+          <section aria-labelledby="own-ai" className="flex flex-col gap-2.5 rounded-[18px] border border-accent bg-ink p-4">
             <h2 id="own-ai" className="m-0 text-base font-semibold">{t("app.own.ask_title")}</h2>
             <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.ask_body", { price: formatMoney(price, options.currency) })}</p>
             {options.state === "open" ? (
-              <a className="btn-gold" href={`/own/${reading.sessionId}/ask`}>{t("app.own.ask_button", { price: formatMoney(price, options.currency) })}</a>
+              <a className="btn-primary" href={`/own/${reading.sessionId}/ask`}>{t("app.own.ask_button", { price: formatMoney(price, options.currency) })}</a>
             ) : (
               <p className="m-0 text-sm text-moon">{options.state === "limit" ? t("app.own.ai_limit", { n: String(options.limit) }) : t("app.ask.paused_text")}</p>
             )}
@@ -167,7 +167,7 @@ export default function OwnDrawPage() {
           <div className="flex flex-col gap-3 rounded-2xl border border-error/40 p-4 lg:max-w-md">
             <p className="m-0 text-sm">{t("app.own.delete_confirm")}</p>
             <div className="flex gap-3">
-              <button type="button" className="btn-gold flex-1 bg-error" disabled={busy} onClick={remove}>{t("app.own.delete_yes")}</button>
+              <button type="button" className="btn-primary flex-1 bg-error" disabled={busy} onClick={remove}>{t("app.own.delete_yes")}</button>
               <button type="button" className="btn-ghost" onClick={() => setConfirming(false)}>{t("app.account.cancel")}</button>
             </div>
           </div>

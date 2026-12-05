@@ -70,7 +70,7 @@ const offerWords = (o: { reader: boolean; portalRole: PortalOffer | null }) => [
 type Pending = { label: string; description: string; path: string; body: Record<string, unknown> };
 
 const Badge = ({ kind, children }: { kind: "owner" | "role" | "none"; children: React.ReactNode }) => (
-  <span className={`inline-flex items-center min-h-[26px] px-2.5 rounded-full text-xs font-semibold ${kind === "owner" ? "bg-gold text-night" : kind === "none" ? "border border-[rgba(140,136,166,.5)] text-muted" : "bg-nebula text-moon"}`}>{children}</span>
+  <span className={`inline-flex items-center min-h-[26px] px-2.5 rounded-full text-xs font-semibold ${kind === "owner" ? "bg-accent text-night" : kind === "none" ? "border border-[rgba(126,139,163,.5)] text-muted" : "bg-nebula text-moon"}`}>{children}</span>
 );
 
 export function TeamClient({ me, grantable, offerable, members, invites, offers }: { me: { id: string; role: Role }; grantable: Role[]; offerable: PortalOffer[]; members: Member[]; invites: Invite[]; offers: Offer[] }) {
@@ -130,7 +130,7 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
         <section className="panel p-2" aria-labelledby="people-h">
           <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1">
             <h2 id="people-h" className="m-0 text-base font-semibold">People</h2>
-            <button type="button" className="btn btn-gold min-h-9" onClick={() => { setFormError(null); setAdding(true); }}>Add someone</button>
+            <button type="button" className="btn btn-primary min-h-9" onClick={() => { setFormError(null); setAdding(true); }}>Add someone</button>
           </div>
           <div className="overflow-x-auto">
             <table className="data-table stack sm:min-w-[680px]">
@@ -255,7 +255,7 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
               </select>
             </div>
             <FormError message={formError} />
-            <div className="flex gap-2"><button type="submit" className="btn btn-gold">Send invite</button><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
+            <div className="flex gap-2"><button type="submit" className="btn btn-primary">Send invite</button><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
             <p className="m-0 text-[13px] text-muted leading-relaxed">The invitation link works for 72 hours. Their role starts only after they&apos;ve signed in with that email and turned on an authenticator. Sending asks for your authenticator code.</p>
           </form>
         ) : (
@@ -272,11 +272,11 @@ export function TeamClient({ me, grantable, offerable, members, invites, offers 
               </select>
             </div>
             <label className="flex gap-2.5 items-start text-sm leading-snug">
-              <input type="checkbox" name="reader" defaultChecked className="w-[18px] h-[18px] mt-0.5 accent-gold flex-none" />
+              <input type="checkbox" name="reader" defaultChecked className="w-[18px] h-[18px] mt-0.5 accent-accent flex-none" />
               Reader: answers questions and keeps a private log in the app
             </label>
             <FormError message={formError} />
-            <div className="flex gap-2"><button type="submit" className="btn btn-gold">Send offer</button><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
+            <div className="flex gap-2"><button type="submit" className="btn btn-primary">Send offer</button><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
             <p className="m-0 text-[13px] text-muted leading-relaxed">They get an email with a link to the offer. The role starts only after they accept and turn on an authenticator. Sending asks for your authenticator code and is written to the audit log.</p>
             <p className="m-0 text-[13px] text-muted leading-relaxed">You can also start this from Users: find someone&apos;s account and choose &quot;Offer a role&quot;.</p>
           </form>

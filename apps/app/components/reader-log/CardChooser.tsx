@@ -51,7 +51,7 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
   }, [query, tab, only]);
 
   return (
-    <dialog ref={ref} aria-labelledby="cc-h" onClose={onClose} className="m-auto mb-0 w-full max-w-[560px] rounded-t-3xl border-t border-gold/30 bg-[#15142C] p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
+    <dialog ref={ref} aria-labelledby="cc-h" onClose={onClose} className="m-auto mb-0 w-full max-w-[560px] rounded-t-3xl border-t border-accent/30 bg-[#0D1322] p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
       <div className="flex max-h-[86vh] flex-col gap-3.5 px-5 pb-6 pt-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
@@ -67,7 +67,7 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
         {query ? null : (
           <div role="tablist" aria-label={t("app.log.suits")} className="flex flex-none gap-2 overflow-x-auto pb-0.5">
             {tabs.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={tab === s} onClick={() => setTab(s)} className={`min-h-10 flex-none rounded-full border px-3.5 text-sm ${tab === s ? "border-gold bg-gold font-semibold text-night" : "border-gold/30 text-haze"}`}>
+              <button key={s} type="button" role="tab" aria-selected={tab === s} onClick={() => setTab(s)} className={`min-h-10 flex-none rounded-full border px-3.5 text-sm ${tab === s ? "border-accent bg-accent font-semibold text-night" : "border-accent/30 text-haze"}`}>
                 {t(`app.log.suit_${s}`)}
               </button>
             ))}
@@ -77,7 +77,7 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
           {cards.map((c) => {
             const used = taken.has(c.id);
             return (
-              <button key={c.id} type="button" aria-pressed={chosen === c.id} disabled={used} title={used ? t("app.log.taken") : undefined} onClick={() => setChosen(c.id)} className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-2.5 text-left text-sm disabled:opacity-40 ${chosen === c.id ? "border-gold bg-nebula" : "border-gold/20 bg-ink"}`}>
+              <button key={c.id} type="button" aria-pressed={chosen === c.id} disabled={used} title={used ? t("app.log.taken") : undefined} onClick={() => setChosen(c.id)} className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-2.5 text-left text-sm disabled:opacity-40 ${chosen === c.id ? "border-accent bg-nebula" : "border-accent/20 bg-ink"}`}>
                 <span aria-hidden="true" className="h-7 w-[18px] flex-none rounded-[3px] bg-moon" />
                 {cardName(c.id, locale)}
               </button>
@@ -85,14 +85,14 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
           })}
           {cards.length === 0 ? <p className="col-span-2 m-0 text-sm text-muted">{t("app.log.no_match")}</p> : null}
         </div>
-        <div role="radiogroup" aria-label={t("app.log.orientation")} className="flex flex-none gap-1 rounded-full border border-gold/20 bg-[#0F0F1E] p-1">
+        <div role="radiogroup" aria-label={t("app.log.orientation")} className="flex flex-none gap-1 rounded-full border border-accent/20 bg-[#0A0E1A] p-1">
           {[false, true].map((r) => (
-            <button key={String(r)} type="button" role="radio" aria-checked={reversed === r} onClick={() => setReversed(r)} className={`min-h-10 flex-1 rounded-full text-sm ${reversed === r ? "bg-gold font-semibold text-night" : "text-haze"}`}>
+            <button key={String(r)} type="button" role="radio" aria-checked={reversed === r} onClick={() => setReversed(r)} className={`min-h-10 flex-1 rounded-full text-sm ${reversed === r ? "bg-accent font-semibold text-night" : "text-haze"}`}>
               {t(r ? "app.log.reversed_option" : "app.log.upright")}
             </button>
           ))}
         </div>
-        <button type="button" className="btn-gold" disabled={!chosen} onClick={() => chosen && onChoose({ id: chosen, reversed })}>{t("app.log.use")}</button>
+        <button type="button" className="btn-primary" disabled={!chosen} onClick={() => chosen && onChoose({ id: chosen, reversed })}>{t("app.log.use")}</button>
       </div>
     </dialog>
   );

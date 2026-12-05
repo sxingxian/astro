@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
-/** While its page is on the way, a link shows a pulsing gold dot; the CSS also highlights it as the page being opened. */
+/** While its page is on the way, a link shows a pulsing dot; the CSS also highlights it as the page being opened. */
 function Label({ text }: { text: string }) {
   const { pending } = useLinkStatus();
   return (

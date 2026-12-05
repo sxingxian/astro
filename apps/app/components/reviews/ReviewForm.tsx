@@ -33,9 +33,9 @@ export function ReviewForm({ view, onChange, timeZone }: { view: PaidView; onCha
         <h2 id="review-h" className="m-0 text-base font-semibold">
           {t("app.reviews.thanks", { name })}
         </h2>
-        <p className="m-0 text-gold" aria-label={t("app.reviews.star", { n: String(r.mine.stars) })}>
+        <p className="m-0 text-accent" aria-label={t("app.reviews.star", { n: String(r.mine.stars) })}>
           {"★".repeat(r.mine.stars)}
-          <span className="text-gold/30">{"★".repeat(5 - r.mine.stars)}</span>
+          <span className="text-accent/30">{"★".repeat(5 - r.mine.stars)}</span>
         </p>
         {r.mine.comment ? <p className="m-0 text-sm leading-relaxed text-haze">{r.mine.comment}</p> : null}
         <div className="actions">
@@ -54,9 +54,9 @@ export function ReviewForm({ view, onChange, timeZone }: { view: PaidView; onCha
         </legend>
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
-            <label key={n} className="flex size-11 cursor-pointer items-center justify-center rounded-xl text-[28px] leading-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold">
+            <label key={n} className="flex size-11 cursor-pointer items-center justify-center rounded-xl text-[28px] leading-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
               <input type="radio" name="stars" value={n} checked={stars === n} onChange={() => setStars(n)} className="sr-only" />
-              <span aria-hidden="true" className={n <= stars ? "text-gold" : "text-gold/30"}>
+              <span aria-hidden="true" className={n <= stars ? "text-accent" : "text-accent/30"}>
                 ★
               </span>
               <span className="sr-only">{t("app.reviews.star", { n: String(n) })}</span>
@@ -79,7 +79,7 @@ export function ReviewForm({ view, onChange, timeZone }: { view: PaidView; onCha
         </p>
       ) : null}
       <div className="actions">
-        <button type="submit" className="btn-gold" disabled={busy || stars === 0} aria-busy={busy || undefined}>
+        <button type="submit" className="btn-primary" disabled={busy || stars === 0} aria-busy={busy || undefined}>
           {t("app.reviews.post")}
         </button>
       </div>

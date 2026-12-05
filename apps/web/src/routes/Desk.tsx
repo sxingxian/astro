@@ -99,7 +99,7 @@ export default function DeskPage() {
             <h2 id="log-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.log_title")}</h2>
             <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.log_text")}</p>
             <div className="actions mt-auto">
-              <a className="btn-gold" href="/desk/log">{t("app.desk.log_open")}</a>
+              <a className="btn-primary" href="/desk/log">{t("app.desk.log_open")}</a>
             </div>
           </section>
         </div>
@@ -122,7 +122,7 @@ function Switches({ initial }: { initial: DeskSwitches }) {
     refreshData();
   }
   const row = (id: string, label: string, note: string | null, on: boolean, disabled: boolean, flip: () => void) => (
-    <div className="flex min-h-14 items-center justify-between gap-4 border-b border-gold/10 py-2 last:border-0">
+    <div className="flex min-h-14 items-center justify-between gap-4 border-b border-accent/10 py-2 last:border-0">
       <span id={id} className="flex flex-col gap-0.5">
         <span className="text-sm">{label}</span>
         {note ? <span className="text-xs text-muted">{note}</span> : null}
@@ -134,14 +134,14 @@ function Switches({ initial }: { initial: DeskSwitches }) {
         aria-labelledby={id}
         aria-disabled={disabled || undefined}
         onClick={() => !disabled && flip()}
-        className={`relative h-7 w-12 flex-none rounded-full transition-colors ${on ? (disabled ? "bg-[#6E5D38]" : "bg-gold") : "bg-[#2A2747]"}`}
+        className={`relative h-7 w-12 flex-none rounded-full transition-colors ${on ? (disabled ? "bg-[#3A4E73]" : "bg-accent") : "bg-[#1D2640]"}`}
       >
         <span className={`absolute top-1 size-5 rounded-full bg-night transition-[left] ${on ? "left-6" : "left-1"}`} />
       </button>
     </div>
   );
   return (
-    <section aria-label={t("app.desk.settings_label")} className="rounded-[14px] border border-gold/15 bg-ink px-4 py-1">
+    <section aria-label={t("app.desk.settings_label")} className="rounded-[14px] border border-accent/15 bg-ink px-4 py-1">
       {row("sw-taking", t("app.desk.taking"), s.takingRequests ? null : t("app.desk.taking_off_note"), s.takingRequests, false, () => void save({ ...s, takingRequests: !s.takingRequests }))}
       {row("sw-check", t("app.desk.check_default"), s.checkLocked ? t("app.desk.check_locked") : null, s.checkLocked || s.checkDefault, s.checkLocked, () => void save({ ...s, checkDefault: !s.checkDefault }))}
       {failed ? <p role="alert" className="m-0 py-2 text-sm text-error">{t("app.common.went_wrong")}</p> : null}
@@ -177,7 +177,7 @@ function Lists({ lists }: { lists: DeskLists }) {
   return (
     <>
       {note ? (
-        <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">
+        <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">
           {note}
         </p>
       ) : null}
@@ -185,14 +185,14 @@ function Lists({ lists }: { lists: DeskLists }) {
         <section aria-labelledby="offered-h" className="flex flex-col gap-2.5">
           <Heading id="offered-h" title={t("app.desk.offered_title")} n={lists.offered.length} />
           {lists.offered.map((o: OfferedItem) => (
-            <div key={o.id} className={`${item} border-gold`}>
+            <div key={o.id} className={`${item} border-accent`}>
               <div className="flex justify-between gap-3">
                 <span className="font-semibold">{title(o)}</span>
                 <span className="whitespace-nowrap text-sm font-semibold text-[#E8A87C]">{t("app.desk.accept_within", { time: timeLeft(o.offerUntil) })}</span>
               </div>
               <span className="text-sm text-haze">{t("app.desk.offered_note")}</span>
               <div className="grid grid-cols-2 gap-2.5">
-                <button type="button" className="btn-gold" disabled={busy !== null} aria-busy={busy === `accept-${o.id}` || undefined} onClick={() => void act(o.id, "accept")}>
+                <button type="button" className="btn-primary" disabled={busy !== null} aria-busy={busy === `accept-${o.id}` || undefined} onClick={() => void act(o.id, "accept")}>
                   {t("app.desk.accept")}
                 </button>
                 <button type="button" className="btn-ghost" disabled={busy !== null} aria-busy={busy === `pass-${o.id}` || undefined} onClick={() => void act(o.id, "pass")}>

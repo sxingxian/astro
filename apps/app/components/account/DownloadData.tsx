@@ -39,9 +39,9 @@ export function DownloadData() {
       </div>
       <label htmlFor="export-private" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
         {t("app.privacy.include_private")}
-        <input id="export-private" type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} className="size-[22px] accent-gold" />
+        <input id="export-private" type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} className="size-[22px] accent-accent" />
       </label>
-      <button type="button" className="btn-gold sm:self-start" disabled={busy} onClick={download}>
+      <button type="button" className="btn-primary sm:self-start" disabled={busy} onClick={download}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 19h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         {t("app.privacy.download")}
       </button>

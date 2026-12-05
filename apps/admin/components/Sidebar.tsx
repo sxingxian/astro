@@ -10,7 +10,7 @@ type Props = { items: { href: string; label: string }[]; email: string; role: Ro
 function Account({ email, role }: Pick<Props, "email" | "role">) {
   return (
     <div className="mt-auto flex flex-col gap-3">
-      <div className="p-3 rounded-xl border border-gold/14 text-xs text-muted leading-relaxed">
+      <div className="p-3 rounded-xl border border-accent/14 text-xs text-muted leading-relaxed">
         Signed in as <span className="text-moon break-all">{email}</span>
         <br />
         <span className="capitalize">{role}</span> · 2-step on
@@ -27,7 +27,7 @@ function Account({ email, role }: Pick<Props, "email" | "role">) {
 export function Sidebar({ items, email, role }: Props) {
   return (
     <>
-      <aside className="max-lg:hidden flex-[0_0_240px] box-border px-3.5 py-5 border-r border-gold/12 bg-deep flex flex-col gap-4.5 sticky top-0 h-screen overflow-y-auto">
+      <aside className="max-lg:hidden flex-[0_0_240px] box-border px-3.5 py-5 border-r border-accent/12 bg-deep flex flex-col gap-4.5 sticky top-0 h-screen overflow-y-auto">
         <div className="flex items-center gap-2 px-2 py-1">
           <Brand />
           <span className="text-[11px] text-muted ml-auto">Admin</span>

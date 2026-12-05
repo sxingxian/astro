@@ -21,7 +21,7 @@ export function PageError({ error }: { error: Error & { digest?: string } }) {
       <p className="m-0 text-sm text-muted">Try again. If it keeps happening, send the reference below to whoever looks after Astro.</p>
       {error.digest ? <p className="m-0 text-xs text-muted">Reference: <code>{error.digest}</code></p> : null}
       <div>
-        <button type="button" className="btn btn-gold" onClick={() => window.location.reload()}>Try again</button>
+        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
       </div>
     </section>
   );

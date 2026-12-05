@@ -149,7 +149,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
             ["3 · If flagged", "The writer revises once and both check again. Still failing: the user isn't charged."],
             ["4 · Shown", "Only readings both checkers passed reach the user."]
           ].map(([h, t]) => (
-            <li key={h} className="flex flex-col gap-1.5 p-3.5 rounded-xl border border-gold/16">
+            <li key={h} className="flex flex-col gap-1.5 p-3.5 rounded-xl border border-accent/16">
               <span className="label">{h}</span>
               <span className="text-sm leading-relaxed">{t}</span>
             </li>
@@ -165,7 +165,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
         </div>
         <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
           {ROLES.map(({ role, label }) => (
-            <fieldset key={role} className="m-0 flex flex-col gap-2.5 p-4 rounded-2xl bg-[#0F0F1E] border border-gold/25">
+            <fieldset key={role} className="m-0 flex flex-col gap-2.5 p-4 rounded-2xl bg-[#0A0E1A] border border-accent/25">
               <legend className="sr-only">{label}</legend>
               <span aria-hidden="true" className="serif text-2xl font-semibold">{label}</span>
               {roles[role].map((id, i) => (
@@ -186,9 +186,9 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
         </div>
         {roleErrors.length ? <div role="alert" className="error m-0">{roleErrors.map((e) => <p key={e} className="m-0">{e}</p>)}</div> : null}
         {readiness.warnings.includes("fragile") ? (
-          <p className="m-0 px-3.5 py-3 rounded-[10px] bg-gold/8 text-[13px] leading-relaxed">Tip: with only three companies, one outage would pause AI readings, because each reading needs three different ones. Four or more keep readings running.</p>
+          <p className="m-0 px-3.5 py-3 rounded-[10px] bg-accent/8 text-[13px] leading-relaxed">Tip: with only three companies, one outage would pause AI readings, because each reading needs three different ones. Four or more keep readings running.</p>
         ) : null}
-        <button type="button" className="btn btn-gold self-start" onClick={saveRoles}>Save roles</button>
+        <button type="button" className="btn btn-primary self-start" onClick={saveRoles}>Save roles</button>
       </section>
 
       <Services
@@ -204,14 +204,14 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
         <section className="panel p-5 flex flex-col gap-3.5" aria-labelledby="gen-h">
           <h2 id="gen-h" className="m-0 text-base font-semibold">Writing</h2>
           <label className="field">Longest reading (tokens)<input className="input" inputMode="numeric" value={lim.ai_max_tokens} onChange={(e) => setLim({ ...lim, ai_max_tokens: e.target.value })} /></label>
-          <label className="field">Creativity · {Number(lim.ai_temperature).toFixed(1)}<input type="range" min={0} max={1} step={0.1} value={lim.ai_temperature} onChange={(e) => setLim({ ...lim, ai_temperature: Number(e.target.value) })} className="accent-gold" /></label>
+          <label className="field">Creativity · {Number(lim.ai_temperature).toFixed(1)}<input type="range" min={0} max={1} step={0.1} value={lim.ai_temperature} onChange={(e) => setLim({ ...lim, ai_temperature: Number(e.target.value) })} className="accent-accent" /></label>
           <label className="field">Move to the next service after<select className="input" value={lim.ai_timeout_seconds} onChange={(e) => setLim({ ...lim, ai_timeout_seconds: Number(e.target.value) as 30 | 45 | 60 })}>{[30, 45, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></label>
         </section>
         <section className="panel p-5 flex flex-col gap-3.5" aria-labelledby="bud-h">
           <h2 id="bud-h" className="m-0 text-base font-semibold">Limits</h2>
           <label className="field">Daily spending cap, all services (USD)<input className="input" inputMode="decimal" value={lim.ai_daily_cap_usd} onChange={(e) => setLim({ ...lim, ai_daily_cap_usd: e.target.value })} /></label>
           <label className="field">AI readings per person per day<input className="input" inputMode="numeric" value={lim.ai_per_person_per_day} onChange={(e) => setLim({ ...lim, ai_per_person_per_day: e.target.value })} /></label>
-          <button type="submit" className="btn btn-gold self-start">Save writing and limits</button>
+          <button type="submit" className="btn btn-primary self-start">Save writing and limits</button>
         </section>
       </form>
 

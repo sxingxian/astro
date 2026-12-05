@@ -82,7 +82,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
     // Small phones get smaller slots so a pair still fits a third of the width.
     const box = small ? "h-[49px] w-[30px] min-[420px]:h-[64px] min-[420px]:w-[40px]" : "h-[69px] w-[42px] min-[420px]:h-[84px] min-[420px]:w-[52px]";
     return (
-      <button key={`${x.kind}-${x.index}`} type="button" onClick={() => setTarget(x)} aria-label={`${contextFor(x)}: ${cardText(c)}`} className={`relative flex-none overflow-hidden rounded-md ${box} ${c ? "" : "flex items-center justify-center border border-dashed border-gold/55 text-gold"}`}>
+      <button key={`${x.kind}-${x.index}`} type="button" onClick={() => setTarget(x)} aria-label={`${contextFor(x)}: ${cardText(c)}`} className={`relative flex-none overflow-hidden rounded-md ${box} ${c ? "" : "flex items-center justify-center border border-dashed border-accent/55 text-accent"}`}>
         {c ? (
           <span aria-hidden="true" className={`absolute left-0 top-0 origin-top-left ${small ? "scale-[0.326] min-[420px]:scale-[0.435]" : "scale-[0.457] min-[420px]:scale-[0.565]"}`}><CardFace locale={locale} id={c.id} size="sm" reversed={c.reversed} /></span>
         ) : (
@@ -146,9 +146,9 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
 
       <div className="flex flex-col gap-2">
         <span id="log-spread" className="text-sm text-haze">{t("app.log.spread")}</span>
-        <div role="radiogroup" aria-labelledby="log-spread" className="flex gap-1 rounded-full border border-gold/20 bg-ink p-1 lg:max-w-[460px]">
+        <div role="radiogroup" aria-labelledby="log-spread" className="flex gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-[460px]">
           {SPREADS.map(([k, label]) => (
-            <button key={k} type="button" role="radio" aria-checked={v.spread === k} onClick={() => setSpread(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-full px-1 text-[13px] min-[400px]:text-sm ${v.spread === k ? "bg-gold font-semibold text-night" : "text-haze"}`}>{t(label)}</button>
+            <button key={k} type="button" role="radio" aria-checked={v.spread === k} onClick={() => setSpread(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-full px-1 text-[13px] min-[400px]:text-sm ${v.spread === k ? "bg-accent font-semibold text-night" : "text-haze"}`}>{t(label)}</button>
           ))}
         </div>
         {pairs ? <p className="m-0 text-xs text-muted">{t("app.log.layout_pairs_hint")}</p> : null}
@@ -158,10 +158,10 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
         <legend className="mb-2 p-0 text-sm text-haze">{t("app.log.cards")}</legend>
         <div className={`grid gap-2.5 ${three ? "grid-cols-3" : "grid-cols-1 min-[420px]:max-w-[220px]"}`}>
           {v.positions.map((p, i) => (
-            <div key={i} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-gold/15 px-1 py-3">
+            <div key={i} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-accent/15 px-1 py-3">
               <label className="flex w-full min-w-0 items-center justify-center gap-1">
                 <span className="sr-only">{t("app.log.position_name")}</span>
-                <input className="w-full min-w-0 truncate border-0 border-b border-dashed border-transparent bg-transparent p-0 text-center text-sm text-moon focus:border-gold focus:outline-none" value={p.label} maxLength={30} onChange={(e) => set({ positions: v.positions.map((q, j) => (j === i ? { ...q, label: e.target.value } : q)) })} />
+                <input className="w-full min-w-0 truncate border-0 border-b border-dashed border-transparent bg-transparent p-0 text-center text-sm text-moon focus:border-accent focus:outline-none" value={p.label} maxLength={30} onChange={(e) => set({ positions: v.positions.map((q, j) => (j === i ? { ...q, label: e.target.value } : q)) })} />
                 <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" className="flex-none text-muted"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
               </label>
               <div className="flex items-end gap-1 min-[420px]:gap-1.5">
@@ -173,7 +173,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
           ))}
         </div>
         {v.extras.map((x, i) => (
-          <div key={i} className="flex items-center gap-3 rounded-2xl border border-gold/15 p-2.5">
+          <div key={i} className="flex items-center gap-3 rounded-2xl border border-accent/15 p-2.5">
             {slot({ kind: "extra", index: i }, true)}
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="truncate text-sm">{x.card ? cardText(x.card) : t("app.log.choose")}</span>
@@ -191,7 +191,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
           </div>
         ))}
         {v.extras.length < 6 ? (
-          <button type="button" onClick={() => (set({ extras: [...v.extras, { card: null, attachedTo: null }] }), setTarget({ kind: "extra", index: v.extras.length }))} className="flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-gold">
+          <button type="button" onClick={() => (set({ extras: [...v.extras, { card: null, attachedTo: null }] }), setTarget({ kind: "extra", index: v.extras.length }))} className="flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-accent">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             {t("app.log.add_extra")}
           </button>
@@ -203,17 +203,17 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
         <textarea id="log-notes" className="input min-h-[110px] py-2.5" rows={4} maxLength={4000} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
       </div>
       <label className="flex items-start gap-3 text-sm leading-snug text-haze">
-        <input type="checkbox" checked={v.consent} onChange={(e) => set({ consent: e.target.checked })} className="mt-px size-5 flex-none accent-gold" />
+        <input type="checkbox" checked={v.consent} onChange={(e) => set({ consent: e.target.checked })} className="mt-px size-5 flex-none accent-accent" />
         {t("app.log.consent")}
       </label>
       <FormError message={error} />
-      <button type="submit" className="btn-gold" disabled={busy}>{busy ? t("app.log.saving") : t("app.log.save")}</button>
+      <button type="submit" className="btn-primary" disabled={busy}>{busy ? t("app.log.saving") : t("app.log.save")}</button>
       {v.id ? (
         confirmDelete ? (
           <div className="flex flex-col gap-3">
             <p className="m-0 text-sm text-haze">{t("app.log.delete_warning")}</p>
             <div className="flex gap-3">
-              <button type="button" className="btn-gold flex-1 bg-error" disabled={busy} onClick={remove}>{t("app.log.delete_confirm")}</button>
+              <button type="button" className="btn-primary flex-1 bg-error" disabled={busy} onClick={remove}>{t("app.log.delete_confirm")}</button>
               <button type="button" className="btn-ghost" onClick={() => setConfirmDelete(false)}>{t("app.account.cancel")}</button>
             </div>
           </div>

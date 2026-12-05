@@ -43,7 +43,7 @@ export function EarningsClient({ month, rows: initial }: { month: string; rows: 
         <span className="font-semibold whitespace-nowrap">{monthName(month)}</span>
         <Link className="btn whitespace-nowrap" href={`/earnings?month=${shift(month, 1)}`} aria-label={`Later: ${monthName(shift(month, 1))}`}>{monthName(shift(month, 1)).split(" ")[0]} →</Link>
       </nav>
-      {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
+      {notice ? <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">{notice}</p> : null}
       <section className="panel p-2" aria-label="Earnings">
         <div className="overflow-x-auto">
           <table className="data-table stack sm:min-w-[820px]">

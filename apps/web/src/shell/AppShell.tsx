@@ -2,6 +2,7 @@ import type { AppKey } from "@astro/copy";
 import type { MouseEvent, ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useSession } from "../session";
+import { AstroMark } from "@astro/ui";
 
 // The frame every app screen sits in (Stage 2 design): on phones a top bar and bottom tabs, on desktop (≥ 1024 px)
 // a side menu, and one content column that starts at the same place on every screen.
@@ -24,9 +25,6 @@ const ITEMS: { tab: ShellTab; href: string; label: AppKey }[] = [
   { tab: "account", href: "/account", label: "app.tabs.account" }
 ];
 
-const Star = ({ size }: { size: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="#D8B46A" strokeWidth="1.4" strokeLinejoin="round" /></svg>
-);
 
 /** Back on a deeper screen: one step back in the app when there is one, otherwise the given screen. */
 function BackLink({ href, label }: { href: string; label: string }) {
@@ -56,7 +54,7 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
   const phoneCurrent = current === "patterns" ? "journal" : current;
   return (
     <div className="lg:flex lg:min-h-dvh">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-gold/12 bg-night/95 px-2 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-accent/12 bg-night/95 px-2 backdrop-blur lg:hidden">
         {back ? (
           <>
             <BackLink href={back} label={t("app.layout.back")} />
@@ -65,8 +63,8 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
         ) : (
           <>
             <a href="/today" className="flex min-h-11 items-center gap-2 px-3 text-moon no-underline">
-              <Star size={20} />
-              <span className="font-display text-[22px] font-semibold">Astro</span>
+              <AstroMark size={20} />
+              <span className="font-display text-[22px] font-semibold lowercase tracking-[-0.03em]">Astro</span>
             </a>
             {user ? null : (
               <a href="/sign-in" className="ml-auto flex min-h-11 items-center px-3 text-sm font-medium no-underline">{t("app.layout.sign_in")}</a>
@@ -74,10 +72,10 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
           </>
         )}
       </header>
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[248px] lg:flex-none lg:flex-col lg:gap-6 lg:border-r lg:border-gold/12 lg:bg-[#0F0F1E] lg:px-4 lg:py-6">
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[248px] lg:flex-none lg:flex-col lg:gap-6 lg:border-r lg:border-accent/12 lg:bg-[#0A0E1A] lg:px-4 lg:py-6">
         <a href="/today" className="flex items-center gap-2 px-3 py-1 text-moon no-underline">
-          <Star size={22} />
-          <span className="font-display text-2xl font-semibold">Astro</span>
+          <AstroMark size={22} />
+          <span className="font-display text-2xl font-semibold lowercase tracking-[-0.03em]">Astro</span>
         </a>
         <nav aria-label={t("app.nav.label")} className="flex flex-col gap-1">
           {ITEMS.map((i) => (
@@ -94,7 +92,7 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
           ) : null}
         </nav>
         {user ? (
-          <a href="/account" className="mt-auto flex flex-col gap-0.5 rounded-xl border border-gold/14 p-3 text-xs text-muted no-underline">
+          <a href="/account" className="mt-auto flex flex-col gap-0.5 rounded-xl border border-accent/14 p-3 text-xs text-muted no-underline">
             <span className="truncate text-sm text-moon">{user.email}</span>
             <span>{reader ? t("app.nav.account_reader") : t("app.nav.account_free")} · {user.twoFactor ? t("app.nav.two_step_on") : t("app.nav.two_step_off")}</span>
           </a>
@@ -108,11 +106,11 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
       <div className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-[560px] px-5 pb-28 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10">{children}</div>
       </div>
-      <nav aria-label={t("app.tabs.label")} className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/15 bg-[#0F0F1E] pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label={t("app.tabs.label")} className="fixed inset-x-0 bottom-0 z-30 border-t border-accent/15 bg-[#0A0E1A] pb-[env(safe-area-inset-bottom)] lg:hidden">
         <ul className="mx-auto m-0 flex max-w-[560px] list-none p-0">
           {phoneTabs.map((i) => (
             <li key={i.tab} className="flex-1">
-              <a href={i.href} aria-current={i.tab === phoneCurrent ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] no-underline ${i.tab === phoneCurrent ? "text-gold" : "text-muted"}`}>
+              <a href={i.href} aria-current={i.tab === phoneCurrent ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] no-underline ${i.tab === phoneCurrent ? "text-accent" : "text-muted"}`}>
                 <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">{ICONS[i.tab]}</svg>
                 {t(i.label)}
               </a>

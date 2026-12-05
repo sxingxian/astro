@@ -273,12 +273,12 @@ export function TextClient({ tab, locale, initialKey, items, pending, live, hist
               <span className="text-[13px] text-muted">A simple version of the section, not the live page</span>
             </div>
             <div className="flex flex-wrap items-start gap-4">
-              <div className="flex min-h-[200px] flex-[2_1_340px] flex-col justify-center gap-3 rounded-[14px] bg-[radial-gradient(circle_at_70%_30%,#2A2350,#0B0B14_70%)] p-8">
-                <span className="text-[11px] uppercase tracking-[0.1em] text-gold">{item.group} · desktop</span>
+              <div className="flex min-h-[200px] flex-[2_1_340px] flex-col justify-center gap-3 rounded-[14px] bg-[radial-gradient(circle_at_70%_30%,#16203A,#06080F_70%)] p-8">
+                <span className="text-[11px] uppercase tracking-[0.04em] font-mono text-muted">{item.group} · desktop</span>
                 <span className="serif whitespace-pre-wrap text-[40px] leading-[1.05]">{value}</span>
               </div>
-              <div className="flex min-h-[200px] flex-[0_0_180px] flex-col justify-center gap-2 rounded-[18px] border border-gold/20 bg-night px-4 py-5">
-                <span className="text-[10px] uppercase tracking-[0.1em] text-gold">Phone</span>
+              <div className="flex min-h-[200px] flex-[0_0_180px] flex-col justify-center gap-2 rounded-[18px] border border-accent/20 bg-night px-4 py-5">
+                <span className="text-[10px] uppercase tracking-[0.04em] font-mono text-muted">Phone</span>
                 <span className="serif whitespace-pre-wrap break-words text-[26px] leading-[1.05]">{value}</span>
               </div>
             </div>
@@ -300,7 +300,7 @@ export function TextClient({ tab, locale, initialKey, items, pending, live, hist
             Note for the history (optional)
             <input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <button type="button" className="btn btn-gold" disabled={busy || pending.length === 0} onClick={publish}>
+          <button type="button" className="btn btn-primary" disabled={busy || pending.length === 0} onClick={publish}>
             {pending.length ? `Publish ${changes(pending.length)}` : "Nothing to publish"}
           </button>
           {published ? <p role="status" className="m-0 text-sm text-ok">{published}</p> : null}

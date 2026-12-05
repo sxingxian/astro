@@ -86,7 +86,7 @@ export function UsersClient({ me, offerable }: { me: { id: string; role: string 
           Email address
           <input className="input" type="email" autoComplete="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} />
         </label>
-        <button type="submit" className="btn btn-gold" disabled={busy}>Find</button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>Find</button>
       </form>
       <FormError message={error} />
       {facts === null ? <p className="m-0 text-sm text-muted">No account has that exact email.</p> : null}
@@ -108,7 +108,7 @@ export function UsersClient({ me, offerable }: { me: { id: string; role: string 
               ["Language", facts.locale === "zh" ? "中文 (Chinese)" : "English"],
               ["Roles", [facts.staffRole ? ROLE_LABEL[facts.staffRole] : null, facts.reader ? "Reader" : null].filter(Boolean).join(" + ") || "None"]
             ].map(([k, v]) => (
-              <div key={k} className="flex flex-col gap-1 p-3 rounded-xl border border-gold/12">
+              <div key={k} className="flex flex-col gap-1 p-3 rounded-xl border border-accent/12">
                 <dt className="text-xs text-muted">{k}</dt>
                 <dd className="m-0 text-sm">{v}</dd>
               </div>
@@ -141,11 +141,11 @@ export function UsersClient({ me, offerable }: { me: { id: string; role: string 
                 </select>
               </label>
               <label className="flex gap-2.5 items-start text-sm leading-snug">
-                <input type="checkbox" checked={offer.reader} onChange={(e) => setOffer({ ...offer, reader: e.target.checked })} className="w-[18px] h-[18px] mt-0.5 accent-gold flex-none" />
+                <input type="checkbox" checked={offer.reader} onChange={(e) => setOffer({ ...offer, reader: e.target.checked })} className="w-[18px] h-[18px] mt-0.5 accent-accent flex-none" />
                 Reader: answers questions and keeps a private log in the app
               </label>
               <div className="flex gap-2.5 flex-wrap">
-                <button type="submit" className="btn btn-gold" disabled={!offer.reader && !offer.portalRole}>Send offer</button>
+                <button type="submit" className="btn btn-primary" disabled={!offer.reader && !offer.portalRole}>Send offer</button>
                 <button type="button" className="btn" onClick={() => setOffering(false)}>Cancel</button>
               </div>
               <p className="m-0 text-[13px] text-muted leading-relaxed">They get an email with a link. Nothing changes until they accept in the app and turn on an authenticator.</p>

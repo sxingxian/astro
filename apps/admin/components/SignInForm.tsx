@@ -43,7 +43,7 @@ export function SignInForm({ mode, siteKey, appUrl }: { mode: "on" | "off"; site
       </div>
       <Turnstile mode={mode} siteKey={siteKey} action="admin-sign-in" onToken={onToken} />
       <FormError message={error} />
-      <button type="submit" className="btn btn-gold w-full" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
+      <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
       <a href={`${appUrl}/forgot-password`} className="text-sm self-start">Forgot your password?</a>
     </form>
   );

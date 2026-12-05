@@ -30,11 +30,11 @@ export function GuidelinesAgree({ version }: { version: number }) {
       }}
     >
       <label className="flex items-start gap-2.5 text-sm leading-relaxed">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-gold" />
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-accent" />
         {t("app.offer.agree")}
       </label>
       <FormError message={error} />
-      <button type="submit" className="btn-gold" disabled={!agreed || busy}>{t("app.guidelines.agree_button")}</button>
+      <button type="submit" className="btn-primary" disabled={!agreed || busy}>{t("app.guidelines.agree_button")}</button>
     </form>
   );
 }

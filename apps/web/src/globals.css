@@ -4,53 +4,57 @@
 @source "../../../packages/ui/src";
 
 @theme {
-  --color-night: #0B0B14;
-  --color-ink: #14142A;
-  --color-nebula: #2A2350;
-  --color-gold: #D8B46A;
-  --color-moon: #EDE6D6;
-  --color-muted: #8C88A6;
-  --color-haze: #B9B4CF;
+  --color-night: #06080F;
+  --color-ink: #0E1424;
+  --color-nebula: #16203A;
+  --color-accent: #8CB2FF;
+  --color-gold: #E9B44C; /* cards only: trim, the picked card, reversed labels */
+  --color-moon: #E6ECF5;
+  --color-muted: #7E8BA3;
+  --color-haze: #A9B4C8;
   --color-error: #E26D6D;
   --color-ok: #7FC8A0; /* same success green as the portal */
-  --font-display: var(--font-display), "Cormorant Garamond", Georgia, serif;
-  --font-sans: var(--font-ui), Inter, system-ui, sans-serif;
+  --font-display: var(--font-ui), "Geist", system-ui, sans-serif;
+  --font-sans: var(--font-ui), "Geist", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "Geist Mono", ui-monospace, monospace;
 }
 
 @layer base {
   html { background: var(--astro-night); color: var(--astro-moon); color-scheme: dark; }
   body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  a { color: var(--astro-gold); }
-  :focus-visible { outline: 2px solid var(--astro-gold); outline-offset: 3px; border-radius: 4px; }
+  a { color: var(--astro-accent); }
+  :focus-visible { outline: 2px solid var(--astro-accent); outline-offset: 3px; border-radius: 4px; }
+  .font-display { letter-spacing: -0.03em; }
+  :is(h1, h2, h3).font-display em { font-style: normal; color: var(--astro-gold); }
 }
 
 /* A utility (not a component class) so layouts can switch it on per screen size, e.g. lg:panel. */
-@utility panel { background: var(--astro-ink); border: 1px solid rgba(216, 180, 106, 0.16); border-radius: 20px; }
+@utility panel { background: var(--astro-ink); border: 1px solid rgba(140, 178, 255, 0.16); border-radius: 20px; }
 
 @layer components {
-  .skip-link { position: absolute; left: 16px; top: -100px; z-index: 50; padding: 12px 18px; border-radius: 999px; background: var(--astro-gold); color: var(--astro-night); font-weight: 600; text-decoration: none; }
+  .skip-link { position: absolute; left: 16px; top: -100px; z-index: 50; padding: 12px 18px; border-radius: 12px; background: var(--astro-accent); color: var(--astro-night); font-weight: 600; text-decoration: none; }
   .skip-link:focus { top: 16px; }
-  .eyebrow { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--astro-gold); font-weight: 600; }
-  .btn-gold, .btn-ghost {
+  .eyebrow { margin: 0; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-muted); font-weight: 500; }
+  .btn-primary, .btn-ghost {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 24px;
-    border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit;
+    border-radius: 12px; font-weight: 600; font-size: 16px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit;
     transition: transform var(--duration-press) var(--ease-out), background-color var(--duration-hover) ease, border-color var(--duration-hover) ease;
   }
-  .btn-gold { background: var(--astro-gold); color: var(--astro-night); }
-  .btn-ghost { background: transparent; border: 1px solid rgba(216, 180, 106, 0.45); color: var(--astro-moon); font-weight: 500; }
-  .btn-gold:active, .btn-ghost:active { transform: scale(0.97); }
-  .btn-gold:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-primary { background: var(--astro-accent); color: var(--astro-night); }
+  .btn-ghost { background: transparent; border: 1px solid rgba(140, 178, 255, 0.45); color: var(--astro-moon); font-weight: 500; }
+  .btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
   .field { display: flex; flex-direction: column; gap: 8px; }
   .field label { font-size: 14px; color: var(--astro-haze); }
   .input {
-    box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(216, 180, 106, 0.25);
+    box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(140, 178, 255, 0.25);
     background: var(--astro-ink); color: var(--astro-moon); font: 16px/1.4 var(--font-sans);
   }
-  .input:focus-visible { border-color: var(--astro-gold); }
+  .input:focus-visible { border-color: var(--astro-accent); }
   .error-text { color: #E26D6D; font-size: 14px; }
   @media (hover: hover) and (pointer: fine) {
-    .btn-gold:hover { background: #E6C88A; }
-    .btn-ghost:hover { border-color: var(--astro-gold); }
+    .btn-primary:hover { background: #A9C6FF; }
+    .btn-ghost:hover { border-color: var(--astro-accent); }
   }
 }
 
@@ -58,11 +62,11 @@
 @layer components {
   .fan-wrap { display: flex; flex-direction: column; gap: 4px; }
   /* Picker: slots that fill as cards are picked (prototype; 76×124 on desktop as in mockup D2). */
-  .picker-slot { display: block; width: 40px; height: 64px; border-radius: 8px; border: 1px dashed rgba(216, 180, 106, 0.4); box-sizing: border-box; overflow: hidden; }
-  .picker-slot[data-filled] { border: 0; box-shadow: 0 8px 22px rgba(216, 180, 106, 0.25); }
+  .picker-slot { display: block; width: 40px; height: 64px; border-radius: 8px; border: 1px dashed rgba(140, 178, 255, 0.4); box-sizing: border-box; overflow: hidden; }
+  .picker-slot[data-filled] { border: 0; box-shadow: 0 8px 22px rgba(233, 180, 76, 0.25); }
   .picker-slot .card-back { width: 100%; height: 100%; border-radius: 8px; }
   @media (min-width: 1024px) {
-    .picker { background: radial-gradient(110% 80% at 50% 100%, #2A2350 0%, #12122A 55%, #0F0F1E 100%); }
+    .picker { background: radial-gradient(110% 80% at 50% 100%, #16203A 0%, #0C1222 55%, #0A0E1A 100%); }
     .picker-slot { width: 76px; height: 124px; border-radius: 9px; }
   }
   .fan-stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; border-radius: 16px; }
@@ -74,17 +78,17 @@
   }
   .fan-card .card-back { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); }
   .fan-card[data-lifted] .card-back { box-shadow: 0 0 0 1px var(--astro-moon), 0 16px 34px rgba(0, 0, 0, 0.6); }
-  .fan-card[aria-pressed="true"] .card-back { box-shadow: 0 0 0 2px var(--astro-gold), 0 12px 28px rgba(216, 180, 106, 0.45); }
+  .fan-card[aria-pressed="true"] .card-back { box-shadow: 0 0 0 2px var(--astro-gold), 0 12px 28px rgba(233, 180, 76, 0.45); }
   .fan-card:focus-visible { outline: 2px solid var(--astro-moon); outline-offset: 3px; }
   .fan-edge {
-    position: absolute; top: 0; bottom: 0; width: 80px; display: flex; align-items: center; color: var(--astro-gold);
+    position: absolute; top: 0; bottom: 0; width: 80px; display: flex; align-items: center; color: var(--astro-accent);
     pointer-events: none; opacity: 0; transition: opacity 200ms ease, background-color 150ms ease;
   }
   .fan-edge[data-on] { opacity: 1; }
-  .fan-edge-left { left: 0; padding-left: 8px; background: linear-gradient(90deg, rgba(15, 15, 32, 0.7), transparent); }
-  .fan-edge-right { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(270deg, rgba(15, 15, 32, 0.7), transparent); }
-  .fan-edge-left[data-sliding] { background: linear-gradient(90deg, rgba(216, 180, 106, 0.22), transparent); }
-  .fan-edge-right[data-sliding] { background: linear-gradient(270deg, rgba(216, 180, 106, 0.22), transparent); }
+  .fan-edge-left { left: 0; padding-left: 8px; background: linear-gradient(90deg, rgba(8, 11, 20, 0.7), transparent); }
+  .fan-edge-right { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(270deg, rgba(8, 11, 20, 0.7), transparent); }
+  .fan-edge-left[data-sliding] { background: linear-gradient(90deg, rgba(140, 178, 255, 0.22), transparent); }
+  .fan-edge-right[data-sliding] { background: linear-gradient(270deg, rgba(140, 178, 255, 0.22), transparent); }
   @media (prefers-reduced-motion: reduce) { .fan-edge { transition: none; } }
 
   /* The flip on reveal: 600 ms is a deliberate ritual moment (the spec's one exception to the 300 ms rule). */

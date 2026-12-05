@@ -37,7 +37,7 @@ export default function DeskEarningsPage() {
                 </h2>
                 <ul className="m-0 flex list-none flex-col p-0">
                   {lines.map((l, i) => (
-                    <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-gold/10 py-2 text-sm last:border-0">
+                    <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-accent/10 py-2 text-sm last:border-0">
                       <span className="flex flex-col">
                         <span>{l.kind === "earned" ? t("app.desk.earned") : t("app.desk.reversed_line")}{l.spread ? ` · ${spreadOf(t, l.spread)}` : ""}</span>
                         <span className="text-xs text-muted">{l.paid ? t("app.desk.paid_out") : t("app.desk.unpaid")}</span>
@@ -55,7 +55,7 @@ export default function DeskEarningsPage() {
           {data.payouts.length ? (
             <ul className="m-0 flex list-none flex-col p-0">
               {data.payouts.map((p, i) => (
-                <li key={i} className="flex flex-col gap-0.5 border-b border-gold/10 py-2 text-sm last:border-0">
+                <li key={i} className="flex flex-col gap-0.5 border-b border-accent/10 py-2 text-sm last:border-0">
                   <span>{t("app.desk.payout_line", { month: formatMonth(p.month.slice(0, 7), t.locale), amount: formatMoney(p.total, p.currency) })}</span>
                   {p.note ? <span className="text-xs text-muted">{p.note}</span> : null}
                 </li>

@@ -20,7 +20,7 @@ const REASONS: Record<string, AppKey> = {
 function Step({ n, done, children }: { n: number; done: boolean; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 text-sm leading-relaxed">
-      <span aria-hidden="true" className={`flex size-[26px] flex-none items-center justify-center rounded-full text-xs font-semibold ${done ? "bg-ok text-night" : "border border-gold text-gold"}`}>{done ? "✓" : n}</span>
+      <span aria-hidden="true" className={`flex size-[26px] flex-none items-center justify-center rounded-full text-xs font-semibold ${done ? "bg-ok text-night" : "border border-accent text-accent"}`}>{done ? "✓" : n}</span>
       <span className="flex flex-col gap-3">{children}</span>
     </li>
   );
@@ -55,8 +55,8 @@ export function OfferAccept(props: { offerId: string; reader: boolean; portalRol
         <h1 className="m-0 font-display text-[32px] leading-tight">{t("app.offer.done_title")}</h1>
         {done.reader ? <p className="m-0 text-sm leading-relaxed text-haze">{t("app.offer.done_reader")}</p> : null}
         {done.portal ? <p className="m-0 text-sm leading-relaxed text-haze">{t("app.offer.done_staff")}</p> : null}
-        {done.reader ? <a className="btn-gold" href="/desk">{t("app.offer.open_desk")}</a> : null}
-        {done.portal && props.adminUrl ? <a className={done.reader ? "btn-ghost" : "btn-gold"} href={props.adminUrl}>{t("app.invite.open_portal")}</a> : null}
+        {done.reader ? <a className="btn-primary" href="/desk">{t("app.offer.open_desk")}</a> : null}
+        {done.portal && props.adminUrl ? <a className={done.reader ? "btn-ghost" : "btn-primary"} href={props.adminUrl}>{t("app.invite.open_portal")}</a> : null}
       </div>
     );
 
@@ -66,7 +66,7 @@ export function OfferAccept(props: { offerId: string; reader: boolean; portalRol
       <span className="eyebrow">{t("app.offer.eyebrow")}</span>
       <h1 className="m-0 font-display text-[36px] font-medium leading-tight">{props.title}</h1>
       <p className="m-0 text-[15px] leading-relaxed text-haze">{props.text}</p>
-      <ol aria-label={t("app.offer.steps_label")} className="m-0 flex list-none flex-col gap-4 rounded-2xl border border-gold/15 bg-[rgba(20,20,42,.85)] p-4">
+      <ol aria-label={t("app.offer.steps_label")} className="m-0 flex list-none flex-col gap-4 rounded-2xl border border-accent/15 bg-[rgba(14,20,36,.85)] p-4">
         <Step n={1} done>{t("app.offer.step_signed_in")}</Step>
         <Step n={2} done={props.twoFactorEnabled}>
           {t("app.offer.step_authenticator")}
@@ -77,14 +77,14 @@ export function OfferAccept(props: { offerId: string; reader: boolean; portalRol
             {t("app.offer.step_guidelines")}
             {props.children}
             <label className="flex items-start gap-2.5">
-              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-gold" />
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-accent" />
               {t("app.offer.agree")}
             </label>
           </Step>
         ) : null}
       </ol>
       <FormError message={error} />
-      <button type="button" className="btn-gold" disabled={!ready || busy} onClick={accept}>{busy ? t("app.offer.accept_busy") : t("app.offer.accept")}</button>
+      <button type="button" className="btn-primary" disabled={!ready || busy} onClick={accept}>{busy ? t("app.offer.accept_busy") : t("app.offer.accept")}</button>
       <a className="btn-ghost" href="/today">{t("app.offer.no_thanks")}</a>
       <p className="m-0 text-center text-xs leading-relaxed text-muted">{props.expires}</p>
     </div>

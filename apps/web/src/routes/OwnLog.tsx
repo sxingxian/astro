@@ -63,9 +63,9 @@ export default function OwnLogPage() {
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.log_lede")}</p>
       </header>
 
-      <div role="radiogroup" aria-label={t("app.own.spread")} className="flex gap-1 rounded-full border border-gold/20 bg-ink p-1 lg:max-w-sm">
+      <div role="radiogroup" aria-label={t("app.own.spread")} className="flex gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-sm">
         {(["one", "three"] as const).map((s) => (
-          <button key={s} type="button" role="radio" aria-checked={spread === s} onClick={() => pickSpread(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${spread === s ? "bg-[#2A2350] text-moon" : "text-haze"}`}>
+          <button key={s} type="button" role="radio" aria-checked={spread === s} onClick={() => pickSpread(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${spread === s ? "bg-[#16203A] text-moon" : "text-haze"}`}>
             {t(s === "one" ? "app.journal.one" : "app.journal.three")}
           </button>
         ))}
@@ -80,7 +80,7 @@ export default function OwnLogPage() {
             const c = cards[i];
             const s = slots[i]!;
             return (
-              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${cardName(c.id, t.locale)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-gold bg-[linear-gradient(180deg,#2A2350,#14142A)] text-moon" : "border-dashed border-gold/45 bg-ink text-haze"}`}>
+              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${cardName(c.id, t.locale)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-accent bg-[linear-gradient(180deg,#16203A,#0E1424)] text-moon" : "border-dashed border-accent/45 bg-ink text-haze"}`}>
                 {c ? (
                   <>
                     <span className="font-display text-[15px] leading-tight">{cardName(c.id, t.locale)}</span>
@@ -88,7 +88,7 @@ export default function OwnLogPage() {
                   </>
                 ) : (
                   <>
-                    <span aria-hidden="true" className="text-lg text-gold">+</span>
+                    <span aria-hidden="true" className="text-lg text-accent">+</span>
                     {t(s.kind === "major" ? "app.own.choose_major" : s.kind === "minor" ? "app.own.choose_minor" : "app.own.choose_card")}
                   </>
                 )}
@@ -109,7 +109,7 @@ export default function OwnLogPage() {
       </div>
 
       {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
-      <button type="submit" className="btn-gold lg:self-start" disabled={busy}>{busy ? t("app.own.saving") : t("app.own.save")}</button>
+      <button type="submit" className="btn-primary lg:self-start" disabled={busy}>{busy ? t("app.own.saving") : t("app.own.save")}</button>
 
       <CardChooser
         open={target !== null}

@@ -80,7 +80,7 @@ export default function ReadingPage() {
         <div className="panel flex flex-col gap-3 p-5">
           <p className="m-0 font-display text-2xl">{tr("app.reading.keep_title")}</p>
           <p className="m-0 text-sm leading-relaxed text-haze">{tr("app.reading.keep_text")}</p>
-          <a className="btn-gold" href="/sign-up">{tr("app.reading.keep_button")}</a>
+          <a className="btn-primary" href="/sign-up">{tr("app.reading.keep_button")}</a>
         </div>
       )}
       <a href={`/reading/${reading.sessionId}/verify`}>{tr("app.reading.verify_link")}</a>
@@ -103,7 +103,7 @@ export default function ReadingPage() {
           <h1 className="m-0 font-display text-[clamp(2rem,8.6vw,3rem)] font-medium leading-none">{t.title}</h1>
           <p className="m-0 text-sm text-muted">{t.line}</p>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {t.card.keywords.map((k) => <li key={k} className="rounded-full border border-gold/30 px-3 py-1 text-xs text-haze">{k}</li>)}
+            {t.card.keywords.map((k) => <li key={k} className="rounded-full border border-accent/30 px-3 py-1 text-xs text-haze">{k}</li>)}
           </ul>
         </header>
         <section aria-labelledby="meaning" className="flex flex-col gap-4">
@@ -141,7 +141,7 @@ export default function ReadingPage() {
                 {m.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
               <div className="flex flex-col items-center gap-1.5">
-                <FlipCard width={76} height={124} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full bg-[#1A1736]" /></FlipCard>
+                <FlipCard width={76} height={124} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" /></FlipCard>
                 {c.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
             </div>
@@ -149,7 +149,7 @@ export default function ReadingPage() {
             <p data-testid="meaning-summary" className="m-0 leading-relaxed">{text.theme}</p>
             <p className="m-0 leading-relaxed text-haze">{text.clarifier}</p>
             <details className="text-sm">
-              <summary className="cursor-pointer text-gold">{tr("app.reading.read_both")}</summary>
+              <summary className="cursor-pointer text-accent">{tr("app.reading.read_both")}</summary>
               <div className="mt-3 flex flex-col gap-3 leading-relaxed text-haze">
                 <p className="m-0 font-semibold text-moon">{m.title}</p>
                 {m.side.body.map((p, k) => <p key={`m${k}`} className="m-0">{p}</p>)}

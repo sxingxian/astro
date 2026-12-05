@@ -53,7 +53,7 @@ export function SetupTwoStep() {
           <input id="tfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} className="input text-center text-2xl tracking-[0.3em]" />
         </div>
         <FormError message={error} />
-        <button type="submit" className="btn btn-gold" disabled={busy}>Confirm</button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>Confirm</button>
       </form>
     );
 
@@ -62,9 +62,9 @@ export function SetupTwoStep() {
       <div className="flex flex-col gap-4">
         <p className="m-0 text-sm leading-relaxed text-haze">Save these backup codes somewhere safe, such as your password manager. Each one works once if you lose your phone. They won&apos;t be shown again.</p>
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 font-mono text-sm">
-          {setup.backupCodes.map((c) => <li key={c} data-testid="backup-code" className="rounded-lg border border-gold/20 px-3 py-2">{c}</li>)}
+          {setup.backupCodes.map((c) => <li key={c} data-testid="backup-code" className="rounded-lg border border-accent/20 px-3 py-2">{c}</li>)}
         </ul>
-        <button type="button" className="btn btn-gold" onClick={() => window.location.assign(BASE)}>I&apos;ve saved them</button>
+        <button type="button" className="btn btn-primary" onClick={() => window.location.assign(BASE)}>I&apos;ve saved them</button>
       </div>
     );
 
@@ -75,7 +75,7 @@ export function SetupTwoStep() {
         <input id="tfa-password" name="password" type="password" autoComplete="current-password" required maxLength={128} className="input" />
       </div>
       <FormError message={error} />
-      <button type="submit" className="btn btn-gold" disabled={busy}>Continue</button>
+      <button type="submit" className="btn btn-primary" disabled={busy}>Continue</button>
     </form>
   );
 }

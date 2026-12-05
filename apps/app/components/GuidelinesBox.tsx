@@ -8,7 +8,7 @@ export function GuidelinesBox({ label, children }: { label: string; children: Re
   return (
     <>
       {zh ? <p role="note" className="m-0 text-sm leading-relaxed text-haze">{t("app.legal.english_note")}</p> : null}
-      <section aria-label={label} tabIndex={0} lang={zh ? "en-GB" : undefined} className="max-h-[320px] overflow-y-auto rounded-2xl border border-gold/20 bg-[rgba(20,20,42,.85)] p-5 text-sm focus:outline-2 focus:outline-gold">
+      <section aria-label={label} tabIndex={0} lang={zh ? "en-GB" : undefined} className="max-h-[320px] overflow-y-auto rounded-2xl border border-accent/20 bg-[rgba(14,20,36,.85)] p-5 text-sm focus:outline-2 focus:outline-accent">
         {children}
       </section>
     </>

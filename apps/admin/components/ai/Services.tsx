@@ -106,7 +106,7 @@ export function Services({ services, ask, notify, spotsOf, onDeleted }: { servic
         <h2 id="svc-h" className="m-0 text-base font-semibold">Services and keys</h2>
         <div className="flex gap-2">
           <button type="button" className="btn min-h-9" onClick={async () => { for (const s of services) await test(s.id); }} disabled={services.length === 0}>Test all</button>
-          <button type="button" className="btn btn-gold min-h-9" onClick={() => setOpen({ mode: "add" })}>Add a service</button>
+          <button type="button" className="btn btn-primary min-h-9" onClick={() => setOpen({ mode: "add" })}>Add a service</button>
         </div>
       </div>
       <div className="px-3"><FormError message={error} /></div>
@@ -131,7 +131,7 @@ export function Services({ services, ask, notify, spotsOf, onDeleted }: { servic
                     <span className="block truncate font-mono text-xs text-muted" title={`${typeOf(s.provider).label} · ${s.model}`}>{s.provider === "workers_ai" ? "Workers AI" : s.provider === "openai_compatible" ? "Other" : typeOf(s.provider).label} · {s.model}</span>
                   </td>
                   <td data-label="Company" className="truncate">{s.company}</td>
-                  <td data-label="Key" className="whitespace-nowrap">{s.provider === "workers_ai" ? <span className="text-muted">None needed</span> : s.keyLast4 ? <span className="font-mono text-gold">••••{s.keyLast4}</span> : <span className="text-muted">No key</span>}</td>
+                  <td data-label="Key" className="whitespace-nowrap">{s.provider === "workers_ai" ? <span className="text-muted">None needed</span> : s.keyLast4 ? <span className="font-mono text-accent">••••{s.keyLast4}</span> : <span className="text-muted">No key</span>}</td>
                   <td data-label="Status">
                     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[st.tone]}`}>{st.label}</span>
                     {st.line ? <span className="block mt-1 text-xs text-haze leading-snug">{st.line}</span> : null}
@@ -286,7 +286,7 @@ function ServiceForm({ service, ask, onDone, onCancel, onDelete }: { service?: S
       )}
       {service ? (
         <div className="flex items-center gap-3">
-          <button type="button" role="switch" aria-checked={f.enabled} aria-label="In use" onClick={() => set("enabled", !f.enabled)} className={`relative w-11 h-6 shrink-0 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${f.enabled ? "bg-gold border-gold" : "bg-transparent border-gold/40"}`}>
+          <button type="button" role="switch" aria-checked={f.enabled} aria-label="In use" onClick={() => set("enabled", !f.enabled)} className={`relative w-11 h-6 shrink-0 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${f.enabled ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}>
             <span className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${f.enabled ? "translate-x-5 bg-night" : "bg-moon"}`} />
           </button>
           <span className="text-sm">In use <span className="block text-xs text-muted">When off, every role skips it.</span></span>
@@ -295,7 +295,7 @@ function ServiceForm({ service, ask, onDone, onCancel, onDelete }: { service?: S
       <FormError message={error} />
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex gap-2">
-          <button type="submit" className="btn btn-gold">{service ? "Save changes" : "Add and test"}</button>
+          <button type="submit" className="btn btn-primary">{service ? "Save changes" : "Add and test"}</button>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
         {onDelete ? <button type="button" className="btn btn-danger" onClick={onDelete}>Delete service</button> : null}

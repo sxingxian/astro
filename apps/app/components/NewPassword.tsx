@@ -25,7 +25,7 @@ export function useNewPassword({ label, confirmLabel, id }: { label: AppKey; con
       <div className="field">
         <label htmlFor={id}>{t(label)}</label>
         <input id={id} type="password" autoComplete="new-password" required minLength={12} maxLength={128} className="input" value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby={`${id}-hint`} />
-        <p id={`${id}-hint`} className={`m-0 text-sm ${hint.ok ? "text-gold" : "text-muted"}`}>{t(hint.key, hint.values)}</p>
+        <p id={`${id}-hint`} className={`m-0 text-sm ${hint.ok ? "text-accent" : "text-muted"}`}>{t(hint.key, hint.values)}</p>
       </div>
       <div className="field">
         <label htmlFor={`${id}-confirm`}>{t(confirmLabel)}</label>

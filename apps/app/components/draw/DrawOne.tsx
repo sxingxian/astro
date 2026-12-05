@@ -59,7 +59,7 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
           <>
             <p className="m-0 text-sm text-haze" aria-live="polite">{selected.length ? t("app.draw.chosen_one") : t("app.draw.chosen_none")}</p>
             <FormError message={error} />
-            <button type="button" className="btn-gold lg:self-start lg:px-10" disabled={selected.length !== 1 || busy} onClick={() => void turn()}>{t("app.draw.turn")}</button>
+            <button type="button" className="btn-primary lg:self-start lg:px-10" disabled={selected.length !== 1 || busy} onClick={() => void turn()}>{t("app.draw.turn")}</button>
             {/* A reader's first pick seals the deck, so there's no fingerprint to show before it. */}
             {deck.fingerprint ? <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} /> : null}
             {paid ? null : <p className="m-0 text-xs text-muted">{t("app.draw.one_note")}</p>}

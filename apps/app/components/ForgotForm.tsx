@@ -38,7 +38,7 @@ export function ForgotForm({ mode, siteKey }: { mode: "on" | "off"; siteKey: str
         </div>
         <Turnstile mode={mode} siteKey={siteKey} action="reset" onToken={onToken} />
         <FormError message={error} />
-        <button type="submit" className="btn-gold w-full" disabled={busy}>{busy ? t("app.forgot.button_busy") : t("app.forgot.button")}</button>
+        <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? t("app.forgot.button_busy") : t("app.forgot.button")}</button>
       </form>
     </AuthShell>
   );

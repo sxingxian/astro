@@ -1,23 +1,37 @@
 import { saveBlob } from "../save";
-import { fitText, sans, serif, type shareLayout } from "./layout";
+import { display, fitText, sans, type shareLayout } from "./layout";
 
 type Layout = ReturnType<typeof shareLayout>;
-const GOLD = "#D8B46A";
-const MOON = "#EDE6D6";
-const STAR = new Path2D("M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z");
+const ACCENT = "#8CB2FF";
+const GOLD = "#E9B44C";
+const GOLD_SOFT = "rgba(233, 180, 76, 0.55)";
+const MOON = "#E6ECF5";
+const NIGHT = "#06080F";
 
-function star(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, width: number) {
+/** The Astro mark in a size×size box: an orbit, a gold planet and (on the dark page) a small moon, as in AstroMark. */
+function mark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, width: number, orbit = ACCENT, moon = true) {
+  const u = size / 24;
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(size / 24, size / 24);
-  ctx.lineWidth = (width * 24) / size;
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = GOLD;
-  ctx.stroke(STAR);
+  ctx.beginPath();
+  ctx.ellipse(12 * u, 12 * u, 10.5 * u, 4.6 * u, (-24 * Math.PI) / 180, 0, Math.PI * 2);
+  ctx.lineWidth = width;
+  ctx.strokeStyle = orbit;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(12 * u, 12 * u, 3.6 * u, 0, Math.PI * 2);
+  ctx.fillStyle = GOLD;
+  ctx.fill();
+  if (moon) {
+    ctx.beginPath();
+    ctx.arc(20.6 * u, 6.7 * u, 1.6 * u, 0, Math.PI * 2);
+    ctx.fillStyle = MOON;
+    ctx.fill();
+  }
   ctx.restore();
 }
 
-/** A card face: frame, star and name. A reversed card is the same face turned upside down, as in the app. */
+/** A card face as in the app: light face, gold trim, the mark and the name. Reversed is the same face upside down. */
 function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: number; h: number; name: string; reversed: boolean }) {
   ctx.save();
   if (it.reversed) {
@@ -26,27 +40,29 @@ function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: numb
     ctx.translate(-(it.x + it.w / 2), -(it.y + it.h / 2));
   }
   const r = it.w * 0.09;
-  const fill = ctx.createLinearGradient(0, it.y, 0, it.y + it.h);
-  fill.addColorStop(0, "#3A3170");
-  fill.addColorStop(0.55, "#1F1B42");
-  fill.addColorStop(1, "#14142A");
   ctx.beginPath();
   ctx.roundRect(it.x, it.y, it.w, it.h, r);
-  ctx.fillStyle = fill;
+  ctx.fillStyle = MOON;
   ctx.fill();
   ctx.lineWidth = Math.max(2, it.w / 90);
   ctx.strokeStyle = GOLD;
   ctx.stroke();
+  const inset = it.w * 0.045;
+  ctx.beginPath();
+  ctx.roundRect(it.x + inset, it.y + inset, it.w - 2 * inset, it.h - 2 * inset, r * 0.7);
+  ctx.lineWidth = Math.max(1, it.w / 180);
+  ctx.strokeStyle = GOLD_SOFT;
+  ctx.stroke();
 
-  const s = it.w * 0.36;
-  star(ctx, it.x + (it.w - s) / 2, it.y + it.h * 0.45 - s / 2, s, Math.max(1.5, it.w / 160));
+  const s = it.w * 0.42;
+  mark(ctx, it.x + (it.w - s) / 2, it.y + it.h * 0.45 - s / 2, s, Math.max(1.5, it.w / 140), NIGHT, false);
 
-  const size = Math.max(16, Math.round(it.w * 0.13));
-  const font = serif(size, 500);
+  const size = Math.max(16, Math.round(it.w * 0.12));
+  const font = display(size, 600);
   ctx.font = font;
   const lines = fitText(it.name, it.w * 0.84, 3, font, (t) => ctx.measureText(t).width);
   const lh = size * 1.1;
-  ctx.fillStyle = MOON;
+  ctx.fillStyle = NIGHT;
   ctx.textAlign = "center";
   const first = it.y + it.h * 0.92 - (lines.length - 1) * lh;
   lines.forEach((l, i) => ctx.fillText(l, it.x + it.w / 2, first + i * lh));
@@ -56,7 +72,7 @@ function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: numb
 /** Draws the layout on a canvas and returns a PNG. Made entirely in the browser: nothing is uploaded. */
 export async function renderShare(layout: Layout): Promise<Blob> {
   // Wait for the app's own fonts (self-hosted), or the canvas falls back to system fonts.
-  await Promise.all([serif(40, 500), serif(40, 600), serif(40, 500, true), sans(30, 400), sans(30, 500), sans(30, 600)].map((f) => document.fonts.load(f).catch(() => [])));
+  await Promise.all([display(40, 500), display(40, 600), sans(30, 400), sans(30, 500), sans(30, 600)].map((f) => document.fonts.load(f).catch(() => [])));
   const canvas = document.createElement("canvas");
   canvas.width = layout.width;
   canvas.height = layout.height;
@@ -66,15 +82,15 @@ export async function renderShare(layout: Layout): Promise<Blob> {
   const cx = layout.width / 2;
   const cy = layout.height * (layout.height > layout.width ? 0.22 : 0.3);
   const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(layout.width, layout.height) * 0.75);
-  bg.addColorStop(0, "#2A2350");
-  bg.addColorStop(0.58, "#12112A");
-  bg.addColorStop(1, "#0B0B14");
+  bg.addColorStop(0, "#16203A");
+  bg.addColorStop(0.58, "#0A0F1C");
+  bg.addColorStop(1, "#06080F");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, layout.width, layout.height);
   ctx.textBaseline = "alphabetic";
 
   for (const it of layout.items) {
-    if (it.kind === "mark") star(ctx, it.x, it.y, it.size, Math.max(1.5, it.size / 17));
+    if (it.kind === "mark") mark(ctx, it.x, it.y, it.size, Math.max(1.5, it.size / 17));
     else if (it.kind === "card") card(ctx, it);
     else {
       ctx.font = it.font;

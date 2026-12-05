@@ -16,7 +16,7 @@ export const fan = Array.from({ length: 22 }, (_, i) => ({
 export function DeckChapter({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, copyLines } = wording(lang);
   return (
-    <section id="deck" aria-labelledby="h-deck" tabIndex={-1} className="relative border-t border-gold/10 px-5 pb-16 pt-28 sm:px-10">
+    <section id="deck" aria-labelledby="h-deck" tabIndex={-1} className="relative border-t border-accent/10 px-5 pb-16 pt-28 sm:px-10">
       <div className="mx-auto max-w-[1280px]">
         <ChapterIntro label={chapterLabel("deck", copy("landing.deck.chapter"))} titleId="h-deck" title={copyLines("landing.deck.title")} lede={copy("landing.deck.lede")} align="center" />
       </div>

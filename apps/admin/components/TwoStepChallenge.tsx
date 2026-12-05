@@ -36,7 +36,7 @@ export function TwoStepChallenge() {
         </div>
       )}
       <FormError message={error} />
-      <button type="submit" className="btn btn-gold w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
+      <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
       <button type="button" className="btn w-full" onClick={() => { setBackup(!backup); setError(null); }}>
         {backup ? "Use my authenticator app" : "Use a backup code instead"}
       </button>

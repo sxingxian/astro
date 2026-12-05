@@ -184,7 +184,7 @@ export function writeRoutes(app: App) {
         if (!(await takePasswordAttempt(c.get("db")(), user.uid))) return fail(c, 429, "too_many_attempts");
         const { headers, response } = await authFor(c.get("env"), c.get("db")()).api.enableTwoFactor({ body: { password: body.password }, headers: c.req.raw.headers, returnHeaders: true });
         if (response.method !== "totp") return fail(c, 500, "unexpected_method");
-        const svg = await QRCode.toString(response.totpURI, { type: "svg", margin: 1, color: { dark: "#0B0B14", light: "#EDE6D6" } });
+        const svg = await QRCode.toString(response.totpURI, { type: "svg", margin: 1, color: { dark: "#06080F", light: "#E6ECF5" } });
         const secret = new URL(response.totpURI).searchParams.get("secret") ?? "";
         keepCookies(c, headers);
         return c.json({ totpURI: response.totpURI, qr: `data:image/svg+xml;base64,${btoa(svg)}`, secret, backupCodes: response.backupCodes });

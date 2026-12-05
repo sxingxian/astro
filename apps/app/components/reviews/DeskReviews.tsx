@@ -61,11 +61,11 @@ function Item({ item, onReported }: { item: Data["items"][number]; onReported: (
     await onReported();
   }
   return (
-    <li className="flex flex-col gap-2 rounded-[14px] border border-gold/15 p-3.5">
+    <li className="flex flex-col gap-2 rounded-[14px] border border-accent/15 p-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-gold" aria-label={t("app.reviews.star", { n: String(item.stars) })}>
+        <span className="text-accent" aria-label={t("app.reviews.star", { n: String(item.stars) })}>
           {"★".repeat(item.stars)}
-          <span className="text-gold/30">{"★".repeat(5 - item.stars)}</span>
+          <span className="text-accent/30">{"★".repeat(5 - item.stars)}</span>
         </span>
         <span className="text-xs text-muted">{formatMonth(item.month, locale)}</span>
       </div>

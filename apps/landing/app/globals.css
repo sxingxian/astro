@@ -4,15 +4,17 @@
 @source "../../../packages/ui/src";
 
 @theme {
-  --color-night: #0B0B14;
-  --color-ink: #14142A;
-  --color-nebula: #2A2350;
-  --color-gold: #D8B46A;
-  --color-moon: #EDE6D6;
-  --color-muted: #8C88A6;
-  --color-haze: #B9B4CF;
-  --font-display: var(--font-display), "Cormorant Garamond", Georgia, serif;
-  --font-sans: var(--font-ui), Inter, system-ui, sans-serif;
+  --color-night: #06080F;
+  --color-ink: #0E1424;
+  --color-nebula: #16203A;
+  --color-accent: #8CB2FF;
+  --color-gold: #E9B44C; /* cards only: trim, the picked card, reversed labels */
+  --color-moon: #E6ECF5;
+  --color-muted: #7E8BA3;
+  --color-haze: #A9B4C8;
+  --font-display: var(--font-ui), "Geist", system-ui, sans-serif;
+  --font-sans: var(--font-ui), "Geist", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   --ease-astro-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-astro-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
@@ -22,39 +24,43 @@
 @layer base {
 html { background: var(--astro-night); color: var(--astro-moon); color-scheme: dark; }
 body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-a { color: var(--astro-gold); }
-:focus-visible { outline: 2px solid var(--astro-gold); outline-offset: 3px; border-radius: 4px; }
+a { color: var(--astro-accent); }
+:focus-visible { outline: 2px solid var(--astro-accent); outline-offset: 3px; border-radius: 4px; }
+.font-display { letter-spacing: -0.03em; }
 }
+
+/* Orbit: a faint star-chart grid behind the hero, fading out towards the edges. */
+.sky-grid { background-image: linear-gradient(rgba(140, 178, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(140, 178, 255, 0.05) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(ellipse at 50% 45%, #000 40%, transparent 80%); }
 
 @layer components {
 
 .skip-link {
   position: absolute; left: 16px; top: -100px; z-index: 50;
-  padding: 12px 18px; border-radius: 999px; background: var(--astro-gold); color: var(--astro-night);
+  padding: 12px 18px; border-radius: 12px; background: var(--astro-accent); color: var(--astro-night);
   font-weight: 600; text-decoration: none;
 }
 .skip-link:focus { top: 16px; }
 
 /* ---------- Components ---------- */
-.chapter { font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--astro-gold); font-weight: 600; }
-.h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: clamp(2.75rem, 6vw, 4.5rem); line-height: 1; letter-spacing: -0.01em; }
-.lede { margin: 0; max-width: 560px; font-size: clamp(1.0625rem, 1.6vw, 1.1875rem); line-height: 1.6; color: #B9B4CF; }
+.chapter { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-muted); font-weight: 500; }
+.h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(2.25rem, 5vw, 3.75rem); line-height: 1.02; letter-spacing: -0.04em; }
+.lede { margin: 0; max-width: 560px; font-size: clamp(1.0625rem, 1.6vw, 1.1875rem); line-height: 1.6; color: #A9B4C8; }
 
-.btn-gold, .btn-ghost {
+.btn-primary, .btn-ghost {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 26px;
-  border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none;
+  border-radius: 12px; font-weight: 600; font-size: 16px; text-decoration: none;
   transition: transform var(--duration-press) var(--ease-out), background-color var(--duration-hover) ease, border-color var(--duration-hover) ease;
 }
-.btn-gold { background: var(--astro-gold); color: var(--astro-night); }
-.btn-gold:hover { background: #E6C88A; color: var(--astro-night); }
-.btn-ghost { border: 1px solid rgba(216, 180, 106, 0.45); color: var(--astro-moon); font-weight: 500; }
-.btn-gold:active, .btn-ghost:active { transform: scale(0.97); }
+.btn-primary { background: var(--astro-accent); color: var(--astro-night); }
+.btn-primary:hover { background: #A9C6FF; color: var(--astro-night); }
+.btn-ghost { border: 1px solid rgba(140, 178, 255, 0.45); color: var(--astro-moon); font-weight: 500; }
+.btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
 
-.panel { background: var(--astro-ink); border: 1px solid rgba(216, 180, 106, 0.2); border-radius: 20px; }
+.panel { background: var(--astro-ink); border: 1px solid rgba(140, 178, 255, 0.2); border-radius: 20px; }
 @media (hover: hover) and (pointer: fine) {
-  .btn-ghost:hover { border-color: var(--astro-gold); }
+  .btn-ghost:hover { border-color: var(--astro-accent); }
   .lift { transition: transform var(--duration-ui) var(--ease-out), border-color var(--duration-ui) ease; }
-  .lift:hover { transform: translateY(-6px); border-color: var(--astro-gold); }
+  .lift:hover { transform: translateY(-6px); border-color: var(--astro-accent); }
 }
 
 
@@ -62,7 +68,7 @@ a { color: var(--astro-gold); }
 .line { display: block; overflow: hidden; padding-bottom: 0.2em; margin-bottom: -0.14em; }
 .line-in { display: inline-block; }
 
-.progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 40; background: var(--astro-gold); transform-origin: 0 50%; transform: scaleX(0); }
+.progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 40; background: var(--astro-accent); transform-origin: 0 50%; transform: scaleX(0); }
 
 /* Deck: 22 cards fanned around a point 900px below. */
 .deck-stage { position: relative; margin: 40px auto 0; max-width: 1280px; height: 460px; overflow: clip; }
@@ -72,7 +78,7 @@ a { color: var(--astro-gold); }
 .deck-flipper { position: absolute; inset: 0; transform-style: preserve-3d; }
 .deck-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 2px var(--astro-gold), 0 24px 60px rgba(0, 0, 0, 0.55); }
 .deck-side--face { transform: rotateY(180deg); }
-.deck-glow { position: absolute; inset: -18px; border-radius: 24px; background: radial-gradient(closest-side, rgba(216, 180, 106, 0.45), rgba(216, 180, 106, 0)); opacity: 0; }
+.deck-glow { position: absolute; inset: -18px; border-radius: 24px; background: radial-gradient(closest-side, rgba(233, 180, 76, 0.45), rgba(233, 180, 76, 0)); opacity: 0; }
 @media (max-width: 767px) {
   .deck-stage { height: 300px; }
   .deck { scale: 0.6; transform-origin: 50% 100%; }
@@ -80,7 +86,7 @@ a { color: var(--astro-gold); }
 
 .steps { margin: 28px auto 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 40px; font-size: 14px; color: var(--astro-moon); }
 .step { display: flex; align-items: center; gap: 10px; }
-.step b { font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--astro-gold); }
+.step b { font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--astro-accent); }
 
 /* Pairs scale down on phones so three columns always fit. */
 .pairs-stage { display: flex; justify-content: center; overflow: clip; }
@@ -104,6 +110,6 @@ html.lenis, html.lenis body { height: auto; }
 
 /* /zh/: Chinese uses the phone's own Chinese fonts, with no download; Latin letters keep Astro's fonts. Chinese has
    no italics, and the tight Latin display line-height clips Chinese characters, so headings open up a little. */
-html[lang="zh-Hans"] body { font-family: var(--font-ui), Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
-html[lang="zh-Hans"] :is(.h2, h1, .font-display) { font-family: var(--font-display), "Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", serif; line-height: 1.2; }
+html[lang="zh-Hans"] body { font-family: var(--font-ui), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
+html[lang="zh-Hans"] :is(.h2, h1, .font-display) { font-family: var(--font-ui), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif; line-height: 1.2; letter-spacing: 0; }
 html[lang="zh-Hans"] :is(em, i, .italic) { font-style: normal; }

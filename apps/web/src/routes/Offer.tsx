@@ -37,7 +37,7 @@ export default function OfferPage() {
         <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{t("app.offer.title_reader")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.offer.sign_in_text")}</p>
         <div className="actions">
-          <a className="btn-gold" href="/sign-in">{t("app.offer.sign_in")}</a>
+          <a className="btn-primary" href="/sign-in">{t("app.offer.sign_in")}</a>
         </div>
       </div>
     );

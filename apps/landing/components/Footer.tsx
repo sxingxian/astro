@@ -5,7 +5,7 @@ export function Footer({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, version } = wording(lang);
   const links = linksFor(lang);
   return (
-    <footer className="border-t border-gold/10">
+    <footer className="border-t border-accent/10">
       <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-6 px-5 py-12 text-[13px] text-muted sm:px-10">
         <p className="m-0"><span className="font-display text-xl text-moon">Astro</span> · {copy("landing.footer.disclaimer")}</p>
         <p className="m-0 flex flex-wrap gap-5">
