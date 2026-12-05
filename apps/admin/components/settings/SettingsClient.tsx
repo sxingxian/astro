@@ -358,19 +358,19 @@ export function SettingsClient({ initial, nextOpen, marseillePreview }: { initia
           </h2>
           <p className="m-0 text-sm text-muted">
             A second deck for accounts: the 78 cards with the traditional
-            Marseille numbers and titles, plus La Foudre and Le Consultant,
+            Marseille numbers and titles, plus La Foundre and Le Consultant,
             80 in all. People choose it in their own settings, and a change
             counts from their next draw. Guests always draw the Astro deck.
             Turning this off puts everyone back on the Astro deck at once; each
             person&apos;s choice is kept for when it&apos;s back on.
           </p>
           <div className="flex items-center justify-between gap-3 min-h-11">
-            <span className="text-sm">Offer Astro Marseille</span>
+            <span id="marseille-switch" className="text-sm">Offer Astro Marseille</span>
             <button
               type="button"
               role="switch"
               aria-checked={draft.astro_marseille}
-              aria-label="Astro Marseille deck"
+              aria-labelledby="marseille-switch"
               onClick={() => set("astro_marseille", !draft.astro_marseille)}
               className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.astro_marseille ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
             >

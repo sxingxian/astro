@@ -60,4 +60,7 @@ test("the owner edits an Astro Marseille meaning from the deck switch, apart fro
   expect(row?.key).toBe("marseille.justice.upright.summary");
   await page.getByRole("navigation", { name: "Deck" }).getByRole("link", { name: "Astro", exact: true }).click();
   await expect(page.getByRole("link", { name: /Justice/ }).first()).toBeVisible();
+  // Astro lists its own 78: the extras are edited under Astro Marseille only.
+  await expect(page.getByText("78 cards")).toBeVisible();
+  await expect(page.getByRole("link", { name: /La Foundre|Le Consultant/ })).toHaveCount(0);
 });

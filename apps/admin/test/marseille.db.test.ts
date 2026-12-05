@@ -100,9 +100,21 @@ describe("Astro Marseille meanings", () => {
     expect(f.english).toBe(marseilleDefault("justice"));
   });
 
-  it("keeps the Astro list as it was", async () => {
+  it("lists Astro's own 78 cards, without the extras", async () => {
     const astro = await cardScreen(db, "the-fool", "en");
+    expect(astro.cards).toHaveLength(78);
+    expect(astro.cards.map((c) => c.id)).not.toEqual(expect.arrayContaining(["la-foundre"]));
+    expect(astro.cards.map((c) => c.id)).not.toEqual(expect.arrayContaining(["le-consultant"]));
     expect(astro.cards.find((c) => c.id === "justice")).toMatchObject({ numeral: "XI", name: "Justice" });
+    // Asking for an extra on the Astro list opens the first card instead.
+    expect((await cardScreen(db, "la-foundre", "en")).card.id).toBe("the-fool");
+  });
+
+  it("still names an old unprefixed draft of an extra in the pending list", async () => {
+    await saveDraft(db, owner, "la-foundre.upright.summary", "An old Part A edit.");
+    const astro = await cardScreen(db, "the-fool", "en");
+    expect(astro.pending.map((p) => p.title)).toContain("La Foundre · Upright: summary");
+    await useDefault(db, owner, "la-foundre.upright.summary");
   });
 });
 

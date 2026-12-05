@@ -392,7 +392,7 @@ export interface CardField {
   english?: string;
 }
 
-/** The deck the Card library shows: Astro's own 78 + extras, or Astro Marseille's 80. */
+/** The deck the Card library shows: Astro's own 78, or Astro Marseille's 80. */
 export type ScreenDeck = "astro" | "astro_marseille";
 
 /** Each Marseille card's printed title in one language: published app wording, else the default. XIII has none. */
@@ -422,8 +422,9 @@ export async function cardScreen(db: Db, cardId: string, locale: Locale = "en", 
   const prefix = marseille ? MARSEILLE_PREFIX : "";
   const changed = new Set(pending.flatMap((k) => { const s = splitMeaningKey(k); return s && s.deck === deck ? [s.cardId] : []; }));
   // Both names on every card, so the library can be searched in either language.
-  // The extras sit with the Majors: both decks count them as trumps.
-  const library = marseille ? deckCards(deck) : [...allCards, ...deckExtras];
+  // Astro lists its own 78. La Foundre and Le Consultant are edited under Astro Marseille only: Medieval Feathers
+  // logs read their "marseille." keys. Marseille lists them with the Majors.
+  const library = marseille ? deckCards(deck) : allCards;
   const numeral = (c: (typeof library)[number]) => (marseille ? deckNumeral(deck, c) : c.numeral);
   const shown = (id: string) => titles?.get(id) ?? cardName(id, locale);
   const inList = (id: string) => (marseille ? shown(id) : cardName(id, locale));
@@ -438,6 +439,7 @@ export async function cardScreen(db: Db, cardId: string, locale: Locale = "en", 
     return [{ key, field: f.field, label: f.label, max: f.max, default: text, draft: drafts[key] ?? null, live: published[key] ?? null, ...(locale === "en" ? {} : { english: fieldText(englishMeaning, f.field) }) }];
   });
   // Pending covers both decks, since one publish carries both. Marseille lines say so.
+  // The extras stay known so an old unprefixed draft of them still shows its name.
   const known = new Set([...allCards, ...deckExtras].map((c) => c.id));
   const name = (id: string, of: ScreenDeck) => (known.has(id) ? (of === "astro_marseille" ? shown(id) : cardName(id, locale)) : id);
   return {

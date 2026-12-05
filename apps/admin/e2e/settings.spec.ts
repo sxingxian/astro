@@ -79,16 +79,17 @@ test("the Astro Marseille switch shows a three-card preview and saving it is aud
   await signInAs(context, baseURL, admin.id);
   await page.goto("/admin/settings");
   const section = page.getByRole("region", { name: "Astro Marseille" });
-  await expect(section.getByRole("switch", { name: "Astro Marseille deck" })).toHaveAttribute("aria-checked", "false");
+  await expect(section.getByRole("switch", { name: "Offer Astro Marseille" })).toHaveAttribute("aria-checked", "false");
   for (const name of [/La Justice/, /Trois de Coupes/, /Roi de Deniers/]) await expect(section.getByRole("img", { name })).toBeVisible();
-  await section.getByRole("switch", { name: "Astro Marseille deck" }).click();
+  await expect(section.getByText(/plus La Foundre and Le Consultant/)).toBeVisible();
+  await section.getByRole("switch", { name: "Offer Astro Marseille" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved.");
   expect((await sql<{ value: boolean }[]>`select value from app_setting where key = 'astro_marseille'`)[0]?.value).toBe(true);
   const [entry] = await sql<{ summary: { setting: string; value: string } }[]>`select summary from audit_log where actor_id = ${admin.id} and action = 'settings.change'`;
   expect(entry?.summary).toEqual({ setting: "astro_marseille", value: "true" });
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Astro Marseille deck" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("switch", { name: "Offer Astro Marseille" })).toHaveAttribute("aria-checked", "true");
   await restore();
 });
 
