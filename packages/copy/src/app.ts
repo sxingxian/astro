@@ -1066,7 +1066,6 @@ export const app = {
   "app.deck.mf.wheel_of_fortune": { group: "Medieval Feathers deck", label: "Title: Wheel of Fortune", where: "Cards logged from a Medieval Feathers deck", default: "La Roue de Fortune", max: S },
   "app.deck.mf.justice": { group: "Medieval Feathers deck", label: "Title: Justice", where: "Cards logged from a Medieval Feathers deck", default: "La Justice", max: S },
   "app.deck.mf.the_hanged_man": { group: "Medieval Feathers deck", label: "Title: The Hanged Man", where: "Cards logged from a Medieval Feathers deck", default: "Le Pendu", max: S },
-  "app.deck.mf.death": { group: "Medieval Feathers deck", label: "Title: Death", where: "Cards logged from a Medieval Feathers deck", default: "Sans nom", max: S },
   "app.deck.mf.temperance": { group: "Medieval Feathers deck", label: "Title: Temperance", where: "Cards logged from a Medieval Feathers deck", default: "Tempérance", max: S },
   "app.deck.mf.the_devil": { group: "Medieval Feathers deck", label: "Title: The Devil", where: "Cards logged from a Medieval Feathers deck", default: "Le Diable", max: S },
   "app.deck.mf.the_tower": { group: "Medieval Feathers deck", label: "Title: The Tower", where: "Cards logged from a Medieval Feathers deck", default: "La Maison Dieu", max: S },

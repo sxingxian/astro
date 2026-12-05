@@ -123,6 +123,7 @@ function readingRow(row: ReadingRow) {
     spread: r.spread,
     season: r.season,
     kind: r.kind,
+    deck: r.deck,
     question: row.kind === "own" ? row.question : null,
     private: r.private,
     cards,

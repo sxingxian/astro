@@ -1,3 +1,4 @@
+import type { DeckId } from "@astro/cards";
 import { stripHidden } from "@astro/copy";
 import { and, eq, rowsOf, runBatch, schema, sql, type AnyDb } from "@astro/db";
 
@@ -34,8 +35,9 @@ function cleanQuestion(q: string | undefined): string | null {
  * Saves a draw from the person's own deck, complete, in their own day. The day's count and the insert are one
  * statement; two taps at the very same moment could still make it 21, which is fine for a misuse cap.
  */
-export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: { spread: "one" | "three"; cards: OwnDeckCards; question?: string; note?: string }, now: Date): Promise<{ id: string }> {
-  const decks = await sealedOwnDecks(input.spread, input.cards);
+export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: { spread: "one" | "three"; deck?: DeckId; cards: OwnDeckCards; question?: string; note?: string }, now: Date): Promise<{ id: string }> {
+  const deck = input.deck ?? "astro";
+  const decks = await sealedOwnDecks(input.spread, input.cards, deck);
   if (!decks) throw new HttpError(422, "bad_cards");
   const question = cleanQuestion(input.question);
   const note = (input.note ?? "").trim() || null;
@@ -48,8 +50,8 @@ export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: {
       with n as (
         select count(*)::int as n from draw_session where user_id = ${userId} and kind = 'own' and local_day = ${day}::date
       ), s as (
-        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, source, question, created_at, completed_at)
-        select ${id}::uuid, ${userId}, ${input.spread}, ${day}::date, ${tz}, 'complete', 'own', 'own_deck', ${question}, ${at}::timestamptz, ${at}::timestamptz
+        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, source, deck, question, created_at, completed_at)
+        select ${id}::uuid, ${userId}, ${input.spread}, ${day}::date, ${tz}, 'complete', 'own', 'own_deck', ${deck}, ${question}, ${at}::timestamptz, ${at}::timestamptz
         from n where n.n < ${OWN_DRAWS_PER_DAY}
         returning id
       ), d as (
@@ -58,6 +60,8 @@ export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: {
         from s, jsonb_to_recordset(${JSON.stringify(decks)}::text::jsonb) as x(stage text, "order" text[], orientations text[], salt text, fingerprint text, picks integer[])
       ), t as (
         insert into reading_note (session_id, body) select s.id, ${note} from s where ${note}::text is not null
+      ), u as (
+        update "user" set log_deck = ${deck} from s where "user".id = ${userId} and "user".log_deck <> ${deck}
       )
       select id from s`)
   );

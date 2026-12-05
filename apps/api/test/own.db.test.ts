@@ -40,6 +40,28 @@ describe("logging a draw from your own deck", () => {
     expect(view.aiReadings).toEqual([]);
   });
 
+  it("logs a Medieval Feathers draw with an extra trump, and remembers the deck for the next log", async () => {
+    const p = await person();
+    const positions = pairs.map((x, i) => (i === 2 ? { ...x, card: "la-foundre" } : x));
+    const res = await send("/api/own", { spread: "three", deck: "medieval_feathers", positions }, p.cookie);
+    expect(res.status).toBe(200);
+    const { id } = await body(res);
+    const view = await body(await get(`/api/own/${id}`, p.cookie));
+    expect(view.reading.deck).toBe("medieval_feathers");
+    expect(view.reading.reveal[0].order).toEqual([M[7], "la-foundre", M[8]]);
+    expect((await admin<{ log_deck: string }[]>`select log_deck from "user" where id = ${p.uid}`)[0]!.log_deck).toBe("medieval_feathers");
+  });
+
+  it("refuses an extra from Astro's deck, and a deck it doesn't know", async () => {
+    const p = await person();
+    const positions = pairs.map((x, i) => (i === 0 ? { ...x, card: "le-consultant" } : x));
+    const astro = await send("/api/own", { spread: "three", positions }, p.cookie);
+    expect(astro.status).toBe(422);
+    expect((await body(astro)).error).toBe("bad_cards");
+    expect((await send("/api/own", { spread: "three", deck: "thoth", positions: pairs }, p.cookie)).status).toBe(400);
+    expect((await admin<{ log_deck: string }[]>`select log_deck from "user" where id = ${p.uid}`)[0]!.log_deck).toBe("astro");
+  });
+
   it("refuses wrong cards", async () => {
     const p = await person();
     const bad = [pairs.map((x, i) => (i === 0 ? { ...x, card: m[1] } : x)), pairs.map((x, i) => (i === 2 ? { ...x, card: M[7] } : x)), pairs.map((x, i) => (i === 1 ? { ...x, card: "nope" } : x)), [...pairs, pairs[0]]];

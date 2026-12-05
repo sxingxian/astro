@@ -1,4 +1,6 @@
-import { cardName, getCard } from "@astro/cards";
+import { cardName, getCard, mfHasTitle, mfTitleKey } from "@astro/cards";
+import { catalogue, defaultFor } from "@astro/copy";
+import { zh } from "@astro/copy/zh";
 import { eq, schema, type AnyDb } from "@astro/db";
 import { SEASON_POSITIONS, seasonOf, type SeasonKind } from "@astro/draw";
 import { applyOverrides, pairText } from "@astro/meanings";
@@ -20,14 +22,27 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     // Always the newest published meanings (one small read per step): a publish applies to the next step at once.
     liveSnapshot(db, "meanings", false, locale),
     // A seasonal spread is priced as Three pairs but its cards are one deck's, one per season position.
-    db.select({ season: schema.drawSession.season }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId))
+    db.select({ season: schema.drawSession.season, deck: schema.drawSession.deck }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId))
   ]);
   const picked = (stage: string) => {
     const d = decks.find((x) => x.stage === stage);
     return (d?.picks ?? []).map((p) => ({ cardId: d!.order[p]!, reversed: d!.orientations[p] === "reversed" }));
   };
   const meaningOf = (id: string) => applyOverrides(meaningIn(id, locale), overrides);
-  const named = (id: string) => ({ name: cardName(id, locale), ...(locale === "zh" ? { alias: getCard(id).name } : {}) });
+  // A Medieval Feathers draw also gives each card its deck title (as published in the portal), so it can be named either way.
+  const mf = session[0]?.deck === "medieval_feathers";
+  const titles = mf ? await liveSnapshot(db, "app", true, locale) : {};
+  const titleOf = (id: string) => {
+    if (!mf || !mfHasTitle(id)) return null;
+    const key = mfTitleKey(id) as keyof typeof catalogue;
+    return titles[key] ?? defaultFor(catalogue[key], locale, zh);
+  };
+  const named = (id: string) => {
+    const name = cardName(id, locale);
+    const title = titleOf(id);
+    const alias = [locale === "zh" ? getCard(id).name : null, title !== name ? title : null].filter(Boolean).join(" · ");
+    return { name, ...(alias ? { alias } : {}), ...(mf ? { fromDeck: "medieval_feathers" as const } : {}) };
+  };
   const orientation = (rev: boolean) => (rev ? "reversed" : "upright") as "upright" | "reversed";
   const season = session[0]?.season ? seasonOf(session[0].season) : null;
   if (season) {

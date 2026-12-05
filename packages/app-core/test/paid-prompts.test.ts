@@ -82,3 +82,19 @@ describe("prompts in Chinese (Plan 5 Part 4a)", () => {
     expect(checker1Prompt(cards, { paragraphs: ["x"], closing: "y" }).system).not.toContain("Chinese");
   });
 });
+
+describe("prompts for a Medieval Feathers draw", () => {
+  const mf: DrawnForPrompt[] = cards.map((c) => ({ ...c, alias: c.role === "major" ? "L'Étoile" : "Six de Coupes", fromDeck: "medieval_feathers" }));
+
+  it("gives the writer and both checkers the deck line and each card's deck title", () => {
+    for (const p of [writerPrompt("q", mf), checker1Prompt(mf, draft), checker2Prompt(mf, draft)]) {
+      expect(p.user).toContain("Medieval Feathers Tarot");
+      expect(p.user).toContain("don't use the deck's guidebook");
+      expect(p.user).toContain("The Star (L'Étoile)");
+    }
+  });
+
+  it("says nothing about a deck for Astro's own cards", () => {
+    for (const p of [writerPrompt("q", cards), checker1Prompt(cards, draft), checker2Prompt(cards, draft)]) expect(all(p)).not.toMatch(/Medieval Feathers|Marseille/);
+  });
+});

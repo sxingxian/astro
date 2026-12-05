@@ -36,5 +36,7 @@ export function deckNumeral(deck: DeckId, card: Card): string {
   return MF_MAJOR_NUMERALS[card.number] ?? "";
 }
 
+/** The copy key holding a Medieval Feathers card's title. XIII is untitled on Marseille cards, so `death` has none. */
+export const mfHasTitle = (id: string) => id !== "death";
 /** The copy key holding a Medieval Feathers card's title. */
 export const mfTitleKey = (id: string) => `app.deck.mf.${id.replaceAll("-", "_")}` as const;

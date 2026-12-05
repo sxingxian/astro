@@ -1,3 +1,4 @@
+import type { DeckId } from "@astro/cards";
 import { and, eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { getSettings, HttpError } from "@astro/server";
 import { newDecks, pick, type DrawnCard, type Stage } from "../../draw/service";
@@ -70,10 +71,10 @@ export async function readerPickSealed(db: AnyDb, readerId: string, readingId: s
  * The reader drew from their own physical deck and says which cards came up. Astro can't verify these, so the draw
  * is labelled `reader_deck`. Saved complete in one statement, only while the reading has no cards yet.
  */
-export async function readerRecordOwnDeck(db: AnyDb, readerId: string, readingId: string, cards: OwnDeckCards, now: Date): Promise<void> {
+export async function readerRecordOwnDeck(db: AnyDb, readerId: string, readingId: string, cards: OwnDeckCards, now: Date, deck: DeckId = "astro"): Promise<void> {
   const r = await heldBy(db, readerId, readingId);
   if (r.drawSessionId) throw new HttpError(409, "cards_set");
-  const sealed = await sealedOwnDecks(r.spread, cards);
+  const sealed = await sealedOwnDecks(r.spread, cards, deck);
   if (!sealed) throw new HttpError(422, "bad_cards");
   const decks = JSON.stringify(sealed);
   const sid = crypto.randomUUID();
@@ -85,9 +86,11 @@ export async function readerRecordOwnDeck(db: AnyDb, readerId: string, readingId
         where id = ${readingId}::uuid and status = 'reader_picking' and reader_id = ${readerId} and draw_session_id is null
         returning user_id, spread, time_zone, local_day
       ), s as (
-        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, source, created_at, completed_at)
-        select ${sid}::uuid, user_id, spread, local_day, time_zone, 'complete', 'paid', 'reader_deck', ${at}::timestamptz, ${at}::timestamptz from r
+        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, source, deck, created_at, completed_at)
+        select ${sid}::uuid, user_id, spread, local_day, time_zone, 'complete', 'paid', 'reader_deck', ${deck}, ${at}::timestamptz, ${at}::timestamptz from r
         returning id
+      ), u as (
+        update "user" set log_deck = ${deck} where id = ${readerId} and log_deck <> ${deck} and exists (select 1 from s)
       )
       insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint, picks)
       select s.id, x.stage, x."order", x.orientations, x.salt, x.fingerprint, x.picks

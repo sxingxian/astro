@@ -27,6 +27,8 @@ export interface JournalItem {
   own?: { question: string | null; aiCount: number };
   /** A seasonal spread (Plan 5 Part 4b): its season key and how many AI readings it has. Opens at /reading/{id}. */
   season?: { key: string; aiCount: number };
+  /** Set when the cards came from a physical Medieval Feathers deck, for the Journal's tag. */
+  physicalDeck?: "medieval_feathers";
 }
 
 export const NOTE_MAX = 2000;
@@ -59,6 +61,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
       paidKind: schema.paidReading.kind,
       kind: s.kind,
       ownQuestion: s.question,
+      physicalDeck: s.deck,
       season: s.season,
       aiCount: sql<number | null>`case when ${s.kind} in ('own', 'season') then (select count(*)::int from paid_reading p
         where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired', 'refunded')) end`,
@@ -88,7 +91,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { id: string; localDay: string; spread: "one" | "three" | "season"; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; aiCount?: number | null };
+type ListRow = { id: string; localDay: string; spread: "one" | "three" | "season"; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: "astro" | "medieval_feathers"; aiCount?: number | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);
@@ -97,7 +100,7 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
     const cards = (deck?.picks ?? []).map((p) => ({ id: deck!.order[p] as string, reversed: deck!.orientations[p] === "reversed" }));
     const cardNames = cards.map((c) => `${getCard(c.id).name}${c.reversed ? ", reversed" : ""}`);
     const note = r.note?.trim() ? r.note.trim() : null;
-    const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, cards, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private };
+    const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, cards, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private, ...(r.physicalDeck === "medieval_feathers" ? { physicalDeck: r.physicalDeck } : {}) };
     if (r.kind === "season" && r.season) return { ...item, season: { key: r.season, aiCount: Number(r.aiCount ?? 0) } };
     if (r.kind === "own") return { ...item, own: { question: r.ownQuestion ?? null, aiCount: Number(r.aiCount ?? 0) } };
     return r.paidId ? { ...item, paid: { id: r.paidId, status: r.paidStatus ?? "", question: r.paidQuestion ?? "", kind: r.paidKind ?? "ai" } } : item;

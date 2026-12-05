@@ -35,3 +35,19 @@ describe("own-deck cards", () => {
     expect(await sealedOwnDecks("one", { positions: [] })).toBeNull();
   });
 });
+
+describe("own-deck cards from a Medieval Feathers deck", () => {
+  const withExtra = (i: number, card: string) => pairs.map((p, j) => (j === i ? { ...p, card } : p));
+
+  it("lets La Foundre or Le Consultant fill a trump space, never a Minor space", () => {
+    expect(ownDecks("three", { positions: withExtra(0, "la-foundre") }, "medieval_feathers")?.[0]?.order[0]).toBe("la-foundre");
+    expect(ownDecks("three", { positions: withExtra(4, "le-consultant") }, "medieval_feathers")).not.toBeNull();
+    expect(ownDecks("three", { positions: withExtra(1, "la-foundre") }, "medieval_feathers")).toBeNull();
+    expect(ownDecks("one", { positions: [{ card: "le-consultant", reversed: false }] }, "medieval_feathers")).not.toBeNull();
+  });
+
+  it("refuses the extras from Astro's deck, and by default", () => {
+    expect(ownDecks("three", { positions: withExtra(0, "la-foundre") }, "astro")).toBeNull();
+    expect(ownDecks("one", { positions: [{ card: "le-consultant", reversed: false }] })).toBeNull();
+  });
+});
