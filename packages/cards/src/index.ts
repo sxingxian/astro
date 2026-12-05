@@ -1,3 +1,4 @@
+import { deckExtras } from "./decks";
 import { majors } from "./majors";
 import { minors } from "./minors";
 import type { Card } from "./types";
@@ -5,10 +6,13 @@ import { zhCards } from "./zh";
 
 export type { Arcana, Card, Element, Suit } from "./types";
 export { majors, minors };
+export { DECKS, deckCards, deckExtras, deckNumeral, inDeck, isDeck, mfHasTitle, mfTitleKey, type DeckId } from "./decks";
 
+/** Astro's 78 cards: the sealed deck every Astro draw is shuffled from. */
 export const allCards: readonly Card[] = [...majors, ...minors];
 
-const byId = new Map(allCards.map((card) => [card.id, card]));
+// The Medieval Feathers extras are known by id everywhere (names, meanings) but never shuffled into Astro's deck.
+const byId = new Map([...allCards, ...deckExtras].map((card) => [card.id, card]));
 
 export class UnknownCardError extends Error {
   constructor(id: string) {

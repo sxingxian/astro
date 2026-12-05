@@ -31,6 +31,20 @@ afterAll(async () => {
 describe("a reader's log", () => {
   let aId = "";
 
+  it("logs a Medieval Feathers reading with its extras and remembers the deck; Astro's deck refuses them", async () => {
+    const mf = { ...valid, deck: "medieval_feathers", cards: { positions: [pos("Past", "la-foundre"), pos("Present", "justice"), pos("Future", "le-consultant", true)], extras: [] } };
+    await expect(saveEntry(db, "rb", { ...mf, deck: "astro" })).rejects.toMatchObject({ status: 400 });
+    await expect(saveEntry(db, "rb", { ...mf, deck: undefined })).rejects.toMatchObject({ status: 400 });
+    const id = await saveEntry(db, "rb", mf);
+    expect((await getEntry(db, "rb", id)).deck).toBe("medieval_feathers");
+    expect((await db.$client`select log_deck from "user" where id = 'rb'`)[0]!.log_deck).toBe("medieval_feathers");
+    const { csv } = await exportCsv(db, "rb");
+    expect(csv).toContain('"Deck"');
+    expect(csv).toContain('"Medieval Feathers"');
+    expect(csv).toContain("La Foundre");
+    await deleteEntry(db, "rb", id);
+  });
+
   it("saves, lists and exports a reader's own entries", async () => {
     aId = await saveEntry(db, "ra", valid);
     const list = await listEntries(db, "ra", {});

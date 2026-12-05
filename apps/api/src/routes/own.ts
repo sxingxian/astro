@@ -1,4 +1,5 @@
 import { NOTE_MAX } from "@astro/app-core/journal";
+import { DECKS } from "@astro/cards";
 import { deleteOwnDraw, logOwnDraw, ownDraw } from "@astro/app-core/own";
 import { askOptions, startCheckout } from "@astro/app-core/paid/checkout";
 import { and, eq, schema } from "@astro/db";
@@ -9,6 +10,7 @@ import { countryOf, nudge, stripeOf } from "./ask";
 
 const logBody = z.object({
   spread: z.enum(["one", "three"]),
+  deck: z.enum(DECKS).default("astro"),
   positions: z.array(z.object({ card: z.string().max(40), reversed: z.boolean() })).min(1).max(12), // the exact count is checked with the cards, as bad_cards
   question: z.string().max(400).optional(),
   note: z.string().max(NOTE_MAX + 200).optional()
@@ -20,7 +22,7 @@ export function ownRoutes(app: App) {
     "/own",
     mutation(logBody, async (c, { user, body }) => {
       try {
-        return c.json(await logOwnDraw(c.get("db")(), user.uid, user.tz, { spread: body.spread, cards: { positions: body.positions }, question: body.question, note: body.note }, new Date(c.get("now")())));
+        return c.json(await logOwnDraw(c.get("db")(), user.uid, user.tz, { spread: body.spread, deck: body.deck, cards: { positions: body.positions }, question: body.question, note: body.note }, new Date(c.get("now")())));
       } catch (e) {
         return failure(c, e);
       }

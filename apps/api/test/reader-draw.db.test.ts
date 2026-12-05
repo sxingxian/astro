@@ -1,5 +1,6 @@
 import { majors, minors } from "@astro/cards";
 import { claim, release } from "@astro/app-core/paid/reader/desk";
+import { drawnCards } from "@astro/app-core/paid/cards";
 import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/reader/draw";
 import { resetAndMigrate } from "@astro/db/testing";
 import { verifyCommitment } from "@astro/draw";
@@ -80,6 +81,21 @@ describe("the reader's draw", () => {
     const one = await held(luna.uid, "one");
     await readerRecordOwnDeck(http, luna.uid, one, { positions: [{ card: m[3]!, reversed: false }] }, NOW);
     expect((await row(one)).status).toBe("claimed");
+  });
+
+  it("records a draw from the reader's Medieval Feathers deck with its deck titles for the AI, and refuses extras from Astro's deck", async () => {
+    const luna = await reader();
+    const id = await held(luna.uid);
+    const positions = [M[0], m[0], "le-consultant", m[1], M[11], m[2]].map((card) => ({ card: card!, reversed: false }));
+    expect(await code(readerRecordOwnDeck(http, luna.uid, id, { positions }, NOW))).toBe("422 bad_cards");
+    await readerRecordOwnDeck(http, luna.uid, id, { positions }, NOW, "medieval_feathers");
+    const sid = (await row(id)).draw_session_id!;
+    expect((await admin<{ deck: string }[]>`select deck from draw_session where id = ${sid}`)[0]!.deck).toBe("medieval_feathers");
+    expect((await admin<{ log_deck: string }[]>`select log_deck from "user" where id = ${luna.uid}`)[0]!.log_deck).toBe("medieval_feathers");
+    const cards = await drawnCards(http, sid, "three");
+    expect(cards.map((c) => [c.name, c.alias ?? null])).toEqual([["The Fool", "Le Mat"], ["Ace of Wands", "As de Bâtons"], ["Le Consultant", null], ["Two of Wands", "Deux de Bâtons"], ["Justice", "La Justice"], ["Three of Wands", "Trois de Bâtons"]]);
+    expect(cards.every((c) => c.fromDeck === "medieval_feathers")).toBe(true);
+    expect((await drawnCards(http, sid, "three", "zh"))[4]!.alias).toBe("Justice · La Justice");
   });
 
   it("refuses an own-deck draw with a repeated card, a Minor card in a Three pairs position, or the wrong count", async () => {

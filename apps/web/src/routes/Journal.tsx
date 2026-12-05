@@ -87,7 +87,7 @@ export default function JournalPage() {
             <li key={it.id}>
               <a href={it.own && !it.paid ? `/own/${it.id}` : it.paid ? `/ask/${it.paid.id}` : it.season ? `/season/${it.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{spreadLabel(it, t)}{it.private ? t("app.journal.private_suffix") : ""}</span>
+                  <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{spreadLabel(it, t)}{it.private ? t("app.journal.private_suffix") : ""}{it.physicalDeck ? ` · ${t("app.deck.tag")}` : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question : it.own?.question ?? drawnNames(it, t)}</span>
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>

@@ -10,6 +10,7 @@
   text-align: center; background: var(--astro-moon); border: 1px solid var(--astro-gold); border-radius: 12px; color: var(--astro-night);
 }
 .card-num { font-family: var(--font-mono); letter-spacing: 0.04em; color: var(--astro-gold-deep); }
+.card-mark { position: absolute; top: 10px; right: 10px; color: var(--astro-gold-deep); }
 .card-figure { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; }
 .card-reversed { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-gold); }
 .card-face::after { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(233, 180, 76, 0.55); border-radius: 8px; pointer-events: none; }

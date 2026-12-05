@@ -1,5 +1,6 @@
 import { getCard, UnknownCardError } from "@astro/cards";
 import { cups } from "./cups";
+import { extras } from "./extras";
 import { majors } from "./majors";
 import { pentacles } from "./pentacles";
 import { swords } from "./swords";
@@ -9,7 +10,8 @@ import { wands } from "./wands";
 export type { Meaning, Side } from "./types";
 export { applyOverrides, fieldText, MEANING_FIELDS, type MeaningField } from "./fields";
 
-const modules: Meaning[] = [...majors, ...wands, ...cups, ...swords, ...pentacles];
+// The Medieval Feathers extras last: Astro's 78 come first wherever meanings are listed.
+const modules: Meaning[] = [...majors, ...wands, ...cups, ...swords, ...pentacles, ...extras];
 
 export const allMeanings: readonly Meaning[] = modules;
 

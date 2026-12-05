@@ -1,18 +1,22 @@
 "use client";
 
-import { allCards, cardName, type Suit } from "@astro/cards";
+import { cardName, deckCards, deckExtras, type Card, type DeckId, type Suit } from "@astro/cards";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { deckFace, searchCards } from "@/lib/deck";
 import { useLocale, useT } from "../CopyProvider";
 
 export type CardPick = { id: string; reversed: boolean };
-type Tab = "major" | Suit;
-const TABS: Tab[] = ["major", "wands", "cups", "swords", "pentacles"];
+type Tab = "major" | "extras" | Suit;
+const TABS: Tab[] = ["major", "extras", "wands", "cups", "swords", "pentacles"];
+const EXTRAS = new Set(deckExtras.map((c) => c.id));
+const tabOf = (c: Card): Tab => (EXTRAS.has(c.id) ? "extras" : (c.suit ?? "major"));
 
 /**
- * "Which card did you draw?" (mockup "P4 · Card chooser"): search, suit tabs, upright or reversed. A native modal
- * dialog, so focus stays inside and Escape closes it. `only` limits the choice for Major-then-Minor spreads.
+ * "Which card did you draw?" (mockup "P4 · Card chooser", board F3 for Medieval Feathers): search, suit tabs, upright
+ * or reversed. A native modal dialog, so focus stays inside and Escape closes it. `only` limits the choice for
+ * Major-then-Minor spreads (the Medieval Feathers extras count as Majors). `deck` is the physical deck in hand.
  */
-export function CardChooser({ open, context, only, initial, taken, onChoose, onClose }: { open: boolean; context: string; only: "major" | "minor" | null; initial: CardPick | null; taken: ReadonlySet<string>; onChoose: (p: CardPick) => void; onClose: () => void }) {
+export function CardChooser({ open, context, only, initial, taken, onChoose, onClose, deck = "astro" }: { open: boolean; context: string; only: "major" | "minor" | null; initial: CardPick | null; taken: ReadonlySet<string>; onChoose: (p: CardPick) => void; onClose: () => void; deck?: DeckId }) {
   const t = useT();
   const locale = useLocale();
   const ref = useRef<HTMLDialogElement>(null);
@@ -26,29 +30,17 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
-      const start = initial ? allCards.find((c) => c.id === initial.id) : undefined;
+      const start = initial ? deckCards(deck).find((c) => c.id === initial.id) : undefined;
       setQuery("");
       setChosen(initial?.id ?? null);
       setReversed(initial?.reversed ?? false);
-      setTab(start ? (start.suit ?? "major") : firstTab);
+      setTab(start ? tabOf(start) : firstTab);
       d.showModal();
     } else if (!open && d.open) d.close();
-  }, [open, initial, firstTab]);
+  }, [open, initial, firstTab, deck]);
 
-  const tabs = TABS.filter((s) => (only === "major" ? s === "major" : only === "minor" ? s !== "major" : true));
-  const cards = useMemo(() => {
-    // Matches the English and the Chinese name either way ("ten cups", "圣杯十"), with full-width letters folded.
-    const norm = (s: string) => s.normalize("NFKC").toLowerCase();
-    const words = norm(query).split(/\s+/).filter((w) => w && w !== "of" && w !== "the");
-    return allCards.filter((c) => {
-      if (only && c.arcana !== only) return false;
-      if (words.length) {
-        const names = `${norm(c.name)} ${norm(cardName(c.id, "zh"))}`;
-        return words.every((w) => names.includes(w));
-      }
-      return (c.suit ?? "major") === tab;
-    });
-  }, [query, tab, only]);
+  const tabs = TABS.filter((s) => (s === "extras" && deck !== "medieval_feathers" ? false : only === "major" ? s === "major" || s === "extras" : only === "minor" ? s !== "major" && s !== "extras" : true));
+  const cards = useMemo(() => (query.trim() ? searchCards(t, deck, query, only) : deckCards(deck).filter((c) => (!only || c.arcana === only) && tabOf(c) === tab)), [query, tab, only, deck, t]);
 
   return (
     <dialog ref={ref} aria-labelledby="cc-h" onClose={onClose} className="m-auto mb-0 w-full max-w-[560px] rounded-t-3xl border-t border-accent/30 bg-[#0D1322] p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
@@ -76,10 +68,18 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
         <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto">
           {cards.map((c) => {
             const used = taken.has(c.id);
+            const face = deckFace(t, deck, c.id);
             return (
               <button key={c.id} type="button" aria-pressed={chosen === c.id} disabled={used} title={used ? t("app.log.taken") : undefined} onClick={() => setChosen(c.id)} className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-2.5 text-left text-sm disabled:opacity-40 ${chosen === c.id ? "border-accent bg-nebula" : "border-accent/20 bg-ink"}`}>
-                <span aria-hidden="true" className="h-7 w-[18px] flex-none rounded-[3px] bg-moon" />
-                {cardName(c.id, locale)}
+                <span aria-hidden="true" className="flex h-7 w-[18px] flex-none items-center justify-center rounded-[3px] bg-moon font-mono text-[7px] text-[#7A5710]">{face?.numeral}</span>
+                {face?.title ? (
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span>{face.title}</span>
+                    <span className="text-xs text-muted">{cardName(c.id, locale)}</span>
+                  </span>
+                ) : (
+                  cardName(c.id, locale)
+                )}
               </button>
             );
           })}

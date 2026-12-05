@@ -3,6 +3,7 @@ import { getMeaning } from "../index";
 import type { Meaning } from "../types";
 import { cups1 } from "./cups-1";
 import { cups2 } from "./cups-2";
+import { extras } from "./extras";
 import { majors1 } from "./majors-1";
 import { majors2 } from "./majors-2";
 import { majors3 } from "./majors-3";
@@ -18,7 +19,7 @@ import { wands2 } from "./wands-2";
  * Card meanings in Simplified Chinese: a separate entry (`@astro/meanings/zh`) so English pages never load them.
  * Same fields and paragraph counts as the English; a test checks both.
  */
-export const zhMeanings: readonly Meaning[] = [...majors1, ...majors2, ...majors3, ...majors4, ...wands1, ...wands2, ...cups1, ...cups2, ...swords1, ...swords2, ...pentacles1, ...pentacles2];
+export const zhMeanings: readonly Meaning[] = [...majors1, ...majors2, ...majors3, ...majors4, ...wands1, ...wands2, ...cups1, ...cups2, ...swords1, ...swords2, ...pentacles1, ...pentacles2, ...extras];
 
 const byId = new Map(zhMeanings.map((m) => [m.cardId, m]));
 

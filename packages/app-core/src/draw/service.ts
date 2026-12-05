@@ -39,6 +39,8 @@ export interface Reading extends StartResult {
   private: boolean;
   /** "own" for a draw logged from the person's own deck: no shuffle to verify. */
   kind: "daily" | "paid" | "own" | "season";
+  /** The physical deck the cards came from; "astro" for every sealed draw. */
+  deck: "astro" | "medieval_feathers";
   createdAt: string;
   completedAt: string | null;
   /** Present only once the reading is complete. */
@@ -142,7 +144,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; deck?: "astro" | "medieval_feathers"; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -155,6 +157,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   kind: j.kind ?? "daily",
   season: j.season ?? null,
   source: j.source ?? "sealed",
+  deck: j.deck ?? "astro",
   question: j.question ?? null,
   createdAt: new Date(j.created_at),
   completedAt: j.completed_at ? new Date(j.completed_at) : null,
@@ -281,6 +284,7 @@ export function getReadingShape(rows: (SessionRow & { decks: DeckJson[] })[]): R
     localDay: s.localDay,
     private: s.private,
     kind: s.kind,
+    deck: s.deck,
     createdAt: s.createdAt.toISOString(),
     completedAt: s.completedAt ? s.completedAt.toISOString() : null
   };

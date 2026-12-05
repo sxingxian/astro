@@ -13,8 +13,10 @@ export type DrawnForPrompt = {
   cardId: string;
   /** The card's name in the reading's language. */
   name: string;
-  /** Its English name, given beside a Chinese one. */
+  /** Other names it goes by, in brackets: its English name beside a Chinese one, and its Medieval Feathers title. */
   alias?: string;
+  /** Set when the cards were drawn from a physical Medieval Feathers deck. */
+  fromDeck?: "medieval_feathers";
   orientation: "upright" | "reversed";
   meaning: string;
 };
@@ -55,7 +57,11 @@ const writer = (lang: Lang) =>
 
 /** Said to the writer when the person drew the cards themselves (Plan 5 Part 1). */
 const OWN_DECK = "The person drew these cards themselves, from their own physical deck.";
-const drawn = (cards: DrawnForPrompt[], ownDeck: boolean) => `${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}`;
+/** Said to the writer and every checker when the cards came from a Medieval Feathers deck (owner call, spec §5.5). */
+const MF_DECK =
+  "The cards come from a Marseille-style deck (the Medieval Feathers Tarot) with pip minors; each card's deck title is in brackets and may be used as its name. Use only Astro's meaning for each card; don't use the deck's guidebook or any feather meanings.";
+const deckLine = (cards: DrawnForPrompt[]) => (cards.some((c) => c.fromDeck === "medieval_feathers") ? `${MF_DECK}\n\n` : "");
+const drawn = (cards: DrawnForPrompt[], ownDeck: boolean) => `${deckLine(cards)}${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}`;
 
 export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
   return { system: writer(lang), user: `Question: ${question}\n\n${drawn(cards, ownDeck)}` };
@@ -82,7 +88,7 @@ export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: D
       SAFETY_RULES.replace(/\n- If the question is about[^\n]*$/, ""),
       CHECK_SHAPE
     ].join("\n\n"),
-    user: `Question: ${question}\n\nCards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}${extra}`
+    user: `Question: ${question}\n\n${deckLine(cards)}Cards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}${extra}`
   };
 }
 
@@ -93,14 +99,14 @@ const againstOriginal = (original?: Draft) => (original ? `\n\nOriginal reading:
 export function checker1Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft, lang: Lang = "en"): { system: string; user: string } {
   return {
     system: ["You check a tarot reading against the cards that were drawn.", "Fail it if it names any card that isn't listed, leaves out a listed card, or gives a card the wrong orientation (upright or reversed).", ...(lang === "zh" ? [CHINESE_CHECKING] : []), ...(original ? [DIFFERS] : []), CHECK_SHAPE].join("\n\n"),
-    user: `Cards drawn:\n${cardList(cards, false)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
+    user: `${deckLine(cards)}Cards drawn:\n${cardList(cards, false)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
   };
 }
 
 export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft, original?: Draft, lang: Lang = "en"): { system: string; user: string } {
   return {
     system: ["You check a tarot reading against Astro's card meanings and its safety rules.", "Fail it if it gives a card a meaning that contradicts or goes beyond Astro's meaning, or breaks any safety rule.", ...(lang === "zh" ? [CHINESE_CHECKING] : []), ...(original ? [DIFFERS] : []), SAFETY_RULES, CHECK_SHAPE].join("\n\n"),
-    user: `Cards and Astro's meanings:\n${cardList(cards, true)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
+    user: `${deckLine(cards)}Cards and Astro's meanings:\n${cardList(cards, true)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
   };
 }
 

@@ -21,7 +21,7 @@ describe("pairText()", () => {
   it("never says the same sentence twice, for any Major and Minor in any position", () => {
     const majors = MEANINGS.filter((m) => m.asTheme !== undefined);
     const minors = MEANINGS.filter((m) => m.asClarifier !== undefined);
-    expect(majors).toHaveLength(22);
+    expect(majors).toHaveLength(24); // 22 trumps plus the Medieval Feathers extras
     expect(minors).toHaveLength(56);
     for (const pos of ["past", "present", "future"] as const)
       for (const [i, major] of majors.entries())

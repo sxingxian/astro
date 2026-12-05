@@ -841,6 +841,29 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 
 **Check afterwards:** open `astroapp.midnightpoetry.studio/terms` and `/privacy`: the full pages show, with your business details and no "[not set]".
 
+## 31. Your Medieval Feathers deck (logging draws)
+
+> **Why:** You and readers can now log draws from a physical Medieval Feathers Tarot as well as from Astro's deck. It's a Marseille-style deck of 80: Astro's 78 plus two extra trumps, **La Foundre** and **Le Consultant**. Each card shows its printed number and French title above Astro's name, with a small feather mark, and reads with Astro's own meanings (the two extras have new Astro meanings). Nothing from the deck's artwork or guidebook is used, so no licence is needed.
+
+**Nothing to do before "merge".** No new secrets or Workers. The database update (three new columns, which take a moment) runs by itself in astro-api's build (§20).
+
+**After the merge (about 20 minutes, all in the browser):**
+
+1. **Portal → Text → App → Medieval Feathers deck**: the titles of 79 cards (XIII has no title, as on Marseille cards). Compare each with your printed cards, since this edition's spellings can differ, as "Foundre" does. Fix any → **Save draft** → **Preview** → **Publish**. Switch the language to **中文** and make the same changes: titles stay in French in both languages, because that's what's printed on the cards.
+2. **Portal → Card library → Meanings → Majors**: **La Foundre** and **Le Consultant** are at the end. Read them in English and 中文; edit and publish if you like.
+
+Numbers aren't editable: they follow the Marseille order (Justice VIII, Strength XI, Le Mat and the extras unnumbered; pips I to X, courts unnumbered).
+
+**Check afterwards:**
+
+1. In the app, **Log a draw** → **Deck: Medieval Feathers** → **Three pairs** → under Past, **Choose the Major** → search `foundre` → **La Foundre** → fill the rest → **Save to my Journal**. The reading shows the deck's numbers and titles, Astro's names underneath, the feather mark and **Your Medieval Feathers deck**.
+2. **Journal** lists it with **· Your Medieval Feathers deck**. **Patterns → All time** says **Includes 1 draw from Medieval Feathers.**
+3. **Log a draw** again: the Deck row starts on **Medieval Feathers**. Choose La Foundre, then switch to **Astro deck**: only La Foundre clears, with a note.
+4. In test mode (§22), **Ask AI** on that draw: the reading names each card, and the price is unchanged.
+5. As a reader: on a request where you pick, **My own deck** → **Deck: Medieval Feathers** → use the cards. The person's reading says "*Name* drew these from their Medieval Feathers deck." **Record a reading** has the same Deck row, and **Download CSV** has a Deck column.
+
+**Workers Free:** the only new request is one small read when a log form opens.
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.

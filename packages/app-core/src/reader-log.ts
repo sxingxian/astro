@@ -1,11 +1,12 @@
-import { allCards, getCard } from "@astro/cards";
+import { DECKS, deckCards, getCard, inDeck } from "@astro/cards";
 import { formatDate } from "@astro/copy/dates";
 import { rowsOf, sql, type AnyDb } from "@astro/db";
 import { HttpError, noContact } from "@astro/server";
 import { z } from "zod";
 import { readerStatus } from "./readers";
 
-const CARD_IDS = new Set(allCards.map((c) => c.id));
+// Any card some deck has; which deck is checked against the entry's own deck below.
+const CARD_IDS = new Set(deckCards("medieval_feathers").map((c) => c.id));
 const PageSize = 30;
 
 const CardPick = z.object({ id: z.string().refine((id) => CARD_IDS.has(id)), reversed: z.boolean() });
@@ -29,6 +30,7 @@ export const LogInput = z
     notes: z.string().trim().max(4000).optional().transform((v) => v || null),
     consent: z.literal(true),
     spread: z.enum(["one", "three_any", "three_pairs"]),
+    deck: z.enum(DECKS).default("astro"),
     cards: LogCards
   })
   .superRefine((v, ctx) => {
@@ -44,6 +46,7 @@ export const LogInput = z
     // One physical deck: a card can't come up twice in the same reading.
     const ids = [...p.flatMap((x) => [x.card.id, x.clarifier?.id]), ...v.cards.extras.map((e) => e.card.id)].filter(Boolean);
     if (new Set(ids).size !== ids.length) bad("duplicate");
+    if (!ids.every((id) => inDeck(v.deck, id!))) bad("deck");
     if (v.readOn > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) bad("future");
   });
 export type LogInput = z.input<typeof LogInput>;
@@ -57,16 +60,20 @@ export interface Entry {
   notes: string | null;
   consent: boolean;
   spread: "one" | "three_any" | "three_pairs";
+  deck: (typeof DECKS)[number];
   cards: LogCards;
   createdAt: Date;
   updatedAt: Date;
 }
 
-type Row = { id: string; read_on: string; place: Entry["place"]; name: string; question: string | null; notes: string | null; consent: boolean; spread: Entry["spread"]; cards: LogCards | string; created_at: string; updated_at: string };
+type Row = { id: string; read_on: string; place: Entry["place"]; name: string; question: string | null; notes: string | null; consent: boolean; spread: Entry["spread"]; deck: Entry["deck"]; cards: LogCards | string; created_at: string; updated_at: string };
 // Neon's HTTPS client returns a raw query's jsonb as text; postgres.js returns it parsed.
-const toEntry = (r: Row): Entry => ({ id: r.id, readOn: String(r.read_on).slice(0, 10), place: r.place, name: r.name, question: r.question, notes: r.notes, consent: r.consent, spread: r.spread, cards: typeof r.cards === "string" ? (JSON.parse(r.cards) as LogCards) : r.cards, createdAt: new Date(r.created_at), updatedAt: new Date(r.updated_at) });
-const COLUMNS = sql`id, to_char(read_on, 'YYYY-MM-DD') as read_on, place, name, question, notes, consent, spread, cards, created_at, updated_at`;
+const toEntry = (r: Row): Entry => ({ id: r.id, readOn: String(r.read_on).slice(0, 10), place: r.place, name: r.name, question: r.question, notes: r.notes, consent: r.consent, spread: r.spread, deck: r.deck, cards: typeof r.cards === "string" ? (JSON.parse(r.cards) as LogCards) : r.cards, createdAt: new Date(r.created_at), updatedAt: new Date(r.updated_at) });
+const COLUMNS = sql`id, to_char(read_on, 'YYYY-MM-DD') as read_on, place, name, question, notes, consent, spread, deck, cards, created_at, updated_at`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Presets the log forms to the physical deck last logged with: a CTE body run with the save, after CTE "e" saved a row. */
+const rememberDeck = (userId: string, deck: string) => sql`update "user" set log_deck = ${deck} where id = ${userId} and log_deck <> ${deck} and exists (select 1 from e)`;
 
 /** Every log function starts here: only someone holding the reader role now may touch their log. */
 async function mustBeReader(db: AnyDb, readerId: string): Promise<void> {
@@ -106,15 +113,21 @@ export async function saveEntry(db: AnyDb, readerId: string, input: unknown, id?
   if (id !== undefined) {
     if (!UUID.test(id)) throw new HttpError(404, "not_found");
     const [row] = rowsOf<{ id: string }>(await db.execute(sql`
-      update reader_log_entry set read_on = ${v.readOn}, place = ${v.place}, name = ${v.name}, question = ${v.question}, notes = ${v.notes},
-        consent = ${v.consent}, spread = ${v.spread}, cards = ${JSON.stringify(v.cards)}::jsonb, updated_at = now()
-      where id = ${id}::uuid and reader_id = ${readerId} returning id`));
+      with e as (
+        update reader_log_entry set read_on = ${v.readOn}, place = ${v.place}, name = ${v.name}, question = ${v.question}, notes = ${v.notes},
+          consent = ${v.consent}, spread = ${v.spread}, deck = ${v.deck}, cards = ${JSON.stringify(v.cards)}::jsonb, updated_at = now()
+        where id = ${id}::uuid and reader_id = ${readerId} returning id
+      ), u as (${rememberDeck(readerId, v.deck)})
+      select id from e`));
     if (!row) throw new HttpError(404, "not_found");
     return row.id;
   }
   const [row] = rowsOf<{ id: string }>(await db.execute(sql`
-    insert into reader_log_entry (reader_id, read_on, place, name, question, notes, consent, spread, cards)
-    values (${readerId}, ${v.readOn}, ${v.place}, ${v.name}, ${v.question}, ${v.notes}, ${v.consent}, ${v.spread}, ${JSON.stringify(v.cards)}::jsonb) returning id`));
+    with e as (
+      insert into reader_log_entry (reader_id, read_on, place, name, question, notes, consent, spread, deck, cards)
+      values (${readerId}, ${v.readOn}, ${v.place}, ${v.name}, ${v.question}, ${v.notes}, ${v.consent}, ${v.spread}, ${v.deck}, ${JSON.stringify(v.cards)}::jsonb) returning id
+    ), u as (${rememberDeck(readerId, v.deck)})
+    select id from e`));
   return row!.id;
 }
 
@@ -136,17 +149,18 @@ export function csvCell(v: string): string {
 
 const PLACE = { in_person: "In person", online: "Online", event: "At an event" } as const;
 const SPREAD = { one: "One card", three_any: "Three cards", three_pairs: "Major, then Minor" } as const;
+const DECK = { astro: "Astro", medieval_feathers: "Medieval Feathers" } as const;
 const pick = (c: { id: string; reversed: boolean }) => `${getCard(c.id).name}${c.reversed ? " (reversed)" : ""}`;
 
 /** Every entry of the reader's log as CSV, newest first, dates as "01 Jan 2016" like everywhere else; and how many. */
 export async function exportCsv(db: AnyDb, readerId: string): Promise<{ csv: string; rows: number }> {
   await mustBeReader(db, readerId);
   const rows = rowsOf<Row>(await db.execute(sql`select ${COLUMNS} from reader_log_entry where reader_id = ${readerId} order by read_on desc, created_at desc`)).map(toEntry);
-  const lines = [["Date", "Where", "Name", "Question", "Spread", "Cards", "Accompanying cards", "Notes", "Consent"]];
+  const lines = [["Date", "Where", "Name", "Question", "Spread", "Deck", "Cards", "Accompanying cards", "Notes", "Consent"]];
   for (const e of rows) {
     const cards = e.cards.positions.map((p) => `${p.label}: ${pick(p.card)}${p.clarifier ? ` + ${pick(p.clarifier)}` : ""}`).join("; ");
     const extras = e.cards.extras.map((x) => `${pick(x.card)}${x.attachedTo === null ? "" : ` (with ${e.cards.positions[x.attachedTo]?.label ?? ""})`}`).join("; ");
-    lines.push([formatDate(e.readOn), PLACE[e.place], e.name, e.question ?? "", SPREAD[e.spread], cards, extras, e.notes ?? "", e.consent ? "Yes" : "No"]);
+    lines.push([formatDate(e.readOn), PLACE[e.place], e.name, e.question ?? "", SPREAD[e.spread], DECK[e.deck], cards, extras, e.notes ?? "", e.consent ? "Yes" : "No"]);
   }
   return { csv: lines.map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n", rows: rows.length };
 }

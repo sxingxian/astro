@@ -9,6 +9,8 @@ import { useParams } from "react-router";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
+import { DeckTag } from "@/components/DeckTag";
+import { deckFace } from "@/lib/deck";
 import { postJson } from "@/lib/client";
 import { describe } from "@/lib/draw/describe";
 import { Failed, Loading, useData } from "../data";
@@ -68,7 +70,7 @@ export default function OwnDrawPage() {
     if (!c) return null;
     return (
       <div key={i} className="flex flex-col items-center gap-1.5">
-        <CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} label={reading.spread === "three" && i % 2 ? t("app.card.clarifier") : undefined} />
+        <CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} label={reading.spread === "three" && i % 2 ? t("app.card.clarifier") : undefined} deck={deckFace(t, reading.deck, c.card.id)} />
         <span className="text-center font-display text-sm leading-tight">{c.card.name}</span>
         {c.reversed ? <span className="card-reversed">{t("app.card.reversed")}</span> : null}
       </div>
@@ -94,12 +96,13 @@ export default function OwnDrawPage() {
             {[0, 2, 4, 1, 3, 5].map(cardTile)}
           </div>
         )}
+        <DeckTag deck={reading.deck} />
 
         {(privateNow ?? reading.private) ? null : <ShareButton
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
-          input={{ label: t("app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+          input={{ label: t(reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
         <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>

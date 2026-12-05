@@ -1,6 +1,7 @@
 import { answerFollowUp, sendReply, saveDraft } from "@astro/app-core/paid/reader/reply";
 import { accept, claim, deskLists, deskRequest, pass, release } from "@astro/app-core/paid/reader/desk";
 import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/reader/draw";
+import { DECKS } from "@astro/cards";
 import { deskEarnings } from "@astro/app-core/paid/reader/earnings";
 import { deskProfile, monthTotal, saveProfile, setLanguages, setSwitches } from "@astro/app-core/paid/reader/profile";
 import { readerStatus } from "@astro/app-core/readers";
@@ -131,8 +132,8 @@ export function deskRoutes(app: App) {
 
   app.post(
     "/desk/:id/own-deck",
-    change(z.object({ positions: z.array(z.object({ card: z.string().min(1).max(40), reversed: z.boolean() })).min(1).max(6) }), async (c, w, body) => {
-      await readerRecordOwnDeck(c.get("db")(), w.uid, id(c), body, now(c));
+    change(z.object({ deck: z.enum(DECKS).default("astro"), positions: z.array(z.object({ card: z.string().min(1).max(40), reversed: z.boolean() })).min(1).max(6) }), async (c, w, body) => {
+      await readerRecordOwnDeck(c.get("db")(), w.uid, id(c), { positions: body.positions }, now(c), body.deck);
       return ok(c);
     })
   );

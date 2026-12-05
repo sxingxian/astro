@@ -1,4 +1,4 @@
-import { allCards, cardName } from "@astro/cards";
+import { allCards, cardName, deckExtras } from "@astro/cards";
 import { catalogue, defaultFor, entriesFor, fill, isCopyKey, validateOverride, type CopyEntry, type Locale } from "@astro/copy";
 import { zh as zhWording } from "@astro/copy/zh";
 import { and, desc, eq, schema, sql, type Db } from "@astro/db";
@@ -387,8 +387,10 @@ export async function cardScreen(db: Db, cardId: string, locale: Locale = "en") 
   const pending = pendingKeys(drafts, published);
   const changed = new Set(pending.map((k) => k.slice(0, k.indexOf("."))));
   // Both names on every card, so the library can be searched in either language.
-  const cards = allCards.map((c) => ({ id: c.id, name: cardName(c.id, locale), english: c.name, chinese: cardName(c.id, "zh"), numeral: c.numeral, group: c.suit ?? "majors", draft: changed.has(c.id) }));
-  const card = allCards.find((c) => c.id === cardId) ?? allCards[0]!;
+  // The Medieval Feathers extras sit with the Majors: the deck counts them as trumps.
+  const library = [...allCards, ...deckExtras];
+  const cards = library.map((c) => ({ id: c.id, name: cardName(c.id, locale), english: c.name, chinese: cardName(c.id, "zh"), numeral: c.numeral, group: c.suit ?? "majors", draft: changed.has(c.id) }));
+  const card = library.find((c) => c.id === cardId) ?? allCards[0]!;
   const meaning = meaningIn(card.id, locale);
   const englishMeaning = getMeaning(card.id);
   const fields: CardField[] = MEANING_FIELDS.flatMap((f) => {
@@ -397,7 +399,7 @@ export async function cardScreen(db: Db, cardId: string, locale: Locale = "en") 
     const key = `${card.id}.${f.field}`;
     return [{ key, field: f.field, label: f.label, max: f.max, default: text, draft: drafts[key] ?? null, live: published[key] ?? null, ...(locale === "en" ? {} : { english: fieldText(englishMeaning, f.field) }) }];
   });
-  const name = (id: string) => (allCards.some((c) => c.id === id) ? cardName(id, locale) : id);
+  const name = (id: string) => (library.some((c) => c.id === id) ? cardName(id, locale) : id);
   return {
     cards,
     card: { id: card.id, name: cardName(card.id, locale), numeral: card.numeral },

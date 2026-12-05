@@ -7,7 +7,7 @@ import { zh } from "../src/zh/index.ts";
 
 const entries = Object.values(catalogue).filter((e) => e.surface !== "legal");
 // English words allowed on a Chinese screen: names, abbreviations and things people type.
-const ALLOWED = new Set(["Astro", "Midnight", "Poetry", "Studio", "Stripe", "CSV", "PNG", "PDF", "JSON", "SOS", "DELETE", "TA", "QQ", "AI"]);
+const ALLOWED = new Set(["Astro", "Midnight", "Poetry", "Studio", "Stripe", "CSV", "PNG", "PDF", "JSON", "SOS", "DELETE", "TA", "QQ", "AI", "Medieval", "Feathers"]);
 
 describe("Chinese wording", () => {
   it("has every non-legal key and nothing else", () => {
@@ -26,8 +26,9 @@ describe("Chinese wording", () => {
   });
 
   it("has no stray English words", () => {
-    // Landing lines that name the other language on purpose (the seasons' English names, the link to the English page).
-    const otherLanguage = /^landing\.(hero\.glance_4|seasons\.[a-z]+_alt|seasons\.language_link)$/;
+    // Lines that use the other language on purpose: the seasons' English names, the link to the English page, and the
+    // Medieval Feathers titles, kept in French as printed on the cards.
+    const otherLanguage = /^(landing\.(hero\.glance_4|seasons\.[a-z]+_alt|seasons\.language_link)|app\.deck\.mf\.[a-z_]+)$/;
     for (const e of entries) {
       if (otherLanguage.test(e.key)) continue;
       const words = zh[e.key]!.replace(/\{[a-z_0-9]+\}/g, "").match(/[A-Za-z]{2,}/g) ?? [];

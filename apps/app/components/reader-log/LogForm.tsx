@@ -1,13 +1,15 @@
 "use client";
 
-import { cardName, getCard } from "@astro/cards";
+import { getCard, inDeck, type DeckId } from "@astro/cards";
 import { CardFace } from "@astro/ui";
 import { useState } from "react";
 import { FormError } from "../AuthShell";
 import { DatePicker } from "../DatePicker";
 import { useLocale, useT } from "../CopyProvider";
 import { CardChooser, type CardPick } from "./CardChooser";
+import { DeckRow } from "./DeckRow";
 import { postJson } from "@/lib/client";
+import { deckCardName, deckFace } from "@/lib/deck";
 import { go } from "@/lib/go";
 import { earliest } from "@/lib/date-field";
 
@@ -23,6 +25,8 @@ export interface LogFormValue {
   notes: string;
   consent: boolean;
   spread: "one" | "three_any" | "three_pairs";
+  /** The physical deck; unset on a new entry until chosen, when the form starts on the deck last logged with. */
+  deck?: DeckId;
   positions: Position[];
   extras: Extra[];
 }
@@ -32,7 +36,7 @@ const PLACES = ["in_person", "online", "event"] as const;
 const SPREADS = [["one", "app.log.spread_one"], ["three_any", "app.log.spread_three"], ["three_pairs", "app.log.spread_pairs"]] as const;
 
 /** Recording or editing one outside reading (mockup "Record a reading", 5 Dec). `today` is the reader's own day. */
-export function LogForm({ initial, today }: { initial: LogFormValue; today: string }) {
+export function LogForm({ initial, today, lastDeck }: { initial: LogFormValue; today: string; lastDeck?: DeckId }) {
   const t = useT();
   const locale = useLocale();
   const [v, setV] = useState(initial);
@@ -40,11 +44,19 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const deck = v.deck ?? lastDeck ?? "astro";
   const three = v.spread !== "one";
   const pairs = v.spread === "three_pairs";
   const defaults = [t("app.log.pos_past"), t("app.log.pos_present"), t("app.log.pos_future")];
 
   const set = (patch: Partial<LogFormValue>) => setV((cur) => ({ ...cur, ...patch }));
+  function pickDeck(d: DeckId) {
+    // Keep every card the new deck also has; only the extras go when switching back to Astro's deck.
+    const keep = (c: Pick) => (c && inDeck(d, c.id) ? c : null);
+    setCleared([...v.positions.flatMap((p) => [p.card, p.clarifier]), ...v.extras.map((e) => e.card)].some((c) => c && !inDeck(d, c.id)));
+    set({ deck: d, positions: v.positions.map((p) => ({ ...p, card: keep(p.card), clarifier: keep(p.clarifier) })), extras: v.extras.map((e) => ({ ...e, card: keep(e.card) })) });
+  }
   function setSpread(spread: LogFormValue["spread"]) {
     const n = spread === "one" ? 1 : 3;
     const positions = Array.from({ length: n }, (_, i): Position => {
@@ -68,7 +80,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
     setTarget(null);
   }
 
-  const cardText = (c: Pick) => (c ? `${cardName(c.id, locale)}${c.reversed ? ` · ${t("app.log.reversed")}` : ""}` : t("app.log.choose"));
+  const cardText = (c: Pick) => (c ? `${deckCardName(t, locale, deck, c.id)}${c.reversed ? ` · ${t("app.log.reversed")}` : ""}` : t("app.log.choose"));
   const contextFor = (x: Target | null) => {
     if (!x) return "";
     if (x.kind === "extra") return t("app.log.extras");
@@ -84,7 +96,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
     return (
       <button key={`${x.kind}-${x.index}`} type="button" onClick={() => setTarget(x)} aria-label={`${contextFor(x)}: ${cardText(c)}`} className={`relative flex-none overflow-hidden rounded-md ${box} ${c ? "" : "flex items-center justify-center border border-dashed border-accent/55 text-accent"}`}>
         {c ? (
-          <span aria-hidden="true" className={`absolute left-0 top-0 origin-top-left ${small ? "scale-[0.326] min-[420px]:scale-[0.435]" : "scale-[0.457] min-[420px]:scale-[0.565]"}`}><CardFace locale={locale} id={c.id} size="sm" reversed={c.reversed} /></span>
+          <span aria-hidden="true" className={`absolute left-0 top-0 origin-top-left ${small ? "scale-[0.326] min-[420px]:scale-[0.435]" : "scale-[0.457] min-[420px]:scale-[0.565]"}`}><CardFace locale={locale} id={c.id} size="sm" reversed={c.reversed} deck={deckFace(t, deck, c.id)} /></span>
         ) : (
           <svg width={small ? 14 : 18} height={small ? 14 : 18} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         )}
@@ -106,6 +118,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
       notes: v.notes,
       consent: v.consent,
       spread: v.spread,
+      deck,
       cards: { positions: v.positions.map((p) => ({ label: p.label, card: p.card, ...(pairs ? { clarifier: p.clarifier } : {}) })), extras: v.extras }
     };
     const res = v.id ? await postJson(`/api/reader/log/${v.id}`, body, {}, "PUT") : await postJson("/api/reader/log", body);
@@ -124,6 +137,8 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
 
   return (
     <form onSubmit={save} className="flex flex-col gap-[18px]" noValidate>
+      <DeckRow value={deck} onChange={pickDeck} />
+      {cleared ? <p role="status" className="-mt-2 m-0 text-xs text-muted">{t("app.deck.cleared")}</p> : null}
       <div className="flex flex-col gap-[18px] lg:grid lg:grid-cols-3 lg:items-start lg:gap-4">
         <div className="field">
           <label htmlFor="log-name">{t("app.log.name")}</label>
@@ -227,6 +242,7 @@ export function LogForm({ initial, today }: { initial: LogFormValue; today: stri
         only={pairs && target?.kind === "card" ? "major" : pairs && target?.kind === "clarifier" ? "minor" : null}
         initial={current(target)}
         taken={taken}
+        deck={deck}
         onChoose={choose}
         onClose={() => setTarget(null)}
       />

@@ -1,4 +1,4 @@
-import { allCards, cardName } from "@astro/cards";
+import { allCards, cardName, deckExtras } from "@astro/cards";
 import { describe, expect, it } from "vitest";
 import { pairText } from "../src/compose";
 import { MEANING_FIELDS, fieldText } from "../src/fields";
@@ -11,8 +11,8 @@ const chars = (s: string) => [...s.replace(/\s/g, "")].length;
 const banned = /必定|一定会|保证|诊断|治愈|治好|投资建议|官司/;
 
 describe("Chinese meanings", () => {
-  it("covers the 78 cards, each once", () => {
-    expect(zhMeanings.map((m) => m.cardId).sort()).toEqual(allCards.map((c) => c.id).sort());
+  it("covers the 78 cards and the two extras, each once", () => {
+    expect(zhMeanings.map((m) => m.cardId).sort()).toEqual([...allCards, ...deckExtras].map((c) => c.id).sort());
   });
 
   for (const zh of zhMeanings) {
