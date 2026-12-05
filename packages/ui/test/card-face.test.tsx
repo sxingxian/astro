@@ -19,4 +19,12 @@ describe("CardFace", () => {
     expect(html).not.toContain("Reversed");
     expect(html).toContain('aria-label="The Star"');
   });
+
+  it("draws a Marseille drawing in place of the glyph, at 1.25 times the glyph height", () => {
+    const html = renderToStaticMarkup(<CardFace id="the-star" size="md" art='<circle cx="80" cy="100" r="5"></circle>' />);
+    expect(html).toContain('viewBox="0 0 160 200"');
+    expect(html).toContain('width="64" height="80"');
+    expect(html).toContain('<circle cx="80" cy="100" r="5"></circle>');
+    expect(html).not.toContain('viewBox="0 0 64 60"');
+  });
 });
