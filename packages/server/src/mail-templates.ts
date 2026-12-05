@@ -73,6 +73,13 @@ export function readingReadyEmail(to: string, spread: "one" | "three" | "season"
 }
 
 /** Tells the person their payment was refunded in full. */
+/** A reading that failed before its held card was charged: the hold is let go, nothing was taken. */
+export function holdReleasedEmail(to: string, amount: string, url: string, t: EmailT = defaultEmailT): Mail {
+  const title = t("email.released.title");
+  const lines = [t("email.released.line1", { amount }), t("email.released.line2")];
+  return { to, subject: t("email.released.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.released.button"), url }) };
+}
+
 export function refundedEmail(to: string, amount: string, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.refunded.title");
   const lines = [t("email.refunded.line1", { amount }), t("email.refunded.line2")];
@@ -116,7 +123,8 @@ type ReaderMailKind =
   | "payout_marked"
   | "owner_no_reader"
   | "owner_follow_up_missed"
-  | "owner_profile_waiting";
+  | "owner_profile_waiting"
+  | "owner_ai_paused";
 
 /** Reader-reading emails: a heading, two paragraphs and, with a link, a button. None names the question or an email address. */
 function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<string, string>, url?: string): Mail {
@@ -146,4 +154,6 @@ export const followUpDelayedEmail = (to: string, t: EmailT = defaultEmailT): Mai
 export const payoutMarkedEmail = (to: string, month: string, amounts: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "payout_marked", { month, amounts });
 export const ownerNoReaderEmail = (to: string, readingRef: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_no_reader", { ref: readingRef });
 export const ownerFollowUpMissedEmail = (to: string, readingRef: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_follow_up_missed", { ref: readingRef });
+/** AI sales stopped by the safety stop: how many readings were refunded. No question, no person. */
+export const ownerAiPausedEmail = (to: string, count: number, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_ai_paused", { count: String(count) });
 export const ownerProfileWaitingEmail = (to: string, readerName: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_profile_waiting", { name: readerName });

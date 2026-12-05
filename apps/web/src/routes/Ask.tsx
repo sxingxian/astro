@@ -427,6 +427,7 @@ function WhyPaused({ checks, mode, currency, reader }: Required<Why> & { reader:
     prices: [t("app.ask.why_prices", { mode: m, currency: currency.toUpperCase() }), t("app.ask.why_prices_fix", { mode: m })],
     on_sale: [t(reader ? "app.ask.why_on_sale_reader" : "app.ask.why_on_sale_ai"), t("app.ask.why_on_sale_fix")],
     ai: [t("app.ask.why_ai"), t("app.ask.why_ai_fix")],
+    safety: [t("app.ask.why_safety"), t("app.ask.why_safety_fix")],
     readers: [t("app.ask.why_readers"), t("app.ask.why_readers_fix")]
   };
   return (

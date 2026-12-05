@@ -69,6 +69,16 @@ export const retrieveCheckoutSession = (cfg: StripeConfig, id: string) => stripe
 export const expireCheckoutSession = (cfg: StripeConfig, id: string) => stripe(cfg).post<CheckoutSession>(`/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, {});
 export const createRefund = (cfg: StripeConfig, paymentIntent: string, idempotencyKey: string, metadata: Record<string, string> = {}) =>
   stripe(cfg).post<{ id: string; status: string }>("/v1/refunds", { payment_intent: paymentIntent, metadata }, idempotencyKey);
+/** A held card payment (capture_method manual): its state, charging it, or letting the hold go (no charge, no refund). */
+export interface PaymentIntent {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
+}
+export const retrievePaymentIntent = (cfg: StripeConfig, id: string) => stripe(cfg).get<PaymentIntent>(`/v1/payment_intents/${encodeURIComponent(id)}`);
+export const capturePaymentIntent = (cfg: StripeConfig, id: string, idempotencyKey: string) => stripe(cfg).post<PaymentIntent>(`/v1/payment_intents/${encodeURIComponent(id)}/capture`, {}, idempotencyKey);
+export const cancelPaymentIntent = (cfg: StripeConfig, id: string, idempotencyKey: string) => stripe(cfg).post<PaymentIntent>(`/v1/payment_intents/${encodeURIComponent(id)}/cancel`, {}, idempotencyKey);
 export const createProduct = (cfg: StripeConfig, name: string, idempotencyKey: string) => stripe(cfg).post<{ id: string }>("/v1/products", { name }, idempotencyKey);
 export const createPrice = (cfg: StripeConfig, p: { product: string; currency: string; unitAmount: number }, idempotencyKey: string) =>
   stripe(cfg).post<{ id: string }>("/v1/prices", { product: p.product, currency: p.currency, unit_amount: p.unitAmount }, idempotencyKey);

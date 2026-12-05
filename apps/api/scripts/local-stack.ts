@@ -62,6 +62,8 @@ async function webhook(type: string, object: Record<string, unknown>, mode: Mode
 }
 const PRICE_AMOUNT: Record<string, number> = {};
 const sessions = new Map<string, Record<string, unknown>>();
+/** Held card payments (capture_method manual), as Stripe keeps them: held until charged or let go. */
+const intents = new Map<string, { id: string; status: string; amount: number; currency: string }>();
 const stripeFake = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -76,7 +78,7 @@ const stripeFake = createServer(async (req, res) => {
     const price = form.get("line_items[0][price]") ?? "";
     // Prices seeded for the tests are named price_<currency>_<spread>; the app checks the amount it charged.
     const [, currency = "usd"] = price.split("_");
-    const s = { mode: modeOf(req.headers.authorization), id, object: "checkout.session", url: `http://127.0.0.1:${STRIPE_PORT}/pay/${id}`, status: "open", payment_status: "unpaid", currency, amount_total: PRICE_AMOUNT[price] ?? null, client_reference_id: form.get("client_reference_id"), metadata: Object.fromEntries([...form].filter(([k]) => k.startsWith("metadata[")).map(([k, v]) => [k.slice(9, -1), v])), success_url: form.get("success_url"), cancel_url: form.get("cancel_url"), price };
+    const s = { mode: modeOf(req.headers.authorization), id, object: "checkout.session", url: `http://127.0.0.1:${STRIPE_PORT}/pay/${id}`, status: "open", payment_status: "unpaid", currency, amount_total: PRICE_AMOUNT[price] ?? null, client_reference_id: form.get("client_reference_id"), metadata: Object.fromEntries([...form].filter(([k]) => k.startsWith("metadata[")).map(([k, v]) => [k.slice(9, -1), v])), success_url: form.get("success_url"), cancel_url: form.get("cancel_url"), price, hold: form.get("payment_intent_data[capture_method]") === "manual" };
     sessions.set(id, s);
     return send(200, s);
   }
@@ -92,7 +94,10 @@ const stripeFake = createServer(async (req, res) => {
       res.writeHead(302, { location: String(s.cancel_url) });
       return res.end();
     }
-    Object.assign(s, { status: "complete", payment_status: "paid", payment_intent: `pi_${String(s.id).slice(8)}` });
+    // A held card leaves the checkout "unpaid" (held, not charged), as Stripe does.
+    const pi = `pi_${String(s.id).slice(8)}`;
+    if (s.hold) intents.set(pi, { id: pi, status: "requires_capture", amount: Number(s.amount_total), currency: String(s.currency) });
+    Object.assign(s, { status: "complete", payment_status: s.hold ? "unpaid" : "paid", payment_intent: pi });
     await webhook("checkout.session.completed", s, s.mode as Mode);
     res.writeHead(302, { location: String(s.success_url) });
     return res.end();
@@ -103,6 +108,15 @@ const stripeFake = createServer(async (req, res) => {
     if (!s) return send(404, { error: { type: "invalid_request_error" } });
     if (one[2]) Object.assign(s, { status: "expired" });
     return send(200, s);
+  }
+  const intent = path.match(/^\/v1\/payment_intents\/(pi_\w+)(\/capture|\/cancel)?$/);
+  if (intent) {
+    const p = intents.get(intent[1]!);
+    if (!p) return send(404, { error: { type: "invalid_request_error", code: "resource_missing" } });
+    if (intent[2] && p.status !== "requires_capture") return send(400, { error: { type: "invalid_request_error", code: "payment_intent_unexpected_state" } });
+    if (intent[2] === "/capture") p.status = "succeeded";
+    if (intent[2] === "/cancel") p.status = "canceled";
+    return send(200, p);
   }
   if (req.method === "POST" && path === "/v1/refunds") {
     const pi = form.get("payment_intent");

@@ -29,6 +29,8 @@ export interface OrderView {
   ownDeck?: boolean;
   /** Each failed AI try: when, which step, which company and why. */
   failures?: { at: string; step: string; company: string; failure: string; error: string }[];
+  held?: boolean;
+  capturedAt?: string | null;
 }
 
 const REFUNDABLE = new Set(["picking", "writing", "ready", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"]);
@@ -102,6 +104,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
                   {statusLabels[o.status] ?? o.status}
                   {o.refundReason ? <span className="block text-xs text-muted">{REASON[o.refundReason] ?? o.refundReason}</span> : null}
                   {o.problem ? <span className="block text-xs text-[#E2B96D]">Problem reported</span> : null}
+                  {o.held && !o.capturedAt ? <span className="block text-xs text-muted">{o.status === "refunded" ? "Not charged: hold let go" : "Card held, charged on delivery"}</span> : null}
                   {o.failures?.length ? (
                     <button type="button" className="block mt-1 text-xs text-accent underline underline-offset-2" onClick={() => setWhy(o)}>
                       {o.failures.length === 1 ? "1 failed AI try" : `${o.failures.length} failed AI tries`}

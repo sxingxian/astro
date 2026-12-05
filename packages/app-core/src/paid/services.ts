@@ -1,5 +1,5 @@
-import { eq, schema, type AnyDb } from "@astro/db";
-import { decryptKey, generate, pickServices, validateRoles, type Failure, type RoleService, type Slot, type WorkersAi } from "@astro/server";
+import { eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
+import { decryptKey, generate, pickServices, testService, validateRoles, type Failure, type RoleService, type Slot, type WorkersAi } from "@astro/server";
 
 /** The AI services behind one paid reading or challenge: one per role, three different companies. */
 export type Role = "writer" | "checker_1" | "checker_2";
@@ -11,18 +11,91 @@ export const MIN_TOKENS = 4000;
 /** How long a failing service is skipped: a busy or slow one briefly, one out of credit or with a bad key for an hour. */
 const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 60_000, quota: 60 * 60_000, auth: 60 * 60_000, other: 0 };
 
-/** Whether paid AI work can start now: the roles are set up and one service per role is usable. */
+/** AI refunds that mean the AI couldn't deliver. Two of them in this long, since every service last tested fine, stop sales. */
+const BAD_REFUNDS = ["no_service", "checks_failed", "stuck"] as const;
+const BREAKER_MS = 6 * 60 * 60_000;
+export const BREAKER_AT = 2;
+/** How often a paused service is tested again by the sweep. */
+const RETEST_MS = 15 * 60_000;
+/** Stands for "until it passes a test": far beyond any real rest. */
+const UNTIL_TESTED = new Date(8.64e15);
+
+/**
+ * Whether paid AI work can start now: the roles are set up, one service per role is usable, and the safety stop
+ * isn't on. Selling stops before a reading would fail, so nobody pays for a refund.
+ */
 export async function aiReady(db: AnyDb, now: Date): Promise<boolean> {
+  return (await servicesReady(db, now)) && (await badRefunds(db, now)) < BREAKER_AT;
+}
+
+/** The services half of aiReady: roles set up and one usable service per role, ignoring the safety stop. */
+export async function servicesReady(db: AnyDb, now: Date): Promise<boolean> {
   const { slots, services } = await roleSetup(db);
   return validateRoles(slots, services).ok && pickServices(slots, services, now) !== null;
 }
 
+/**
+ * The role setup. A service that failed inside a paid reading after its last test counts as resting until it passes
+ * a test again (by hand in AI settings, or the sweep's retest), so the next reading never starts on it.
+ */
 async function roleSetup(db: AnyDb) {
-  const [slots, services] = await Promise.all([
+  const [slots, rows] = await Promise.all([
     db.select({ role: schema.aiRoleSlot.role, position: schema.aiRoleSlot.position, serviceId: schema.aiRoleSlot.serviceId }).from(schema.aiRoleSlot),
-    db.select({ id: schema.aiService.id, name: schema.aiService.name, company: schema.aiService.company, enabled: schema.aiService.enabled, lastTestOk: schema.aiService.lastTestOk, cooldownUntil: schema.aiService.cooldownUntil }).from(schema.aiService)
+    db.select({ id: schema.aiService.id, name: schema.aiService.name, company: schema.aiService.company, enabled: schema.aiService.enabled, lastTestOk: schema.aiService.lastTestOk, cooldownUntil: schema.aiService.cooldownUntil, lastTestAt: schema.aiService.lastTestAt, lastErrorAt: schema.aiService.lastErrorAt }).from(schema.aiService)
   ]);
+  const services = rows.map(({ lastTestAt, lastErrorAt, ...s }) => ({ ...s, cooldownUntil: failedSinceTest(lastTestAt, lastErrorAt) ? UNTIL_TESTED : s.cooldownUntil }));
   return { slots: slots as Slot[], services: services as RoleService[] };
+}
+const failedSinceTest = (testAt: Date | null, errorAt: Date | null) => Boolean(errorAt && (!testAt || errorAt > testAt));
+
+/**
+ * AI readings bought in the last 6 hours and refunded because the AI couldn't deliver, after the moment every service
+ * in a role last tested fine (so a full set of passing tests resets the stop).
+ */
+export async function badRefunds(db: AnyDb, now: Date): Promise<number> {
+  const since = new Date(now.getTime() - BREAKER_MS).toISOString();
+  const [row] = rowsOf<{ n: number }>(
+    await db.execute(sql`
+      select count(*)::int as n from paid_reading p
+      where p.kind = 'ai' and p.status in ('refunding', 'refunded') and p.refund_reason in (${sql.join(BAD_REFUNDS.map((r) => sql`${r}`), sql`, `)})
+        and p.paid_at > ${since}::timestamptz
+        and p.paid_at > coalesce((
+          select case when bool_and(s.last_test_ok) then min(s.last_test_at) end
+          from ai_service s where s.id in (select service_id from ai_role_slot)), '-infinity'::timestamptz)`)
+  );
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * The sweep's retest: services in a role that failed in a reading or their last test get one small test every 15
+ * minutes, so AI sales come back by themselves once they're healthy. While the safety stop is on, every service in a
+ * role is retested, so one full set of passes resets it. At most 3 tests a run, a few tokens each.
+ */
+export async function retestPaused(deps: { db: AnyDb; fetch: typeof fetch; masterKey: string; gatewayUrl: string; ai?: WorkersAi }, now: Date): Promise<number> {
+  const { db } = deps;
+  const stopped = (await badRefunds(db, now)) >= BREAKER_AT;
+  const due = new Date(now.getTime() - RETEST_MS);
+  const rows = await db
+    .select()
+    .from(schema.aiService)
+    .where(sql`${schema.aiService.enabled} and ${schema.aiService.id} in (select service_id from ai_role_slot)
+      and (${schema.aiService.lastTestAt} is null or ${schema.aiService.lastTestAt} < ${due.toISOString()}::timestamptz)
+      and (${stopped} or ${schema.aiService.lastTestOk} is not true or (${schema.aiService.lastErrorAt} is not null and (${schema.aiService.lastTestAt} is null or ${schema.aiService.lastErrorAt} > ${schema.aiService.lastTestAt})))`)
+    .orderBy(schema.aiService.lastTestAt)
+    .limit(3);
+  for (const s of rows) {
+    let key = "";
+    if (s.provider !== "workers_ai") {
+      if (!s.keyCiphertext || !s.keyIv) continue;
+      key = await decryptKey(deps.masterKey, { ciphertext: new Uint8Array(s.keyCiphertext), iv: new Uint8Array(s.keyIv) }, s.id);
+    }
+    const r = await testService({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, key, deps.fetch, deps.gatewayUrl, deps.ai);
+    await db
+      .update(schema.aiService)
+      .set({ lastTestAt: now, lastTestOk: r.ok, lastError: r.ok ? null : `${r.failure}: ${r.error ?? ""}`.slice(0, 300), ...(r.ok ? { cooldownUntil: null } : {}) })
+      .where(eq(schema.aiService.id, s.id));
+  }
+  return rows.length;
 }
 
 export async function choose(db: AnyDb, now: Date): Promise<Services | null> {

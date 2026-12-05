@@ -36,6 +36,8 @@ test("pay, pick three pairs, watch it being checked, read it in the journal", as
   await expect(page.locator(".card-face")).toHaveCount(3);
   await expect(page.locator(".card-face svg")).toHaveCount(3);
   const readingUrl = new URL(page.url()).pathname;
+  // Delivered, so the card held at checkout has now been charged.
+  await expect.poll(async () => (await sql<{ c: Date | null }[]>`select captured_at as c from paid_reading where id = ${readingUrl.split("/").pop()!}`)[0]?.c ?? null, { timeout: 15_000 }).not.toBeNull();
   // Checking the shuffle leads back to this reading, not to the draw.
   await page.getByRole("link", { name: "Verify the shuffle" }).click();
   await expect(page).toHaveURL(/\/verify\?from=/);
@@ -66,9 +68,9 @@ test("a reading that still fails after revising is refunded, with the reason and
   await signUpVerified(page, uniqueEmail("ask-refund"));
   await ask(page, "What is this season teaching me?");
   await payAndPickThree(page);
-  await expect(page.getByRole("heading", { name: /You've been refunded|Your refund is on its way/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/The checks didn't pass/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "You've been refunded" })).toBeVisible({ timeout: 30_000 });
+  // The card was only held, so a failed reading lets the hold go: not a refund, nothing taken.
+  await expect(page.getByRole("heading", { name: "You weren't charged" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/let go of the hold on your card/)).toBeVisible();
   await page.getByRole("link", { name: "Ask again" }).click();
   await expect(page).toHaveURL(/\/ask$/);
 });
@@ -135,7 +137,7 @@ test("desktop Ask and reading use the side menu and two columns, and every paid 
   await expect(page).toHaveURL(/\/pick$/, { timeout: 30_000 });
   await pickCard(page, 6, 78);
   await page.getByRole("button", { name: "Turn the card" }).click();
-  await expect(page.getByRole("heading", { name: /refund/i })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: /refund|weren't charged/i })).toBeVisible({ timeout: 60_000 });
   const refunded = page.url();
 
   const found: string[] = [];

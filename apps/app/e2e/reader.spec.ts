@@ -140,7 +140,7 @@ test("a hold runs out, goes back once, then refunds", async ({ page, browser }) 
   await sweepNow(page, id);
   await expect.poll(async () => (await status()).status, { timeout: 30_000 }).toMatch(/refunding|refunded/);
   await page.goto(`/ask/${id}`);
-  await expect(page.getByText("None of our readers could finish your reading in time, so we've refunded it in full.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("None of our readers could finish your reading in time, so we let go of the hold on your card. Nothing was taken.")).toBeVisible({ timeout: 30_000 });
   await wren.context.close();
 });
 
@@ -149,7 +149,7 @@ test("cancel while waiting refunds the person", async ({ page, browser }) => {
   await signUpVerified(page, uniqueEmail("ask-cancel"));
   const id = await askReader(page, "Is now the time to rest?", { reader: "Kai" });
   await page.getByRole("button", { name: /Cancel and refund/ }).click();
-  await expect(page.getByText("You cancelled before a reader took it, so we've refunded it in full.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("You cancelled before a reader took it, so we let go of the hold on your card. Nothing was taken.")).toBeVisible({ timeout: 30_000 });
   const [r] = await sql<{ refund_reason: string }[]>`select refund_reason from paid_reading where id = ${id}`;
   expect(r?.refund_reason).toBe("cancelled");
   await kai.page.goto("/desk");
