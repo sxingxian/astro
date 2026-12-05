@@ -25,7 +25,7 @@ export default function LogEntryPage() {
         <p className="m-0 flex items-center gap-2 text-sm text-haze"><Lock />{t("app.log.private")}</p>
       </header>
       <div className="panel p-5 lg:p-8">
-        <LogForm key={entry?.id ?? "new"} initial={entry ? formValue(t, entry.readOn, entry) : formValue(t, today)} />
+        <LogForm key={entry?.id ?? "new"} today={today} initial={entry ? formValue(t, entry.readOn, entry) : formValue(t, today)} />
       </div>
     </div>
   );

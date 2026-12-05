@@ -1,25 +1,25 @@
-/** The date picker's arithmetic (day, month and year dropdowns), kept apart from the screen so it can be tested. */
-export interface Parts {
-  day: number;
-  month: number;
-  year: number;
-}
+/** The date picker's calendar arithmetic on "YYYY-MM-DD" days and "YYYY-MM" months, kept apart so it can be tested. */
 
 export const daysIn = (month: number, year: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
-export function dateParts(value: string): Parts {
-  const [y, m, d] = value.split("-").map(Number);
-  return { day: d || 1, month: m || 1, year: y || new Date().getUTCFullYear() };
+/** The day `n` days after `day` (before, when negative). */
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** The month `n` months after `month`. */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1 + n, 1)).toISOString().slice(0, 7);
 }
 
-/** "YYYY-MM-DD", with the day moved back into the month if it no longer fits (31 Feb → 28 Feb). */
-export function joinDate({ day, month, year }: Parts): string {
-  const d = Math.min(day, daysIn(month, year));
-  return `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+/** A month's days in calendar order, weeks starting on Monday; null fills the days before the 1st. */
+export function monthGrid(month: string): (string | null)[] {
+  const [y, m] = month.split("-").map(Number);
+  const lead = (new Date(Date.UTC(y!, m! - 1, 1)).getUTCDay() + 6) % 7;
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: daysIn(m!, y!) }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
 }
 
-/** This year and the ten before it, newest first, plus a saved year older than that. */
-export function yearsFor(thisYear: number, saved: number): number[] {
-  const years = Array.from({ length: 11 }, (_, i) => thisYear - i);
-  return saved < years.at(-1)! ? [...years, saved] : years;
-}
+/** The earliest day offered: 1 January ten years back, or an older saved day. */
+export const earliest = (today: string, saved: string) => {
+  const floor = `${Number(today.slice(0, 4)) - 10}-01-01`;
+  return saved && saved < floor ? saved : floor;
+};
