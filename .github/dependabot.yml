@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # Astro runs on Node 22 (package.json engines, .nvmrc, Cloudflare builds). Its type definitions stay on 22:
+      # minor and patch updates still come, new major versions don't.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
