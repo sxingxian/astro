@@ -13,11 +13,16 @@ type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_un
 type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader" };
 const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 
-const readDraft = (): Draft => {
+/**
+ * The question kept in this tab. A question sent to checkout is gone when the person comes back, unless Stripe sent
+ * them back cancelled; the spread and reader choices stay either way.
+ */
+const readDraft = (cancelled: boolean): Draft => {
   try {
     const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Record<string, unknown> | null;
+    const keep = !d?.sent || cancelled;
     return {
-      question: typeof d?.question === "string" ? d.question.slice(0, 280) : "",
+      question: keep && typeof d?.question === "string" ? d.question.slice(0, 280) : "",
       spread: d?.spread === "one" ? "one" : "three",
       kind: d?.kind === "reader" ? "reader" : "ai",
       readerId: typeof d?.readerId === "string" && d.readerId.length <= 64 ? d.readerId : null,
@@ -27,9 +32,9 @@ const readDraft = (): Draft => {
     return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person" };
   }
 };
-const saveDraft = (d: Draft) => {
+const saveDraft = (d: Draft, sent = false) => {
   try {
-    sessionStorage.setItem(DRAFT, JSON.stringify(d));
+    sessionStorage.setItem(DRAFT, JSON.stringify(sent ? { ...d, sent } : d));
   } catch {
     /* private mode: the draft just isn't kept */
   }
@@ -90,7 +95,7 @@ function AskForm() {
   const cancelled = sp.get("cancelled") === "1";
   const ai = useData<AskOptions>("/api/ask/options");
   const readers = useData<ReaderOptions>("/api/ask/options?kind=reader");
-  const [draft, setDraft] = useState(readDraft);
+  const [draft, setDraft] = useState(() => readDraft(cancelled));
   const [reviewsOf, setReviewsOf] = useState<{ id: string; displayName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused>(null);
@@ -119,7 +124,10 @@ function AskForm() {
     const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy: draft.pickedBy } : { question, spread: draft.spread };
     const res = await postJson<{ url: string }>("/api/ask", body);
     const url = res.ok ? checkoutUrl(res.data.url) : null;
-    if (url) return window.location.assign(url);
+    if (url) {
+      saveDraft(draft, true);
+      return window.location.assign(url);
+    }
     setBusy(false);
     const code = (res.data as { error?: string }).error;
     if (code === "reader_unavailable") setDraft((d) => ({ ...d, readerId: null }));
