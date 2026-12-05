@@ -23,6 +23,8 @@ export interface ServiceView {
   lastTestAt: string | null;
   lastTestOk: boolean | null;
   lastError: string | null;
+  /** When a paid reading's call last failed; lastError then holds why. */
+  lastErrorAt?: string | null;
   cooldownUntil: string | null;
 }
 

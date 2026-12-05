@@ -9,6 +9,7 @@ import { admin, closeAll, dbUrl, env, freshIp, http, person } from "./helpers";
 import { awaitingReading, DRAFT, FAIL, fakeAi, fakeQueue, fakeStripe, MASTER, paidEnv, PASS, seedPaidSetup, stripeSignature } from "./paid-fixtures";
 
 let queue = fakeQueue();
+const delays: (number | undefined)[] = [];
 const mails: { to: string; subject: string }[] = [];
 
 /** A reading paid for (through the real webhook) with all its cards picked: writing, first message queued. */
@@ -34,7 +35,7 @@ async function drain(ai: ReturnType<typeof fakeAi>) {
     now: () => new Date(),
     masterKey: MASTER,
     gatewayUrl: "http://127.0.0.1:8799/gateway",
-    send: async (m) => void queue.sent.push(m),
+    send: async (m, o) => void (queue.sent.push(m), delays.push(o?.delaySeconds)),
     sendMany: async (ms) => void queue.sent.push(...ms),
     mail: async (m) => void mails.push({ to: m.to, subject: m.subject }),
     appUrl: env.APP_URL,
@@ -50,13 +51,14 @@ async function drain(ai: ReturnType<typeof fakeAi>) {
   return stripe;
 }
 const row = async (id: string) =>
-  (await admin<{ status: string; step: string | null; revised: boolean; refund_reason: string | null; services: Record<string, { id: string; company: string }> | null; draft: { paragraphs: string[] } | null }[]>`select status, step, revised, refund_reason, services, draft from paid_reading where id = ${id}`)[0]!;
+  (await admin<{ status: string; step: string | null; revised: boolean; refund_reason: string | null; services: Record<string, { id: string; company: string }> | null; draft: { paragraphs: string[] } | null; failures: { step: string; company: string; failure: string; error: string }[] | null }[]>`select status, step, revised, refund_reason, services, draft, failures from paid_reading where id = ${id}`)[0]!;
 
 beforeAll(async () => {
   await resetAndMigrate(dbUrl);
 });
 beforeEach(async () => {
   queue = fakeQueue();
+  delays.length = 0;
   mails.length = 0;
   await seedPaidSetup();
 });
@@ -124,14 +126,43 @@ describe("the reading pipeline", () => {
     const after = await row(r.id);
     expect(after.status).toBe("ready");
     expect(after.services!.writer!.company).toBe("Mistral");
-    const [cool] = await admin<{ cooldown_until: Date | null }[]>`select cooldown_until from ai_service where id = ${a!}`;
+    expect(after.failures).toEqual([expect.objectContaining({ step: "write", failure: "timeout" })]);
+    const [cool] = await admin<{ cooldown_until: Date | null; last_error: string; last_error_at: Date | null }[]>`select cooldown_until, last_error, last_error_at from ai_service where id = ${a!}`;
     expect(cool!.cooldown_until!.getTime()).toBeGreaterThan(Date.now());
+    expect(cool!.last_error).toMatch(/^timeout: /);
+    expect(cool!.last_error_at).not.toBeNull();
   });
 
-  it("refunds with no_service when a role runs out of usable services", async () => {
+  it("tries the same service again a little later when no other company is free and the failure may pass", async () => {
+    const r = await writingReading();
+    await drain(fakeAi({ writer: [{ status: 503 }, { text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] }));
+    const after = await row(r.id);
+    expect(after.status).toBe("ready");
+    expect(after.failures).toEqual([expect.objectContaining({ step: "write", failure: "server" })]);
+    expect(delays).toContain(20);
+  });
+
+  it("records a reply in the wrong shape as unusable and tries again", async () => {
+    const r = await writingReading();
+    await drain(fakeAi({ writer: [{ text: "Here is your reading, no JSON." }, { text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] }));
+    const after = await row(r.id);
+    expect(after.status).toBe("ready");
+    expect(after.failures).toEqual([expect.objectContaining({ failure: "unusable" })]);
+    expect(JSON.stringify(after.failures)).not.toContain("no JSON");
+  });
+
+  it("refunds at once when the only company left is out of credit", async () => {
+    const r = await writingReading();
+    await drain(fakeAi({ writer: [{ status: 429 }], checker_1: [], checker_2: [] }));
+    expect(await row(r.id)).toMatchObject({ status: "refunding", refund_reason: "no_service", failures: [expect.objectContaining({ failure: "quota" })] });
+  });
+
+  it("refunds with no_service after three failed tries, each one recorded", async () => {
     const r = await writingReading();
     await drain(fakeAi({ writer: [{ status: 500 }, { status: 500 }, { status: 500 }], checker_1: [], checker_2: [] }));
-    expect(await row(r.id)).toMatchObject({ status: "refunding", refund_reason: "no_service" });
+    const after = await row(r.id);
+    expect(after).toMatchObject({ status: "refunding", refund_reason: "no_service" });
+    expect(after.failures).toHaveLength(3);
   });
 
   it("refunds when the writer declines the question", async () => {

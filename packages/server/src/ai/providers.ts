@@ -198,5 +198,9 @@ export async function generate(
   const r = await send(s, key, fetchFn, gatewayUrl, { ...prompt, maxTokens: s.maxTokens, temperature: s.temperature, json: true }, ai);
   if (!r.ok) return { ok: false, failure: r.failure, error: r.error };
   const text = textOf(s.provider, r.body);
-  return text === null ? { ok: false, failure: "other", error: "The reply had no text" } : { ok: true, text };
+  if (text !== null) return { ok: true, text };
+  // Models that think first can spend the whole limit thinking and send nothing back.
+  const b = r.body as { choices?: { finish_reason?: string }[]; candidates?: { finishReason?: string }[]; stop_reason?: string } | null;
+  const end = b?.choices?.[0]?.finish_reason ?? b?.candidates?.[0]?.finishReason ?? b?.stop_reason;
+  return { ok: false, failure: "other", error: /length|max_tokens/i.test(end ?? "") ? "The reply ran out of room before any text (the model spent it thinking)." : `The reply had no text${end ? ` (${end})` : ""}` };
 }

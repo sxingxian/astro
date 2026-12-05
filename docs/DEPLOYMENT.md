@@ -689,6 +689,8 @@ If a later change makes a Worker use another shared package, its Include list gr
 
 A key in the wrong place (a live key in a test setting, or the other way round) is refused, and that mode stays off.
 
+**If a reading is refunded with "No AI service":** open **Portal → Orders and refunds**, find the order and press **failed AI tries** under its status. Each try shows the step, the company and why it failed (busy, no answer in time, out of credit, key refused, or a reply that wasn't usable). **Portal → AI settings** also marks the service with "Failed in a paid reading" until you test it again. Each step gets three tries: a fallback from a company the reading isn't using yet, or the same service again 20 seconds later when the failure may pass. With exactly three companies there's never a spare, so a fourth company (even a free Workers AI model) makes readings much sturdier.
+
 ## 23. Readings by real readers
 
 > **Why:** people can pay for a reading written by a real reader you trust, instead of the AI. They choose a reader (or "Any reader"), and either pick their own cards or let the reader pick them, from the sealed deck or the reader's own deck. They can ask one follow-up. Every payment ends with a delivered reading or a full refund. Readers see what they've earned in the app; you pay them yourself each month (bank transfer, PayNow) and mark it paid in the portal.

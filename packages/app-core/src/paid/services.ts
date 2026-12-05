@@ -6,6 +6,8 @@ export type Role = "writer" | "checker_1" | "checker_2";
 export type Services = Record<Role, { id: string; company: string }>;
 
 export const MAX_TRIES = 3;
+/** The least room a paid reading's reply gets, thinking included. */
+export const MIN_TOKENS = 4000;
 /** How long a failing service is skipped: a busy or slow one briefly, one out of credit or with a bad key for an hour. */
 const COOLDOWN_MS: Record<Failure, number> = { timeout: 5 * 60_000, server: 5 * 60_000, quota: 60 * 60_000, auth: 60 * 60_000, other: 0 };
 
@@ -43,11 +45,31 @@ export async function fallback(db: AnyDb, current: Services, role: Role, now: Da
   return next ? { ...current, [role]: { id: next.id, company: next.company } } : null;
 }
 
-export async function coolDown(db: AnyDb, id: string, failure: Failure, now: Date): Promise<void> {
-  const ms = COOLDOWN_MS[failure];
+/** A failed try: why, in a short line that never holds the reply itself. A reply in the wrong shape counts as "unusable". */
+export type FailedTry = { failure: Failure | "unusable"; error: string };
+export const failedTry = (out: { ok: true } | { ok: false; failure: Failure; error: string }): FailedTry =>
+  out.ok ? { failure: "unusable", error: "The reply wasn't in the shape asked for (it may have run out of room)." } : { failure: out.failure, error: out.error.slice(0, 200) };
+
+/** Seconds before the same service is tried again when no other company is free. */
+const RETRY_S = 20;
+
+/**
+ * After a failed try: the role's fallback from a company the reading doesn't use yet; failing that, the same service
+ * again when the failure may pass (busy, slow, or a reply in the wrong shape). Out of credit or a bad key: null.
+ */
+export async function nextTry(db: AnyDb, current: Services, role: Role, now: Date, f: FailedTry): Promise<{ services: Services; delaySeconds?: number } | null> {
+  const swapped = await fallback(db, current, role, now);
+  if (swapped) return { services: swapped };
+  if (f.failure === "unusable") return { services: current };
+  return f.failure === "quota" || f.failure === "auth" ? null : { services: current, delaySeconds: RETRY_S };
+}
+
+/** Records a failed try on the service (shown in AI settings until it's tested again) and rests it if needed. */
+export async function coolDown(db: AnyDb, id: string, f: FailedTry, now: Date): Promise<void> {
+  const ms = f.failure === "unusable" ? 0 : COOLDOWN_MS[f.failure];
   await db
     .update(schema.aiService)
-    .set({ lastError: `${failure} during a paid reading`, ...(ms ? { cooldownUntil: new Date(now.getTime() + ms) } : {}) })
+    .set({ lastError: `${f.failure === "unusable" ? "other" : f.failure}: ${f.error}`.slice(0, 300), lastErrorAt: now, ...(ms ? { cooldownUntil: new Date(now.getTime() + ms) } : {}) })
     .where(eq(schema.aiService.id, id));
 }
 
@@ -66,6 +88,8 @@ export async function call(deps: { fetch: typeof fetch; masterKey: string; gatew
     if (!s.keyCiphertext || !s.keyIv) return { ok: false as const, failure: "auth" as const, error: "no key" };
     key = await decryptKey(deps.masterKey, { ciphertext: s.keyCiphertext, iv: s.keyIv }, s.id);
   }
-  // Paid readings need room for three paragraphs and a closing question, whatever the connection test used.
-  return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs, maxTokens: Math.max(s.maxTokens, 1200), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt, deps.ai);
+  // Paid readings need room for three paragraphs and a closing question, whatever the connection test used. Models
+  // that think first (Gemini 2.5, gpt-oss) spend part of the limit thinking, so the floor leaves room for that too,
+  // and a reply that long gets at least a minute (waiting costs a Worker no CPU time).
+  return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: Math.max(s.timeoutMs, 60_000), maxTokens: Math.max(s.maxTokens, MIN_TOKENS), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt, deps.ai);
 }

@@ -19,7 +19,7 @@ export default async function AiPage() {
   const companies = new Set(slots.map((s) => services.find((x) => x.id === s.serviceId)?.company.trim().toLowerCase())).size;
   return (
     <AiClient
-      services={services.map((s) => ({ ...s, lastTestAt: s.lastTestAt?.toISOString() ?? null, cooldownUntil: s.cooldownUntil?.toISOString() ?? null }))}
+      services={services.map((s) => ({ ...s, lastTestAt: s.lastTestAt?.toISOString() ?? null, lastErrorAt: s.lastErrorAt?.toISOString() ?? null, cooldownUntil: s.cooldownUntil?.toISOString() ?? null }))}
       slots={slots}
       readiness={{ ...readiness, companies }}
       limits={limits}

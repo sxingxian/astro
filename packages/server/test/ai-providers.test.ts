@@ -156,6 +156,9 @@ describe("generate", () => {
     expect(auth).toMatchObject({ ok: false, failure: "auth" });
     expect(JSON.stringify(auth)).not.toContain(KEY);
     expect(await generate(gen("openai"), KEY, recorder(200, { choices: [] }).fetchFn, GW, prompt)).toMatchObject({ ok: false, failure: "other" });
+    // A model that spent its whole limit thinking says so, rather than just "no text".
+    expect(await generate(gen("openai"), KEY, recorder(200, { choices: [{ message: { content: "" }, finish_reason: "length" }] }).fetchFn, GW, prompt)).toMatchObject({ ok: false, error: expect.stringMatching(/ran out of room/) });
+    expect(await generate(gen("gemini"), KEY, recorder(200, { candidates: [{ content: {}, finishReason: "MAX_TOKENS" }] }).fetchFn, GW, prompt)).toMatchObject({ ok: false, error: expect.stringMatching(/ran out of room/) });
     const slow: typeof fetch = async (_u, init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("t"), { name: "TimeoutError" }))));
     expect(await generate(gen("anthropic", { timeoutMs: 20 }), KEY, slow, GW, prompt)).toMatchObject({ ok: false, failure: "timeout" });
   });

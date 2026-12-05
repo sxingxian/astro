@@ -5,7 +5,7 @@ import { drawnCards, isOwnDeck } from "./cards";
 import type { PipelineDeps } from "./pipeline";
 import { challengePrompt, challengeRevisePrompt, checker1Prompt, checker2Prompt } from "./prompts";
 import { parseCheck, parseDraft, type Draft } from "./replies";
-import { aiReady, call, choose, coolDown, fallback, MAX_TRIES, serviceRow, type Role, type Services } from "./services";
+import { aiReady, call, choose, coolDown, failedTry, MAX_TRIES, nextTry, serviceRow, type Role, type Services } from "./services";
 import { isStaff, type PaidSession } from "./checkout";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
 
@@ -295,7 +295,7 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
   const id = msg.readingId;
   const at = and(eq(rc.paidReadingId, id), eq(rc.status, "writing"), eq(rc.step, step), eq(rc.tries, msg.tries));
   const save = async (changes: Partial<typeof rc.$inferInsert>) => (await db.update(rc).set({ ...changes, progressAt: now }).where(at).returning({ id: rc.paidReadingId })).length > 0;
-  const next = (s: typeof step, tries: number) => deps.send({ readingId: id, step: s, tries, challenge: true });
+  const next = (s: typeof step, tries: number, delaySeconds?: number) => deps.send({ readingId: id, step: s, tries, challenge: true }, delaySeconds ? { delaySeconds } : undefined);
   const fail = async (changes: Partial<typeof rc.$inferInsert> = {}) => {
     const paid = r.amountMinor !== null;
     if ((await save({ ...changes, status: paid ? "refunding" : "failed", step: null, failedAt: now })) && paid) await deps.send({ readingId: id, step: "refund", tries: 0, challenge: true });
@@ -328,12 +328,13 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
   const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.spread) : parseCheck(out.text)) : null;
   if (!parsed) {
-    if (!out.ok && svc) await coolDown(db, svc.id, out.failure, now);
+    const f = failedTry(out);
+    if (svc) await coolDown(db, svc.id, f, now);
     const tries = msg.tries + 1;
     if (tries >= MAX_TRIES) return fail();
-    const swapped = out.ok ? services : await fallback(db, services, role, now);
-    if (!swapped) return fail();
-    if (await save({ tries, services: swapped })) await next(step, tries);
+    const again = await nextTry(db, services, role, now, f);
+    if (!again) return fail();
+    if (await save({ tries, services: again.services })) await next(step, tries, again.delaySeconds);
     return;
   }
 

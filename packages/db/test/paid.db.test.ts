@@ -52,7 +52,8 @@ describe("paid readings", () => {
     await as("astro_web", async (tx) => {
       const [r] = await tx`insert into paid_reading (user_id, spread, question, currency, amount_minor, time_zone, local_day)
         values ('u-paid', 'one', 'q', 'sgd', 400, 'UTC', '2026-11-29') returning id`;
-      await tx`update paid_reading set status = 'picking' where id = ${r!.id}`;
+      await tx`update paid_reading set status = 'picking', failures = '[]' where id = ${r!.id}`;
+      await tx`update ai_service set last_error = 'server: busy', last_error_at = now(), cooldown_until = now()`;
       expect((await tx`select amount_minor from price`).length).toBe(1);
     });
     await expect(as("astro_web", (tx) => tx`update price set amount_minor = 1`)).rejects.toThrow(denied);
@@ -61,7 +62,7 @@ describe("paid readings", () => {
   it("lets the portal's login see orders without their question or reading text", async () => {
     const [r] = await reading();
     await as("astro_admin", async (tx) => {
-      expect((await tx`select id, status, amount_minor from paid_reading where id = ${r!.id}`).length).toBe(1);
+      expect((await tx`select id, status, amount_minor, failures from paid_reading where id = ${r!.id}`).length).toBe(1);
       await tx`update price set amount_minor = 500 where product = 'ai_reading'`;
       await tx`update paid_reading set status = 'refunding', refund_reason = 'manual' where id = ${r!.id}`;
     });

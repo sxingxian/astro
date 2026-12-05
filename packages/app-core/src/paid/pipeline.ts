@@ -7,7 +7,7 @@ import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPromp
 import { deliver, deliverAnswer } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
-import { call, choose, coolDown, fallback, MAX_TRIES, serviceRow, type Role, type Services } from "./services";
+import { call, choose, coolDown, failedTry, fallback, MAX_TRIES, nextTry, serviceRow, type Role, type Services } from "./services";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
 
 export type { StepMessage } from "./types";
@@ -77,16 +77,20 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
 
-  // A failed call or an unusable reply counts as a try. The next try uses the next usable fallback from a company
-  // this reading doesn't use yet; out of tries or fallbacks, the reading is refunded.
+  // A failed call or an unusable reply counts as a try, and is recorded on the reading for Orders and refunds. The
+  // next try uses a fallback from a company this reading doesn't use yet, or the same service again when the failure
+  // may pass; out of tries or options, the reading is refunded.
   const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.spread) : parseCheck(out.text)) : null;
   if (!parsed) {
-    if (!out.ok && svc) await coolDown(db, svc.id, out.failure, now);
+    const f = failedTry(out);
+    if (svc) await coolDown(db, svc.id, f, now);
+    const entry = { at: now.toISOString(), step: msg.step, company: services[role].company, ...f };
+    await db.update(schema.paidReading).set({ failures: sql`coalesce(${schema.paidReading.failures}, '[]'::jsonb) || ${JSON.stringify([entry])}::jsonb` }).where(eq(schema.paidReading.id, r.id));
     const tries = msg.tries + 1;
     if (tries >= MAX_TRIES) return refund("no_service");
-    const swapped = out.ok ? services : await fallback(db, services, role, now);
-    if (!swapped) return refund("no_service");
-    if (await advance(db, r.id, msg, { tries, services: swapped }, now)) await deps.send({ readingId: r.id, step: msg.step, tries });
+    const next = await nextTry(db, services, role, now, f);
+    if (!next) return refund("no_service");
+    if (await advance(db, r.id, msg, { tries, services: next.services }, now)) await deps.send({ readingId: r.id, step: msg.step, tries }, next.delaySeconds ? { delaySeconds: next.delaySeconds } : undefined);
     return;
   }
 
@@ -173,7 +177,7 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined)) : ({ ok: false, failure: "other", error: "missing service" } as const);
   const check = out.ok ? parseCheck(out.text) : null;
   if (!check) {
-    if (!out.ok && svc) await coolDown(db, svc.id, out.failure, now);
+    if (svc) await coolDown(db, svc.id, failedTry(out), now);
     // Up to three quick tries on the next company's service; after that, only the slow retry.
     const swapped = msg.tries + 1 < MAX_TRIES ? await fallback(db, services, role, now) : null;
     if (!swapped) return unavailable();
