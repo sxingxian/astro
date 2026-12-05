@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@astro/tokens/tokens.css";
+@import "@astro/ui/card.css";
+@source "../../../packages/ui/src";
 
 @theme {
   --color-night: #06080F;
