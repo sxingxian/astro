@@ -19,6 +19,12 @@ interface AccountData {
 const SHEETS = ["two-step", "password", "devices", "time-zone", "birthday", "download", "give-up", "delete"] as const;
 type SheetId = (typeof SHEETS)[number];
 
+/** A time zone's Chinese name: the general one, else the specific one, else the offset ("GMT+5" has no Chinese name). */
+function zoneZh(zone: string): string {
+  const name = (style: "longGeneric" | "long" | "shortOffset") => new Intl.DateTimeFormat("zh-Hans", { timeZone: zone, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "";
+  return [name("longGeneric"), name("long")].find((n) => n && !/[A-Za-z]/.test(n)) ?? name("shortOffset").replace("GMT", "格林尼治时间");
+}
+
 function deviceName(ua: string | null, t: T): string {
   if (!ua) return t("app.account.unknown_device");
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Device";
@@ -93,8 +99,8 @@ export default function AccountPage() {
   const popup = (id: SheetId, title: string, body: ReactNode) => <Sheet id={id} title={title} open={sheet === id} onClose={close}>{body}</Sheet>;
   const [bm, bd] = (user.birthday ?? "").split("-").map(Number);
   const birthday = bm && bd ? (t.locale === "zh" ? `${bm}月${bd}日` : `${String(bd).padStart(2, "0")} ${MONTHS[bm - 1]}`) : t("app.account.not_set");
-  // The city in English ("Singapore"); in Chinese, the zone's own Chinese name (新加坡时间).
-  const zone = t.locale === "zh" ? (new Intl.DateTimeFormat("zh-Hans", { timeZone: user.timeZone, timeZoneName: "longGeneric" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? user.timeZone) : user.timeZone.split("/").pop()!.replaceAll("_", " ");
+  // The city in English ("Singapore"); in Chinese, the zone's own Chinese name (新加坡标准时间, 协调世界时).
+  const zone = t.locale === "zh" ? zoneZh(user.timeZone) : user.timeZone.split("/").pop()!.replaceAll("_", " ");
 
   return (
     <div data-page className="flex max-w-[640px] flex-col gap-6">
