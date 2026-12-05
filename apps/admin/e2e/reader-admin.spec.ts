@@ -70,7 +70,7 @@ test("the owner marks a reader's month paid with a code; the month arrows stay i
   await signInAs(context, baseURL, owner.id);
   await page.goto(`/admin/earnings?month=${monthStart()}`);
   const row = page.getByRole("row", { name: new RegExp(name) });
-  await expect(row).toContainText("Not yet");
+  await expect(row).toContainText("1 reading");
   await row.getByRole("button", { name: "Mark paid" }).click();
   const dialog = page.getByRole("dialog", { name: "Mark paid" });
   await dialog.getByLabel("Note (optional)").fill("PayNow ref 123");

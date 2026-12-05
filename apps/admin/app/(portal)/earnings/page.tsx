@@ -19,8 +19,8 @@ export default async function EarningsPage({ searchParams }: { searchParams: Pro
   const month = raw && /^\d{4}-\d{2}-01$/.test(raw) ? raw : thisMonth();
   return (
     <>
-      <PageHeader title="Earnings" lede="What each reader earned, net of refunds, in each currency. Pay them outside Astro, then mark the month paid: the reader is emailed." />
-      <EarningsClient key={month} month={month} rows={await monthEarnings(getDb(), staff, month)} />
+      <PageHeader title="Earnings" lede="What readers earned, net of refunds. Pay them outside Astro, then mark paid, and the reader is emailed." />
+      <EarningsClient key={month} month={month} current={thisMonth()} rows={await monthEarnings(getDb(), staff, month)} />
     </>
   );
 }
