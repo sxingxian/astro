@@ -47,5 +47,7 @@ const minorKeywords: Record<Suit, Array<[string, string, string]>> = {
 
 export const zhCards: Readonly<Record<string, { name: string; keywords: readonly [string, string, string] }>> = Object.fromEntries([
   ...majorIds.map((id, i) => [id, { name: majorNames[i]!, keywords: majorKeywords[i]! }] as const),
+  ["la-foundre", { name: "雷霆", keywords: ["洞见", "释放", "突变"] }] as const,
+  ["le-consultant", { name: "问卜者", keywords: ["自我", "主动", "在场"] }] as const,
   ...(Object.keys(suits) as Suit[]).flatMap((suit) => rankIds.map((rank, i) => [`${rank}-of-${suit}`, { name: `${suits[suit]}${ranks[i]}`, keywords: minorKeywords[suit][i]! }] as const))
 ]);

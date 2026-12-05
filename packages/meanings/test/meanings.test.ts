@@ -1,16 +1,16 @@
-import { allCards, majors, UnknownCardError } from "@astro/cards";
+import { allCards, deckExtras, majors, UnknownCardError } from "@astro/cards";
 import { describe, expect, it } from "vitest";
 import { allMeanings, getMeaning } from "../src/index";
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const total = (paras: string[]) => paras.reduce((n, p) => n + words(p), 0);
 const banned = /\b(will (die|happen|definitely)|guarantee|diagnos|cure|lawsuit|invest(ment)? advice)\b/i;
-const majorIds = new Set(majors.map((c) => c.id));
+const majorIds = new Set([...majors, ...deckExtras].map((c) => c.id));
 
 describe("meanings", () => {
-  it("covers exactly the 78 cards", () => {
-    expect(allMeanings).toHaveLength(78);
-    expect(allMeanings.map((m) => m.cardId).sort()).toEqual(allCards.map((c) => c.id).sort());
+  it("covers Astro's 78 cards plus the two Medieval Feathers extras, each once", () => {
+    expect(allMeanings).toHaveLength(80);
+    expect(allMeanings.map((m) => m.cardId).sort()).toEqual([...allCards, ...deckExtras].map((c) => c.id).sort());
   });
 
   for (const m of allMeanings) {

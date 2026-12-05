@@ -65,3 +65,22 @@ describe("Chinese names", () => {
     expect([cardName("the-fool", "zh"), cardName("ace-of-cups", "zh"), cardName("queen-of-swords", "zh"), cardName("the-star")]).toEqual(["愚者", "圣杯王牌", "宝剑王后", "The Star"]);
   });
 });
+
+describe("Medieval Feathers deck", () => {
+  it("holds Astro's 78 plus the two extras, which are never in the sealed deck", async () => {
+    const { deckCards, inDeck } = await import("../src/index");
+    expect(deckCards("medieval_feathers")).toHaveLength(80);
+    expect(deckCards("astro")).toHaveLength(78);
+    expect(allCards.some((c) => c.id === "la-foundre")).toBe(false);
+    expect(inDeck("medieval_feathers", "le-consultant")).toBe(true);
+    expect(inDeck("astro", "le-consultant")).toBe(false);
+    expect(getCard("la-foundre").arcana).toBe("major");
+  });
+
+  it("numbers cards in Marseille order", async () => {
+    const { deckNumeral } = await import("../src/index");
+    const n = (id: string) => deckNumeral("medieval_feathers", getCard(id));
+    expect([n("justice"), n("strength"), n("the-emperor"), n("the-fool"), n("la-foundre"), n("four-of-cups"), n("king-of-cups")]).toEqual(["VIII", "XI", "IIII", "", "", "IIII", ""]);
+    expect(deckNumeral("astro", getCard("justice"))).toBe("XI");
+  });
+});
