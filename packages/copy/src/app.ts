@@ -1150,7 +1150,7 @@ export const app = {
   "app.deck.am.account_note": { group: "Astro Marseille", label: "Account: note", where: "Account, under the deck choice", default: "Used for your daily card, Three pairs, seasonal spreads and AI readings, from your next draw.", max: M },
   "app.deck.am.astro_detail": { group: "Astro Marseille", label: "Account: Astro deck detail", where: "Account, the deck choice", default: "78 cards · Astro's own art", max: S },
   "app.deck.am.marseille_detail": { group: "Astro Marseille", label: "Account: Astro Marseille detail", where: "Account, the deck choice", default: "80 cards · Marseille order · line art", max: S },
-  "app.deck.am.saved": { group: "Astro Marseille", label: "Account: saved", where: "Account, after choosing a deck", default: "Saved. Your next draw uses {deck}.", max: M },
+  "app.deck.am.saved": { group: "Astro Marseille", label: "Account: saved", where: "Account, after choosing a deck", default: "Saved. From your next draw: {deck}.", max: M },
   "app.deck.am.change": { group: "Astro Marseille", label: "Today: change deck link", where: "Today, beside the deck tag", default: "Change deck", max: S },
   "app.deck.am.today_one_sub": { group: "Astro Marseille", label: "Today: one card description", where: "Today, first card, with Astro Marseille", default: "One card from the full deck of 80", max: M },
   "app.deck.am.fan_one": { group: "Astro Marseille", label: "Deck name (screen readers)", where: "Drawing one card from Astro Marseille", default: "Shuffled deck, 80 cards face down", max: M },

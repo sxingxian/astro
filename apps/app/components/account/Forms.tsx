@@ -141,9 +141,9 @@ export function CheckInsToggle({ enabled: initial }: { enabled: boolean }) {
 /**
  * Account → Your deck (board F1): Astro's deck or Astro Marseille for the person's own draws, each with a sample card
  * (Justice in each deck), from their next draw. Shown only while the owner offers Astro Marseille. `art` is the
- * Marseille drawings, loaded by the page before it renders.
+ * Marseille drawings: null until they arrive (or if they fail), when the Marseille sample is a plain card.
  */
-export function DeckChoice({ current, art, labelledBy }: { current: DrawDeckId; art: Readonly<Record<string, string>>; labelledBy: string }) {
+export function DeckChoice({ current, art, labelledBy }: { current: DrawDeckId; art: Readonly<Record<string, string>> | null; labelledBy: string }) {
   const t = useT();
   const locale = useLocale();
   const [deck, setDeck] = useState(current);
@@ -173,7 +173,11 @@ export function DeckChoice({ current, art, labelledBy }: { current: DrawDeckId; 
             {/* A sample of the deck's faces, scaled from the small card (92 × 150). */}
             <span aria-hidden="true" className="relative block h-[98px] w-[60px] flex-none">
               <span className="absolute left-0 top-0 origin-top-left scale-[0.652]">
-                <CardFace locale={locale} id="justice" size="sm" deck={deckFace(t, d, "justice", art)} />
+                {d === "astro_marseille" && !art ? (
+                  <span data-testid="deck-sample-placeholder" className="card-face h-[150px] w-[92px]" />
+                ) : (
+                  <CardFace locale={locale} id="justice" size="sm" deck={deckFace(t, d, "justice", art ?? undefined)} />
+                )}
               </span>
             </span>
             <span className="flex min-w-0 flex-col gap-1">

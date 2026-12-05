@@ -1,7 +1,7 @@
 import { cardName, deckNumeral, getCard, mfHasTitle, mfTitleKey } from "@astro/cards";
 import { catalogue } from "@astro/copy";
 import { marseilleMeaning } from "@astro/meanings/marseille";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Astro Marseille (spec §8.2–8.4, boards F1, B1–B4): chosen in Account, drawn from 80, read with its line art.
@@ -45,14 +45,14 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await page.keyboard.press("ArrowDown");
   const marseille = choice.getByRole("radio", { name: /Astro Marseille/ });
   await expect(marseille).toBeFocused();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro Marseille.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro Marseille.");
   await expect(marseille).toBeChecked();
   await expect(marseille).toBeFocused();
   // And by pointer, back and forth.
   await choice.getByText("Astro deck", { exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro deck.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro deck.");
   await choice.getByText("Astro Marseille", { exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro Marseille.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro Marseille.");
   await expect(marseille).toBeChecked();
 
   // Today (B1): the deck tag, the way back to the choice, and the 80-card wording.
@@ -98,7 +98,7 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   // Switching back counts from the next draw: today's cards keep their own deck on Today.
   await page.goto("/account");
   await choice.getByText("Astro deck", { exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Your next draw uses Astro deck.");
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro deck.");
   await page.goto("/today");
   await expect(page.getByText("One card from the full deck of 80")).toBeVisible();
   await expect(page.getByRole("link", { name: "Change deck" })).toBeVisible();
@@ -106,4 +106,52 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   // The Journal tags both readings.
   await page.goto("/journal");
   await expect(page.getByText(/· Astro Marseille$/)).toHaveCount(2);
+});
+
+// The art is decoration: Account never waits for it, and a failed download leaves the sample plain (spec §8.4).
+/**
+ * Routes the line-art file through `art`, and lets every other file through. The art file shares its "marseille-"
+ * name with the small loader the page needs, so it's told apart by its drawings.
+ */
+async function routeArt(page: Page, art: (route: Route, body: string) => Promise<void>) {
+  await page.route(/\/assets\/marseille-[^/]+\.js$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes("<g fill=")) await art(route, body);
+    else await route.fulfill({ response, body });
+  });
+}
+
+test("Account shows at once while the line art is still loading, and draws it when it arrives", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("marseille-slow"));
+  await offer(true);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await routeArt(page, async (route, body) => {
+    await held;
+    await route.fulfill({ status: 200, contentType: "text/javascript", body });
+  });
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+  const choice = page.getByRole("radiogroup", { name: "Your deck" });
+  await expect(choice.getByRole("radio", { name: /Astro Marseille/ })).toBeVisible();
+  await expect(choice.getByTestId("deck-sample-placeholder")).toHaveCount(1);
+  release();
+  await expect(choice.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(1);
+  await expect(choice.getByTestId("deck-sample-placeholder")).toHaveCount(0);
+});
+
+test("Account still works when the line art fails to download", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("marseille-fail"));
+  await offer(true);
+  await routeArt(page, (route) => route.abort());
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+  await expect(page.getByText("Delete your account and everything in it.")).toBeVisible();
+  const choice = page.getByRole("radiogroup", { name: "Your deck" });
+  await expect(choice.getByTestId("deck-sample-placeholder")).toHaveCount(1);
+  await expect(choice.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(0);
+  // The choice still saves.
+  await choice.getByText("Astro Marseille", { exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 });

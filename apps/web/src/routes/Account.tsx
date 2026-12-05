@@ -41,9 +41,10 @@ export default function AccountPage() {
   useTitle(t("app.account.meta"));
   const { data, error } = useData<AccountData>("/api/account");
   // The deck choice's sample card is drawn in Astro Marseille's line art, fetched only while the choice is offered.
-  const art = useMarseilleArt(data?.deckOffered === true);
+  // The page doesn't wait for it: the sample stays plain until it arrives, or if it fails.
+  const art = useMarseilleArt(data?.deckOffered === true, { optional: true });
   if (error) return <Failed error={error} />;
-  if (!data || (data.deckOffered && !art)) return <Loading />;
+  if (!data) return <Loading />;
   const { user, sessions, reader } = data;
   const zones = Intl.supportedValuesOf("timeZone");
 
@@ -57,7 +58,7 @@ export default function AccountPage() {
         </div>
       </header>
 
-      {data.deckOffered && art ? (
+      {data.deckOffered ? (
         <Group id="deck" title={t("app.deck.am.account_title")}>
           <DeckChoice current={data.deck} art={art} labelledBy="g-deck" />
         </Group>

@@ -35,8 +35,11 @@ function loadAll(locale: "en" | "zh"): Promise<Marseille> {
   return all;
 }
 
-/** Loads one part while `enabled`; null until it has. A failed download goes to the route's error screen. */
-function useLoaded<T>(enabled: boolean, ready: T | null, load: () => Promise<T>): T | null {
+/**
+ * Loads one part while `enabled`; null until it has. A failed download goes to the route's error screen, unless
+ * `optional`: then it stays null and the page goes on without it.
+ */
+function useLoaded<T>(enabled: boolean, ready: T | null, load: () => Promise<T>, optional = false): T | null {
   const [value, setValue] = useState<T | null>(ready);
   const [failed, setFailed] = useState<unknown>(null);
   useEffect(() => {
@@ -46,18 +49,21 @@ function useLoaded<T>(enabled: boolean, ready: T | null, load: () => Promise<T>)
       (v) => live && setValue(() => v),
       (e: unknown) => {
         art = all = null; // the retry on the error screen fetches again
-        if (live) setFailed(e ?? new Error("marseille"));
+        if (live && !optional) setFailed(e ?? new Error("marseille"));
       }
     );
     return () => void (live = false);
-  }, [enabled, value]); // `load` is one of the two loaders below, the same for the whole page
+  }, [enabled, value]); // `load` and `optional` are fixed for each caller
   if (failed) throw failed;
   return enabled ? value : null;
 }
 
-/** Astro Marseille's art alone (Account's sample card), or null until loaded. */
-export function useMarseilleArt(enabled: boolean): MarseilleArt | null {
-  return useLoaded(enabled, loadedArt, loadArt);
+/**
+ * Astro Marseille's art alone, or null until loaded. `optional` (Account's sample card): a failed download leaves it
+ * null instead of showing the error screen.
+ */
+export function useMarseilleArt(enabled: boolean, { optional = false }: { optional?: boolean } = {}): MarseilleArt | null {
+  return useLoaded(enabled, loadedArt, loadArt, optional);
 }
 
 /** The art and meanings, for a reading whose deck `isMarseille`; null until both have loaded. */
