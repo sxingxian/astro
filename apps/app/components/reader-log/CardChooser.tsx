@@ -11,7 +11,6 @@ const TABS: Tab[] = ["major", "extras", "wands", "cups", "swords", "pentacles"];
 const EXTRAS = new Set(deckExtras.map((c) => c.id));
 const tabOf = (c: Card): Tab => (EXTRAS.has(c.id) ? "extras" : (c.suit ?? "major"));
 
-
 /**
  * "Which card did you draw?" (mockup "P4 · Card chooser", board F3 for Medieval Feathers): search, suit tabs, upright
  * or reversed. A native modal dialog, so focus stays inside and Escape closes it. `only` limits the choice for
