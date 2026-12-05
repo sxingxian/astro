@@ -85,6 +85,17 @@ test("cancelling on Stripe returns to Ask with the question kept and nothing cha
   expect(row?.status).toBe("awaiting_payment");
 });
 
+test("a question sent to checkout is gone when Ask opens again, even before its reading is opened", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("ask-sent"));
+  // Stay on the stand-in's page (as if paying on Stripe), never coming back through the reading.
+  await page.route("http://127.0.0.1:8798/pay/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>Stripe</p>" }));
+  await ask(page, "What am I not seeing at work?");
+  await expect(page).toHaveURL(/127\.0\.0\.1:8798\/pay\//);
+  await page.goto("/ask");
+  await expect(page.getByLabel("Your question")).toHaveValue("");
+  await expect(page.getByRole("radio", { name: /Three pairs/ })).toBeChecked(); // the spread choice stays
+});
+
 test("a question that needs support shows support links and never reaches Stripe", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("ask-support"));
   const toStripe: string[] = [];
