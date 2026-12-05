@@ -1072,6 +1072,9 @@ export const app = {
   "app.account.birthday_save": { group: "Account", label: "Birthday: save button", where: "Account → Preferences", default: "Save birthday", max: S },
   "app.account.birthday_saved": { group: "Account", label: "Birthday: saved", where: "Account → Preferences", default: "Birthday saved.", max: S },
   "app.account.birthday_too_soon": { group: "Account", label: "Birthday: too soon", where: "Account → Preferences", default: "You can change your birthday again on {date}.", max: M },
+  "app.account.on": { group: "Account", label: "Setting is on", where: "Account, a row's value", default: "On", max: S },
+  "app.account.off": { group: "Account", label: "Setting is off", where: "Account, a row's value", default: "Off", max: S },
+  "app.account.not_set": { group: "Account", label: "Not set yet", where: "Account, a row's value", default: "Not set", max: S },
 
   "app.deck.row": { group: "Medieval Feathers deck", label: "Deck row: name", where: "Top of the log forms", default: "Deck", max: 20 },
   "app.deck.astro": { group: "Medieval Feathers deck", label: "Deck row: Astro", where: "Top of the log forms", default: "Astro deck", max: S },

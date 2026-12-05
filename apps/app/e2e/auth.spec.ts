@@ -40,7 +40,7 @@ test("2-step sign-in with TOTP and single-use backup codes", async ({ page, brow
   const email = uniqueEmail("totp");
   await signUpVerified(page, email);
 
-  await page.goto("/account");
+  await page.goto("/account#two-step"); // the link other screens use opens the popup directly
   await page.getByRole("button", { name: "Turn on 2-step sign-in" }).click();
   await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -54,6 +54,8 @@ test("2-step sign-in with TOTP and single-use backup codes", async ({ page, brow
   const codes = await page.getByTestId("backup-code").allTextContents();
   await page.getByRole("button", { name: "I've saved them" }).click();
   await expect(page.getByText("2-step sign-in is on")).toBeVisible();
+  await page.getByRole("dialog", { name: "2-step sign-in" }).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: /^2-step sign-in/ })).toContainText("On");
 
   // Sign out, sign in: a code is required, a wrong one fails.
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -92,7 +94,7 @@ test("2-step sign-in with TOTP and single-use backup codes", async ({ page, brow
   await p3.getByRole("button", { name: "Verify" }).click();
   await expect(p3).toHaveURL(/\/today/);
 
-  await page.goto("/account");
+  await page.goto("/account#two-step");
   await page.getByRole("button", { name: "Turn off 2-step sign-in" }).click();
   await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByRole("button", { name: "Turn off" }).click();
