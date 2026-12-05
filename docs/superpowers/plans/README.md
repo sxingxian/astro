@@ -10,5 +10,6 @@ Each plan delivers working, tested software on its own branch and pull request.
 | 4 | Paid readings | Stripe Checkout with prices per currency, webhooks, AI readings written and cross-checked by three companies, "Challenge this reading", human-reader requests in the app | Later |
 | 5 | Growth | Share cards, draw for a friend, log your own physical deck, "Read it yourself first" learning mode, Simplified Chinese with seasonal spreads, PWA | Later |
 | 5.4a | [Chinese](2026-12-01-plan5-part4a.md) | Simplified Chinese everywhere: wording, card names and meanings, dates, emails, AI readings, the `/zh/` landing page; per-language publishing and Find a line in the portal; Chinese contact filter | Built (PR pending) |
+| MF-B | [Astro Marseille](2026-12-05-astro-marseille.md) | Astro Marseille as a choosable deck: 80-card sealed draw (trump pool 24), the line art, Marseille meanings in English and 中文, Account choice, Site settings switch, AI readings | Planned (after Part A, PR #90) |
 
 Each plan after plan 1 is written once the plan before it has merged, so it can build on the real code.
