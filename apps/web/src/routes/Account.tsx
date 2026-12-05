@@ -1,11 +1,12 @@
 import { LanguageSwitch } from "@/components/LanguageSwitch";
-import type { ReactNode } from "react";
+import { Sheet } from "@/components/Sheet";
+import { useEffect, useState, type ReactNode } from "react";
 import { BirthdayForm, ChangePassword, CheckInsToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
-import { Failed, Loading, useData } from "../data";
+import { Failed, Loading, refreshData, useData } from "../data";
 import { useSession, useTitle, type T } from "../session";
-import { formatDate } from "@astro/copy/dates";
+import { formatDate, MONTHS } from "@astro/copy/dates";
 import { AstroMark } from "@astro/ui";
 
 interface AccountData {
@@ -14,7 +15,16 @@ interface AccountData {
   reader: boolean;
 }
 
-// Ported from apps/app/app/account/page.tsx (same markup); data from GET /api/account.
+// The popups a row can open. Links elsewhere open one directly: /account#two-step, /account#birthday.
+const SHEETS = ["two-step", "password", "devices", "time-zone", "birthday", "download", "give-up", "delete"] as const;
+type SheetId = (typeof SHEETS)[number];
+
+/** A time zone's Chinese name: the general one, else the specific one, else the offset ("GMT+5" has no Chinese name). */
+function zoneZh(zone: string): string {
+  const name = (style: "longGeneric" | "long" | "shortOffset") => new Intl.DateTimeFormat("zh-Hans", { timeZone: zone, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "";
+  return [name("longGeneric"), name("long")].find((n) => n && !/[A-Za-z]/.test(n)) ?? name("shortOffset").replace("GMT", "格林尼治时间");
+}
+
 function deviceName(ua: string | null, t: T): string {
   if (!ua) return t("app.account.unknown_device");
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Device";
@@ -22,11 +32,43 @@ function deviceName(ua: string | null, t: T): string {
   return t("app.account.device", { browser, os });
 }
 
+// Outline icons for the rows, one stroke style throughout.
+const ICONS: Record<string, string> = {
+  shield: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9.5 12l2 2 3.5-4",
+  key: "M15 7a4 4 0 11-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0115 7z",
+  devices: "M4 6h12v9H4zM2 18h16M19 9h3v10h-3z",
+  globe: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
+  cake: "M4 20h16v-7H4zM4 15c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0M12 13V9M12 6.5c-.9-.9-.9-2 0-3 .9 1 .9 2.1 0 3z",
+  lang: "M4 5h9M8.5 3v2M11 5c-1 4-3.5 7-7 8.5M6 9c1.5 2 3.5 3.5 6 4.5M13 21l4-9 4 9M14.5 18h5",
+  repeat: "M4 12a8 8 0 0113.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 01-13.7 5.6L4 15M4 20v-5h5",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  reader: "M12 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"
+};
+const Icon = ({ name }: { name: string }) => (
+  <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-nebula text-accent">
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d={ICONS[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  </span>
+);
+const Chevron = () => <span aria-hidden="true" className="text-muted">›</span>;
+const ROW = "flex min-h-14 w-full items-center gap-3 border-t border-accent/10 px-4 py-2 text-left text-moon no-underline first:border-t-0";
+
+/** One setting: its name and current value; tapping opens its popup. */
+function Row({ icon, label, value, warn, onOpen }: { icon: string; label: string; value?: string; warn?: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" className={ROW} onClick={onOpen}>
+      <Icon name={icon} />
+      <span className="min-w-0 flex-1">{label}</span>
+      {value ? <span className={`truncate text-sm ${warn ? "text-[#F0997B]" : "text-haze"}`}>{value}</span> : null}
+      <Chevron />
+    </button>
+  );
+}
+
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`g-${id}`} className="flex scroll-mt-6 flex-col gap-2">
       <h2 id={`g-${id}`} className="m-0 ml-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">{title}</h2>
-      <div className="panel flex flex-col gap-5 p-5">{children}</div>
+      <div className="panel flex flex-col overflow-hidden p-0">{children}</div>
     </section>
   );
 }
@@ -35,27 +77,81 @@ export default function AccountPage() {
   const { t } = useSession();
   useTitle(t("app.account.meta"));
   const { data, error } = useData<AccountData>("/api/account");
+  const [sheet, setSheet] = useState<SheetId | null>(null);
+  useEffect(() => {
+    const fromHash = () => {
+      const hash = window.location.hash.slice(1);
+      if ((SHEETS as readonly string[]).includes(hash)) setSheet(hash as SheetId);
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { user, sessions, reader } = data;
-  const zones = Intl.supportedValuesOf("timeZone");
+  // Closing a popup re-reads the account, so each row shows what was just saved.
+  const close = () => {
+    setSheet(null);
+    if (window.location.hash) history.replaceState(null, "", window.location.pathname);
+    refreshData();
+  };
+  const popup = (id: SheetId, title: string, body: ReactNode) => <Sheet id={id} title={title} open={sheet === id} onClose={close}>{body}</Sheet>;
+  const [bm, bd] = (user.birthday ?? "").split("-").map(Number);
+  const birthday = bm && bd ? (t.locale === "zh" ? `${bm}月${bd}日` : `${String(bd).padStart(2, "0")} ${MONTHS[bm - 1]}`) : t("app.account.not_set");
+  // The city in English ("Singapore"); in Chinese, the zone's own Chinese name (新加坡标准时间, 协调世界时).
+  const zone = t.locale === "zh" ? zoneZh(user.timeZone) : user.timeZone.split("/").pop()!.replaceAll("_", " ");
 
   return (
-    <div data-page className="flex flex-col gap-7">
+    <div data-page className="flex max-w-[640px] flex-col gap-6">
       <header className="flex items-center gap-4">
-        <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-nebula font-display text-2xl text-accent">{user.name.slice(0, 1).toUpperCase()}</span>
-        <div>
+        <span aria-hidden="true" className="flex size-12 flex-none items-center justify-center rounded-full bg-nebula font-display text-2xl text-accent">{user.name.slice(0, 1).toUpperCase()}</span>
+        <div className="min-w-0">
           <h1 className="m-0 font-display text-3xl font-medium">{t("app.account.title")}</h1>
-          <p className="m-0 text-sm text-haze">{user.email} · {t("app.account.verified")}</p>
+          <p className="m-0 truncate text-sm text-haze">{user.email} · {t("app.account.verified")}</p>
         </div>
       </header>
 
       <Group id="security" title={t("app.account.security")}>
-        <div id="two-step" className="flex flex-col gap-3 scroll-mt-6"><h3 className="m-0 text-base font-semibold">{t("app.account.two_step")}</h3><TwoStepSetup enabled={user.twoFactorEnabled} /></div>
-        <div className="flex flex-col gap-3"><h3 className="m-0 text-base font-semibold">{t("app.account.password")}</h3><ChangePassword /></div>
+        <Row icon="shield" label={t("app.account.two_step")} value={t(user.twoFactorEnabled ? "app.account.on" : "app.account.off")} warn={!user.twoFactorEnabled} onOpen={() => setSheet("two-step")} />
+        <Row icon="key" label={t("app.account.password")} onOpen={() => setSheet("password")} />
+        <Row icon="devices" label={t("app.account.devices")} value={String(sessions.length)} onOpen={() => setSheet("devices")} />
       </Group>
 
-      <Group id="devices" title={t("app.account.devices")}>
+      <Group id="preferences" title={t("app.account.preferences")}>
+        <Row icon="globe" label={t("app.account.tz")} value={zone} onOpen={() => setSheet("time-zone")} />
+        <Row icon="cake" label={t("app.account.birthday")} value={birthday} onOpen={() => setSheet("birthday")} />
+        <div className={ROW}>
+          <Icon name="lang" />
+          <span className="min-w-0 flex-1">{t("app.language.label")}</span>
+          <LanguageSwitch row />
+        </div>
+        <div className={`${ROW} [&>div]:flex-1`}>
+          <Icon name="repeat" />
+          <CheckInsToggle enabled={user.checkInsEnabled} />
+        </div>
+      </Group>
+
+      <Group id="privacy" title={t("app.account.privacy")}>
+        <Row icon="download" label={t("app.privacy.download")} onOpen={() => setSheet("download")} />
+        <a href="/promise" className={ROW}>
+          <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-nebula"><AstroMark size={16} /></span>
+          <span className="flex-1">{t("app.promise.link")}</span>
+          <Chevron />
+        </a>
+        {reader ? <Row icon="reader" label={t("app.account.give_up")} onOpen={() => setSheet("give-up")} /> : null}
+      </Group>
+
+      <div className="flex flex-col items-center gap-2">
+        <div className="w-full [&>button]:w-full"><SignOutButton /></div>
+        <button type="button" className="min-h-11 px-4 text-sm text-error" onClick={() => setSheet("delete")}>{t("app.account.delete")}</button>
+      </div>
+
+      {popup("two-step", t("app.account.two_step"), <TwoStepSetup enabled={user.twoFactorEnabled} />)}
+      {popup("password", t("app.account.password"), <ChangePassword onCancel={close} />)}
+      {popup(
+        "devices",
+        t("app.account.devices"),
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {sessions.map((s) => (
             <li key={s.id} className="flex min-h-11 items-center justify-between gap-3">
@@ -64,42 +160,19 @@ export default function AccountPage() {
             </li>
           ))}
         </ul>
-      </Group>
-
-      <Group id="preferences" title={t("app.account.preferences")}>
-        <TimeZoneForm current={user.timeZone} zones={zones} />
-        <CheckInsToggle enabled={user.checkInsEnabled} />
-        <div className="border-t border-accent/10 pt-4">
-          <BirthdayForm current={user.birthday} />
-        </div>
-        <div className="border-t border-accent/10 pt-4">
-          <LanguageSwitch note />
-        </div>
-      </Group>
-
-      {reader ? (
-        <Group id="reader" title={t("app.account.reader")}>
-          <GiveUpReader />
-        </Group>
-      ) : null}
-
-      <SignOutButton />
-
-      <a href="/promise" className="panel flex min-h-14 items-center justify-between gap-3 px-5 text-moon no-underline">
-        <span className="flex items-center gap-2.5">
-          <AstroMark size={16} />
-          {t("app.promise.link")}
-        </span>
-        <span aria-hidden="true" className="text-muted">›</span>
-      </a>
-
-      <Group id="privacy" title={t("app.account.privacy")}>
-        <DownloadData />
-        <div className="flex flex-col gap-3 border-t border-accent/10 pt-4">
+      )}
+      {popup("time-zone", t("app.account.tz"), <TimeZoneForm current={user.timeZone} zones={Intl.supportedValuesOf("timeZone")} />)}
+      {popup("birthday", t("app.account.birthday"), <BirthdayForm current={user.birthday} />)}
+      {popup("download", t("app.privacy.download"), <DownloadData />)}
+      {reader ? popup("give-up", t("app.account.give_up"), <GiveUpReader onCancel={close} />) : null}
+      {popup(
+        "delete",
+        t("app.account.delete"),
+        <div className="flex flex-col gap-3">
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.privacy.delete_account_body")}</p>
-          <DeleteAccount />
+          <DeleteAccount onCancel={close} />
         </div>
-      </Group>
+      )}
     </div>
   );
 }

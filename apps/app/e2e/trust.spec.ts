@@ -92,7 +92,8 @@ test("downloads my data as one file; private readings only when ticked", async (
   const id = await drawToday(page);
   await page.getByRole("switch").check();
   await page.goto("/account");
-  const save = page.getByRole("button", { name: "Download my data" });
+  await page.getByRole("button", { name: /^Download my data/ }).click();
+  const save = page.getByRole("dialog", { name: "Download my data" }).getByRole("button", { name: "Download my data" });
   const read = async () => {
     const [dl] = await Promise.all([page.waitForEvent("download"), save.click()]);
     expect(dl.suggestedFilename()).toMatch(/^astro-data-\d{4}-\d{2}-\d{2}\.json$/);

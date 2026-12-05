@@ -64,5 +64,8 @@ export const zhApp8: Partial<Record<keyof typeof app, string>> = {
   "app.account.birthday_day": "日",
   "app.account.birthday_save": "保存生日",
   "app.account.birthday_saved": "生日已保存。",
-  "app.account.birthday_too_soon": "你可以在{date}再次更改生日。"
+  "app.account.birthday_too_soon": "你可以在{date}再次更改生日。",
+  "app.account.on": "已开启",
+  "app.account.off": "未开启",
+  "app.account.not_set": "未设置",
 };

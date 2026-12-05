@@ -49,7 +49,7 @@ test("forgot password also ends on a single 'Check your email' view", async ({ p
 test("changing the password in Account asks for the new one twice", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("change-twice"));
   await page.goto("/account");
-  await page.getByRole("button", { name: "Change password" }).click();
+  await page.getByRole("button", { name: /^Password/ }).click(); // the row opens the popup with the form
   await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByLabel("New password", { exact: true }).fill("a different long passphrase");
   await page.getByLabel("Confirm new password").fill("a different long passphrase!");

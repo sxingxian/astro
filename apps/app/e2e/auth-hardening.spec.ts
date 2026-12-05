@@ -51,7 +51,7 @@ test("changing the password signs out every other device", async ({ page, browse
   await expect(p2).toHaveURL(/\/today/);
 
   await page.goto("/account");
-  await page.getByRole("button", { name: "Change password" }).click();
+  await page.getByRole("button", { name: /^Password/ }).click(); // the row opens the popup with the form
   await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByLabel("New password", { exact: true }).fill("a different long passphrase");
   await page.getByLabel("Confirm new password").fill("a different long passphrase");

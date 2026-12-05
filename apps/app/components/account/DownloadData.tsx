@@ -34,7 +34,6 @@ export function DownloadData() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h3 className="m-0 text-[15px] font-medium">{t("app.privacy.download")}</h3>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.privacy.download_body")}</p>
       </div>
       <label htmlFor="export-private" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
