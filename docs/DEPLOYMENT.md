@@ -864,6 +864,31 @@ Numbers aren't editable: they follow the Marseille order (Justice VIII, Strength
 
 **Workers Free:** the only new request is one small read when a log form opens.
 
+## 32. Astro Marseille (choosable deck)
+
+> **Why:** People can now choose a second deck for their own draws: **Astro Marseille**, 80 cards in Marseille order (Astro's 78 plus La Foundre and Le Consultant), drawn as fine line art with the Marseille number and title above Astro's name. It has its own meanings in English and 中文. It stays hidden until you switch it on.
+
+**Nothing to do before "merge".** No new secrets or Workers. The database update (migration 0022) runs by itself in astro-api's build (§20).
+
+**After the merge (about 15 minutes, all in the browser):**
+
+1. **Portal → Card library → Astro Marseille** (the deck switch above the list): read the meanings in English and 中文. Most were lengthened to Astro's house length from your draft, with your text kept at the start of each paragraph. Four summaries changed to fit the limits: Four, Six and Knight of Pentacles (both languages), and Four of Swords in 中文. Edit and publish anything you like.
+2. **Portal → Site settings → Astro Marseille**: turn **Offer Astro Marseille** on. A preview of three cards shows. **Save changes**.
+3. In the app, **Account → Your deck**: choose **Astro Marseille**.
+
+Turning the switch off puts everyone back on the Astro deck from their next draw. Past readings keep their cards and art, and each person's choice is kept for when it's back on.
+
+**Check afterwards:**
+
+1. Account says **Your deck** with both decks listed. After choosing, it says **Saved. Your next draw uses Astro Marseille.**
+2. **Today** shows the **Astro Marseille** tag and **Change deck**. Draw a card (the first draw of the day uses the new deck; a card already drawn today stays as drawn). It shows the line art, the Marseille number and title, Astro's name and the Marseille meaning.
+3. Try **Three pairs**: the first step says **Trumps · 24 cards**.
+4. Open **Verify** on that reading: the tag says **Astro Marseille · 80 cards**.
+5. In **Log a draw**, a Medieval Feathers draw now reads the Marseille meanings.
+6. Switch the Site settings switch off: Account no longer offers the choice, and the next draw is from the Astro deck.
+
+**Workers Free:** the art loads only for people using Astro Marseille, as one small separate file (about 7 KB compressed), no new requests. Check once: **Cloudflare → Workers & Pages → astro-api → Observability**, and look at `/api/draw/start` after a few draws. CPU time should stay under 10 ms (measured about 1.4 ms median locally).
+
 ## Release safety
 
 - GitHub holds no deploy or database passwords. Its only job is running tests on pull requests.

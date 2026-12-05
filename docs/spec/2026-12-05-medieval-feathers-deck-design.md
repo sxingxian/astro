@@ -185,6 +185,36 @@ After deploy: Portal → Card library → Decks, turn Medieval Feathers on, comp
 ### 8.8 The publisher's art
 Not used. Showing the Medieval Feathers images in Astro would need a written licence from Blue Angel Publishing, and the images would have to come from their own files, never from their shop page.
 
+### 8.9 As built (Part B, 5 Dec 2026)
+
+Where the build differs from or extends the plan above:
+
+- **Fingerprint** is unchanged. The order of the 80 ids proves which deck was shuffled, so no deck id is added.
+- **The switch** is in Site settings (**Offer Astro Marseille**), with a preview of three cards, not on a Card library → Decks page. The Card library has a deck switch (Astro / Astro Marseille) for the meanings. Migration 0022.
+- **Share images** keep card names. No art is drawn on them for any deck yet.
+- **Readers' readings** stay on the Astro deck whoever picks (ledger R7). The deck choice covers a person's own draws and AI readings only.
+- **Extra screens show Marseille faces:** check-ins and the ask pages, so faces never mismatch. CardFace hides Part A's feather mark when line art shows. Verify has one extra wording line ("{deck} · {count} cards", key `app.deck.am.verify`).
+- **Medieval Feathers logs** now read the Marseille meanings (`marseille.` keys), as 8.4 intended.
+- **Unused:** the Medieval Feathers extras' Astro meaning entries (La Foundre, Le Consultant) are no longer read anywhere. Flag for removal.
+- **Meanings:** most were lengthened to house length from the owner's draft, which stays at the start of each paragraph. Four summaries changed: Four, Six and Knight of Pentacles (English and 中文), and Four of Swords (中文 only).
+- **Today** shows a started or finished draw with that draw's own deck; the next draw's deck shows only before anything is drawn.
+
+Deferred minor items, for the owner to triage:
+
+- Wording: "X is the number of Y" repeats in 34 minor cards (twice on screen in 20).
+- Wording: some court-card lines are stiff in English and 中文; some doc lines read mildly predictive ("will"); 搂着 and 五圣杯「为洒出去的哀伤」 left as written; La Lune reversed sits at the 80-word floor.
+- Le Consultant is not listed as changed in the Task 3 report.
+- Shared extras are linked by object identity and this is not tested; no pairText test on a Marseille pair; no Chinese or XIII-alias Marseille tests; the Card library publish test does not cover mixed Astro and Marseille.
+- Card library (Astro deck) still lists the two extras, now dead wording.
+- Draw settings and deck are read as two parallel requests; no test that Astro one-card refuses 78 or 79; setDeck says "deck off" when the user row is missing.
+- Failed deck save (409, 401) shows the generic save-failed message; arrowing twice within one save can briefly desync focus; the failed-save path is untested.
+- Medieval Feathers own-draw loads the art file it never shows; the Account page waits on the art file, so a failure hides Security and Delete account.
+- The two art hooks agree only by timing; loading and failure are untested.
+- Three pairs fan label for screen readers says "Major Arcana, 24 cards" while the screen says "Trumps · 24 cards".
+- Journal physicalDeck now carries the session deck (confusing); the deck lookup runs twice.
+- "Change deck" is hidden on Today when today's card is Astro but the next draw is Marseille.
+- The portal is English-only by design; the Card library link has a trailing "?"; art prop is a plain string; attribute values are not checked against the palette.
+
 ## 9. My calls for the owner to check
 
 1. **Build order:** Part A, then the 80 drawings reviewed in batches, then Part B (§8.7). No licence is needed for either part.
