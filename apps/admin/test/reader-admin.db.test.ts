@@ -89,7 +89,7 @@ describe("earnings", () => {
     await line(r, 999, "2026-12-01");
     const nov = (await monthEarnings(db, owner, "2026-11-01")).filter((x) => x.readerId === r);
     expect(nov).toEqual([
-      expect.objectContaining({ currency: "sgd", earned: 630, reversed: -210, toPay: 420, payout: null }),
+      expect.objectContaining({ currency: "sgd", earned: 630, reversed: -210, readings: 2, toPay: 420, payout: null }),
       expect.objectContaining({ currency: "usd", earned: 300, reversed: 0, toPay: 300, payout: null })
     ]);
     await markPaid(db, deps, owner, r, "2026-11-01", "PayNow ref 123");
