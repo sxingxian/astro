@@ -850,7 +850,7 @@ Failed paid challenges are refunded automatically. Free ones that couldn't be wr
 **After the merge (about 20 minutes, all in the browser):**
 
 1. **Portal → Text → App → Medieval Feathers deck**: the titles of 79 cards (XIII has no title, as on Marseille cards). Compare each with your printed cards, since this edition's spellings can differ, as "Foundre" does. Fix any → **Save draft** → **Preview** → **Publish**. Switch the language to **中文** and make the same changes: titles stay in French in both languages, because that's what's printed on the cards.
-2. **Portal → Card library → Meanings → Majors**: **La Foundre** and **Le Consultant** are at the end. Read them in English and 中文; edit and publish if you like.
+2. **Portal → Card library → Meanings → Majors**: **La Foundre** and **Le Consultant** are at the end. Read them in English and 中文; edit and publish if you like. Once §32 is merged, they're under **Card library → Astro Marseille** instead.
 
 Numbers aren't editable: they follow the Marseille order (Justice VIII, Strength XI, Le Mat and the extras unnumbered; pips I to X, courts unnumbered).
 
@@ -872,22 +872,27 @@ Numbers aren't editable: they follow the Marseille order (Justice VIII, Strength
 
 **After the merge (about 15 minutes, all in the browser):**
 
-1. **Portal → Card library → Astro Marseille** (the deck switch above the list): read the meanings in English and 中文. Most were lengthened to Astro's house length from your draft, with your text kept at the start of each paragraph. Four summaries changed to fit the limits: Four, Six and Knight of Pentacles (both languages), and Four of Swords in 中文. Edit and publish anything you like.
-2. **Portal → Site settings → Astro Marseille**: turn **Offer Astro Marseille** on. A preview of three cards shows. **Save changes**.
+1. **Portal → Card library → Astro Marseille** (the deck switch above the list): read the meanings in English and 中文. Most were lengthened to Astro's house length from your draft, with your text kept at the start of each paragraph. Four summaries changed to fit the limits: Four, Six and Knight of Pentacles (both languages), and Four of Swords in 中文. Le Consultant's paragraphs are your Part A text with one sentence reworded: "what others will do or what will happen to you" now reads "what others might do or what comes to you next" (the same in 中文). Edit and publish anything you like.
+   - **If you edited La Foundre or Le Consultant under the Astro deck (§31 step 2), make the same edits here.** Medieval Feathers logs now read the Astro Marseille meanings, so those earlier edits no longer show. The Astro list no longer shows the two extras.
+2. Wait until **Workers & Pages → astro-api → Deployments** says **Success**. Then **Portal → Site settings → Astro Marseille**: turn **Offer Astro Marseille** on. A preview of three cards shows. **Save changes**.
 3. In the app, **Account → Your deck**: choose **Astro Marseille**.
 
 Turning the switch off puts everyone back on the Astro deck from their next draw. Past readings keep their cards and art, and each person's choice is kept for when it's back on.
 
 **Check afterwards:**
 
-1. Account says **Your deck** with both decks listed. After choosing, it says **Saved. Your next draw uses Astro Marseille.**
-2. **Today** shows the **Astro Marseille** tag and **Change deck**. Draw a card (the first draw of the day uses the new deck; a card already drawn today stays as drawn). It shows the line art, the Marseille number and title, Astro's name and the Marseille meaning.
+1. Account says **Your deck** with both decks listed. After choosing, it says **Saved. From your next draw: Astro Marseille.**
+2. The deck change counts from your next draw. If you haven't drawn today's card yet, **Today** shows the **Astro Marseille** tag and **Change deck**: draw it now. It shows the line art, the Marseille number and title, Astro's name and the Marseille meaning. If you already drew today's card, it stays on the Astro deck it was drawn from, with no tag. That's expected: check Today again tomorrow, and use **Three pairs** now (check 3) if you haven't drawn it today.
 3. Try **Three pairs**: the first step says **Trumps · 24 cards**.
 4. Open **Verify** on that reading: the tag says **Astro Marseille · 80 cards**.
 5. In **Log a draw**, a Medieval Feathers draw now reads the Marseille meanings.
-6. Switch the Site settings switch off: Account no longer offers the choice, and the next draw is from the Astro deck.
+6. Switch the Site settings switch off: Account no longer offers the choice, and the next draw is from the Astro deck. Then switch it back on and **Save changes**.
 
-**Workers Free:** the art loads only for people using Astro Marseille, as one small separate file (about 7 KB compressed), no new requests. Check once: **Cloudflare → Workers & Pages → astro-api → Observability**, and look at `/api/draw/start` after a few draws. CPU time should stay under 10 ms (measured about 1.4 ms median locally).
+**Workers Free:** no new Worker requests. Two small static files load only where they're needed:
+- The line art (about 7 KB compressed): for Astro Marseille readings, and for the sample card on Account while the switch is on.
+- The Marseille meanings (about 44 KB compressed in English; the Chinese file instead when the page is in 中文): for Astro Marseille and Medieval Feathers readings.
+
+When a signed-in person starts a draw, the server makes one extra database read, at the same time as its others. All of this is within Workers Free. Check once: **Cloudflare → Workers & Pages → astro-api → Observability**, and look at `/api/draw/start` after a few draws. CPU time should stay under 10 ms (measured about 1.4 ms median locally).
 
 ## Release safety
 
