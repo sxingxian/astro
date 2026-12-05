@@ -1,13 +1,15 @@
 "use client";
 
 import { cardName, getCard } from "@astro/cards";
+import { CardFace } from "@astro/ui";
 import { useState } from "react";
 import { FormError } from "../AuthShell";
-import { DateField } from "../DateField";
+import { DatePicker } from "../DatePicker";
 import { useLocale, useT } from "../CopyProvider";
 import { CardChooser, type CardPick } from "./CardChooser";
 import { postJson } from "@/lib/client";
 import { go } from "@/lib/go";
+import { earliest } from "@/lib/date-field";
 
 type Pick = CardPick | null;
 interface Position { label: string; card: Pick; clarifier: Pick }
@@ -27,9 +29,10 @@ export interface LogFormValue {
 type Target = { kind: "card" | "clarifier" | "extra"; index: number };
 
 const PLACES = ["in_person", "online", "event"] as const;
+const SPREADS = [["one", "app.log.spread_one"], ["three_any", "app.log.spread_three"], ["three_pairs", "app.log.spread_pairs"]] as const;
 
-/** Recording or editing one outside reading (mockup "P4 · Log record"). */
-export function LogForm({ initial }: { initial: LogFormValue }) {
+/** Recording or editing one outside reading (mockup "Record a reading", 5 Dec). `today` is the reader's own day. */
+export function LogForm({ initial, today }: { initial: LogFormValue; today: string }) {
   const t = useT();
   const locale = useLocale();
   const [v, setV] = useState(initial);
@@ -73,18 +76,22 @@ export function LogForm({ initial }: { initial: LogFormValue }) {
     return `${label} · ${x.kind === "clarifier" ? t("app.log.slot_minor") : pairs ? t("app.log.slot_major") : t("app.log.slot_card")}`;
   };
 
-  function slot(x: Target, kind: string) {
+  /** A card-shaped slot: a dashed outline with a plus until a card is chosen, then that card's face. */
+  function slot(x: Target, small = false) {
     const c = current(x);
+    // Small phones get smaller slots so a pair still fits a third of the width.
+    const box = small ? "h-[49px] w-[30px] min-[420px]:h-[64px] min-[420px]:w-[40px]" : "h-[69px] w-[42px] min-[420px]:h-[84px] min-[420px]:w-[52px]";
     return (
-      <button key={`${x.kind}-${x.index}`} type="button" onClick={() => setTarget(x)} aria-label={`${contextFor(x)}: ${cardText(c)}`} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-gold/25 bg-ink px-2.5 py-1.5 text-left text-sm">
-        <span aria-hidden="true" className={`h-[38px] w-6 flex-none rounded border border-gold ${c ? "bg-moon" : "bg-transparent"} ${c?.reversed ? "rotate-180" : ""}`} />
-        <span className="flex min-w-0 flex-col">
-          <span className="text-[10px] uppercase tracking-[0.08em] text-muted">{kind}</span>
-          <span className={`truncate ${c ? "" : "text-gold"}`}>{cardText(c)}</span>
-        </span>
+      <button key={`${x.kind}-${x.index}`} type="button" onClick={() => setTarget(x)} aria-label={`${contextFor(x)}: ${cardText(c)}`} className={`relative flex-none overflow-hidden rounded-md ${box} ${c ? "" : "flex items-center justify-center border border-dashed border-gold/55 text-gold"}`}>
+        {c ? (
+          <span aria-hidden="true" className={`absolute left-0 top-0 origin-top-left ${small ? "scale-[0.326] min-[420px]:scale-[0.435]" : "scale-[0.457] min-[420px]:scale-[0.565]"}`}><CardFace locale={locale} id={c.id} size="sm" reversed={c.reversed} /></span>
+        ) : (
+          <svg width={small ? 14 : 18} height={small ? 14 : 18} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        )}
       </button>
     );
   }
+  const names = (...cs: Pick[]) => cs.filter(Boolean).map((c) => cardText(c)).join(" + ");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -118,96 +125,78 @@ export function LogForm({ initial }: { initial: LogFormValue }) {
   return (
     <form onSubmit={save} className="flex flex-col gap-[18px]" noValidate>
       <div className="flex flex-col gap-[18px] lg:grid lg:grid-cols-3 lg:items-start lg:gap-4">
-      <div className="field">
-        <label htmlFor="log-name">{t("app.log.name")}</label>
-        <input id="log-name" className="input" value={v.name} maxLength={60} required autoComplete="off" onChange={(e) => set({ name: e.target.value })} aria-describedby="log-name-hint" />
-        <span id="log-name-hint" className="text-xs text-muted">{t("app.log.name_hint")}</span>
-      </div>
-      <div className="flex flex-col gap-[18px] min-[420px]:flex-row min-[420px]:gap-3 lg:contents">
-        <div className="min-w-0 flex-1">
-          <DateField id="log-date" label={t("app.log.date")} value={v.readOn} onChange={(readOn) => set({ readOn })} names={{ day: t("app.log.date_day"), month: t("app.log.date_month"), year: t("app.log.date_year") }} />
+        <div className="field">
+          <label htmlFor="log-name">{t("app.log.name")}</label>
+          <input id="log-name" className="input" value={v.name} maxLength={60} required autoComplete="off" placeholder={t("app.log.name_hint")} onChange={(e) => set({ name: e.target.value })} />
         </div>
-        <div className="field min-w-0 flex-1">
-          <label htmlFor="log-where">{t("app.log.where")}</label>
-          <select id="log-where" className="input" value={v.place} onChange={(e) => set({ place: e.target.value as LogFormValue["place"] })}>
-            {PLACES.map((p) => <option key={p} value={p}>{t(`app.log.place_${p}`)}</option>)}
-          </select>
+        <div className="grid gap-[18px] min-[380px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] min-[380px]:gap-2.5 lg:contents">
+          <DatePicker id="log-date" label={t("app.log.date")} value={v.readOn} onChange={(readOn) => set({ readOn })} min={earliest(today, initial.readOn)} max={today} locale={locale} labels={{ prev: t("app.log.date_prev"), next: t("app.log.date_next"), today: t("app.log.date_today"), yesterday: t("app.log.date_yesterday") }} />
+          <div className="field min-w-0">
+            <label htmlFor="log-where">{t("app.log.where")}</label>
+            <select id="log-where" className="input" value={v.place} onChange={(e) => set({ place: e.target.value as LogFormValue["place"] })}>
+              {PLACES.map((p) => <option key={p} value={p}>{t(`app.log.place_${p}`)}</option>)}
+            </select>
+          </div>
         </div>
-      </div>
       </div>
       <div className="field">
         <label htmlFor="log-question">{t("app.log.question")}</label>
-        <textarea id="log-question" className="input min-h-[72px] py-2.5" rows={2} maxLength={280} value={v.question} onChange={(e) => set({ question: e.target.value })} />
+        <input id="log-question" className="input" maxLength={280} value={v.question} onChange={(e) => set({ question: e.target.value })} />
       </div>
 
-      <div className="flex flex-col gap-[18px] lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
       <div className="flex flex-col gap-2">
         <span id="log-spread" className="text-sm text-haze">{t("app.log.spread")}</span>
-        <div role="radiogroup" aria-labelledby="log-spread" className="flex gap-1 rounded-full border border-gold/20 bg-ink p-1">
-          {([["one", t("app.log.spread_one")], ["three", t("app.log.spread_three")]] as const).map(([k, label]) => (
-            <button key={k} type="button" role="radio" aria-checked={k === "one" ? !three : three} onClick={() => setSpread(k === "one" ? "one" : pairs ? "three_pairs" : "three_any")} className={`min-h-10 flex-1 rounded-full text-sm ${(k === "one" ? !three : three) ? "bg-gold font-semibold text-night" : "text-haze"}`}>{label}</button>
+        <div role="radiogroup" aria-labelledby="log-spread" className="flex gap-1 rounded-full border border-gold/20 bg-ink p-1 lg:max-w-[460px]">
+          {SPREADS.map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={v.spread === k} onClick={() => setSpread(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-full px-1 text-[13px] min-[400px]:text-sm ${v.spread === k ? "bg-gold font-semibold text-night" : "text-haze"}`}>{t(label)}</button>
           ))}
         </div>
-      </div>
-      {three ? (
-        <div className="flex flex-col gap-2">
-          <span id="log-layout" className="text-sm text-haze">{t("app.log.layout")}</span>
-          <div role="radiogroup" aria-labelledby="log-layout" className="flex gap-2.5">
-            {([["three_any", "app.log.layout_any", "app.log.layout_any_hint"], ["three_pairs", "app.log.layout_pairs", "app.log.layout_pairs_hint"]] as const).map(([k, label, hint]) => (
-              <button key={k} type="button" role="radio" aria-checked={v.spread === k} onClick={() => setSpread(k)} className={`flex flex-1 flex-col gap-1 rounded-2xl border bg-ink p-3 text-left ${v.spread === k ? "border-gold shadow-[inset_0_0_0_1px_var(--color-gold)]" : "border-gold/25"}`}>
-                <span className="text-sm font-semibold">{t(label)}</span>
-                <span className="text-xs text-haze">{t(hint)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
+        {pairs ? <p className="m-0 text-xs text-muted">{t("app.log.layout_pairs_hint")}</p> : null}
       </div>
 
-      <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
-        <legend className="mb-2.5 p-0 text-sm text-haze">{t("app.log.cards")}</legend>
-        <div className={`flex flex-col gap-2.5 ${three ? "lg:grid lg:grid-cols-3" : ""}`}>
-        {v.positions.map((p, i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-2xl border border-gold/15 p-3">
-            <label className="flex items-center gap-2 text-xs text-muted">
-              {t("app.log.position_name")}
-              <input className="input min-h-9 min-w-0 flex-1 px-2.5 text-sm" value={p.label} maxLength={30} onChange={(e) => set({ positions: v.positions.map((q, j) => (j === i ? { ...q, label: e.target.value } : q)) })} />
-            </label>
-            <div className="flex gap-2">
-              {slot({ kind: "card", index: i }, pairs ? t("app.log.slot_major") : t("app.log.slot_card"))}
-              {pairs ? slot({ kind: "clarifier", index: i }, t("app.log.slot_minor")) : null}
+      <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        <legend className="mb-2 p-0 text-sm text-haze">{t("app.log.cards")}</legend>
+        <div className={`grid gap-2.5 ${three ? "grid-cols-3" : "grid-cols-1 min-[420px]:max-w-[220px]"}`}>
+          {v.positions.map((p, i) => (
+            <div key={i} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-gold/15 px-1 py-3">
+              <label className="flex w-full min-w-0 items-center justify-center gap-1">
+                <span className="sr-only">{t("app.log.position_name")}</span>
+                <input className="w-full min-w-0 truncate border-0 border-b border-dashed border-transparent bg-transparent p-0 text-center text-sm text-moon focus:border-gold focus:outline-none" value={p.label} maxLength={30} onChange={(e) => set({ positions: v.positions.map((q, j) => (j === i ? { ...q, label: e.target.value } : q)) })} />
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" className="flex-none text-muted"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
+              </label>
+              <div className="flex items-end gap-1 min-[420px]:gap-1.5">
+                {slot({ kind: "card", index: i })}
+                {pairs ? slot({ kind: "clarifier", index: i }, true) : null}
+              </div>
+              <span className="line-clamp-2 min-h-[2.5em] w-full text-center text-[11px] leading-tight text-haze">{names(p.card, p.clarifier)}</span>
             </div>
-          </div>
-        ))}
+          ))}
         </div>
-      </fieldset>
-
-      <div className="flex flex-col gap-2.5">
-        <span className="text-sm text-haze">{t("app.log.extras")}</span>
         {v.extras.map((x, i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-2xl border border-gold/15 p-3">
-            <div className="flex items-center gap-2">
-              {slot({ kind: "extra", index: i }, t("app.log.extras"))}
-              <button type="button" aria-label={t("app.log.remove_extra")} onClick={() => set({ extras: v.extras.filter((_, j) => j !== i) })} className="flex size-11 flex-none items-center justify-center rounded-xl text-muted">
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-              </button>
+          <div key={i} className="flex items-center gap-3 rounded-2xl border border-gold/15 p-2.5">
+            {slot({ kind: "extra", index: i }, true)}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="truncate text-sm">{x.card ? cardText(x.card) : t("app.log.choose")}</span>
+              <label className="flex items-center gap-2 text-xs text-muted">
+                {t("app.log.extra_with")}
+                <select className="input min-h-9 min-w-0 flex-1 text-sm" value={x.attachedTo === null ? "" : String(x.attachedTo)} onChange={(e) => set({ extras: v.extras.map((y, j) => (j === i ? { ...y, attachedTo: e.target.value === "" ? null : Number(e.target.value) } : y)) })}>
+                  <option value="">{t("app.log.extra_whole")}</option>
+                  {v.positions.map((p, j) => <option key={j} value={j}>{p.label}</option>)}
+                </select>
+              </label>
             </div>
-            <label className="flex items-center gap-2 text-xs text-muted">
-              {t("app.log.extra_with")}
-              <select className="input min-h-9 flex-1 text-sm" value={x.attachedTo === null ? "" : String(x.attachedTo)} onChange={(e) => set({ extras: v.extras.map((y, j) => (j === i ? { ...y, attachedTo: e.target.value === "" ? null : Number(e.target.value) } : y)) })}>
-                <option value="">{t("app.log.extra_whole")}</option>
-                {v.positions.map((p, j) => <option key={j} value={j}>{p.label}</option>)}
-              </select>
-            </label>
+            <button type="button" aria-label={t("app.log.remove_extra")} onClick={() => set({ extras: v.extras.filter((_, j) => j !== i) })} className="flex size-11 flex-none items-center justify-center rounded-xl text-muted">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            </button>
           </div>
         ))}
         {v.extras.length < 6 ? (
-          <button type="button" onClick={() => set({ extras: [...v.extras, { card: null, attachedTo: null }] })} className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-dashed border-gold/45 text-sm font-semibold text-gold">
+          <button type="button" onClick={() => (set({ extras: [...v.extras, { card: null, attachedTo: null }] }), setTarget({ kind: "extra", index: v.extras.length }))} className="flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-gold">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             {t("app.log.add_extra")}
           </button>
         ) : null}
-      </div>
+      </fieldset>
 
       <div className="field">
         <label htmlFor="log-notes">{t("app.log.notes")}</label>

@@ -11,8 +11,8 @@ async function becomeReader(page: Page) {
   await sql`insert into guideline_acceptance (user_id, version) values (${u!.id}, ${Number(v!.v)})`;
 }
 
-async function pick(page: Page, slot: RegExp, query: string, card: string, reversed = false) {
-  await page.getByRole("button", { name: slot }).click();
+async function pick(page: Page, slot: RegExp | null, query: string, card: string, reversed = false) {
+  if (slot) await page.getByRole("button", { name: slot }).click();
   const d = page.getByRole("dialog", { name: "Which card did you draw?" });
   await d.getByLabel("Search cards").fill(query);
   await d.getByRole("button", { name: card, exact: true }).click();
@@ -25,26 +25,35 @@ test("a reader records a three-pair reading, edits it, downloads the log and del
   test.setTimeout(90_000);
   await becomeReader(page);
   await page.goto("/desk/log");
-  await expect(page.getByText("Private to you. Astro staff can't see it in the app or portal.").first()).toBeVisible();
+  await expect(page.getByText("Only you can see this, not Astro staff.").first()).toBeVisible();
   await page.getByRole("link", { name: "Record a reading" }).click();
 
   await page.getByLabel("Who you read for").fill("Hannah");
-  // The date is three dropdowns, shown as "05 Jan 2026" whatever the browser's language.
-  const year = String(new Date().getFullYear());
-  await page.getByRole("combobox", { name: "Month" }).selectOption({ label: "Jan" });
-  await page.getByRole("combobox", { name: "Day" }).selectOption({ label: "05" });
-  await page.getByRole("combobox", { name: "Year" }).selectOption({ label: year });
+  // One date button and a calendar, shown as "05 Nov 2026" whatever the browser's language. Future days can't be picked.
+  const now = new Date();
+  const last = new Date(now.getFullYear(), now.getMonth() - 1, 5);
+  const shown = `05 ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][last.getMonth()]} ${last.getFullYear()}`;
+  await page.getByRole("button", { name: /^Date: / }).click();
+  const cal = page.getByRole("dialog", { name: "Date" });
+  await expect(cal.getByRole("button", { name: "Next month" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(cal).toBeHidden();
+  await page.getByRole("button", { name: /^Date: / }).click();
+  await cal.getByRole("button", { name: "Previous month" }).click();
+  await cal.getByRole("button", { name: new RegExp(`, ${shown}$`) }).click();
+  await expect(cal).toBeHidden();
+  await expect(page.getByRole("button", { name: `Date: ${shown}` })).toBeVisible();
   await page.getByLabel("Their question (optional)").fill("Should I go back to school?");
-  await page.getByRole("radio", { name: "Three cards" }).click();
-  await page.getByRole("radio", { name: /Major, then Minor/ }).click();
+  await page.getByRole("radio", { name: "Three pairs" }).click();
+  await expect(page.getByText("A Major per position, with a Minor clarifier")).toBeVisible();
   await pick(page, /^Past · Major:/, "fool", "The Fool");
   await pick(page, /^Past · Minor clarifier:/, "two cups", "Two of Cups");
   await pick(page, /^Present · Major:/, "hermit", "The Hermit", true);
   await pick(page, /^Present · Minor clarifier:/, "ace wands", "Ace of Wands");
   await pick(page, /^Future · Major:/, "star", "The Star");
   await pick(page, /^Future · Minor clarifier:/, "king swords", "King of Swords");
-  await page.getByRole("button", { name: "Add an accompanying card" }).click();
-  await pick(page, /^Accompanying cards \(optional\):/, "eight cups", "Eight of Cups");
+  await page.getByRole("button", { name: "Add another card" }).click(); // opens the card list straight away
+  await pick(page, null, "eight cups", "Eight of Cups");
   await page.getByLabel("Goes with").selectOption({ label: "Present" });
   await page.getByLabel("Your notes").fill("Torn between security and growth.");
   await page.getByRole("button", { name: "Save to my log" }).click();
@@ -54,7 +63,7 @@ test("a reader records a three-pair reading, edits it, downloads the log and del
 
   await expect(page).toHaveURL(/\/desk\/log$/);
   const row = page.getByRole("row", { name: /Hannah/ }); // desktop: a table, as in mockup D4
-  await expect(row).toContainText(`05 Jan ${year}`);
+  await expect(row).toContainText(shown);
   await expect(row).toContainText("The Hermit (reversed)");
   await expect(row).toContainText("The Fool + Two of Cups");
 
