@@ -37,7 +37,9 @@ beforeAll(async () => {
     ('u1', 'ai', 'one', 'q', 'sgd', 700, 'ready', 'UTC', '2026-11-27', '2026-11-27T06:00:00Z', '2026-11-27T06:01:00Z'),
     ('u2', 'reader', 'one', 'q', 'sgd', 2000, 'queued', 'UTC', '2026-11-25', '2026-11-25T06:00:00Z', '2026-11-25T06:01:00Z'),
     ('u1', 'ai', 'one', 'q', 'sgd', 700, 'expired', 'UTC', '2026-11-27', '2026-11-27T07:00:00Z', null),
-    ('u1', 'ai', 'one', 'q', 'sgd', 700, 'awaiting_payment', 'UTC', '2026-11-27', '2026-11-27T08:00:00Z', null)`;
+    ('u1', 'ai', 'one', 'q', 'sgd', 700, 'awaiting_payment', 'UTC', '2026-11-27', '2026-11-27T08:00:00Z', null),
+    ('u2', 'ai', 'three', 'q', 'sgd', 900, 'refunded', 'UTC', '2026-11-27', '2026-11-27T09:00:00Z', '2026-11-27T09:01:00Z'),
+    ('u3', 'ai', 'one', 'q', 'sgd', 700, 'refunding', 'UTC', '2026-11-24', '2026-11-24T09:00:00Z', '2026-11-24T09:01:00Z')`;
   await db.$client`insert into daily_count (day, name, n) values
     ('2026-11-27', 'share_image', 3), ('2026-11-24', 'share_image', 2), ('2026-11-10', 'share_image', 5), ('2026-11-27', 'data_download', 1), ('2026-11-26', 'reading_deleted', 1)`;
   await db.$client`insert into check_in (session_id, outcome, note, created_at) values
@@ -53,7 +55,7 @@ describe("getDashboard", () => {
     const d = await getDashboard(db, "today", now);
     expect(d).toEqual({
       readings: 5, readingsOne: 4, readingsThree: 1, signUps: 1, signUpsTwoStep: 1, activePeople: 3, checkInsAnswered: 0,
-      comingBack: 1, guestDraws: 1, ownLogs: 1, shareImages: 3, paidBought: 1, paidAi: 1, paidReader: 0, downloads: 1, deleted: 0
+      comingBack: 1, guestDraws: 1, ownLogs: 1, shareImages: 3, paidBought: 1, paidAi: 1, paidReader: 0, paidRefunded: 1, downloads: 1, deleted: 0
     });
   });
 
@@ -61,7 +63,7 @@ describe("getDashboard", () => {
     const d = await getDashboard(db, "7d", now);
     expect(d).toEqual({
       readings: 9, readingsOne: 8, readingsThree: 1, signUps: 2, signUpsTwoStep: 1, activePeople: 5, checkInsAnswered: 1,
-      comingBack: 2, guestDraws: 1, ownLogs: 1, shareImages: 5, paidBought: 2, paidAi: 1, paidReader: 1, downloads: 1, deleted: 1
+      comingBack: 2, guestDraws: 1, ownLogs: 1, shareImages: 5, paidBought: 2, paidAi: 1, paidReader: 1, paidRefunded: 2, downloads: 1, deleted: 1
     });
   });
 });
