@@ -89,6 +89,7 @@ export const zhApp5: Partial<Record<keyof typeof app, string>> = {
   "app.log.suit_cups": "圣杯",
   "app.log.suit_swords": "宝剑",
   "app.log.suit_pentacles": "星币",
+  "app.log.suit_extras": "额外牌",
   "app.log.orientation": "正逆位",
   "app.log.upright": "正位",
   "app.log.reversed_option": "逆位",

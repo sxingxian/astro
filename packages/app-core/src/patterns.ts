@@ -13,6 +13,8 @@ export interface Patterns {
   reversed: { count: number; of: number };
   outcomes: { fit: number; partly: number; not: number };
   checkedIn: { done: number; eligible: number };
+  /** How many of the readings were drawn from a physical Medieval Feathers deck (its cards count as Astro's). */
+  medievalFeathers: number;
 }
 
 const SUITS: Suit[] = ["wands", "cups", "swords", "pentacles"];
@@ -28,6 +30,7 @@ type Row = {
   outcomes: { fit: number; partly: number; not: number };
   done: number;
   eligible: number;
+  mf: number;
 };
 
 /** Patterns over a person's completed, non-private readings. All counting happens in SQL. */
@@ -36,7 +39,7 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
   const weekAgo = new Date(now.getTime() - 7 * DAY).toISOString();
   const rows = rowsOf<Row>(await db.execute(sql`
     with s as (
-      select id, completed_at from draw_session
+      select id, completed_at, deck from draw_session
       where user_id = ${userId} and status = 'complete' and not private
         and (${since}::timestamptz is null or completed_at >= ${since}::timestamptz)
     ), c as (
@@ -59,7 +62,8 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
         'not', count(*) filter (where ci.outcome = 'not'))
         from check_in ci join s on s.id = ci.session_id) as outcomes,
       (select count(*) from check_in ci join s on s.id = ci.session_id where ci.outcome <> 'skipped')::int as done,
-      (select count(*) from s where completed_at <= ${weekAgo}::timestamptz)::int as eligible
+      (select count(*) from s where completed_at <= ${weekAgo}::timestamptz)::int as eligible,
+      (select count(*) from s where deck = 'medieval_feathers')::int as mf
   `));
   const r = rows[0] as Row;
   const elements = SUITS.map((suit) => ({ suit, count: Number(r.suits[suit] ?? 0) })).sort((a, b) => b.count - a.count || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit));
@@ -71,6 +75,7 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
     majorShare: r.cards ? Math.round((100 * r.majors) / r.cards) : 0,
     reversed: { count: r.reversed, of: r.cards },
     outcomes: { fit: Number(r.outcomes.fit), partly: Number(r.outcomes.partly), not: Number(r.outcomes.not) },
-    checkedIn: { done: r.done, eligible: r.eligible }
+    checkedIn: { done: r.done, eligible: r.eligible },
+    medievalFeathers: Number(r.mf)
   };
 }

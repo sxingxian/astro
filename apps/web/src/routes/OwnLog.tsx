@@ -1,7 +1,10 @@
-import { cardName } from "@astro/cards";
+import { inDeck, type DeckId } from "@astro/cards";
 import { useState } from "react";
 import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
+import { DeckRow } from "@/components/reader-log/DeckRow";
 import { postJson } from "@/lib/client";
+import { deckCardName } from "@/lib/deck";
+import { useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 
@@ -23,7 +26,20 @@ export default function OwnLogPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cleared, setCleared] = useState(false);
+  // The deck last logged with, until the person picks one here.
+  const last = useData<{ deck: DeckId }>("/api/log-deck").data?.deck;
+  const [picked, setPicked] = useState<DeckId | null>(null);
+  const deck = picked ?? last ?? "astro";
   const slots = slotsFor(spread);
+  const nameOf = (id: string) => deckCardName(t, t.locale, deck, id);
+
+  function pickDeck(d: DeckId) {
+    setPicked(d);
+    // Keep every card the new deck also has; only the extras go when switching back to Astro's deck.
+    setCleared(cards.some((c) => c && !inDeck(d, c.id)));
+    setCards((cur) => cur.map((c) => (c && inDeck(d, c.id) ? c : null)));
+  }
 
   function pickSpread(s: Spread) {
     if (s === spread) return;
@@ -46,6 +62,7 @@ export default function OwnLogPage() {
     setError(null);
     const res = await postJson<{ id: string }>("/api/own", {
       spread,
+      deck,
       positions: cards.map((c) => ({ card: c!.id, reversed: c!.reversed })),
       ...(question.trim() ? { question: question.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {})
@@ -62,6 +79,9 @@ export default function OwnLogPage() {
         <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-medium leading-tight">{t("app.own.log_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.log_lede")}</p>
       </header>
+
+      <DeckRow value={deck} onChange={pickDeck} />
+      {cleared ? <p role="status" className="-mt-2 m-0 text-xs text-muted">{t("app.deck.cleared")}</p> : null}
 
       <div role="radiogroup" aria-label={t("app.own.spread")} className="flex gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-sm">
         {(["one", "three"] as const).map((s) => (
@@ -80,10 +100,10 @@ export default function OwnLogPage() {
             const c = cards[i];
             const s = slots[i]!;
             return (
-              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${cardName(c.id, t.locale)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-accent bg-[linear-gradient(180deg,#16203A,#0E1424)] text-moon" : "border-dashed border-accent/45 bg-ink text-haze"}`}>
+              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${nameOf(c.id)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-accent bg-[linear-gradient(180deg,#16203A,#0E1424)] text-moon" : "border-dashed border-accent/45 bg-ink text-haze"}`}>
                 {c ? (
                   <>
-                    <span className="font-display text-[15px] leading-tight">{cardName(c.id, t.locale)}</span>
+                    <span className="font-display text-[15px] leading-tight">{nameOf(c.id)}</span>
                     {c.reversed ? <span className="text-[10px] text-haze">{t("app.card.reversed")}</span> : null}
                   </>
                 ) : (
@@ -117,6 +137,7 @@ export default function OwnLogPage() {
         only={target === null ? null : slots[target]!.kind === "major" ? "major" : slots[target]!.kind === "minor" ? "minor" : null}
         initial={target === null ? null : cards[target] ?? null}
         taken={taken}
+        deck={deck}
         onChoose={(p) => {
           setCards((cur) => cur.map((c, i) => (i === target ? p : c)));
           setTarget(null);

@@ -119,6 +119,7 @@ export default function PatternsPage() {
       </Panel>
       </div>
 
+      {p.medievalFeathers ? <p className="m-0 text-xs leading-relaxed text-muted">{t(p.medievalFeathers === 1 ? "app.deck.patterns_one" : "app.deck.patterns", { n: String(p.medievalFeathers) })}</p> : null}
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.patterns.footer")}</p>
     </div>
   );

@@ -3,7 +3,9 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { cardName } from "@astro/cards";
+import type { DeckId } from "@astro/cards";
 import { CardFace } from "@astro/ui";
+import { deckFace } from "@/lib/deck";
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
 import type { Locale } from "@astro/copy";
@@ -187,14 +189,14 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
 }
 
 /** The drawn cards, drawn as the free readings draw them: the face turns over once, a reversed card lies upside down. */
-function CardRow({ cards }: { cards: Card[] }) {
+function CardRow({ cards, deck }: { cards: Card[]; deck?: DeckId }) {
   const { t } = useSession();
   return (
     <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
       {cards.map((c, i) => (
         <li key={i} className="flex flex-col items-center gap-1.5">
           {c.label ? <span className="eyebrow">{c.label}</span> : null}
-          <FlipCard width={96} height={156} delay={i * 160}><CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" /></FlipCard>
+          <FlipCard width={96} height={156} delay={i * 160}><CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, deck, c.id)} /></FlipCard>
           <span className="max-w-28 text-center text-[11px] text-haze">
             {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
             {c.clarifier ? `+ ${c.clarifier}` : ""}
@@ -235,7 +237,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
       <p className="m-0 flex items-center gap-2.5 self-start rounded-xl border border-ok/35 bg-ok/10 px-3 py-2.5 text-sm">
         {t("app.paid.checked_badge")} <a href="#how">{t("app.paid.how_link")}</a>
       </p>
-      <CardRow cards={cards} />
+      <CardRow cards={cards} deck={view.reading?.deck} />
       <PaidShare view={view} text={view.draft?.paragraphs[0] ?? null} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={t("app.paid.meta")} className="flex flex-col gap-4">
@@ -469,11 +471,11 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
       </div>
-      <CardRow cards={cards} />
+      <CardRow cards={cards} deck={view.reading?.deck} />
       <PaidShare view={view} text={view.reply?.paragraphs[0] ?? null} />
       {view.pickedBy === "reader" ? (
         <p className="m-0 self-start rounded-xl border border-accent/25 bg-accent/5 px-3 py-2.5 text-sm text-haze">
-          {view.drawSource === "reader_deck" ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}
+          {view.drawSource !== "reader_deck" ? t("app.paid.drawn_sealed", { name }) : view.reading?.deck === "medieval_feathers" ? t("app.deck.reader_drew", { reader: name }) : t("app.paid.drawn_own_deck", { name })}
         </p>
       ) : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

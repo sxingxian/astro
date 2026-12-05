@@ -50,6 +50,11 @@ describe("logging a draw from your own deck", () => {
     expect(view.reading.deck).toBe("medieval_feathers");
     expect(view.reading.reveal[0].order).toEqual([M[7], "la-foundre", M[8]]);
     expect((await admin<{ log_deck: string }[]>`select log_deck from "user" where id = ${p.uid}`)[0]!.log_deck).toBe("medieval_feathers");
+    expect((await body(await get("/api/log-deck", p.cookie))).deck).toBe("medieval_feathers");
+    // Read back: the Journal tags it, and Patterns counts it with Astro's cards (Justice is Justice in either deck).
+    expect((await body(await get("/api/journal", p.cookie))).items.find((x: { id: string }) => x.id === id).physicalDeck).toBe("medieval_feathers");
+    const patterns = await body(await get("/api/patterns?range=all", p.cookie));
+    expect(patterns).toMatchObject({ readings: 1, cards: 6, medievalFeathers: 1, majorShare: 50 });
   });
 
   it("refuses an extra from Astro's deck, and a deck it doesn't know", async () => {

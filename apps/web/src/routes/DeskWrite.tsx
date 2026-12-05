@@ -1,8 +1,10 @@
-import { cardName } from "@astro/cards";
+import { inDeck, type DeckId } from "@astro/cards";
 import type { DeskRequest } from "@astro/app-core/paid/reader/desk";
 import type { DrawnForPrompt } from "@astro/app-core/paid/prompts";
 import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
+import { DeckRow } from "@/components/reader-log/DeckRow";
 import { postJson } from "@/lib/client";
+import { deckCardName } from "@/lib/deck";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { api } from "../api";
@@ -92,12 +94,22 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The physical deck: the one this reader last logged with, until they pick one here.
+  const last = useData<{ deck: DeckId }>(from === "own" ? "/api/log-deck" : null).data?.deck;
+  const [picked, setPicked] = useState<DeckId | null>(null);
+  const deck = picked ?? last ?? "astro";
+  const [cleared, setCleared] = useState(false);
+  function pickDeck(d: DeckId) {
+    setPicked(d);
+    setCleared(cards.some((c) => c && !inDeck(d, c.id)));
+    setCards((cs) => cs.map((c) => (c && inDeck(d, c.id) ? c : null)));
+  }
   const taken = new Set(cards.filter((c, i): c is CardPick => c !== null && i !== open).map((c) => c.id));
   async function useCards() {
     if (cards.some((c) => !c)) return;
     setBusy(true);
     setFailed(false);
-    const res = await postJson(`/api/desk/${encodeURIComponent(view.id)}/own-deck`, { positions: cards.map((c) => ({ card: c!.id, reversed: c!.reversed })) });
+    const res = await postJson(`/api/desk/${encodeURIComponent(view.id)}/own-deck`, { deck, positions: cards.map((c) => ({ card: c!.id, reversed: c!.reversed })) });
     setBusy(false);
     if (res.ok) return onDone();
     setFailed(true);
@@ -126,6 +138,8 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
       ) : (
         <>
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.own_text")}</p>
+          <DeckRow value={deck} onChange={pickDeck} />
+          {cleared ? <p role="status" className="-mt-2 m-0 text-xs text-muted">{t("app.deck.cleared")}</p> : null}
           {(view.spread === "one" ? [[0]] : [[0, 1], [2, 3], [4, 5]]).map((group, g) => (
             <div key={g} className="flex flex-col gap-2">
               {view.spread === "three" ? <h3 className="m-0 text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{t(POSITIONS[g]!)}</h3> : null}
@@ -134,7 +148,7 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
                 return (
                   <button key={i} type="button" onClick={() => setOpen(i)} className={`flex min-h-14 items-center gap-3 rounded-[14px] border bg-ink px-3.5 py-2.5 text-left text-moon ${c ? "border-accent/25" : "border-dashed border-accent/40"}`}>
                     <span className="flex flex-1 flex-col gap-0.5">
-                      <span className={c ? "font-semibold" : "font-semibold text-accent"}>{c ? cardName(c.id, t.locale) : emptyLabel(i)}</span>
+                      <span className={c ? "font-semibold" : "font-semibold text-accent"}>{c ? deckCardName(t, t.locale, deck, c.id) : emptyLabel(i)}</span>
                       {c ? <span className={`text-xs ${c.reversed ? "text-[#E8A87C]" : "text-muted"}`}>{slotLabel(i)} · {c.reversed ? t("app.desk.reversed") : t("app.desk.upright")}</span> : null}
                     </span>
                     {c ? <span className="text-xs text-accent">{t("app.desk.change")}</span> : null}
@@ -155,6 +169,7 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
             only={open !== null ? slots[open]! : null}
             initial={open !== null ? cards[open]! : null}
             taken={taken}
+            deck={deck}
             onChoose={(p) => (setCards((cs) => cs.map((c, i) => (i === open ? p : c))), setOpen(null))}
             onClose={() => setOpen(null)}
           />

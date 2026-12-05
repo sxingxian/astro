@@ -153,6 +153,14 @@ export function readRoutes(app: App) {
     }
   });
 
+  // The physical deck the log forms start on: the one this person last logged a draw with.
+  app.get("/log-deck", async (c) => {
+    const w = await who(c);
+    if (!w) return signedOut(c);
+    const [row] = await c.get("db")().select({ deck: schema.user.logDeck }).from(schema.user).where(eq(schema.user.id, w.uid));
+    return c.json({ deck: row?.deck ?? "astro" });
+  });
+
   app.get("/account", async (c) => {
     const w = await who(c);
     if (!w) return signedOut(c);
