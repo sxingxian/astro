@@ -18,6 +18,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Spread = "one" | "three";
 
+/**
+ * One thing a paid reading needs before it can be sold, met or not. Only staff are sent these, and only while paused,
+ * so they can see what's missing; never a secret's value, just whether it's there.
+ */
+export type PauseCheck = { id: "mode" | "keys" | "prices" | "on_sale" | "ai" | "readers"; ok: boolean };
+
 export interface AskOptions {
   currency: Currency;
   prices: { one: number | null; three: number | null };
@@ -27,6 +33,8 @@ export interface AskOptions {
   limit: number;
   /** When the daily limit resets: the next local midnight. */
   resetsAt: string;
+  /** Staff only, while paused: what's met and what's missing. */
+  checks?: PauseCheck[];
 }
 
 const OPEN_MS = 30 * 60_000;
@@ -43,20 +51,24 @@ export async function askOptions(db: AnyDb, userId: string, country: string | nu
   const day = localDay(now, tz);
   const { stripe_mode: mode } = await getSettings(db, ["stripe_mode"] as const);
   const paidReady = Boolean(stripeFor?.(mode));
-  const [settings, prices, used, ready, staff] = await Promise.all([
+  const [settings, prices, used, staffUser] = await Promise.all([
     getSettings(db, ["ai_reading_on_sale", "ai_per_person_per_day", "own_ai_per_person_per_day"] as const),
     db
       .select({ spread: schema.price.spread, amountMinor: schema.price.amountMinor, stripePriceId: schema.price.stripePriceId })
       .from(schema.price)
       .where(and(eq(schema.price.product, "ai_reading"), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
     usedToday(db, userId, day, limit === "own" ? "own" : "ai"),
-    paidReady ? aiReady(db, now) : Promise.resolve(false),
-    mode === "test" ? isStaff(db, userId) : Promise.resolve(true)
+    isStaff(db, userId)
   ]);
+  const staff = mode === "test" ? staffUser : true;
+  // The AI check costs a few queries, so it's skipped when nothing could be sold anyway, unless staff need the list.
+  const ready = paidReady || staffUser ? await aiReady(db, now) : false;
   const priceOf = (s: Spread) => prices.find((p) => p.spread === s && p.stripePriceId)?.amountMinor ?? null;
   const max = limit === "own" ? settings.own_ai_per_person_per_day : settings.ai_per_person_per_day;
-  const open = paidReady && staff && settings.ai_reading_on_sale && ready && (priceOf("one") !== null || priceOf("three") !== null);
-  return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= max ? "limit" : "open", limit: max, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode };
+  const priced = priceOf("one") !== null || priceOf("three") !== null;
+  const open = paidReady && staff && settings.ai_reading_on_sale && ready && priced;
+  const checks: PauseCheck[] = [{ id: "mode", ok: true }, { id: "keys", ok: paidReady }, { id: "prices", ok: priced }, { id: "on_sale", ok: settings.ai_reading_on_sale }, { id: "ai", ok: ready }];
+  return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= max ? "limit" : "open", limit: max, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode, ...(!open && staffUser ? { checks } : {}) };
 }
 
 /** Owner, admin or moderator: the people who may buy while Stripe is in test mode. */

@@ -166,6 +166,7 @@ test("in Stripe test mode only staff can buy, and they're told to use a test car
   await page.getByLabel("Your question").fill("What should I notice this week?");
   await expect(page.getByRole("heading", { name: "AI readings are paused" }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Pay / })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Why it's paused" })).toHaveCount(0); // customers aren't told why
 
   await sql`insert into staff_role (user_id, role) select id, 'moderator' from "user" where email = ${email}`;
   await page.reload();
@@ -178,3 +179,19 @@ test("in Stripe test mode only staff can buy, and they're told to use a test car
   expect(row?.stripe_mode).toBe("test");
 });
 
+
+test("a paused real-reader option says so, and staff see what's missing", async ({ page }) => {
+  await seedPaidSetup({ mode: "test" });
+  const email = uniqueEmail("ask-why");
+  await signUpVerified(page, email);
+  await sql`insert into staff_role (user_id, role) select id, 'moderator' from "user" where email = ${email}`;
+  await page.goto("/ask");
+  await page.getByRole("region", { name: "What would you like to ask?" }).getByText("A real reader", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Real readers aren't taking requests yet" }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI readings are paused" })).toHaveCount(0);
+  const why = page.getByRole("region", { name: "Why it's paused" }).filter({ visible: true });
+  await expect(why).toContainText("Stripe mode: Test");
+  await expect(why.getByRole("listitem").filter({ hasText: "An approved reader taking requests (not you)" })).toContainText("Missing:");
+  await expect(why).toContainText("Portal → Readers");
+  await page.locator("main").screenshot({ path: "/tmp/ask-why.png" });
+});

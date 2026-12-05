@@ -4,6 +4,7 @@ import { getSettings } from "@astro/server";
 import type { StripeMode } from "@astro/db/schema";
 import { ratings } from "../../reviews";
 import { currencyFor, type Currency } from "../money";
+import type { PauseCheck } from "../checkout";
 import type { StripeFor } from "../types";
 
 export interface ReaderCard {
@@ -28,6 +29,8 @@ export interface ReaderOptions {
   deadlineHours: number;
   limit: number;
   resetsAt: string;
+  /** Staff only, while paused: what's met and what's missing. */
+  checks?: PauseCheck[];
 }
 
 /** A reader who can take requests: still holds the reader role, account on, profile approved and named, taking requests. */
@@ -75,17 +78,21 @@ export async function readerOptions(db: AnyDb, userId: string, country: string |
   const currency = currencyFor(country);
   const s = await getSettings(db, ["stripe_mode", "reader_reading_on_sale", "reader_per_person_per_day", "reader_accept_hours", "reader_deadline_hours"] as const);
   const mode = s.stripe_mode;
-  const [prices, used, readers, staff] = await Promise.all([
+  const [prices, used, readers, staffUser] = await Promise.all([
     db
       .select({ spread: schema.price.spread, amountMinor: schema.price.amountMinor, stripePriceId: schema.price.stripePriceId })
       .from(schema.price)
       .where(and(eq(schema.price.product, "reader_reading"), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
     usedToday(db, userId, localDay(now, tz), "reader"),
     availableReaders(db, userId),
-    mode === "test" ? isStaff(db, userId) : Promise.resolve(true)
+    isStaff(db, userId)
   ]);
+  const staff = mode === "test" ? staffUser : true;
   const priceOf = (sp: "one" | "three") => prices.find((p) => p.spread === sp && p.stripePriceId)?.amountMinor ?? null;
-  const open = Boolean(stripeFor?.(mode)) && staff && s.reader_reading_on_sale && readers.length > 0 && (priceOf("one") !== null || priceOf("three") !== null);
+  const keys = Boolean(stripeFor?.(mode));
+  const priced = priceOf("one") !== null || priceOf("three") !== null;
+  const open = keys && staff && s.reader_reading_on_sale && readers.length > 0 && priced;
+  const checks: PauseCheck[] = [{ id: "mode", ok: true }, { id: "keys", ok: keys }, { id: "prices", ok: priced }, { id: "on_sale", ok: s.reader_reading_on_sale }, { id: "readers", ok: readers.length > 0 }];
   const limit = s.reader_per_person_per_day;
   return {
     currency,
@@ -96,7 +103,8 @@ export async function readerOptions(db: AnyDb, userId: string, country: string |
     acceptHours: s.reader_accept_hours,
     deadlineHours: s.reader_deadline_hours,
     limit,
-    resetsAt: nextLocalMidnight(now, tz).toISOString()
+    resetsAt: nextLocalMidnight(now, tz).toISOString(),
+    ...(!open && staffUser ? { checks } : {})
   };
 }
 
