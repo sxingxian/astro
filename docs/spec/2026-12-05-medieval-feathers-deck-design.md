@@ -1,8 +1,14 @@
-# Medieval Feathers Tarot alongside Astro's deck
+# Medieval Feathers Tarot alongside Astro's deck, and Astro Marseille
 
-Status: draft for the owner's review (5 Dec 2026). Mockups: canvas page "Medieval Feathers deck (5 Dec)", boards F1–F8 (Part A) and B1–B6 (Part B), in the Orbit look. Nothing is built until the owner approves this and the calls in §9.
+Status: draft for the owner's review (5 Dec 2026). Mockups: canvas page "Medieval Feathers deck (5 Dec)", boards F1–F8 (Part A), B1–B6 (Part B) and O1–O2 (art options; O1 chosen), in the Orbit look. Nothing is built until the owner approves this and the calls in §9.
 
-Owner decision (5 Dec, second request): Medieval Feathers can be **selected instead of the default deck** (Astro's current deck) for Astro's own draws, with the deck's images. That is Part B below, which still needs a signed licence before it ships.
+Owner decisions (5 Dec, later the same day):
+- A Marseille deck can be **selected instead of the default deck** (Astro's current deck) for Astro's own draws.
+- Its art is **Astro's own line art** (option 1 on the canvas boards O1/O2), not the publisher's images, so no licence is needed.
+- It is called **Astro Marseille**, not "Medieval Feathers", so it can't be mistaken for the publisher's deck.
+- It has **80 cards**, including La Foundre and Le Consultant drawn in Astro's own style.
+
+That is Part B below.
 
 ## 1. Intent
 
@@ -22,7 +28,7 @@ The deck's artwork, its feather assignments and its guidebook text belong to the
 So this plan has two parts:
 
 - **Part A, buildable now, no licence needed:** Astro knows the deck's *structure*. Anyone drawing from their own physical Medieval Feathers deck (the owner as a reader, readers, and ordinary users logging their own draws) can record exactly what they drew, under the deck's titles and numbering, including the two extra cards. Astro shows its own card faces and its own meanings. No artwork, feather meanings or guidebook text is copied.
-- **Part B, only with a written licence:** Medieval Feathers as a second *digital* deck for Astro's own sealed draws, with the real artwork. Not designed in detail here; §8 lists what the licence would have to cover. If the owner wants Part B, the next step is a permissions request to Blue Angel Publishing, not code.
+- **Part B, no licence needed:** Astro Marseille, Astro's own 80-card Marseille deck with original line art, which people can choose instead of the Astro deck for Astro's own draws (§8). The publisher's art is never used; showing it would still need a written licence from Blue Angel Publishing.
 
 Card *titles* such as "La Justice" or "Le Bateleur" are the traditional Tarot de Marseille names, used for 300 years; Astro may show them so a log matches the cards on the table. The two extras' names identify those cards and are used the same way. Astro never says or suggests it is connected with the deck's makers.
 
@@ -38,7 +44,7 @@ Goals (Part A)
 Non-goals (Part A)
 - Showing the deck's artwork anywhere, including photos people take of their own cards.
 - Feather species or feather meanings in the app. A person can write the feather's message in their notes.
-- Medieval Feathers in Astro's free daily, three-pairs, seasonal or paid sealed draws (that is Part B).
+- The publisher's Medieval Feathers art in Astro's draws (Part B uses Astro's own art instead).
 - Other decks. The design allows a second deck to be added later as data, but none is planned.
 
 Anti-goals
@@ -65,8 +71,8 @@ A3. Free-text card names for any physical deck. Rejected: no meanings, no AI rea
 
 ### 5.2 Choosing the deck
 
-- **Account → Your deck** (new row): "Astro deck (default)" or "Medieval Feathers". Saved on the user (`user.deck`). Board F1. In Part A it presets the own-deck logs; once Part B is on, the same one setting also chooses the deck for Astro's own draws. One setting, not two.
-- **Log a draw** (own deck, board F2), a reader's **Record a reading** (board F6) and a reader's **own-deck pick** for a request: a Deck row at the top, preset from My deck. Changing deck after choosing cards clears only cards the new deck doesn't have (the two extras, when switching back to Astro).
+- **Log forms** (own-deck log, reader log, reader pick) have a Deck row, Astro deck or Medieval Feathers, which remembers the deck the person last logged with (stored on the user as `user.log_deck`). Board F2. The Account setting in §8.2 is for Astro's own draws, not for physical decks.
+- **Log a draw** (own deck, board F2), a reader's **Record a reading** (board F6) and a reader's **own-deck pick** for a request: a Deck row at the top, preset to the deck last logged with. Changing deck after choosing cards clears only cards the new deck doesn't have (the two extras, when switching back to Astro).
 - **Card chooser** (board F3) for Medieval Feathers: tabs Atouts (trumps), Extras, Bâtons, Coupes, Épées and Deniers; each card shows the deck numeral, the deck title and the Astro name underneath. Search matches either name, ignoring accents ("epees", "justice", "8").
 
 ### 5.3 Spreads with the extras
@@ -101,7 +107,7 @@ A3. Free-text card names for any physical deck. Rejected: no meanings, no AI rea
 
 - `draw_session.deck` text not null default `astro`, check in (`astro`, `medieval_feathers`); a non-Astro deck only when `source` is `reader_deck` or `own_deck`.
 - `reader_log_entry.deck`, same values.
-- `user.deck` text not null default `astro`.
+- `user.log_deck` text not null default `astro` (the physical deck last logged with).
 - No new tables. Own-deck validation (`ownDecks`) takes the deck and checks cards against that deck's 78 or 80.
 
 ### 5.8 Security and speed
@@ -121,64 +127,60 @@ After deploy: Portal → Card library → Decks, turn Medieval Feathers on, comp
 - Prompts: alias and deck line present only for Medieval Feathers draws.
 - Browser: log a three-pairs draw with La Foundre, read it back, share image, Patterns count.
 
-## 8. Part B: Medieval Feathers instead of the default deck (needs a licence)
+## 8. Part B: Astro Marseille, chosen instead of the default deck
 
-The owner wants people to be able to choose Medieval Feathers instead of the Astro deck for Astro's own draws, showing the deck's images (5 Dec). The images on the publisher's shop page are © Blue Angel Gallery Pty Ltd, so Part B ships only with a signed licence, and the images come from the publisher's own files under it. Astro never copies them from the shop page and never loads anything from the publisher's website. Until then, the art spaces on boards B1–B6 are labelled placeholders.
+### 8.1 What it is
+- Astro's own 80-card Marseille deck: the 22 trumps in Marseille order, 56 minors with pip number cards, and La Foundre and Le Consultant.
+- Titles and numbers are the same Marseille ones as the Medieval Feathers log (§5.1), from one shared table the owner edits.
+- Art: Astro's own line drawings in the Orbit style (option 1, boards O1, B3–B5). Fine black lines and orbits on the light face, one small gold planet per card, and an Astro quill motif on some cards. Pip cards show their pips around a faint orbit. Court cards get their own simple symbolic drawings, designed when the deck is drawn.
+- Drawn by Claude as SVG in `packages/ui`, like the existing glyphs, and reviewed by the owner card by card on a canvas page before release. Nothing is traced or adapted from the Medieval Feathers deck or any modern deck.
 
-### 8.1 What the licence must cover
-- All 80 card images and the card back in a paid web app, for free and paid digital draws, worldwide, in English and Chinese.
-- Share images people post publicly (or not: §8.5 handles both).
-- Image size, storage, and any protection required.
-- The credit line, and any approval of screens.
-- Guidebook text and feather meanings: not needed. Astro's meanings stay.
-- Fee or royalty, the end date, and what happens to saved readings after the end.
-
-### 8.2 Choosing the deck (B1, F1)
-- Account → Your deck: Astro deck (default) or Medieval Feathers, each with a sample card. Offered only while the portal switch is on (§8.6).
-- It applies to the daily card, Three pairs, seasonal spreads and AI readings, and presets own-deck logs.
-- A change counts from the next draw. Today's card stays as drawn, and changing deck never gives another free draw: the one-draw-a-day rule is per spread, not per deck.
-- Today shows the deck's card back and a "Medieval Feathers" tag with "Change deck" (B1).
+### 8.2 Choosing the deck (F1, B1)
+- Account → Your deck: Astro deck (default) or Astro Marseille, each with a sample card. Saved as `user.deck`. Offered only while the portal switch is on (§8.5).
+- It applies to the daily card, Three pairs, seasonal spreads and AI readings.
+- A change counts from the next draw. Today's card stays as drawn, and changing deck never gives another free draw (the one-draw-a-day rule is per spread, not per deck).
+- Today shows the deck count and an "Astro Marseille" tag with "Change deck" (B1).
 - Guests always get the Astro deck; choosing a deck needs an account.
 - Real readers' readings are unchanged: readers draw from their own decks (Part A).
 
-### 8.3 The sealed draw (B2, B3, B4)
+### 8.3 The sealed draw (B2–B4)
 - `draw_session.deck` is set when the draw starts, from `user.deck`, and never changes after.
-- The server shuffles that deck's cards: 80 for one card and seasonal spreads; for Three pairs, the trump pool is 22 + La Foundre + Le Consultant (24) and the Minor pool is 56.
-- The fingerprint covers the deck id and the card list, so "Check this shuffle" proves which deck was shuffled (B2: "Sealed · Medieval Feathers · 80 cards").
-- The fan, edge sliding and keyboard are unchanged; the backs are the deck's licensed back.
-- Reveal (B3, B4): the licensed art on a light face with gold trim, the deck's number and title, Astro's name below, Astro's meaning, and the credit line under the cards.
+- The server shuffles that deck's cards: 80 for one card and seasonal spreads. For Three pairs, the trump pool is the 22 trumps plus La Foundre and Le Consultant (24), and the Minor pool is 56.
+- The fingerprint covers the deck id and its card list, so "Check this shuffle" proves which deck was shuffled (B2: "Sealed · Astro Marseille · 80 cards").
+- The fan, edge sliding, keyboard and card back are the same as the Astro deck's; only the count changes.
+- Reveal: the line art, the Marseille number and title, Astro's name below, and Astro's meaning.
 
-### 8.4 Art files
-- 81 images (80 fronts, 1 back), uploaded by the owner in the portal (B6). Accepted: WebP, PNG or JPEG, up to 2 MB, at least 600 px wide; the server checks the file's real type and size, not its name.
-- Stored in a Cloudflare R2 bucket (free tier) and served from Astro's own image address on a custom domain, cached at the edge, so no Worker runs per image (fits Workers Free). Hotlink protection allows only Astro's own pages.
-- The app loads the small size for thumbnails and the large size for reveals, lazily, and shows Astro's own face if an image fails.
-- The images never go to an AI service; AI readings get the card names and Astro's meanings only.
+### 8.4 Share images, AI and speed
+- Share images draw the line art like any other card (B5).
+- AI readings get the card names and Astro's meanings, as for the Astro deck. La Foundre and Le Consultant use the meanings from §5.5.
+- The art is SVG paths in the app's code: a few KB per card, in a separate chunk loaded only by people using Astro Marseille. No image store, no uploads and no extra requests, within Workers Free.
 
-### 8.5 Share images (B5)
-- The portal setting "The licence allows the art in share images" decides. If ticked: the art and the credit line. If not: Astro faces with the deck's titles (F7).
+### 8.5 Portal (B6)
+- Card library → Decks → Astro Marseille (owner only, audit-logged): a "Let people choose it" switch and a preview of the art. The art changes only through a code update.
+- Turning it off moves everyone back to the Astro deck from their next draw. Past Astro Marseille readings keep their cards and art.
 
-### 8.6 Portal (B6)
-- Card library → Decks → "Medieval Feathers for Astro's draws" (owner only, audit-logged): licensed by, licence end date, credit line, the share-image tick, an upload grid showing every one of the 81 images as Uploaded or Missing, and the switch "Let people choose it".
-- The switch can't be turned on until all 81 images, the end date and the credit line are in.
-- Turning it off, or the end date passing (checked on every draw), moves everyone back to the Astro deck from their next draw. Past readings keep their cards and titles but show Astro's faces. Images are deleted from storage when the owner presses "Remove art".
+### 8.6 Data
+- `user.deck` in (`astro`, `astro_marseille`); `user.log_deck` in (`astro`, `medieval_feathers`).
+- `draw_session.deck`: `astro` or `astro_marseille` for Astro's own draws; `astro` or `medieval_feathers` for own-deck and reader-deck draws. `reader_log_entry.deck`: `astro` or `medieval_feathers`.
+- The Astro Marseille switch lives in the existing site settings. Everything goes in migration 0021 if Parts A and B are built together, otherwise 0022 for Part B.
 
-### 8.7 Data
-- Part A's columns cover it (`user.deck`, `draw_session.deck`). New: a `deck_art` table (deck, card id, size, storage key, uploaded by, uploaded at) and deck settings (on, licensed by, end date, credit line, share allowed) in the existing site settings. Migration 0022, after Part A's 0021.
+### 8.7 Build order
+1. Part A (logging the physical Medieval Feathers deck).
+2. Draw the 80 Astro Marseille cards and review them on a canvas page, in batches: trumps and extras first, then pips, then courts.
+3. Part B: the deck choice, the sealed 80-card draw and the portal switch.
 
-### 8.8 Build order
-1. Part A (no licence needed).
-2. Owner sends the permissions request to Blue Angel Publishing (their Contact page) with §8.1.
-3. Only after a signed licence: Part B as its own pull request, with the files from the publisher.
+### 8.8 The publisher's art
+Not used. Showing the Medieval Feathers images in Astro would need a written licence from Blue Angel Publishing, and the images would have to come from their own files, never from their shop page.
 
 ## 9. My calls for the owner to check
 
-1. **Part A first, Part B only after a signed licence.** The owner wants Part B (5 Dec); the code can be prepared, but it isn't switched on, and no art is uploaded, without the licence.
+1. **Build order:** Part A, then the 80 drawings reviewed in batches, then Part B (§8.7). No licence is needed for either part.
 2. **Claude writes original meanings** for La Foundre and Le Consultant (needed for AI readings). Alternative: no AI reading for draws containing an extra.
 3. **Le Consultant is logged as a drawn card**; significator use goes in notes. Alternative: a separate "Set aside as the person" slot on every spread.
 4. **Deck title first** on card faces, Astro name below. Alternative: Astro name first.
 5. **No feathers in the app.** Alternative: a free-text "Feather" field beside notes (the person's own words, never pre-filled).
 6. **The landing page doesn't name the deck.** At most "Log draws from your own deck, Marseille-style included", to avoid suggesting an endorsement.
 7. **Readers' cards don't show their deck** on the Ask page; the deck shows only on readings drawn from it.
-8. **One "Your deck" setting** for both Astro's draws and own-deck logs. Alternative: two separate settings.
-9. **Both extras are in the sealed Medieval Feathers deck**, including Le Consultant (drawn by chance it reads as "this is about you"). Alternative: leave Le Consultant out of random draws (79 cards).
+8. **Two settings:** Account → Your deck chooses the deck for Astro's draws; the log forms remember the physical deck last logged with. Alternative: one setting that also presets the log forms.
+9. **Owner decided:** the deck is called Astro Marseille, uses Astro's own line art (option 1), and has 80 cards including La Foundre and Le Consultant. Drawn by chance, Le Consultant reads as "this is about you".
 10. **Changing deck never gives another free draw**, and guests always get the Astro deck.
