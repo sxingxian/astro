@@ -10,11 +10,11 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<":
 
 /** Plain, brand-styled HTML with no images or tracking. */
 function layout(t: EmailT, title: string, paragraphs: string[], action?: { label: string; url: string }): string {
-  const body = paragraphs.map((p) => `<p style="margin:0 0 16px;font:16px/1.6 Inter,Arial,sans-serif;color:#EDE6D6">${escape(p)}</p>`).join("");
+  const body = paragraphs.map((p) => `<p style="margin:0 0 16px;font:16px/1.6 Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#E6ECF5">${escape(p)}</p>`).join("");
   const button = action
-    ? `<p style="margin:24px 0"><a href="${escape(action.url)}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#D8B46A;color:#0B0B14;font:600 16px Inter,Arial,sans-serif;text-decoration:none">${escape(action.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escape(action.url)}" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#8CB2FF;color:#06080F;font:600 16px Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;text-decoration:none">${escape(action.label)}</a></p>`
     : "";
-  return `<!doctype html><html><body style="margin:0;background:#0B0B14;padding:32px 16px"><div style="max-width:480px;margin:0 auto"><p style="margin:0 0 24px;font:600 22px Georgia,serif;color:#D8B46A">Astro</p><h1 style="margin:0 0 16px;font:500 28px Georgia,serif;color:#EDE6D6">${escape(title)}</h1>${body}${button}<p style="margin:32px 0 0;font:13px/1.5 Inter,Arial,sans-serif;color:#8C88A6">${escape(t("email.footer"))}</p></div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;background:#06080F;padding:32px 16px"><div style="max-width:480px;margin:0 auto"><p style="margin:0 0 24px;font:600 22px Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;letter-spacing:-0.03em;color:#E6ECF5">astro</p><h1 style="margin:0 0 16px;font:600 26px Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;letter-spacing:-0.02em;color:#E6ECF5">${escape(title)}</h1>${body}${button}<p style="margin:32px 0 0;font:13px/1.5 Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#7E8BA3">${escape(t("email.footer"))}</p></div></body></html>`;
 }
 
 function message(t: EmailT, to: string, kind: "verify" | "reset" | "registered", url: string): Mail {

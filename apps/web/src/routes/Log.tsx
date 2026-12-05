@@ -35,7 +35,7 @@ export default function LogPage() {
           <p className="m-0 flex items-center gap-2 text-sm text-haze"><Lock />{t("app.log.private")}</p>
         </div>
         <div className="actions">
-          <a className="btn-gold" href="/desk/log/new">{t("app.log.record")}</a>
+          <a className="btn-primary" href="/desk/log/new">{t("app.log.record")}</a>
         </div>
       </header>
 
@@ -58,15 +58,15 @@ export default function LogPage() {
             <table className="w-full border-collapse text-left text-[15px]">
               <thead>
                 <tr className="text-xs uppercase tracking-[0.08em] text-muted">
-                  <th scope="col" className="border-b border-gold/15 px-4 py-3 font-semibold">{t("app.log.date")}</th>
-                  <th scope="col" className="border-b border-gold/15 px-4 py-3 font-semibold">{t("app.log.name")}</th>
-                  <th scope="col" className="border-b border-gold/15 px-4 py-3 font-semibold">{t("app.log.spread")}</th>
-                  <th scope="col" className="border-b border-gold/15 px-4 py-3 font-semibold">{t("app.log.cards")}</th>
+                  <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.date")}</th>
+                  <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.name")}</th>
+                  <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.spread")}</th>
+                  <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.cards")}</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((e) => (
-                  <tr key={e.id} className="border-b border-gold/8 last:border-0">
+                  <tr key={e.id} className="border-b border-accent/8 last:border-0">
                     <td className="whitespace-nowrap px-4 py-3.5">{formatDate(e.readOn, "UTC", t.locale)}</td>
                     <td className="px-4 py-3.5"><a href={`/desk/log/${e.id}`} className="font-semibold">{e.name}</a></td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-haze">{t(SPREAD[e.spread])}</td>

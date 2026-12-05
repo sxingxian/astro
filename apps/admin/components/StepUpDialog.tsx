@@ -67,7 +67,7 @@ export function StepUpDialog({
         <FormError message={error} />
         <div className="flex gap-2.5 justify-end">
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn btn-gold" disabled={busy}>{busy ? "Checking…" : confirmLabel}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Checking…" : confirmLabel}</button>
         </div>
       </form>
     </dialog>

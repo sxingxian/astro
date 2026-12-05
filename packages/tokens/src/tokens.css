@@ -1,14 +1,17 @@
 :root {
-  --astro-night: #0B0B14;
-  --astro-ink: #14142A;
-  --astro-nebula: #2A2350;
-  --astro-gold: #D8B46A;
-  --astro-moon: #EDE6D6;
-  --astro-muted: #8C88A6;
+  /* Orbit (5 Dec 2026): blue-black sky, Orbit blue for actions, Halo gold only for the cards. */
+  --astro-night: #06080F;
+  --astro-ink: #0E1424;
+  --astro-nebula: #16203A;
+  --astro-accent: #8CB2FF;
+  --astro-gold: #E9B44C;
+  --astro-moon: #E6ECF5;
+  --astro-haze: #A9B4C8;
+  --astro-muted: #7E8BA3;
   --astro-error: #E26D6D;
   --astro-paper: #F4EEE2;
   --astro-ink-day: #1B1830;
-  --astro-gold-deep: #7A5A1E;
+  --astro-gold-deep: #7A5710;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --duration-press: 140ms;

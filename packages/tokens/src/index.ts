@@ -1,16 +1,18 @@
 export { contrastRatio } from "./contrast";
 
 export const colors = {
-  night: "#0B0B14",
-  ink: "#14142A",
-  nebula: "#2A2350",
-  gold: "#D8B46A",
-  moon: "#EDE6D6",
-  muted: "#8C88A6",
+  night: "#06080F",
+  ink: "#0E1424",
+  nebula: "#16203A",
+  accent: "#8CB2FF",
+  gold: "#E9B44C",
+  moon: "#E6ECF5",
+  haze: "#A9B4C8",
+  muted: "#7E8BA3",
   error: "#E26D6D",
   paper: "#F4EEE2",
   inkDay: "#1B1830",
-  goldDeep: "#7A5A1E"
+  goldDeep: "#7A5710"
 } as const;
 
 export const ease = {

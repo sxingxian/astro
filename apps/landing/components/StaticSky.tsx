@@ -16,7 +16,7 @@ export function StaticSky() {
   return (
     <svg aria-hidden="true" data-static-sky viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
       {STARS.map((star, i) => (
-        <circle key={i} cx={star.x} cy={star.y} r={star.r} fill="#EDE6D6" opacity={star.o} />
+        <circle key={i} cx={star.x} cy={star.y} r={star.r} fill="#E6ECF5" opacity={star.o} />
       ))}
     </svg>
   );

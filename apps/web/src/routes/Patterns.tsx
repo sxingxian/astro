@@ -56,7 +56,7 @@ export default function PatternsPage() {
       </nav>
 
       {early ? (
-        <p className="m-0 rounded-xl bg-gold/8 px-4 py-3 text-sm leading-relaxed text-moon">
+        <p className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm leading-relaxed text-moon">
           <span className="font-semibold">{t("app.patterns.waiting")}{t.locale === "zh" ? "。" : "."}</span> {t("app.patterns.waiting_repeats")}
         </p>
       ) : null}
@@ -84,7 +84,7 @@ export default function PatternsPage() {
                 <span>{t(ELEMENT_KEY[e.suit])} <span className="text-muted">· {t(SUIT_KEY[e.suit])}</span></span>
                 <span className="text-haze">{e.count}</span>
               </span>
-              <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-nebula"><span className="block h-full rounded-full bg-gold" style={{ width: `${Math.round((100 * e.count) / maxSuit)}%` }} /></span>
+              <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-nebula"><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round((100 * e.count) / maxSuit)}%` }} /></span>
             </li>
           ))}
         </ul>
@@ -105,7 +105,7 @@ export default function PatternsPage() {
       <Panel eyebrow={t("app.patterns.outcomes")} title={t("app.patterns.outcomes_title")}>
         <ul className="m-0 flex list-none gap-2 p-0">
           {outcomes.map((o) => (
-            <li key={o.label} className="flex flex-1 flex-col gap-1 rounded-2xl border border-gold/20 px-2 py-3 text-center">
+            <li key={o.label} className="flex flex-1 flex-col gap-1 rounded-2xl border border-accent/20 px-2 py-3 text-center">
               <span className="font-display text-3xl leading-none">{o.count}</span>
               <span className="text-xs text-haze">{o.label}</span>
             </li>

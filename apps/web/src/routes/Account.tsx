@@ -6,6 +6,7 @@ import { TwoStepSetup } from "@/components/account/TwoStepSetup";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle, type T } from "../session";
 import { formatDate } from "@astro/copy/dates";
+import { AstroMark } from "@astro/ui";
 
 interface AccountData {
   user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; twoFactorEnabled: boolean; birthday: string | null };
@@ -42,7 +43,7 @@ export default function AccountPage() {
   return (
     <div data-page className="flex flex-col gap-7">
       <header className="flex items-center gap-4">
-        <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-nebula font-display text-2xl text-gold">{user.name.slice(0, 1).toUpperCase()}</span>
+        <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-nebula font-display text-2xl text-accent">{user.name.slice(0, 1).toUpperCase()}</span>
         <div>
           <h1 className="m-0 font-display text-3xl font-medium">{t("app.account.title")}</h1>
           <p className="m-0 text-sm text-haze">{user.email} · {t("app.account.verified")}</p>
@@ -68,10 +69,10 @@ export default function AccountPage() {
       <Group id="preferences" title={t("app.account.preferences")}>
         <TimeZoneForm current={user.timeZone} zones={zones} />
         <CheckInsToggle enabled={user.checkInsEnabled} />
-        <div className="border-t border-gold/10 pt-4">
+        <div className="border-t border-accent/10 pt-4">
           <BirthdayForm current={user.birthday} />
         </div>
-        <div className="border-t border-gold/10 pt-4">
+        <div className="border-t border-accent/10 pt-4">
           <LanguageSwitch note />
         </div>
       </Group>
@@ -86,7 +87,7 @@ export default function AccountPage() {
 
       <a href="/promise" className="panel flex min-h-14 items-center justify-between gap-3 px-5 text-moon no-underline">
         <span className="flex items-center gap-2.5">
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          <AstroMark size={16} />
           {t("app.promise.link")}
         </span>
         <span aria-hidden="true" className="text-muted">›</span>
@@ -94,7 +95,7 @@ export default function AccountPage() {
 
       <Group id="privacy" title={t("app.account.privacy")}>
         <DownloadData />
-        <div className="flex flex-col gap-3 border-t border-gold/10 pt-4">
+        <div className="flex flex-col gap-3 border-t border-accent/10 pt-4">
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.privacy.delete_account_body")}</p>
           <DeleteAccount />
         </div>

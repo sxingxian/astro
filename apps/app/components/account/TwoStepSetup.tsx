@@ -63,7 +63,7 @@ export function TwoStepSetup({ enabled: initial }: { enabled: boolean }) {
         </div>
         <FormError message={error} />
         <div className="actions">
-          <button type="submit" className="btn-gold" disabled={busy}>{step === "password" ? t("app.tfa.continue") : t("app.tfa.turn_off_button")}</button>
+          <button type="submit" className="btn-primary" disabled={busy}>{step === "password" ? t("app.tfa.continue") : t("app.tfa.turn_off_button")}</button>
           <button type="button" className="btn-ghost" onClick={() => { setStep("idle"); setError(null); }}>{t("app.account.cancel")}</button>
         </div>
       </form>
@@ -80,7 +80,7 @@ export function TwoStepSetup({ enabled: initial }: { enabled: boolean }) {
           <input id="tfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} className="input tracking-[0.3em]" />
         </div>
         <FormError message={error} />
-        <button type="submit" className="btn-gold" disabled={busy}>{t("app.tfa.confirm")}</button>
+        <button type="submit" className="btn-primary" disabled={busy}>{t("app.tfa.confirm")}</button>
       </form>
     );
 
@@ -89,9 +89,9 @@ export function TwoStepSetup({ enabled: initial }: { enabled: boolean }) {
       <div className="flex flex-col gap-4">
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.tfa.backup_intro")}</p>
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 font-mono text-sm">
-          {setup.backupCodes.map((c) => <li key={c} data-testid="backup-code" className="rounded-lg border border-gold/20 px-3 py-2">{c}</li>)}
+          {setup.backupCodes.map((c) => <li key={c} data-testid="backup-code" className="rounded-lg border border-accent/20 px-3 py-2">{c}</li>)}
         </ul>
-        <button type="button" className="btn-gold" onClick={() => { setEnabled(true); setStep("idle"); setSetup(null); }}>{t("app.tfa.saved")}</button>
+        <button type="button" className="btn-primary" onClick={() => { setEnabled(true); setStep("idle"); setSetup(null); }}>{t("app.tfa.saved")}</button>
       </div>
     );
 
@@ -101,7 +101,7 @@ export function TwoStepSetup({ enabled: initial }: { enabled: boolean }) {
       {enabled ? (
         <button type="button" className="btn-ghost" onClick={() => setStep("disable")}>{t("app.tfa.turn_off")}</button>
       ) : (
-        <button type="button" className="btn-gold" onClick={() => setStep("password")}>{t("app.tfa.turn_on")}</button>
+        <button type="button" className="btn-primary" onClick={() => setStep("password")}>{t("app.tfa.turn_on")}</button>
       )}
     </div>
   );

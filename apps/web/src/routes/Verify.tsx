@@ -38,7 +38,7 @@ export default function VerifyPage() {
           <p className="m-0 leading-relaxed text-haze">{t("app.verify.lede")}</p>
         </div>
         {drawnBy ? (
-          <p role="note" className="m-0 max-w-[720px] rounded-xl border border-gold/25 bg-gold/5 px-4 py-3 text-sm leading-relaxed">
+          <p role="note" className="m-0 max-w-[720px] rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-sm leading-relaxed">
             {drawnBy.ownDeck ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}
           </p>
         ) : null}

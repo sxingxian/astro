@@ -66,7 +66,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
       </div>
 
       {state === "limit" ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-gold/20 bg-ink p-4">
+        <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
           <p className="m-0 text-sm leading-relaxed">{t("app.own.ai_limit", { n: String(options.limit) })}</p>
           <a className="btn-ghost" href={`/${base}/${reading.sessionId}`}>{base === "season" ? spreadName : t("app.own.label")}</a>
         </div>
@@ -80,14 +80,14 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
             <span className="text-right text-xs text-muted">{question.length} / 280</span>
           </div>
           <div>
-            <div className="flex justify-between gap-3 border-t border-gold/10 py-2.5 text-sm">
+            <div className="flex justify-between gap-3 border-t border-accent/10 py-2.5 text-sm">
               <span>{t("app.own.price_row", { spread: spreadName })}</span>
               <span>{priceText}</span>
             </div>
-            <p className="m-0 border-t border-gold/10 py-2.5 text-[13px] leading-relaxed text-haze">{t(base === "season" ? "app.season.ask_note" : "app.own.ask_note")}</p>
+            <p className="m-0 border-t border-accent/10 py-2.5 text-[13px] leading-relaxed text-haze">{t(base === "season" ? "app.season.ask_note" : "app.own.ask_note")}</p>
           </div>
           {refused ? <p role="alert" className="m-0 text-sm text-error">{refused === "verify" ? t("app.ask.verify_email") : t("app.common.went_wrong")}</p> : null}
-          <button type="submit" className="btn-gold" disabled={!canPay}>{busy ? t("app.ask.paying") : t("app.ask.pay_only", { price: priceText })}</button>
+          <button type="submit" className="btn-primary" disabled={!canPay}>{busy ? t("app.ask.paying") : t("app.ask.pay_only", { price: priceText })}</button>
         </>
       )}
       <p className="m-0 text-center text-xs text-muted lg:text-left">{t("app.reading.disclaimer")}</p>

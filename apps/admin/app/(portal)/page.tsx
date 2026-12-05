@@ -42,7 +42,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Dashboard" lede="Counts use UTC days.">
         <nav aria-label="Date range" className="flex gap-2">
           {(["today", "7d"] as const).map((r) => (
-            <Link key={r} href={r === "today" ? "/" : "/?range=7d"} aria-current={range === r ? "page" : undefined} className={`btn ${range === r ? "btn-gold" : ""}`}>
+            <Link key={r} href={r === "today" ? "/" : "/?range=7d"} aria-current={range === r ? "page" : undefined} className={`btn ${range === r ? "btn-primary" : ""}`}>
               {r === "today" ? "Today" : "Last 7 days"}
             </Link>
           ))}
@@ -64,7 +64,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
         <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
           {growth.map((t) => (
-            <section key={t.label} className={`panel p-5 flex flex-col gap-1.5 ${t.lead ? "border-gold/50" : ""}`} aria-label={t.label}>
+            <section key={t.label} className={`panel p-5 flex flex-col gap-1.5 ${t.lead ? "border-accent/50" : ""}`} aria-label={t.label}>
               <span className="label">{t.label}</span>
               <span className="serif text-[40px] leading-none font-semibold">{t.value}</span>
               <span className="text-[13px] text-muted">{t.note}</span>
@@ -81,7 +81,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </div>
             <ul className="m-0 p-0 list-none">
               {recent.entries.map((e) => (
-                <li key={e.id} className="flex flex-wrap justify-between gap-2 px-3 py-2.5 border-t border-gold/8 text-sm">
+                <li key={e.id} className="flex flex-wrap justify-between gap-2 px-3 py-2.5 border-t border-accent/8 text-sm">
                   <span>{describe(e).what} <span className="text-muted">· {who(e, staff.id)}</span></span>
                   <span className="text-muted text-[13px]"><LocalTime iso={e.at.toISOString()} /></span>
                 </li>

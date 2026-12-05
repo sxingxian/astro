@@ -93,7 +93,7 @@ function Shape({ kind }: { kind: Skeleton }) {
     return (
       <div className="flex flex-col">
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex items-center justify-between gap-4 border-b border-gold/10 py-4">
+          <div key={i} className="flex items-center justify-between gap-4 border-b border-accent/10 py-4">
             <div className="flex flex-col gap-2">
               <div className="skeleton h-4 w-56 max-w-[60vw]" />
               <div className="skeleton h-3 w-36" />
@@ -122,7 +122,7 @@ function Shape({ kind }: { kind: Skeleton }) {
     );
   if (kind === "form")
     return (
-      <div className="flex flex-col gap-5 rounded-[20px] border border-gold/15 p-6">
+      <div className="flex flex-col gap-5 rounded-[20px] border border-accent/15 p-6">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex flex-col gap-2">
             <div className="skeleton h-3 w-28" />
@@ -174,7 +174,7 @@ export function RouteLoading() {
   return <Loading />;
 }
 
-/** A thin gold line at the very top while any screen is loading. */
+/** A thin line at the very top while any screen is loading. */
 export function ProgressLine() {
   const on = useSyncExternalStore(busy.subscribe, busy.get, () => false);
   return <div aria-hidden="true" className={`progress-line ${on ? "is-on" : ""}`} />;
@@ -188,7 +188,7 @@ export function Failed({ error }: { error: ApiError | null }) {
     <div data-page className="flex flex-col gap-4">
       <h1 className="m-0 font-display text-4xl font-medium">{missing ? t("app.errors.not_found_title") : t("app.errors.generic_title")}</h1>
       <p className="m-0 text-haze">{missing ? t("app.errors.not_found_body") : t("app.errors.generic_body")}</p>
-      <a className="btn-gold min-h-12 px-6 max-lg:w-full lg:self-start" href={missing ? "/today" : ""} onClick={missing ? undefined : (e) => (e.preventDefault(), window.location.reload())}>
+      <a className="btn-primary min-h-12 px-6 max-lg:w-full lg:self-start" href={missing ? "/today" : ""} onClick={missing ? undefined : (e) => (e.preventDefault(), window.location.reload())}>
         {missing ? t("app.errors.back_today") : t("app.errors.retry")}
       </a>
     </div>

@@ -32,11 +32,11 @@ export function ReadingNotes({ sessionId, note: initialNote, isPrivate: initialP
           <button type="submit" className="btn-ghost min-h-11 px-5" disabled={busy}>{t("app.notes.save")}</button>
         </div>
         <FormError message={error} />
-        {saved ? <p role="status" className="m-0 text-sm text-gold">{saved}</p> : null}
+        {saved ? <p role="status" className="m-0 text-sm text-accent">{saved}</p> : null}
       </form>
       <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
         <span>{t("app.notes.private")}<span className="block text-muted">{t("app.notes.private_sub")}</span></span>
-        <input type="checkbox" role="switch" checked={isPrivate} className="size-6 accent-gold" onChange={async (e) => {
+        <input type="checkbox" role="switch" checked={isPrivate} className="size-6 accent-accent" onChange={async (e) => {
           // Flips at once; goes back if the save fails.
           const value = e.target.checked;
           setPrivate(value);

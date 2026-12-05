@@ -55,7 +55,7 @@ export function ResetPage() {
   if (!token || sp.get("error"))
     return (
       <AuthShell title={t("app.reset.expired_title")} lede={t("app.reset.expired_lede")} footer={<a href="/sign-in">{t("app.common.back_to_sign_in")}</a>}>
-        <a className="btn-gold" href="/forgot-password">
+        <a className="btn-primary" href="/forgot-password">
           {t("app.reset.send_new")}
         </a>
       </AuthShell>

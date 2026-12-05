@@ -69,12 +69,12 @@ function Offered({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
     setNote(res.status === 409 ? t("app.desk.taken") : t("app.common.went_wrong"));
   }
   return (
-    <section className="panel flex flex-col gap-3 border-gold p-5">
+    <section className="panel flex flex-col gap-3 border-accent p-5">
       <span className="text-sm text-haze">{t("app.desk.offered_note")}</span>
       <span className="text-sm font-semibold text-[#E8A87C]">{t("app.desk.accept_within", { time: timeLeft(view.offerUntil) })}</span>
       {note ? <p role="alert" className="m-0 text-sm text-error">{note}</p> : null}
       <div className="grid grid-cols-2 gap-2.5">
-        <button type="button" className="btn-gold" disabled={busy} onClick={() => void act("accept")}>{t("app.desk.accept")}</button>
+        <button type="button" className="btn-primary" disabled={busy} onClick={() => void act("accept")}>{t("app.desk.accept")}</button>
         <button type="button" className="btn-ghost" disabled={busy} onClick={() => void act("pass")}>{t("app.desk.pass")}</button>
       </div>
     </section>
@@ -108,9 +108,9 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
     <section aria-labelledby="draw-h" className="flex max-w-xl flex-col gap-4">
       <h2 id="draw-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.draw_title", { name: view.firstName })}</h2>
       {started ? null : (
-        <div role="radiogroup" aria-label={t("app.desk.draw_from")} className="grid grid-cols-2 gap-1 rounded-full border border-gold/20 bg-night p-1">
+        <div role="radiogroup" aria-label={t("app.desk.draw_from")} className="grid grid-cols-2 gap-1 rounded-full border border-accent/20 bg-night p-1">
           {(["sealed", "own"] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={from === f} onClick={() => setFrom(f)} className={`min-h-11 rounded-full text-sm ${from === f ? "bg-[#2A2350] font-semibold text-moon" : "text-haze"}`}>
+            <button key={f} type="button" role="radio" aria-checked={from === f} onClick={() => setFrom(f)} className={`min-h-11 rounded-full text-sm ${from === f ? "bg-[#16203A] font-semibold text-moon" : "text-haze"}`}>
               {f === "sealed" ? t("app.desk.sealed") : t("app.desk.own")}
             </button>
           ))}
@@ -120,7 +120,7 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
         <div className="panel flex flex-col gap-3 p-5">
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.sealed_text")}</p>
           <div className="actions">
-            <a className="btn-gold" href={`/desk/${view.id}/pick`}>{t("app.desk.sealed_open")}</a>
+            <a className="btn-primary" href={`/desk/${view.id}/pick`}>{t("app.desk.sealed_open")}</a>
           </div>
         </div>
       ) : (
@@ -128,24 +128,24 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.own_text")}</p>
           {(view.spread === "one" ? [[0]] : [[0, 1], [2, 3], [4, 5]]).map((group, g) => (
             <div key={g} className="flex flex-col gap-2">
-              {view.spread === "three" ? <h3 className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{t(POSITIONS[g]!)}</h3> : null}
+              {view.spread === "three" ? <h3 className="m-0 text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{t(POSITIONS[g]!)}</h3> : null}
               {group.map((i) => {
                 const c = cards[i];
                 return (
-                  <button key={i} type="button" onClick={() => setOpen(i)} className={`flex min-h-14 items-center gap-3 rounded-[14px] border bg-ink px-3.5 py-2.5 text-left text-moon ${c ? "border-gold/25" : "border-dashed border-gold/40"}`}>
+                  <button key={i} type="button" onClick={() => setOpen(i)} className={`flex min-h-14 items-center gap-3 rounded-[14px] border bg-ink px-3.5 py-2.5 text-left text-moon ${c ? "border-accent/25" : "border-dashed border-accent/40"}`}>
                     <span className="flex flex-1 flex-col gap-0.5">
-                      <span className={c ? "font-semibold" : "font-semibold text-gold"}>{c ? cardName(c.id, t.locale) : emptyLabel(i)}</span>
+                      <span className={c ? "font-semibold" : "font-semibold text-accent"}>{c ? cardName(c.id, t.locale) : emptyLabel(i)}</span>
                       {c ? <span className={`text-xs ${c.reversed ? "text-[#E8A87C]" : "text-muted"}`}>{slotLabel(i)} · {c.reversed ? t("app.desk.reversed") : t("app.desk.upright")}</span> : null}
                     </span>
-                    {c ? <span className="text-xs text-gold">{t("app.desk.change")}</span> : null}
+                    {c ? <span className="text-xs text-accent">{t("app.desk.change")}</span> : null}
                   </button>
                 );
               })}
             </div>
           ))}
-          <p className="m-0 flex gap-2.5 rounded-xl border border-gold/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">{t("app.desk.own_note")}</p>
+          <p className="m-0 flex gap-2.5 rounded-xl border border-accent/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">{t("app.desk.own_note")}</p>
           {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.common.went_wrong")}</p> : null}
-          <button type="button" className="btn-gold" disabled={busy || cards.some((c) => !c)} aria-busy={busy || undefined} onClick={() => void useCards()}>
+          <button type="button" className="btn-primary" disabled={busy || cards.some((c) => !c)} aria-busy={busy || undefined} onClick={() => void useCards()}>
             {t("app.desk.own_use")}
           </button>
           <span className="text-center text-xs text-muted">{t("app.desk.own_final")}</span>
@@ -177,8 +177,8 @@ function Cards({ cards, t }: { cards: DrawnForPrompt[]; t: T }) {
     <section aria-labelledby="cards-h" className="panel flex flex-col gap-3 p-4">
       <h2 id="cards-h" className="m-0 text-sm font-semibold text-haze">{t("app.desk.cards_title")}</h2>
       {groups.map((g, i) => (
-        <div key={i} className="flex flex-col gap-1.5 border-b border-gold/10 pb-3 last:border-0 last:pb-0">
-          {g[0]!.position !== "single" ? <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">{t(POSITIONS[["past", "present", "future"].indexOf(g[0]!.position)]!)}</span> : null}
+        <div key={i} className="flex flex-col gap-1.5 border-b border-accent/10 pb-3 last:border-0 last:pb-0">
+          {g[0]!.position !== "single" ? <span className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{t(POSITIONS[["past", "present", "future"].indexOf(g[0]!.position)]!)}</span> : null}
           {g.map((c) => (
             <p key={c.cardId} className="m-0 text-[13px] leading-relaxed text-haze">
               <strong className="text-moon">{c.name}</strong>
@@ -208,7 +208,7 @@ function Notes({ view, t }: { view: DeskRequest; t: T }) {
     );
   if (n?.kind === "no_service")
     return (
-      <div role="status" className="flex flex-col gap-1.5 rounded-xl border border-gold/30 bg-gold/10 p-3.5">
+      <div role="status" className="flex flex-col gap-1.5 rounded-xl border border-accent/30 bg-accent/10 p-3.5">
         <span className="font-semibold">{t("app.desk.no_service_title")}</span>
         <span className="text-[13px] leading-relaxed text-haze">{view.locked ? t("app.desk.no_service_locked") : t("app.desk.no_service_text")}</span>
       </div>
@@ -238,10 +238,10 @@ function useAutosave(url: string, draft: Draft, enabled: boolean) {
 
 function CheckBox({ view, check, setCheck, t }: { view: DeskRequest; check: boolean; setCheck: (v: boolean) => void; t: T }) {
   return (
-    <fieldset className="m-0 flex flex-col gap-2.5 rounded-[14px] border border-gold/20 p-3.5">
+    <fieldset className="m-0 flex flex-col gap-2.5 rounded-[14px] border border-accent/20 p-3.5">
       <legend className="px-1.5 text-sm text-haze">{t("app.desk.before_send")}</legend>
       <label className="flex items-start gap-2.5 text-sm leading-snug">
-        <input type="checkbox" className="mt-0.5 size-[18px] accent-[#D8B46A]" checked={view.locked || check} disabled={view.locked} onChange={(e) => setCheck(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-[18px] accent-[#8CB2FF]" checked={view.locked || check} disabled={view.locked} onChange={(e) => setCheck(e.target.checked)} />
         {view.locked ? t("app.desk.check_locked_label") : t("app.desk.check")}
       </label>
       <span className="text-xs leading-relaxed text-muted">{t("app.desk.no_contact")}</span>
@@ -286,7 +286,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           const pair = pairs[i];
           return (
             <div key={i} className="flex flex-col gap-1.5">
-              <label htmlFor={`p${i}`} className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+              <label htmlFor={`p${i}`} className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">
                 {label}
               </label>
               {pair?.length ? <span className="text-xs leading-relaxed text-haze">{pair.map((c) => c.name).join(" with ")}</span> : null}
@@ -300,7 +300,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           </button>
         ) : null}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="closing" className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+          <label htmlFor="closing" className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">
             {t("app.desk.closing")}
           </label>
           <input id="closing" className={`input ${flaggedBox("closing") ? "border-[#E8A87C]" : ""}`} maxLength={300} value={draft.closing} onChange={(e) => (setDraft((d) => ({ ...d, closing: e.target.value })), setProblem(null))} />
@@ -312,7 +312,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
             {problem.code === "contact_details" ? t("app.desk.contact_in") : problem.code === "not_held" ? t("app.desk.not_held") : t("app.common.went_wrong")}
           </p>
         ) : null}
-        <button type="submit" className="btn-gold" disabled={busy || !complete} aria-busy={busy || undefined}>
+        <button type="submit" className="btn-primary" disabled={busy || !complete} aria-busy={busy || undefined}>
           {t("app.desk.send")}
         </button>
         <Release view={view} />
@@ -342,11 +342,11 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <form className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void send())}>
         <Notes view={view} t={t} />
-        <section className="panel flex flex-col gap-2 border-gold p-4">
+        <section className="panel flex flex-col gap-2 border-accent p-4">
           <h2 className="m-0 text-base font-semibold">{t("app.desk.fu_title", { name: view.firstName })}</h2>
           <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{view.followUp?.question}</p>
         </section>
-        <label htmlFor="answer" className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+        <label htmlFor="answer" className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">
           {t("app.desk.fu_answer")}
         </label>
         <textarea id="answer" className="input min-h-32 resize-y" maxLength={2_000} value={text} onChange={(e) => (setText(e.target.value), setProblem(null))} />
@@ -356,7 +356,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
             {problem === "contact_details" ? t("app.desk.contact_in") : problem === "not_held" ? t("app.desk.not_held") : t("app.common.went_wrong")}
           </p>
         ) : null}
-        <button type="submit" className="btn-gold" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
+        <button type="submit" className="btn-primary" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
           {t("app.desk.fu_send")}
         </button>
       </form>
@@ -367,7 +367,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
             {view.reply.paragraphs.map((p, i) => (
               <p key={i} className="m-0 whitespace-pre-line text-[13px] leading-relaxed text-haze">{p}</p>
             ))}
-            <p className="m-0 font-display text-lg italic text-gold">{view.reply.closing}</p>
+            <p className="m-0 font-display text-lg text-accent">{view.reply.closing}</p>
           </section>
         ) : null}
         {view.cards.length ? <Cards cards={view.cards} t={t} /> : null}
@@ -395,7 +395,7 @@ function Release({ view }: { view: DeskRequest }) {
       </button>
     );
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-dashed border-gold/30 p-3.5">
+    <div className="flex flex-col gap-2 rounded-xl border border-dashed border-accent/30 p-3.5">
       <span className="text-sm text-haze">{t("app.desk.release_note")}</span>
       <div className="actions">
         <button type="button" className="btn-ghost" disabled={busy} onClick={() => void release()}>

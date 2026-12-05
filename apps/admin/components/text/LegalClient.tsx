@@ -99,7 +99,7 @@ export function LegalClient({ page, items, live, history, appUrl }: { page: Lega
           <span className="text-[13px] text-muted">{item.where}</span>
         </div>
         <p className="m-0 text-[13px] text-muted">Type &quot;/&quot; for blocks, or start a line with ## , - , 1. or &gt; . Select text to make it bold, italic or a link.</p>
-        <div className="rounded-[12px] border border-gold/20 bg-deep px-4 py-2">
+        <div className="rounded-[12px] border border-accent/20 bg-deep px-4 py-2">
           <LegalEditor key={page} value={doc} onChange={setDoc} label={item.label} />
         </div>
         {notice ? <p role="status" className="m-0 text-sm text-ok">{notice}</p> : null}
@@ -119,7 +119,7 @@ export function LegalClient({ page, items, live, history, appUrl }: { page: Lega
             Note for the history (optional)
             <input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <button type="button" className="btn btn-gold" disabled={busy || !item.pending} onClick={publish}>{item.pending ? "Publish 1 change" : "Nothing to publish"}</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !item.pending} onClick={publish}>{item.pending ? "Publish 1 change" : "Nothing to publish"}</button>
           {published ? <p role="status" className="m-0 text-sm text-ok">{published}</p> : null}
           <FormError message={publishError} />
           <p className="m-0 text-[13px] leading-relaxed text-muted">Each legal page is published on its own and goes live in the app within a minute. Its &quot;Last updated&quot; date is the day you publish it.</p>

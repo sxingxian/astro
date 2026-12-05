@@ -1,7 +1,7 @@
 import { drawnNames, spreadLabel } from "../cards";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { nextLocalMidnight } from "@astro/draw";
-import { CardBack } from "@astro/ui";
+import { CardBack, AstroMark } from "@astro/ui";
 import type { ReactNode } from "react";
 import { Greeting } from "@/components/today/Greeting";
 import type { DueCheckIn } from "@astro/app-core/check-ins";
@@ -32,17 +32,17 @@ interface TodayData {
 function SeasonCard({ t, season, signedIn }: { t: T; season: Season; signedIn: boolean }) {
   const href = `/season/draw/${encodeURIComponent(season.key)}`;
   const action = !signedIn ? (
-    <a className="btn-gold" href="/sign-up">{t("app.season.guest")}</a>
+    <a className="btn-primary" href="/sign-up">{t("app.season.guest")}</a>
   ) : season.status === "complete" && season.sessionId ? (
     <a className="btn-ghost" href={`/season/${season.sessionId}`}>{t("app.season.see")}</a>
   ) : (
-    <a className="btn-gold" href={href}>{t(season.status === "picking" ? "app.season.continue" : "app.season.draw")}</a>
+    <a className="btn-primary" href={href}>{t(season.status === "picking" ? "app.season.continue" : "app.season.draw")}</a>
   );
   return (
-    <section aria-labelledby={`season-${season.key}`} className="panel flex flex-col gap-3 border-gold/50 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
+    <section aria-labelledby={`season-${season.key}`} className="panel flex flex-col gap-3 border-accent/50 bg-[linear-gradient(160deg,#18213B,#0E1424)] p-5 lg:p-6">
       <span className="flex items-center gap-2">
         <span className="eyebrow">{t("app.season.eyebrow")}</span>
-        {season.status === "open" ? <span className="rounded-full border border-gold/50 px-2 text-[11px] leading-5 text-gold">{t("app.season.new")}</span> : null}
+        {season.status === "open" ? <span className="rounded-full border border-accent/50 px-2 text-[11px] leading-5 text-accent">{t("app.season.new")}</span> : null}
       </span>
       <h2 id={`season-${season.key}`} className="m-0 font-display text-[28px] font-medium leading-tight lg:text-[34px]">{seasonName(season.kind, t)}</h2>
       <p className="m-0 text-[15px] leading-relaxed text-haze">
@@ -69,11 +69,11 @@ function SpreadArt({ count }: { count: 1 | 3 }) {
 }
 
 function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; count: 1 | 3; title: string; sub: string; today: StartResult | null; start: { href: string; label: string }; locked?: { href: string; label: string } }) {
-  let action: ReactNode = <a className="btn-gold" href={start.href}>{start.label}</a>;
+  let action: ReactNode = <a className="btn-primary" href={start.href}>{start.label}</a>;
   let note: string | null = null;
   if (locked) action = <a className="btn-ghost" href={locked.href}>{locked.label}</a>;
   else if (today?.status === "deleted") action = <p className="m-0 text-sm leading-relaxed text-haze">{t("app.today.deleted")}</p>;
-  else if (today?.status === "picking") action = <a className="btn-gold" href={start.href}>{t("app.today.continue")}</a>;
+  else if (today?.status === "picking") action = <a className="btn-primary" href={start.href}>{t("app.today.continue")}</a>;
   else if (today?.status === "complete") {
     const next = nextLocalMidnight(new Date(), today.timeZone);
     note = t("app.today.drawn_note", {
@@ -126,26 +126,26 @@ export default function TodayPage() {
           <div className="flex flex-col gap-4 lg:gap-6">
             {user ? (
               data.paid ? (
-              <section aria-labelledby="paid-h" className="panel flex flex-col gap-3 border-gold/45 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
+              <section aria-labelledby="paid-h" className="panel flex flex-col gap-3 border-accent/45 bg-[linear-gradient(160deg,#18213B,#0E1424)] p-5 lg:p-6">
                 <span className="eyebrow">{t("app.today.paid_eyebrow", { spread: t(data.paid.spread === "one" ? "app.ask.spread_one" : "app.ask.spread_three") })}</span>
                 <h2 id="paid-h" className="m-0 font-display text-2xl font-medium leading-tight lg:text-[28px]">“{data.paid.question}”</h2>
                 <p className="m-0 text-[15px] leading-relaxed text-haze">{data.paid.status === "picking" ? t("app.today.paid_picking") : data.paid.kind === "reader" ? t("app.today.paid_reader") : t("app.today.paid_writing")}</p>
                 <div className="actions">
                   {data.paid.status === "picking" ? (
-                    <a href={`/ask/${data.paid.id}/pick`} className="btn-gold">{t("app.today.paid_pick_button")}</a>
+                    <a href={`/ask/${data.paid.id}/pick`} className="btn-primary">{t("app.today.paid_pick_button")}</a>
                   ) : (
                     <a href={`/ask/${data.paid.id}`} className="btn-ghost">{t("app.today.paid_progress")}</a>
                   )}
                 </div>
               </section>
             ) : (
-              <section aria-labelledby="ask-h" className="panel relative flex flex-col gap-4 overflow-hidden border-gold/50 bg-[radial-gradient(120%_120%_at_100%_0%,#2A2350_0%,#14142A_60%)] p-5 lg:flex-row lg:items-center lg:gap-8 lg:p-8">
+              <section aria-labelledby="ask-h" className="panel relative flex flex-col gap-4 overflow-hidden border-accent/50 bg-[radial-gradient(120%_120%_at_100%_0%,#16203A_0%,#0E1424_60%)] p-5 lg:flex-row lg:items-center lg:gap-8 lg:p-8">
                 <div className="flex flex-1 flex-col gap-3">
                   <span className="eyebrow">{t("app.ask.eyebrow")}</span>
                   <h2 id="ask-h" className="m-0 font-display text-[28px] font-medium leading-tight lg:text-[40px]">{t("app.ask.title")}</h2>
                   <p className="m-0 hidden text-[15px] leading-relaxed text-haze lg:block">{t("app.today.ask_text")}</p>
                   <div className="actions">
-                    <a href="/ask" className="btn-gold">{t("app.today.ask_button")}</a>
+                    <a href="/ask" className="btn-primary">{t("app.today.ask_button")}</a>
                   </div>
                 </div>
                 <span aria-hidden="true" className="relative hidden h-[180px] w-[190px] flex-none lg:block">
@@ -177,7 +177,7 @@ export default function TodayPage() {
             {due[0] ? (
               <a href={`/check-in/${due[0].sessionId}`} className="panel flex min-h-14 items-center justify-between gap-3 px-5 py-3 text-moon no-underline lg:hidden">
                 <span>{due.length === 1 ? t("app.today.check_in_one") : t("app.today.check_in_many", { count: String(due.length) })}<span className="block text-sm text-muted">{t("app.today.check_in_sub")}</span></span>
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#D8B46A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#8CB2FF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             ) : null}
             {user && data.addBirthday ? <a href="/account#birthday" className="self-start text-sm">{t("app.season.add_birthday")}</a> : null}
@@ -191,12 +191,12 @@ export default function TodayPage() {
                 <h2 id="wait-h" className="m-0 mb-2 text-base font-semibold">{t("app.today.waiting_title")}</h2>
                 {due.length ? (
                   due.slice(0, 3).map((d) => (
-                    <a key={d.sessionId} href={`/check-in/${d.sessionId}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-gold/10 py-2 text-moon no-underline last:border-0">
+                    <a key={d.sessionId} href={`/check-in/${d.sessionId}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-accent/10 py-2 text-moon no-underline last:border-0">
                       <span className="text-sm">
                         {t("app.today.check_in_one")}
                         <span className="block text-xs text-muted">{t("app.today.check_in_item", { date: formatDate(d.completedAt, zone ?? "UTC", t.locale) })}</span>
                       </span>
-                      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#D8B46A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#8CB2FF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                     </a>
                   ))
                 ) : (
@@ -207,7 +207,7 @@ export default function TodayPage() {
                 <h2 id="recent-h" className="m-0 mb-2 text-base font-semibold">{t("app.today.recent_title")}</h2>
                 {recent.length ? (
                   recent.map((r) => (
-                    <a key={r.id} href={r.own ? `/own/${r.id}` : r.season ? `/season/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-gold/10 py-3 text-moon no-underline">
+                    <a key={r.id} href={r.own ? `/own/${r.id}` : r.season ? `/season/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-accent/10 py-3 text-moon no-underline">
                       <span className="text-sm">{drawnNames(r, t)}</span>
                       <span className="text-xs text-muted">{formatDate(r.localDay, "UTC", t.locale)} · {r.spread === "season" ? spreadLabel(r, t) : r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
                     </a>
@@ -221,7 +221,7 @@ export default function TodayPage() {
           ) : null}
         </div>
         <a href="/promise" className="flex min-h-11 items-center gap-1.5 self-start text-[13px] text-haze">
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          <AstroMark size={14} />
           {t("app.promise.link")}
         </a>
         <LanguageSwitch />

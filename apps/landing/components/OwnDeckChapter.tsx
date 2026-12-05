@@ -8,7 +8,7 @@ export function OwnDeckChapter({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, copyLines } = wording(lang);
   const last = ownDeckExample[ownDeckExample.length - 1]!;
   return (
-    <section id="own" aria-labelledby="h-own" tabIndex={-1} className="border-t border-gold/10 px-5 py-28 sm:px-10">
+    <section id="own" aria-labelledby="h-own" tabIndex={-1} className="border-t border-accent/10 px-5 py-28 sm:px-10">
       <div className="mx-auto grid max-w-[1280px] items-center gap-16 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
           <ChapterIntro label={chapterLabel("own", copy("landing.own.chapter"))} titleId="h-own" title={copyLines("landing.own.title")} lede={copy("landing.own.lede")} />
@@ -25,7 +25,7 @@ export function OwnDeckChapter({ lang = "en" }: { lang?: Locale } = {}) {
             <span className="text-[13px] text-haze">{copy("landing.own.example_status")}</span>
           </div>
           <figure className="m-0 flex flex-col items-center gap-2">
-            <div aria-hidden="true" className="flex h-[266px] w-[150px] flex-col items-center justify-center gap-3 rounded-[18px] border border-gold/40 bg-[radial-gradient(circle_at_50%_30%,#2A2350,#0B0B14_70%)] shadow-[0_30px_60px_rgba(0,0,0,.5)]">
+            <div aria-hidden="true" className="flex h-[266px] w-[150px] flex-col items-center justify-center gap-3 rounded-[18px] border border-accent/40 bg-[radial-gradient(circle_at_50%_30%,#16203A,#06080F_70%)] shadow-[0_30px_60px_rgba(0,0,0,.5)]">
               <CardFace locale={lang} id={last.cardId} size="sm" className="scale-[0.8]" />
               <span className="font-display text-base">Astro</span>
             </div>

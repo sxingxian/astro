@@ -165,7 +165,7 @@ export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; n
           >
             Discard
           </button>
-          <button type="submit" className="btn btn-gold" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             Save changes
           </button>
         </PageHeader>
@@ -281,7 +281,7 @@ export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; n
                 aria-checked={draft.maintenance_mode}
                 aria-label="Maintenance mode"
                 onClick={() => set("maintenance_mode", !draft.maintenance_mode)}
-                className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.maintenance_mode ? "bg-gold border-gold" : "bg-transparent border-gold/40"}`}
+                className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.maintenance_mode ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
               >
                 <span
                   className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.maintenance_mode ? "translate-x-5 bg-night" : "bg-moon"}`}
@@ -315,7 +315,7 @@ export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; n
             </thead>
             <tbody>
               {SEASONS.map((s) => (
-                <tr key={s.key} className="border-t border-gold/10">
+                <tr key={s.key} className="border-t border-accent/10">
                   <td className="py-3 pr-3">
                     {s.name}
                     <span className="block text-xs text-muted">{s.when}</span>
@@ -328,7 +328,7 @@ export function SettingsClient({ initial, nextOpen }: { initial: SiteSettings; n
                       aria-checked={draft[s.key]}
                       aria-label={`${s.name} spread`}
                       onClick={() => set(s.key, !draft[s.key])}
-                      className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft[s.key] ? "bg-gold border-gold" : "bg-transparent border-gold/40"}`}
+                      className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft[s.key] ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
                     >
                       <span
                         className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft[s.key] ? "translate-x-5 bg-night" : "bg-moon"}`}

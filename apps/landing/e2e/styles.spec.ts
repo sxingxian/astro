@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-const MUTED = "rgb(140, 136, 166)";
-const HAZE = "rgb(185, 180, 207)";
-const GOLD = "rgb(216, 180, 106)";
+const MUTED = "rgb(126, 139, 163)";
+const HAZE = "rgb(169, 180, 200)";
+const ACCENT = "rgb(140, 178, 255)";
 
 test.describe("utility classes win over component defaults", () => {
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
@@ -14,11 +14,11 @@ test.describe("utility classes win over component defaults", () => {
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveCSS("color", HAZE);
   });
 
-  test("the featured tier is outlined in gold", async ({ page }) => {
+  test("the featured tier is outlined in the accent colour", async ({ page }) => {
     await page.goto("/");
-    const featured = page.locator("#deeper a.border-gold");
+    const featured = page.locator("#deeper a.border-accent");
     await expect(featured).toHaveCount(1);
-    await expect(featured).toHaveCSS("border-top-color", GOLD);
+    await expect(featured).toHaveCSS("border-top-color", ACCENT);
   });
 
   test("the closing headline uses its own size", async ({ page }) => {

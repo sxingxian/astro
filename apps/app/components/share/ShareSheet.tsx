@@ -73,34 +73,34 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
   }
 
   const seg = (s: ShareShape) => (
-    <button type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${shape === s ? "bg-[#2A2350] text-moon" : "text-haze"}`}>
+    <button type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${shape === s ? "bg-[#16203A] text-moon" : "text-haze"}`}>
       {t(s === "story" ? "app.share.story" : "app.share.square")}
     </button>
   );
   const tick = (id: string, label: string, note: string, on: boolean, set: (v: boolean) => void) => (
-    <label htmlFor={id} className="flex min-h-[52px] cursor-pointer items-center justify-between gap-3 border-t border-gold/10 py-1">
+    <label htmlFor={id} className="flex min-h-[52px] cursor-pointer items-center justify-between gap-3 border-t border-accent/10 py-1">
       <span className="flex flex-col gap-0.5">
         <span className="text-[15px]">{label}</span>
         <span className="text-xs text-muted">{note}</span>
       </span>
-      <input id={id} type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="size-[22px] flex-none accent-gold" />
+      <input id={id} type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="size-[22px] flex-none accent-accent" />
     </label>
   );
 
   return (
-    <dialog ref={ref} aria-labelledby="share-h" onClose={onClose} className="m-auto mb-0 max-h-[100dvh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl border-t border-gold/30 bg-[#14142A] p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
+    <dialog ref={ref} aria-labelledby="share-h" onClose={onClose} className="m-auto mb-0 max-h-[100dvh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl border-t border-accent/30 bg-[#0E1424] p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
       <div className="flex flex-col gap-3.5 px-5 pb-7 pt-3">
-        <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-gold/35 sm:hidden" />
+        <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-accent/35 sm:hidden" />
         <div className="flex items-center justify-between">
           <h2 id="share-h" className="m-0 font-display text-[26px] font-medium">{t("app.share.title")}</h2>
           <button type="button" aria-label={t("app.log.close")} onClick={onClose} className="flex size-11 items-center justify-center rounded-xl text-haze">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <div className={`flex items-center justify-center self-center overflow-hidden rounded-[14px] border border-gold/30 bg-night ${shape === "story" ? "h-[266px] w-[150px]" : "size-[220px]"}`}>
+        <div className={`flex items-center justify-center self-center overflow-hidden rounded-[14px] border border-accent/30 bg-night ${shape === "story" ? "h-[266px] w-[150px]" : "size-[220px]"}`}>
           {image ? <img src={image.url} alt={t("app.share.preview")} className="size-full object-contain" /> : <span className="px-3 text-center text-xs text-muted">{t("app.share.making")}</span>}
         </div>
-        <div role="group" aria-label={t("app.share.shape")} className="flex gap-1 rounded-full border border-gold/15 bg-ink p-1">
+        <div role="group" aria-label={t("app.share.shape")} className="flex gap-1 rounded-full border border-accent/15 bg-ink p-1">
           {seg("story")}
           {seg("square")}
         </div>
@@ -121,7 +121,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
           }}>
             {t("app.share.save")}
           </button>
-          <button type="button" className="btn-gold flex-[1.4]" disabled={!image} onClick={share}>
+          <button type="button" className="btn-primary flex-[1.4]" disabled={!image} onClick={share}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
             {t("app.share.share")}
           </button>

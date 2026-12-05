@@ -40,7 +40,7 @@ export default async function TextPage({ searchParams }: { searchParams: Promise
                 key={t.tab}
                 href={textHref(t.tab, locale)}
                 aria-current={t.tab === tab ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm no-underline ${t.tab === tab ? "border-gold bg-gold font-semibold text-night" : "border-gold/25 text-haze"}`}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm no-underline ${t.tab === tab ? "border-accent bg-accent font-semibold text-night" : "border-accent/25 text-haze"}`}
               >
                 {t.label}
               </Link>

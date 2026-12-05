@@ -32,7 +32,7 @@ export function VerifyCheck({ title, order, names, orientations, salt: initialSa
     <section aria-labelledby={`${id}-h`} className="panel flex flex-col gap-4 p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 id={`${id}-h`} className="m-0 font-display text-2xl font-medium">{title}</h2>
-        <span aria-live="polite" className={`flex-none whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${computed === null ? "text-muted" : matches ? "bg-gold text-night" : "bg-error text-night"}`}>
+        <span aria-live="polite" className={`flex-none whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${computed === null ? "text-muted" : matches ? "bg-accent text-night" : "bg-error text-night"}`}>
           {computed === null ? t("app.verify.checking") : matches ? t("app.verify.matches") : t("app.verify.no_match")}
         </span>
       </div>
@@ -43,15 +43,15 @@ export function VerifyCheck({ title, order, names, orientations, salt: initialSa
       </div>
       <p className="m-0 text-sm text-haze">{t("app.verify.you_picked", { positions: picks.map((p) => p + 1).join(", "), cards: picks.map((p) => names[p]).join(", ") })}</p>
       <details className="text-sm">
-        <summary className="cursor-pointer text-gold">{t("app.verify.show_all", { count: String(order.length) })}</summary>
+        <summary className="cursor-pointer text-accent">{t("app.verify.show_all", { count: String(order.length) })}</summary>
         <ol className="mt-3 flex flex-col gap-1 pl-6 text-haze">
           {order.map((cardId, i) => (
-            <li key={cardId} className={picks.includes(i) ? "font-semibold text-gold" : ""}>{names[i]}{orientations[i] === "reversed" ? t("app.verify.reversed_suffix") : ""}</li>
+            <li key={cardId} className={picks.includes(i) ? "font-semibold text-accent" : ""}>{names[i]}{orientations[i] === "reversed" ? t("app.verify.reversed_suffix") : ""}</li>
           ))}
         </ol>
       </details>
       <details className="text-sm">
-        <summary className="cursor-pointer text-gold">{t("app.verify.check_yourself")}</summary>
+        <summary className="cursor-pointer text-accent">{t("app.verify.check_yourself")}</summary>
         <p className="mb-2 mt-3 text-haze">{t("app.verify.formula")} <code translate="no" className="text-moon">sha256(order.join(",") + "|" + orientations.join(",") + ":" + salt)</code>.</p>
         <pre translate="no" className="max-h-64 overflow-auto rounded-xl bg-night p-3 text-xs text-haze">{json}</pre>
       </details>

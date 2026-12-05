@@ -68,7 +68,7 @@ export default function SeasonReadingPage() {
             <section key={pos} aria-labelledby={`s-${pos}`} className="panel flex flex-col gap-2 p-5">
               <span className="eyebrow">{names[i]}</span>
               <h2 id={`s-${pos}`} className="m-0 font-display text-2xl font-medium leading-tight">{c.title}</h2>
-              <p className="m-0 text-gold">{positionLine(pos, t)}</p>
+              <p className="m-0 text-accent">{positionLine(pos, t)}</p>
               <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
               {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
             </section>
@@ -78,11 +78,11 @@ export default function SeasonReadingPage() {
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-8">
         {price !== null ? (
-          <section aria-labelledby="season-ai" className="flex flex-col gap-2.5 rounded-[18px] border border-gold bg-ink p-4">
+          <section aria-labelledby="season-ai" className="flex flex-col gap-2.5 rounded-[18px] border border-accent bg-ink p-4">
             <h2 id="season-ai" className="m-0 text-base font-semibold">{t("app.season.ai_title")}</h2>
             <p className="m-0 text-sm leading-relaxed text-haze">{t("app.season.ai_text")}</p>
             {options.state === "open" ? (
-              <a className="btn-gold" href={`/season/${reading.sessionId}/ask`}>{t("app.season.ai_button", { price: formatMoney(price, options.currency) })}</a>
+              <a className="btn-primary" href={`/season/${reading.sessionId}/ask`}>{t("app.season.ai_button", { price: formatMoney(price, options.currency) })}</a>
             ) : (
               <p className="m-0 text-sm text-moon">{options.state === "limit" ? t("app.own.ai_limit", { n: String(options.limit) }) : t("app.ask.paused_text")}</p>
             )}

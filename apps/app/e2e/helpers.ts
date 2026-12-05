@@ -98,7 +98,7 @@ export async function problems(page: Page, width: number): Promise<string[]> {
     };
     // An open modal makes the page behind it inert, so check only inside the modal.
     const scope = main.querySelector("dialog[open]") ?? main;
-    const buttons = [...scope.querySelectorAll(".btn-gold, .btn-ghost")].filter(shown);
+    const buttons = [...scope.querySelectorAll(".btn-primary, .btn-ghost")].filter(shown);
     for (const b of buttons) {
       const r = b.getBoundingClientRect();
       if (r.height > 60) out.push(`button wraps: "${b.textContent?.trim()}" (${Math.round(r.height)}px)`);

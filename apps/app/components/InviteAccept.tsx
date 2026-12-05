@@ -36,7 +36,7 @@ function Steps({ current }: { current: 0 | 1 | 2 }) {
     <ol aria-label={t("app.invite.steps_label")} className="m-0 p-0 list-none grid grid-cols-3 gap-2 text-xs text-muted">
       {labels.map((l, i) => (
         <li key={l} aria-current={i === current ? "step" : undefined} className={`flex flex-col gap-1.5 ${i === current ? "text-moon" : ""}`}>
-          <span className={`h-[3px] rounded-sm ${i <= current ? "bg-gold" : "bg-nebula"}`} />
+          <span className={`h-[3px] rounded-sm ${i <= current ? "bg-accent" : "bg-nebula"}`} />
           {l}{i < current ? " ✓" : ""}
         </li>
       ))}
@@ -105,7 +105,7 @@ export function InviteAccept({ signedIn, email, twoFactorEnabled, adminUrl, guid
             ? t("app.invite.done_reader")
             : t("app.invite.done_staff", { role: ROLE_NAME[role] ? t(ROLE_NAME[role]) : role })}
         </p>
-        {role !== "reader" && adminUrl ? <a className="btn-gold" href={adminUrl}>{t("app.invite.open_portal")}</a> : <a className="btn-ghost" href="/today">{t("app.invite.go_today")}</a>}
+        {role !== "reader" && adminUrl ? <a className="btn-primary" href={adminUrl}>{t("app.invite.open_portal")}</a> : <a className="btn-ghost" href="/today">{t("app.invite.go_today")}</a>}
       </div>
     );
   if (!token)
@@ -122,13 +122,13 @@ export function InviteAccept({ signedIn, email, twoFactorEnabled, adminUrl, guid
       {!signedIn ? (
         <>
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.invite.sign_in_text")}</p>
-          <a className="btn-gold" href="/sign-in">{t("app.invite.sign_in")}</a>
+          <a className="btn-primary" href="/sign-in">{t("app.invite.sign_in")}</a>
           <a className="btn-ghost" href="/sign-up">{t("app.invite.create")}</a>
         </>
       ) : !twoFactorEnabled ? (
         <>
           <p className="m-0 text-sm leading-relaxed text-haze"><Filled text={t("app.invite.need_two_step")} email={email} /></p>
-          <a className="btn-gold" href="/account#two-step">{t("app.tfa.turn_on")}</a>
+          <a className="btn-primary" href="/account#two-step">{t("app.tfa.turn_on")}</a>
         </>
       ) : (
         <>
@@ -138,13 +138,13 @@ export function InviteAccept({ signedIn, email, twoFactorEnabled, adminUrl, guid
               <p className="m-0 text-sm leading-relaxed text-haze">{t("app.invite.guidelines_text")}</p>
               {children}
               <label className="flex items-start gap-2.5 text-sm leading-relaxed">
-                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-gold" />
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-accent" />
                 {t("app.offer.agree")}
               </label>
             </>
           ) : null}
           <FormError message={error} />
-          <button type="button" className="btn-gold" disabled={busy || (needGuidelines && !agreed)} onClick={accept}>{busy ? t("app.invite.accept_busy") : t("app.invite.accept")}</button>
+          <button type="button" className="btn-primary" disabled={busy || (needGuidelines && !agreed)} onClick={accept}>{busy ? t("app.invite.accept_busy") : t("app.invite.accept")}</button>
         </>
       )}
     </div>

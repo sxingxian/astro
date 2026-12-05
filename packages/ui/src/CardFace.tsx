@@ -34,11 +34,11 @@ export function CardFace({ id, size = "md", label, reversed = false, reversedLab
       style={reversed ? { ...style, transform: "rotate(180deg)" } : style}
       data-reversed={reversed || undefined}
     >
-      <span className={`font-display tracking-[0.18em] text-gold ${s.num}`}>{label ?? card.numeral}</span>
+      <span className={`card-num ${s.num}`}>{label ?? card.numeral}</span>
       <svg width={s.glyph} height={s.glyph} viewBox="0 0 64 60" aria-hidden="true">
-        <path d={glyphFor(card.id, card.suit)} fill="none" stroke="#D8B46A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={glyphFor(card.id, card.suit)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className={`w-full text-balance font-display leading-tight [overflow-wrap:anywhere] ${s.name}`}>{name}</span>
+      <span className={`w-full text-balance font-display font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] ${s.name}`}>{name}</span>
     </div>
   );
   if (!reversed || !reversedLabel) return face;

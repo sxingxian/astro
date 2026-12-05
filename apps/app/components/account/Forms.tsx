@@ -35,7 +35,7 @@ export function ChangePassword() {
   if (!open)
     return (
       <div className="flex flex-col gap-2">
-        {note ? <p role="status" className="m-0 text-sm text-gold">{note}</p> : null}
+        {note ? <p role="status" className="m-0 text-sm text-accent">{note}</p> : null}
         <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>{t("app.account.change_password")}</button>
       </div>
     );
@@ -60,9 +60,9 @@ export function ChangePassword() {
       <div className="field"><label htmlFor="pw-current">{t("app.account.current_password")}</label><input id="pw-current" name="current" type="password" autoComplete="current-password" required className="input" /></div>
       {next.fields}
       <FormError message={error} />
-      {note ? <p role="status" className="m-0 text-sm text-gold">{note}</p> : null}
+      {note ? <p role="status" className="m-0 text-sm text-accent">{note}</p> : null}
       <div className="actions">
-        <button type="submit" className="btn-gold" disabled={busy}>{t("app.account.save_password")}</button>
+        <button type="submit" className="btn-primary" disabled={busy}>{t("app.account.save_password")}</button>
         <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("app.account.cancel")}</button>
       </div>
     </form>
@@ -107,7 +107,7 @@ export function TimeZoneForm({ current, zones }: { current: string; zones: strin
         <p className="m-0 text-sm text-muted">{t("app.account.tz_hint")}</p>
       </div>
       <FormError message={error} />
-      {note ? <p role="status" className="m-0 text-sm text-gold">{note}</p> : null}
+      {note ? <p role="status" className="m-0 text-sm text-accent">{note}</p> : null}
       <button type="submit" className="btn-ghost" disabled={busy}>{t("app.account.tz_save")}</button>
     </form>
   );
@@ -121,7 +121,7 @@ export function CheckInsToggle({ enabled: initial }: { enabled: boolean }) {
     <div className="flex flex-col gap-2">
       <label className="flex min-h-11 items-center justify-between gap-4">
         <span>{t("app.account.check_ins")}<span className="block text-sm text-muted">{t("app.account.check_ins_sub")}</span></span>
-        <input type="checkbox" role="switch" checked={enabled} disabled={busy} className="size-6 accent-gold" onChange={(e) => {
+        <input type="checkbox" role="switch" checked={enabled} disabled={busy} className="size-6 accent-accent" onChange={(e) => {
           const next = e.target.checked;
           void run(async () => {
             const res = await postJson("/api/account/check-ins", { enabled: next });
@@ -156,7 +156,7 @@ export function GiveUpReader() {
       <p className="m-0 text-sm leading-relaxed text-haze">{t("app.account.give_up_warning")}</p>
       <FormError message={error} />
       <div className="actions">
-        <button type="button" className="btn-gold" disabled={busy} onClick={() => void run(async () => {
+        <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(async () => {
           const res = await postJson("/api/reader/give-up", {});
           if (!res.ok) throw new Error(t("app.common.went_wrong"));
           window.location.assign("/account");
@@ -187,7 +187,7 @@ export function DeleteAccount() {
       <div className="field"><label htmlFor="del-confirm">{t("app.account.delete_confirm")}</label><input id="del-confirm" name="confirm" required pattern="DELETE" className="input" /></div>
       <FormError message={error} />
       <div className="actions">
-        <button type="submit" className="btn-gold bg-error" disabled={busy}>{t("app.account.delete_button")}</button>
+        <button type="submit" className="btn-primary bg-error" disabled={busy}>{t("app.account.delete_button")}</button>
         <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>{t("app.account.cancel")}</button>
       </div>
     </form>
@@ -227,7 +227,7 @@ export function BirthdayForm({ current }: { current: string | null }) {
       </div>
       <p className="m-0 text-sm text-muted">{t("app.account.birthday_note")}</p>
       <FormError message={error} />
-      {note ? <p role="status" className="m-0 text-sm text-gold">{note}</p> : null}
+      {note ? <p role="status" className="m-0 text-sm text-accent">{note}</p> : null}
       <button type="submit" className="btn-ghost" disabled={busy}>{t("app.account.birthday_save")}</button>
     </form>
   );

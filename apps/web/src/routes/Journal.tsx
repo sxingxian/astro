@@ -32,7 +32,7 @@ function badgeOf(status: string): BadgeKind {
 }
 
 function Badge({ kind, t }: { kind: BadgeKind; t: T }) {
-  const tone = kind === "ready" ? "border-ok/35 bg-ok/10 text-ok" : kind === "refunded" || kind === "refunding" ? "border-gold/35 bg-gold/10 text-gold" : kind === "pick" ? "border-gold/45 text-moon" : "border-haze/35 text-haze";
+  const tone = kind === "ready" ? "border-ok/35 bg-ok/10 text-ok" : kind === "refunded" || kind === "refunding" ? "border-accent/35 bg-accent/10 text-accent" : kind === "pick" ? "border-accent/45 text-moon" : "border-haze/35 text-haze";
   return <span className={`flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs ${tone}`}>{t(`app.journal.badge_${kind}`)}</span>;
 }
 
@@ -67,7 +67,7 @@ export default function JournalPage() {
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
             {waiting.map((w) => (
               <li key={w.id}>
-                <a href={w.status === "picking" ? `/ask/${w.id}/pick` : `/ask/${w.id}`} className="panel flex h-full items-center gap-3.5 border-gold/40 p-3.5 text-moon no-underline">
+                <a href={w.status === "picking" ? `/ask/${w.id}/pick` : `/ask/${w.id}`} className="panel flex h-full items-center gap-3.5 border-accent/40 p-3.5 text-moon no-underline">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="text-xs text-muted">{w.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · {w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
                     <span className="truncate font-display text-xl leading-tight">{w.question}</span>
@@ -92,7 +92,7 @@ export default function JournalPage() {
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>
                 {it.paid ? <Badge kind={badgeOf(it.paid.status)} t={t} /> : null}
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#8C88A6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#7E8BA3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             </li>
           ))}

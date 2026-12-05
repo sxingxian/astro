@@ -48,31 +48,31 @@ export function ReadersClient({ readers: initial, canApprove }: { readers: Reade
       <FormError message={error} />
       {readers.length === 0 ? <p className="text-muted">No readers yet. Offer the reader role from Team and roles.</p> : null}
       {readers.map((r) => (
-        <section key={r.userId} className={`panel flex flex-col gap-3 p-5 ${r.pending ? "border-gold/60" : ""}`} aria-label={r.displayName ?? r.email}>
+        <section key={r.userId} className={`panel flex flex-col gap-3 p-5 ${r.pending ? "border-accent/60" : ""}`} aria-label={r.displayName ?? r.email}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-xs text-muted">{r.email}</span>
               {profile(r.displayName, r.bio, r.focus)}
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className={`rounded-full border px-2.5 py-0.5 ${r.approved ? "border-[#7CC4A4]/50 text-[#7CC4A4]" : "border-gold/40 text-gold"}`}>{r.approved ? "Approved" : "Not approved"}</span>
-              <span className="rounded-full border border-gold/20 px-2.5 py-0.5 text-haze">{r.takingRequests ? "Taking requests" : "Not taking requests"}</span>
-              <span className="rounded-full border border-gold/20 px-2.5 py-0.5 text-haze">Holding {r.holding} · Delivered {r.delivered}</span>
+              <span className={`rounded-full border px-2.5 py-0.5 ${r.approved ? "border-[#7CC4A4]/50 text-[#7CC4A4]" : "border-accent/40 text-accent"}`}>{r.approved ? "Approved" : "Not approved"}</span>
+              <span className="rounded-full border border-accent/20 px-2.5 py-0.5 text-haze">{r.takingRequests ? "Taking requests" : "Not taking requests"}</span>
+              <span className="rounded-full border border-accent/20 px-2.5 py-0.5 text-haze">Holding {r.holding} · Delivered {r.delivered}</span>
             </div>
           </div>
           {r.pending ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-gold/30 bg-gold/5 p-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4">
               <span className="text-sm font-semibold">Waiting for approval</span>
               {profile(r.pending.displayName ?? r.displayName, r.pending.bio ?? r.bio, r.pending.focus ?? r.focus)}
               {canApprove ? (
                 <span className="flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-gold" disabled={busy === r.userId} onClick={() => void decide(r, "approve")}>Approve</button>
+                  <button type="button" className="btn btn-primary" disabled={busy === r.userId} onClick={() => void decide(r, "approve")}>Approve</button>
                   <button type="button" className="btn" disabled={busy === r.userId} onClick={() => void decide(r, "send_back")}>Send back</button>
                 </span>
               ) : null}
             </div>
           ) : null}
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 border-t border-gold/10 pt-3">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 border-t border-accent/10 pt-3">
             <span className="text-sm">{r.checkLocked ? "Replies are always checked with AI" : "Reader chooses whether to check with AI"}</span>
             {canApprove ? (
               <button type="button" className="btn" disabled={busy === r.userId} onClick={() => void lock(r)}>

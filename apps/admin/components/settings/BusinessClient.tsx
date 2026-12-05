@@ -55,7 +55,7 @@ export function BusinessClient({ initial }: { initial: BusinessDetails }) {
           Used in the legal pages wherever the text says, for example, <code>{"{business_name}"}</code>. A legal page that uses an empty detail can't be published. The support email comes from Support email above.
         </p>
       </div>
-      {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
+      {notice ? <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">{notice}</p> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map((f) => (
           <div key={f.key} className={`field ${f.key === "business_address" ? "sm:col-span-2" : ""}`}>
@@ -67,7 +67,7 @@ export function BusinessClient({ initial }: { initial: BusinessDetails }) {
       </div>
       <FormError message={error} />
       <div>
-        <button type="button" className="btn btn-gold" disabled={busy || changed.length === 0} onClick={() => void save()}>Save business details</button>
+        <button type="button" className="btn btn-primary" disabled={busy || changed.length === 0} onClick={() => void save()}>Save business details</button>
       </div>
     </section>
   );

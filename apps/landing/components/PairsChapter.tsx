@@ -6,7 +6,7 @@ import { ChapterIntro } from "./Chapter";
 export function PairsChapter({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, copyLines } = wording(lang);
   return (
-    <section id="pairs" aria-labelledby="h-pairs" tabIndex={-1} className="border-t border-gold/10 bg-[#0F0F1E] px-5 py-28 sm:px-10">
+    <section id="pairs" aria-labelledby="h-pairs" tabIndex={-1} className="border-t border-accent/10 bg-[#0A0E1A] px-5 py-28 sm:px-10">
       <div className="mx-auto grid max-w-[1280px] items-center gap-16 lg:grid-cols-2">
         <ChapterIntro label={chapterLabel("pairs", copy("landing.pairs.chapter"))} titleId="h-pairs" title={copyLines("landing.pairs.title")} lede={copy("landing.pairs.lede")} />
         <div className="pairs-stage min-w-0">
@@ -19,7 +19,7 @@ export function PairsChapter({ lang = "en" }: { lang?: Locale } = {}) {
                     <CardFace locale={lang} id={p.major} size="md" />
                   </div>
                   <div className="absolute bottom-0 right-0" data-anim="pair-minor" style={{ transform: "rotate(6deg)" }}>
-                    <CardFace locale={lang} id={p.minor} size="sm" label={copy("landing.pairs.clarifier")} className="bg-[#1A1736] shadow-[0_16px_36px_rgba(0,0,0,.6)]" />
+                    <CardFace locale={lang} id={p.minor} size="sm" label={copy("landing.pairs.clarifier")} className="shadow-[0_16px_36px_rgba(0,0,0,.6)]" />
                   </div>
                 </div>
               </div>

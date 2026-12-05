@@ -69,9 +69,9 @@ export default function AskReadingPage() {
 
 function Rows({ rows }: { rows: [string, string][] }) {
   return (
-    <dl className="m-0 rounded-2xl border border-gold/15 bg-ink px-4 py-1.5">
+    <dl className="m-0 rounded-2xl border border-accent/15 bg-ink px-4 py-1.5">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-3 border-b border-gold/10 py-2.5 text-sm last:border-0">
+        <div key={k} className="flex justify-between gap-3 border-b border-accent/10 py-2.5 text-sm last:border-0">
           <dt className="text-muted">{k}</dt>
           <dd className="m-0 min-w-0 truncate text-right">{v}</dd>
         </div>
@@ -92,8 +92,8 @@ function Confirming({ view }: { view: PaidView }) {
   return (
     <div data-page className="mx-auto flex max-w-xl flex-col items-center gap-6 py-6 text-center">
       <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={t("app.layout.loading")} className="motion-safe:animate-spin">
-        <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(216 180 106 / 0.2)" strokeWidth="3" />
-        <path d="M32 6a26 26 0 0 1 26 26" fill="none" stroke="#D8B46A" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(140 178 255 / 0.2)" strokeWidth="3" />
+        <path d="M32 6a26 26 0 0 1 26 26" fill="none" stroke="#8CB2FF" strokeWidth="3" strokeLinecap="round" />
       </svg>
       <div role="status" className="flex flex-col gap-2">
         <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{t("app.paid.confirming_title")}</h1>
@@ -138,20 +138,20 @@ function Progress({ view }: { view: PaidView }) {
         <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{revising ? t("app.paid.revising_title") : t("app.paid.writing_title")}</h1>
         <p className="m-0 text-sm text-haze">{revising ? t("app.paid.revising_text") : t("app.paid.writing_text")}</p>
       </div>
-      <ol aria-label={t("app.paid.writing_title")} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-gold/15 bg-ink/85 p-5">
+      <ol aria-label={t("app.paid.writing_title")} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-accent/15 bg-ink/85 p-5">
         {steps.map((st) => (
           <li key={st.key} className={`flex items-start gap-3.5 ${st.state === "later" ? "opacity-50" : ""}`} aria-current={st.state === "now" ? "step" : undefined}>
             <span
               aria-hidden="true"
-              className={`flex size-8 flex-none items-center justify-center rounded-full ${st.state === "done" ? "bg-ok" : st.state === "now" ? "border-2 border-gold" : "border border-dashed border-muted"}`}
+              className={`flex size-8 flex-none items-center justify-center rounded-full ${st.state === "done" ? "bg-ok" : st.state === "now" ? "border-2 border-accent" : "border border-dashed border-muted"}`}
             >
               {st.state === "done" ? (
                 <svg width="16" height="16" viewBox="0 0 24 24">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0B0B14" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#06080F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               ) : st.state === "now" ? (
                 <svg width="16" height="16" viewBox="0 0 24 24" className="motion-safe:animate-spin">
-                  <path d="M12 3a9 9 0 1 1-9 9" fill="none" stroke="#D8B46A" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M12 3a9 9 0 1 1-9 9" fill="none" stroke="#8CB2FF" strokeWidth="2.2" strokeLinecap="round" />
                 </svg>
               ) : null}
             </span>
@@ -240,12 +240,12 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={t("app.paid.meta")} className="flex flex-col gap-4">
           {view.draft?.paragraphs.map((p, i) => (
-            <p key={i} className="m-0 text-[15px] leading-[1.7] text-[#E3DCCB] lg:text-base">
+            <p key={i} className="m-0 text-[15px] leading-[1.7] text-[#D9E0EA] lg:text-base">
               {p}
             </p>
           ))}
           {view.draft ? (
-            <p className="m-0 font-display text-[21px] leading-snug text-gold lg:text-[23px]">
+            <p className="m-0 font-display text-[21px] leading-snug text-accent lg:text-[23px]">
               <span className="sr-only">{t("app.paid.closing_label")}: </span>
               {view.draft.closing}
             </p>
@@ -298,17 +298,17 @@ function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView)
   }
   if (c.status === "ready" && c.draft)
     return (
-      <section aria-labelledby="challenge-h" className="mt-2 flex flex-col gap-3 border-t border-gold/15 pt-5">
+      <section aria-labelledby="challenge-h" className="mt-2 flex flex-col gap-3 border-t border-accent/15 pt-5">
         <h2 id="challenge-h" className="m-0 font-display text-[23px] font-medium leading-tight">
           {t("app.challenge.ready_title")}
         </h2>
         <span className="eyebrow">{t("app.challenge.ready_label")}</span>
         {c.draft.paragraphs.map((p, i) => (
-          <p key={i} className="m-0 text-[15px] leading-[1.7] text-[#E3DCCB] lg:text-base">
+          <p key={i} className="m-0 text-[15px] leading-[1.7] text-[#D9E0EA] lg:text-base">
             {p}
           </p>
         ))}
-        <p className="m-0 font-display text-[21px] leading-snug text-gold lg:text-[23px]">
+        <p className="m-0 font-display text-[21px] leading-snug text-accent lg:text-[23px]">
           <span className="sr-only">{t("app.paid.closing_label")}: </span>
           {c.draft.closing}
         </p>
@@ -342,7 +342,7 @@ function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView)
         </p>
       ) : c.offer && !writing && !retryLater ? (
         <div className="actions">
-          <button type="button" className="btn-gold" disabled={busy} aria-busy={busy || undefined} onClick={() => void ask()}>
+          <button type="button" className="btn-primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void ask()}>
             {button}
           </button>
         </div>
@@ -370,13 +370,13 @@ const timeOf = (iso: string, zone: string) => new Intl.DateTimeFormat("en-GB", {
 
 function Steps({ label, steps }: { label: string; steps: Step[] }) {
   return (
-    <ol aria-label={label} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-gold/15 bg-ink/85 p-5">
+    <ol aria-label={label} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-accent/15 bg-ink/85 p-5">
       {steps.map((st) => (
         <li key={st.key} className={`flex items-start gap-3.5 ${st.state === "later" ? "opacity-50" : ""}`} aria-current={st.state === "now" ? "step" : undefined}>
-          <span aria-hidden="true" className={`flex size-8 flex-none items-center justify-center rounded-full ${st.state === "done" ? "bg-ok" : st.state === "now" ? "border-2 border-gold" : "border border-dashed border-muted"}`}>
+          <span aria-hidden="true" className={`flex size-8 flex-none items-center justify-center rounded-full ${st.state === "done" ? "bg-ok" : st.state === "now" ? "border-2 border-accent" : "border border-dashed border-muted"}`}>
             {st.state === "done" ? (
               <svg width="16" height="16" viewBox="0 0 24 24">
-                <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0B0B14" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#06080F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             ) : null}
           </span>
@@ -436,7 +436,7 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
         </p>
       ) : null}
       {view.canCancel ? (
-        <div className="flex flex-col gap-2.5 rounded-[14px] border border-dashed border-gold/30 p-4">
+        <div className="flex flex-col gap-2.5 rounded-[14px] border border-dashed border-accent/30 p-4">
           <span className="text-sm leading-relaxed text-haze">{t("app.paid.cancel_text")}</span>
           <button type="button" className="btn-ghost" disabled={busy} aria-busy={busy || undefined} onClick={() => void cancel()}>
             {t("app.paid.cancel_button", { price: formatMoney(view.amount, view.currency) })}
@@ -472,19 +472,19 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
       <CardRow cards={cards} />
       <PaidShare view={view} text={view.reply?.paragraphs[0] ?? null} />
       {view.pickedBy === "reader" ? (
-        <p className="m-0 self-start rounded-xl border border-gold/25 bg-gold/5 px-3 py-2.5 text-sm text-haze">
+        <p className="m-0 self-start rounded-xl border border-accent/25 bg-accent/5 px-3 py-2.5 text-sm text-haze">
           {view.drawSource === "reader_deck" ? t("app.paid.drawn_own_deck", { name }) : t("app.paid.drawn_sealed", { name })}
         </p>
       ) : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={t("app.paid.read_by", { name })} className="flex flex-col gap-4">
           {view.reply?.paragraphs.map((p, i) => (
-            <p key={i} className="m-0 whitespace-pre-line text-[15px] leading-[1.7] text-[#E3DCCB] lg:text-base">
+            <p key={i} className="m-0 whitespace-pre-line text-[15px] leading-[1.7] text-[#D9E0EA] lg:text-base">
               {p}
             </p>
           ))}
           {view.reply ? (
-            <p className="m-0 font-display text-[21px] italic leading-snug text-gold lg:text-[23px]">
+            <p className="m-0 font-display text-[21px] leading-snug text-accent lg:text-[23px]">
               <span className="sr-only">{t("app.paid.closing_label")}: </span>
               {view.reply.closing}
             </p>
@@ -522,8 +522,8 @@ function FollowUp({ view, name, onChange }: { view: PaidView; name: string; onCh
         <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-moon">{f.question}</p>
         {f.answer ? (
           <>
-            <h3 className="m-0 mt-2 text-sm font-semibold text-gold">{t("app.paid.fu_answer", { name })}</h3>
-            <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed text-[#E3DCCB]">{f.answer}</p>
+            <h3 className="m-0 mt-2 text-sm font-semibold text-accent">{t("app.paid.fu_answer", { name })}</h3>
+            <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed text-[#D9E0EA]">{f.answer}</p>
           </>
         ) : (
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.fu_waiting", { name })}</p>
@@ -544,7 +544,7 @@ function FollowUp({ view, name, onChange }: { view: PaidView; name: string; onCh
     setError(code === "support" ? "support" : code === "contact_details" ? "contact" : code === "closed" ? "closed" : "failed");
   }
   return (
-    <form aria-labelledby="fu-h" className="flex flex-col gap-2.5 rounded-2xl border border-gold bg-ink p-4" onSubmit={(e) => (e.preventDefault(), void send())}>
+    <form aria-labelledby="fu-h" className="flex flex-col gap-2.5 rounded-2xl border border-accent bg-ink p-4" onSubmit={(e) => (e.preventDefault(), void send())}>
       <h2 id="fu-h" className="m-0 text-base font-semibold">
         {t("app.paid.fu_title", { name })}
       </h2>
@@ -558,7 +558,7 @@ function FollowUp({ view, name, onChange }: { view: PaidView; name: string; onCh
           {error === "support" ? t("app.paid.fu_support") : error === "contact" ? t("app.paid.fu_contact") : error === "closed" ? t("app.paid.fu_closed") : t("app.common.went_wrong")}
         </p>
       ) : null}
-      <button type="submit" className="btn-gold" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
+      <button type="submit" className="btn-primary" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
         {t("app.paid.fu_send")}
       </button>
     </form>
@@ -609,7 +609,7 @@ function Report({ view }: { view: PaidView }) {
       </label>
       {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.common.went_wrong")}</p> : null}
       <div className="actions">
-        <button type="submit" className="btn-gold" disabled={busy} aria-busy={busy || undefined}>
+        <button type="submit" className="btn-primary" disabled={busy} aria-busy={busy || undefined}>
           {t("app.paid.report_send")}
         </button>
       </div>
@@ -626,10 +626,10 @@ function Refunded({ view }: { view: PaidView }) {
       <h1 className="m-0 font-display text-[34px] font-medium leading-tight lg:text-5xl">{done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="panel flex flex-col gap-4 p-5 lg:p-6">
-          <p className="m-0 text-[15px] leading-relaxed text-[#E3DCCB]">{t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
+          <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
           <blockquote className="m-0 rounded-[14px] bg-night px-4 py-3.5 font-display text-xl leading-snug">“{view.question}”</blockquote>
           <div className="actions">
-            <a className="btn-gold" href="/ask">
+            <a className="btn-primary" href="/ask">
               {t("app.paid.ask_again")}
             </a>
             <a className="btn-ghost" href="/journal">
@@ -653,7 +653,7 @@ function Closed() {
       <h1 className="m-0 font-display text-4xl font-medium">{t("app.paid.expired_title")}</h1>
       <p className="m-0 leading-relaxed text-haze">{t("app.paid.expired_text")}</p>
       <div className="actions">
-        <a className="btn-gold" href="/ask">
+        <a className="btn-primary" href="/ask">
           {t("app.paid.ask_again")}
         </a>
       </div>

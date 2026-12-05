@@ -72,7 +72,7 @@ describe("the new chapters", () => {
     expect(renderToStaticMarkup(<SeasonsChapter lang="zh" />)).toContain('href="/"');
     const faq = renderToStaticMarkup(<FaqChapter />);
     expect(faq.match(/<details/g)).toHaveLength(6);
-    expect(faq).toContain("<details class=\"faq border-t border-gold/15\" open=\"\">");
+    expect(faq).toContain("<details class=\"faq border-t border-accent/15\" open=\"\">");
     expect(renderToStaticMarkup(<FaqChapter lang="zh" />)).toContain("X · 常见问题");
   });
 });

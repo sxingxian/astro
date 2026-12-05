@@ -92,7 +92,7 @@ test("the skip link still jumps to the content", async ({ page }) => {
   await expect(page.locator("#main")).toBeFocused();
 });
 
-test("moving to another screen keeps the current one up, with the gold line on, until the next one is ready", async ({ page }) => {
+test("moving to another screen keeps the current one up, with the loading line on, until the next one is ready", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await signUpVerified(page, uniqueEmail("hold"));
   await page.goto("/today");

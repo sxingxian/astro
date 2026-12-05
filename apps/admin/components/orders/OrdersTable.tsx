@@ -96,14 +96,14 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
                 </td>
                 <td data-label="Amount" className="whitespace-nowrap">
                   {money(o.currency, o.amountMinor)}
-                  {o.stripeMode === "test" ? <span className="ml-2 rounded-full border border-gold/40 px-2 py-0.5 text-xs text-gold">Test</span> : null}
+                  {o.stripeMode === "test" ? <span className="ml-2 rounded-full border border-accent/40 px-2 py-0.5 text-xs text-accent">Test</span> : null}
                 </td>
                 <td data-label="Status">
                   {statusLabels[o.status] ?? o.status}
                   {o.refundReason ? <span className="block text-xs text-muted">{REASON[o.refundReason] ?? o.refundReason}</span> : null}
                   {o.problem ? <span className="block text-xs text-[#E2B96D]">Problem reported</span> : null}
                   {o.failures?.length ? (
-                    <button type="button" className="block mt-1 text-xs text-gold underline underline-offset-2" onClick={() => setWhy(o)}>
+                    <button type="button" className="block mt-1 text-xs text-accent underline underline-offset-2" onClick={() => setWhy(o)}>
                       {o.failures.length === 1 ? "1 failed AI try" : `${o.failures.length} failed AI tries`}
                     </button>
                   ) : null}
@@ -135,7 +135,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
             </div>
             <FormError message={assignError} />
             <div className="flex gap-2">
-              <button type="submit" className="btn btn-gold" disabled={!pick || busy}>{current.readerId ? "Reassign" : "Assign"}</button>
+              <button type="submit" className="btn btn-primary" disabled={!pick || busy}>{current.readerId ? "Reassign" : "Assign"}</button>
               <button type="button" className="btn" onClick={() => { setAssigning(null); setAssignError(null); }}>Cancel</button>
             </div>
           </form>

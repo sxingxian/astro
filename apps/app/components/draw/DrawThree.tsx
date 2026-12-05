@@ -60,7 +60,7 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
         deck ? (
           <>
             <FormError message={error} />
-            <button type="button" className="btn-gold lg:self-start lg:px-10" disabled={selected.length !== 3 || busy} onClick={() => void next()}>{stage === "majors" ? t("app.draw.next_clarifiers") : t("app.draw.turn_six")}</button>
+            <button type="button" className="btn-primary lg:self-start lg:px-10" disabled={selected.length !== 3 || busy} onClick={() => void next()}>{stage === "majors" ? t("app.draw.next_clarifiers") : t("app.draw.turn_six")}</button>
             {majorsDeck?.fingerprint ? <FingerprintText fingerprint={majorsDeck.fingerprint} label={t("app.draw.majors_fingerprint")} /> : null}
             {minorsDeck?.fingerprint ? <FingerprintText fingerprint={minorsDeck.fingerprint} label={t("app.draw.minors_fingerprint")} /> : null}
             <p className="m-0 text-xs text-muted">{t("app.draw.three_note")}</p>

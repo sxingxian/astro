@@ -21,7 +21,7 @@ export function ChapterRail({ lang = "en" }: { lang?: Locale } = {}) {
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0 text-right text-xs">
         {chapterIds.map((id, i) => (
           <li key={id}>
-            <a href={`#${id}`} className={`no-underline ${i === 0 ? "text-gold" : "text-muted hover:text-moon"}`}>{chapterLabel(id, copy(LABELS[id]))}</a>
+            <a href={`#${id}`} className={`no-underline ${i === 0 ? "text-accent" : "text-muted hover:text-moon"}`}>{chapterLabel(id, copy(LABELS[id]))}</a>
           </li>
         ))}
       </ol>

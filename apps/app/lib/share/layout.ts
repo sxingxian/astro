@@ -34,14 +34,15 @@ export type ShareItem =
 const W = 1080;
 const M = 72;
 const INNER = W - 2 * M;
-const GOLD = "#D8B46A";
-const MOON = "#EDE6D6";
-const HAZE = "#B9B4CF";
-const SOFT = "#D9D3C3";
+const ACCENT = "#8CB2FF";
+const MOON = "#E6ECF5";
+const HAZE = "#A9B4C8";
+const SOFT = "#D9E0EA";
 
-// Chinese text uses the phone's own Chinese fonts (no download); Latin letters keep Astro's fonts.
-export const serif = (size: number, weight = 500, italic = false) => `${italic ? "italic " : ""}${weight} ${size}px "Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif`;
-export const sans = (size: number, weight = 400) => `${weight} ${size}px Inter, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif`;
+// Chinese text uses the phone's own Chinese fonts (no download); Latin letters keep Astro's fonts (Geist).
+const CJK = `"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif`;
+export const display = (size: number, weight = 600) => `${weight} ${size}px Geist, ${CJK}`;
+export const sans = (size: number, weight = 400) => `${weight} ${size}px Geist, ${CJK}`;
 
 /** The first full sentence (ending ". ! ?" or "。！？"), or the whole text when there isn't one. */
 export function firstSentence(text: string): string {
@@ -116,7 +117,7 @@ function cardsBlock(input: ShareInput, cardW: number, cardH: number, posSize: nu
       input.positions.flatMap((p, i) => {
         const x = left + i * (colW + between);
         const label = p.name ? fitText(p.name.toUpperCase(), colW, 1, font, measure)[0] ?? "" : "";
-        const items: ShareItem[] = label ? [{ kind: "text", text: label, x: x + colW / 2, y: top + posSize * 0.8, font, color: GOLD, align: "center" }] : [];
+        const items: ShareItem[] = label ? [{ kind: "text", text: label, x: x + colW / 2, y: top + posSize * 0.8, font, color: ACCENT, align: "center" }] : [];
         return [...items, ...p.cards.map((c, k): ShareItem => ({ kind: "card", x: x + k * (cardW + gap), y: top + labelH, w: cardW, h: cardH, name: c.name, reversed: c.reversed }))];
       })
   };
@@ -136,7 +137,7 @@ function stack(blocks: Block[], gap: number, from: number, to: number): ShareIte
 
 /** The Astro mark and name, starting at `x` (or centred when x is null), with the text baseline at `baseline`. */
 function brand(x: number | null, top: number, size: number, measure: Measure): { items: ShareItem[]; width: number } {
-  const font = serif(Math.round(size * 1.15), 600);
+  const font = display(size, 600);
   const width = size + size * 0.35 + measure("Astro", font);
   const left = x ?? (W - width) / 2;
   return {
@@ -160,16 +161,16 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
   if (story) {
     items.push(...brand(null, M + 24, 66, measure).items);
     const labelFont = sans(33, 600);
-    const qFont = serif(60, 500, true);
-    const lineFont = serif(42, 500, true);
+    const qFont = display(52, 500);
+    const lineFont = display(36, 500);
     const blocks: Block[] = [
-      textBlock(fitText(labelText, INNER, 1, labelFont, measure), labelFont, 33, 44, GOLD),
+      textBlock(fitText(labelText, INNER, 1, labelFont, measure), labelFont, 33, 44, ACCENT),
       textBlock(question ? fitText(`“${question}”`, INNER, 4, qFont, measure) : [], qFont, 60, 72, MOON),
       one ? cardsBlock(input, 420, 694, 0, measure) : cardsBlock(input, 136, 226, 30, measure),
       textBlock(lines.flatMap((l) => fitText(l, INNER, one ? 3 : 2, lineFont, measure)), lineFont, 42, 54, SOFT)
     ];
     // Footer, from the bottom up: host, invite, then the fair-shuffle line for sealed draws only.
-    const footer: [string, string, string][] = [[input.host, sans(36, 400), GOLD], [input.copy.invite, sans(39, 500), MOON]];
+    const footer: [string, string, string][] = [[input.host, sans(36, 400), ACCENT], [input.copy.invite, sans(39, 500), MOON]];
     if (input.verified) footer.push([input.copy.fair, sans(33, 400), HAZE]);
     let base = height - M - 12;
     for (const [text, font, color] of footer) {
@@ -197,10 +198,10 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
   const host = fitText(input.host, INNER, 1, footFont, measure)[0] ?? "";
   let footTop: number;
   if (measure(invite, footFont) + measure(host, footFont) + 32 <= INNER) {
-    items.push({ kind: "text", text: invite, x: M, y: height - M, font: footFont, color: HAZE, align: "left" }, { kind: "text", text: host, x: W - M, y: height - M, font: footFont, color: GOLD, align: "right" });
+    items.push({ kind: "text", text: invite, x: M, y: height - M, font: footFont, color: HAZE, align: "left" }, { kind: "text", text: host, x: W - M, y: height - M, font: footFont, color: ACCENT, align: "right" });
     footTop = height - M - 24;
   } else {
-    items.push({ kind: "text", text: invite, x: W / 2, y: height - M - 36, font: footFont, color: HAZE, align: "center" }, { kind: "text", text: host, x: W / 2, y: height - M, font: footFont, color: GOLD, align: "center" });
+    items.push({ kind: "text", text: invite, x: W / 2, y: height - M - 36, font: footFont, color: HAZE, align: "center" }, { kind: "text", text: host, x: W / 2, y: height - M, font: footFont, color: ACCENT, align: "center" });
     footTop = height - M - 60;
   }
   if (input.verified) {
@@ -208,8 +209,8 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
     items.push({ kind: "text", text: fitText(input.copy.fair, INNER, 1, fairFont, measure)[0] ?? "", x: W / 2, y: footTop - 24, font: fairFont, color: HAZE, align: "center" });
     footTop -= 48;
   }
-  const qFont = serif(46, 500, true);
-  const lineFont = serif(30, 500, true);
+  const qFont = display(40, 500);
+  const lineFont = display(27, 500);
   const qLines = question ? fitText(`“${question}”`, INNER, 3, qFont, measure) : [];
   const lLines = lines.flatMap((l) => fitText(l, INNER, one ? 2 : 1, lineFont, measure));
   // One card grows into whatever room the text leaves.

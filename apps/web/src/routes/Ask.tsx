@@ -63,7 +63,7 @@ function AskGuest() {
   );
   return (
     <div data-page className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4 rounded-3xl border border-gold bg-[radial-gradient(90%_140%_at_100%_0%,#3A2F6B_0%,#1C1838_45%,#14142A_100%)] p-6 lg:p-8">
+      <section className="flex flex-col gap-4 rounded-3xl border border-accent bg-[radial-gradient(90%_140%_at_100%_0%,#1E2C52_0%,#0B1020_45%,#0E1424_100%)] p-6 lg:p-8">
         <span className="eyebrow">{t("app.ask.eyebrow")}</span>
         <h1 className="m-0 font-display text-4xl font-medium leading-tight lg:text-5xl">{t("app.ask.title")}</h1>
         <p className="m-0 leading-relaxed text-haze">{t("app.ask.lede")}</p>
@@ -75,7 +75,7 @@ function AskGuest() {
       <div className="flex flex-col gap-3">
         <p className="m-0 text-sm text-haze">{t("app.ask.guest_note")}</p>
         <div className="actions">
-          <a href="/sign-up" className="btn-gold">
+          <a href="/sign-up" className="btn-primary">
             {t("app.ask.guest_cta")}
           </a>
         </div>
@@ -136,7 +136,7 @@ function AskForm() {
         role="radio"
         aria-checked={on}
         onClick={() => setDraft((d) => ({ ...d, spread: s }))}
-        className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm ${on ? "bg-gold font-semibold text-night" : "text-haze"}`}
+        className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm ${on ? "bg-accent font-semibold text-night" : "text-haze"}`}
       >
         <span>{t(s === "one" ? "app.ask.spread_one" : "app.ask.spread_three")}</span>
         {p !== null ? <span className={`text-xs ${on ? "font-medium" : "text-muted"}`}>{formatMoney(p, data.currency)}</span> : null}
@@ -148,7 +148,7 @@ function AskForm() {
   const payArea = blocked ?? (
     <div className="flex flex-col gap-3">
       {data.mode === "test" ? (
-        <p role="note" className="m-0 rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2.5 text-sm leading-relaxed">
+        <p role="note" className="m-0 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm leading-relaxed">
           {t("app.ask.test_mode")}
         </p>
       ) : null}
@@ -157,7 +157,7 @@ function AskForm() {
           {refused === "verify" ? t("app.ask.verify_email") : refused === "reader_unavailable" ? t("app.ask.reader_unavailable") : t("app.common.went_wrong")}
         </p>
       ) : null}
-      <button type="button" className="btn-gold" disabled={!canPay} onClick={() => void pay()} aria-busy={busy || undefined}>
+      <button type="button" className="btn-primary" disabled={!canPay} onClick={() => void pay()} aria-busy={busy || undefined}>
         {busy ? t("app.ask.paying") : isReader && draft.pickedBy === "reader" ? t("app.ask.pay_only", { price: priceText }) : t("app.ask.pay", { price: priceText })}
       </button>
       <p className="m-0 text-center text-xs leading-relaxed text-muted lg:text-left">{isReader ? t("app.ask.reader_privacy") : t("app.ask.pay_note")}</p>
@@ -171,7 +171,7 @@ function AskForm() {
         <h1 className="m-0 font-display text-4xl font-medium leading-tight lg:text-5xl">{t("app.ask.form_title")}</h1>
       </div>
       {cancelled && !refused ? (
-        <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm leading-relaxed">
+        <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm leading-relaxed">
           {t("app.ask.cancelled")}
         </p>
       ) : null}
@@ -230,7 +230,7 @@ function AskForm() {
                     languages={r.languages}
                   />
                   {r.rating ? (
-                    <button type="button" className="min-h-11 self-start px-1 text-sm text-gold underline-offset-4 hover:underline" onClick={() => setReviewsOf(r)}>
+                    <button type="button" className="min-h-11 self-start px-1 text-sm text-accent underline-offset-4 hover:underline" onClick={() => setReviewsOf(r)}>
                       {t("app.reviews.read")}
                     </button>
                   ) : null}
@@ -258,21 +258,21 @@ function AskForm() {
             <span id="ask-spread" className="text-sm font-medium text-haze">
               {t("app.ask.spread_label")}
             </span>
-            <div role="radiogroup" aria-labelledby="ask-spread" className="flex gap-1 rounded-[18px] border border-gold/20 bg-night p-1">
+            <div role="radiogroup" aria-labelledby="ask-spread" className="flex gap-1 rounded-[18px] border border-accent/20 bg-night p-1">
               {spreadButton("one")}
               {spreadButton("three")}
             </div>
             <span className="text-xs text-muted">{t("app.ask.currency_note")}</span>
           </div>
           {isReader ? (
-            <p className="m-0 flex gap-2.5 rounded-xl border border-gold/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">
+            <p className="m-0 flex gap-2.5 rounded-xl border border-accent/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">
               <Clock />
               <span>{t("app.ask.reader_timing", { hours })}</span>
             </p>
           ) : null}
           <div className="lg:hidden">{payArea}</div>
         </section>
-        <aside aria-labelledby="ask-sum" className="panel flex flex-col gap-4 border-gold/40 bg-[linear-gradient(160deg,#241F46,#14142A)] p-5 lg:p-6">
+        <aside aria-labelledby="ask-sum" className="panel flex flex-col gap-4 border-accent/40 bg-[linear-gradient(160deg,#18213B,#0E1424)] p-5 lg:p-6">
           <h2 id="ask-sum" className="m-0 hidden font-display text-[28px] font-medium lg:block">
             {t("app.ask.summary_title")}
           </h2>
@@ -283,7 +283,7 @@ function AskForm() {
               [t("app.ask.summary_time"), isReader ? t("app.ask.summary_reader_time", { hours }) : t("app.ask.summary_time_value")],
               [t("app.ask.summary_price"), priceText]
             ].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 border-b border-gold/10 py-2.5 text-sm last:border-0">
+              <div key={k} className="flex justify-between gap-3 border-b border-accent/10 py-2.5 text-sm last:border-0">
                 <dt className="text-muted">{k}</dt>
                 <dd className="m-0 text-right">{v}</dd>
               </div>
@@ -301,7 +301,7 @@ function AskForm() {
 /** One option of a radio group, drawn as a card (mockup R1). The input stays in the page for keyboards and readers. */
 function Choice({ name, on, onSelect, title, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
   return (
-    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-gold shadow-[inset_0_0_0_1px_#D8B46A]" : "border-gold/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold`}>
+    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
       <input type="radio" name={name} checked={on} disabled={disabled} onChange={onSelect} className="sr-only" />
       <span className="flex items-baseline justify-between gap-3">
         <span className={compact ? "text-[15px] font-semibold" : "font-display text-2xl"}>{title}</span>
@@ -323,20 +323,20 @@ function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages 
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${on ? "border-gold shadow-[inset_0_0_0_1px_#D8B46A]" : "border-gold/20"}`}
+      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/20"}`}
     >
-      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-gold text-night" : "bg-[#2A2350] text-gold"}`}>
+      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-accent text-night" : "bg-[#16203A] text-accent"}`}>
         {mark}
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold">{name}</span>
-        {rating ? <span className="text-xs text-gold">{rating}</span> : null}
+        {rating ? <span className="text-xs text-accent">{rating}</span> : null}
         {text ? <span className="text-[13px] leading-relaxed text-haze">{text}</span> : null}
         {languages.length ? <span className="text-xs text-haze">{t("app.ask.reads_in", { languages: languages.map((l) => LANGUAGE_NAMES[l] ?? l).join(" · ") })}</span> : null}
         {focus.length ? (
           <span className="flex flex-wrap gap-1.5">
             {focus.filter((f): f is (typeof FOCUS)[number] => (FOCUS as readonly string[]).includes(f)).map((f) => (
-              <span key={f} className="rounded-full border border-gold/20 px-2.5 py-0.5 text-xs text-haze">
+              <span key={f} className="rounded-full border border-accent/20 px-2.5 py-0.5 text-xs text-haze">
                 {t(`app.reader.focus_${f}`)}
               </span>
             ))}
@@ -354,8 +354,8 @@ const Star = () => (
 );
 const Clock = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="mt-px flex-none">
-    <circle cx="12" cy="12" r="9" fill="none" stroke="#B9B4CF" strokeWidth="1.6" />
-    <path d="M12 7v5l3 2" fill="none" stroke="#B9B4CF" strokeWidth="1.6" strokeLinecap="round" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="#A9B4C8" strokeWidth="1.6" />
+    <path d="M12 7v5l3 2" fill="none" stroke="#A9B4C8" strokeWidth="1.6" strokeLinecap="round" />
   </svg>
 );
 
@@ -365,7 +365,7 @@ export function AskState({ state, limit, resetsAt, onEdit }: { state: "support" 
   const zone = user?.timeZone ?? "UTC";
   if (state === "support")
     return (
-      <div className="flex flex-col gap-3 rounded-2xl border border-gold/20 bg-ink p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
         <h2 className="m-0 font-display text-2xl font-medium">{t("app.ask.support_title")}</h2>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.support_text")}</p>
         <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
@@ -388,7 +388,7 @@ export function AskState({ state, limit, resetsAt, onEdit }: { state: "support" 
   if (state === "limit") {
     const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(resetsAt));
     return (
-      <div className="flex flex-col gap-3 rounded-2xl border border-gold/20 bg-ink p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
         <h2 className="m-0 font-display text-2xl font-medium">{t("app.ask.limit_title", { n: String(limit) })}</h2>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.limit_text", { time: `${time} on ${new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: zone }).format(new Date(resetsAt))}` })}</p>
         <a className="btn-ghost" href="/journal">
@@ -398,7 +398,7 @@ export function AskState({ state, limit, resetsAt, onEdit }: { state: "support" 
     );
   }
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-gold/20 bg-ink p-4">
+    <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
       <h2 className="m-0 font-display text-2xl font-medium">{t("app.ask.paused_title")}</h2>
       <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.paused_text")}</p>
     </div>

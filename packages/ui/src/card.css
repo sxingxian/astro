@@ -1,16 +1,16 @@
-/* Card visuals shared by the landing page and the app. */
+/* Card visuals shared by the landing page and the app. Orbit look: gold belongs to the cards (trim, numbers, reversed). */
 @layer components {
 .card-back {
-  box-sizing: border-box; border: 1px solid var(--astro-gold); border-radius: 12px; background-color: #1C1838;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(216, 180, 106, 0.16) 0 1px, transparent 1px 14px),
-    repeating-linear-gradient(-45deg, rgba(216, 180, 106, 0.16) 0 1px, transparent 1px 14px);
+  box-sizing: border-box; border: 1px solid var(--astro-gold); border-radius: 12px;
+  /* Orbit rings, a gold planet and a moon; strokes stay 1 px at every card size. */
+  background: #0B1020 center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 160'%3E%3Crect x='6' y='6' width='88' height='148' rx='5' fill='none' stroke='%23E9B44C' stroke-opacity='.3' vector-effect='non-scaling-stroke'/%3E%3Cg fill='none' stroke='%238CB2FF' stroke-opacity='.45' vector-effect='non-scaling-stroke'%3E%3Ccircle cx='50' cy='80' r='30' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='50' cy='80' r='18' vector-effect='non-scaling-stroke'/%3E%3Cellipse cx='50' cy='80' rx='42' ry='14' transform='rotate(-20 50 80)' vector-effect='non-scaling-stroke'/%3E%3C/g%3E%3Ccircle cx='50' cy='80' r='6' fill='%23E9B44C'/%3E%3Ccircle cx='89' cy='69.5' r='2.2' fill='%23E6ECF5'/%3E%3C/svg%3E");
 }
 .card-face {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  text-align: center; background: var(--astro-ink); border: 1px solid var(--astro-gold); border-radius: 12px; color: var(--astro-moon);
+  text-align: center; background: var(--astro-moon); border: 1px solid var(--astro-gold); border-radius: 12px; color: var(--astro-night);
 }
+.card-num { font-family: var(--font-mono); letter-spacing: 0.04em; color: var(--astro-gold-deep); }
 .card-figure { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; }
-.card-reversed { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--astro-gold); }
-.card-face::after { content: ""; position: absolute; inset: 6px; border: 1px solid rgba(216, 180, 106, 0.32); border-radius: 8px; pointer-events: none; }
+.card-reversed { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-gold); }
+.card-face::after { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(233, 180, 76, 0.55); border-radius: 8px; pointer-events: none; }
 }

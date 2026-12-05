@@ -31,7 +31,7 @@ export function createStarfield(canvas: HTMLCanvasElement, opts: { count: number
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  const material = new PointsMaterial({ color: 0xede6d6, size: 0.05, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false });
+  const material = new PointsMaterial({ color: 0xe6ecf5, size: 0.05, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false });
   const points = new Points(geometry, material);
   scene.add(points);
 

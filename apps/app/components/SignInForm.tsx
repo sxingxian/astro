@@ -47,7 +47,7 @@ export function SignInForm({ mode, siteKey }: { mode: "on" | "off"; siteKey: str
       </div>
       <Turnstile mode={mode} siteKey={siteKey} action="sign-in" onToken={onToken} />
       <FormError message={error} />
-      <button type="submit" className="btn-gold w-full" disabled={busy}>{busy ? t("app.sign_in.button_busy") : t("app.sign_in.button")}</button>
+      <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? t("app.sign_in.button_busy") : t("app.sign_in.button")}</button>
     </form>
   );
 }

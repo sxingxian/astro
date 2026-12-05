@@ -39,7 +39,7 @@ export function TwoStepChallenge() {
         </div>
       )}
       <FormError message={error} />
-      <button type="submit" className="btn-gold w-full" disabled={busy}>{busy ? t("app.two_step.verify_busy") : t("app.two_step.verify")}</button>
+      <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? t("app.two_step.verify_busy") : t("app.two_step.verify")}</button>
       <button type="button" className="btn-ghost w-full" onClick={() => { setBackup(!backup); setError(null); }}>
         {backup ? t("app.two_step.use_app") : t("app.two_step.use_backup")}
       </button>

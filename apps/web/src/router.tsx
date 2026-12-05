@@ -107,7 +107,7 @@ function Frame() {
     moving.current = null;
   }, [location.key]);
   useEffect(() => {
-    // Moving keeps the current screen up (gold line on) until the next screen's data is in, for up to HOLD_MS; then
+    // Moving keeps the current screen up (loading line on) until the next screen's data is in, for up to HOLD_MS; then
     // the new screen appears whole. Slower loads switch over and show its placeholder. The last tap wins.
     let seq = 0;
     setNavigator((to, { replace }) => {

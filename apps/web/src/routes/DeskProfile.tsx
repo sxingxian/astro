@@ -41,7 +41,7 @@ function ProfileForm({ data }: { data: DeskData }) {
         <h1 className="m-0 font-display text-4xl font-medium">{t("app.desk.profile_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.profile_note")}</p>
       </div>
-      {p?.pending ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{t("app.desk.profile_waiting")}</p> : null}
+      {p?.pending ? <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">{t("app.desk.profile_waiting")}</p> : null}
       <form className="panel flex flex-col gap-5 p-5" onSubmit={(e) => (e.preventDefault(), void save())}>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pf-name" className="text-sm font-medium text-haze">{t("app.desk.name")}</label>
@@ -57,7 +57,7 @@ function ProfileForm({ data }: { data: DeskData }) {
           <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.desk.focus")}</legend>
           <div className="flex flex-wrap gap-2">
             {FOCUS.map((f) => (
-              <button key={f} type="button" aria-pressed={focus.includes(f)} onClick={() => toggle(f)} className={`min-h-11 rounded-full border px-3.5 text-sm ${focus.includes(f) ? "border-gold bg-gold text-night" : "border-gold/25 text-haze"}`}>
+              <button key={f} type="button" aria-pressed={focus.includes(f)} onClick={() => toggle(f)} className={`min-h-11 rounded-full border px-3.5 text-sm ${focus.includes(f) ? "border-accent bg-accent text-night" : "border-accent/25 text-haze"}`}>
                 {t(`app.reader.focus_${f}`)}
               </button>
             ))}
@@ -68,7 +68,7 @@ function ProfileForm({ data }: { data: DeskData }) {
             {state === "saved" ? t("app.desk.profile_saved") : state === "contact" ? t("app.desk.profile_contact") : t("app.common.went_wrong")}
           </p>
         ) : null}
-        <button type="submit" className="btn-gold" disabled={busy || !valid} aria-busy={busy || undefined}>{t("app.desk.profile_save")}</button>
+        <button type="submit" className="btn-primary" disabled={busy || !valid} aria-busy={busy || undefined}>{t("app.desk.profile_save")}</button>
       </form>
       {p ? <Languages initial={p.languages} /> : null}
     </div>
@@ -102,7 +102,7 @@ function Languages({ initial }: { initial: string[] }) {
       <legend className="float-left mb-1 p-0 text-sm font-medium text-haze">{t("app.desk.languages")}</legend>
       <div className="flex flex-wrap gap-2">
         {LANGUAGES.map((l) => (
-          <button key={l.id} type="button" lang={l.lang} aria-pressed={chosen.includes(l.id)} disabled={busy} onClick={() => void toggle(l.id)} className={`min-h-11 rounded-full border px-3.5 text-sm ${chosen.includes(l.id) ? "border-gold bg-gold text-night" : "border-gold/25 text-haze"}`}>
+          <button key={l.id} type="button" lang={l.lang} aria-pressed={chosen.includes(l.id)} disabled={busy} onClick={() => void toggle(l.id)} className={`min-h-11 rounded-full border px-3.5 text-sm ${chosen.includes(l.id) ? "border-accent bg-accent text-night" : "border-accent/25 text-haze"}`}>
             {l.name}
           </button>
         ))}

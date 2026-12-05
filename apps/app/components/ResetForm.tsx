@@ -30,7 +30,7 @@ export function ResetForm({ token }: { token: string }) {
       <div className="flex flex-col gap-4">
         <p className="m-0 font-display text-2xl">{t("app.reset.done_title")}</p>
         <p className="m-0 text-haze">{t("app.reset.done_text")}</p>
-        <a className="btn-gold" href="/sign-in">{t("app.reset.done_button")}</a>
+        <a className="btn-primary" href="/sign-in">{t("app.reset.done_button")}</a>
       </div>
     );
 
@@ -38,7 +38,7 @@ export function ResetForm({ token }: { token: string }) {
     <form onSubmit={submit} className="flex flex-col gap-5">
       {fields}
       <FormError message={error} />
-      <button type="submit" className="btn-gold w-full" disabled={busy}>{busy ? t("app.reset.button_busy") : t("app.reset.button")}</button>
+      <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? t("app.reset.button_busy") : t("app.reset.button")}</button>
     </form>
   );
 }

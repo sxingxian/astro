@@ -61,12 +61,12 @@ export function DatePicker({ id, label, value, onChange, min, max, labels, local
   return (
     <div ref={wrap} className="relative flex min-w-0 flex-col gap-2">
       <span id={`${id}-label`} className="text-sm text-haze">{label}</span>
-      <button ref={button} id={id} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={toggle} className={`input flex items-center gap-2 px-3 text-left ${open ? "border-gold" : ""}`}>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="flex-none text-gold"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+      <button ref={button} id={id} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={toggle} className={`input flex items-center gap-2 px-3 text-left ${open ? "border-accent" : ""}`}>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="flex-none text-accent"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
         <span className="truncate">{shown}</span>
       </button>
       {open ? (
-        <div role="dialog" aria-labelledby={`${id}-label`} onKeyDown={keys} className="absolute left-0 top-full z-30 mt-2 w-[296px] max-w-[calc(100vw-2rem)] rounded-2xl border border-gold/35 bg-[#1A1934] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+        <div role="dialog" aria-labelledby={`${id}-label`} onKeyDown={keys} className="absolute left-0 top-full z-30 mt-2 w-[296px] max-w-[calc(100vw-2rem)] rounded-2xl border border-accent/35 bg-[#111A2E] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
           <div className="mb-1 flex items-center justify-between">
             <button type="button" className={arrow} aria-label={labels.prev} disabled={addMonths(month, -1) < min.slice(0, 7)} onClick={() => setMonth(addMonths(month, -1))}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -92,7 +92,7 @@ export function DatePicker({ id, label, value, onChange, min, max, labels, local
                   aria-pressed={d === value}
                   aria-current={d === max ? "date" : undefined}
                   onClick={() => pick(d)}
-                  className={`mx-auto flex size-9 items-center justify-center rounded-full disabled:text-muted/40 ${d === value ? "bg-gold font-semibold text-night" : d === max ? "text-gold ring-1 ring-gold/50" : "text-moon"}`}
+                  className={`mx-auto flex size-9 items-center justify-center rounded-full disabled:text-muted/40 ${d === value ? "bg-accent font-semibold text-night" : d === max ? "text-accent ring-1 ring-accent/50" : "text-moon"}`}
                 >
                   {Number(d.slice(8))}
                 </button>
@@ -101,8 +101,8 @@ export function DatePicker({ id, label, value, onChange, min, max, labels, local
               )
             )}
           </div>
-          <div className="mt-2 flex gap-2 border-t border-gold/15 pt-2">
-            <button type="button" className="min-h-9 rounded-full px-3 text-sm text-gold" onClick={() => pick(max)}>{labels.today}</button>
+          <div className="mt-2 flex gap-2 border-t border-accent/15 pt-2">
+            <button type="button" className="min-h-9 rounded-full px-3 text-sm text-accent" onClick={() => pick(max)}>{labels.today}</button>
             {yesterday >= min ? <button type="button" className="min-h-9 rounded-full px-3 text-sm text-haze" onClick={() => pick(yesterday)}>{labels.yesterday}</button> : null}
           </div>
         </div>

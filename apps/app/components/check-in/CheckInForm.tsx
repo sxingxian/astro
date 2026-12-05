@@ -36,8 +36,8 @@ export function CheckInForm({ sessionId }: { sessionId: string }) {
       <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-3 p-0 font-display text-2xl">{t("app.check_in.question")}</legend>
         {OPTIONS.map((o) => (
-          <label key={o.value} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 ${outcome === o.value ? "border-gold bg-[#1C1838]" : "border-gold/25 bg-ink"}`}>
-            <input type="radio" name="outcome" value={o.value} checked={outcome === o.value} onChange={() => setOutcome(o.value)} className="size-5 accent-gold" />
+          <label key={o.value} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 ${outcome === o.value ? "border-accent bg-[#0B1020]" : "border-accent/25 bg-ink"}`}>
+            <input type="radio" name="outcome" value={o.value} checked={outcome === o.value} onChange={() => setOutcome(o.value)} className="size-5 accent-accent" />
             {t(o.label)}
           </label>
         ))}
@@ -48,7 +48,7 @@ export function CheckInForm({ sessionId }: { sessionId: string }) {
       </div>
       <FormError message={error} />
       <div className="actions mt-auto">
-        <button type="submit" className="btn-gold" disabled={busy}>{t("app.check_in.save")}</button>
+        <button type="submit" className="btn-primary" disabled={busy}>{t("app.check_in.save")}</button>
         <button type="button" className="btn-ghost" disabled={busy} onClick={() => void send("skipped")}>{t("app.check_in.skip")}</button>
       </div>
       <p className="m-0 text-xs text-muted">{t("app.check_in.privacy")}</p>

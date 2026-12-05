@@ -16,7 +16,7 @@ export default function LegalPage({ page }: { page: "terms" | "privacy" | "guide
   return (
       <article data-page className="legal flex max-w-[720px] flex-col gap-6">
         {/* Legal pages stay English until the lawyer approves a Chinese version (owner, 1 Dec). */}
-        {t.locale === "zh" ? <p role="note" className="m-0 rounded-xl border border-gold/25 bg-gold/5 px-4 py-3 text-sm leading-relaxed">{t("app.legal.english_note")}</p> : null}
+        {t.locale === "zh" ? <p role="note" className="m-0 rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-sm leading-relaxed">{t("app.legal.english_note")}</p> : null}
         <div lang="en-GB" className="contents">
           <DocView doc={legal.doc} />
         </div>

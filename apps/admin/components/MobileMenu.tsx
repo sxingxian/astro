@@ -11,7 +11,7 @@ export function MobileMenu({ children }: { children: React.ReactNode }) {
   // Choosing a page closes the panel; the new page is what the person wants to see.
   useEffect(() => dialog.current?.close(), [path]);
   return (
-    <div className="lg:hidden sticky top-0 z-30 flex items-center gap-2 h-14 px-3 border-b border-gold/12 bg-deep/95 backdrop-blur">
+    <div className="lg:hidden sticky top-0 z-30 flex items-center gap-2 h-14 px-3 border-b border-accent/12 bg-deep/95 backdrop-blur">
       <span className="px-1 flex items-center gap-2">
         <Brand />
         <span className="text-[11px] text-muted">Admin</span>

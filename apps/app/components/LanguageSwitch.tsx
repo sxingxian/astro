@@ -34,7 +34,7 @@ export function LanguageSwitch({ note = false }: { note?: boolean }) {
         {(["en", "zh"] as const).map((l, i) => (
           <span key={l} className="flex items-center gap-1">
             {i > 0 ? <span aria-hidden="true" className="text-muted">/</span> : null}
-            <button type="button" lang={LANGS[l]} aria-pressed={l === current} disabled={busy} onClick={() => void choose(l)} className={`min-h-11 rounded-full px-2.5 ${l === current ? "font-semibold text-gold" : "text-moon underline-offset-4 hover:underline"}`}>
+            <button type="button" lang={LANGS[l]} aria-pressed={l === current} disabled={busy} onClick={() => void choose(l)} className={`min-h-11 rounded-full px-2.5 ${l === current ? "font-semibold text-accent" : "text-moon underline-offset-4 hover:underline"}`}>
               {NAMES[l]}
             </button>
           </span>

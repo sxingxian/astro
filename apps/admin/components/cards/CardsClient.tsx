@@ -154,7 +154,7 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" className="btn" disabled={busy || edited.length === 0 || Boolean(invalid)} onClick={save}>Save draft</button>
-          <button type="button" className="btn btn-gold" disabled={busy || pending.length === 0} onClick={() => { setError(null); setPublishing(true); }}>
+          <button type="button" className="btn btn-primary" disabled={busy || pending.length === 0} onClick={() => { setError(null); setPublishing(true); }}>
             {pending.length ? `Publish ${changes(pending.length)}` : "Nothing to publish"}
           </button>
           {notice ? <p role="status" className="m-0 text-sm text-ok">{notice}</p> : null}
@@ -177,7 +177,7 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
                 key={g.id}
                 href={`/cards?group=${g.id}${locale === "zh" ? "&lang=zh" : ""}`}
                 aria-current={g.id === group && !q ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] no-underline ${g.id === group && !q ? "border-nebula bg-nebula text-moon" : "border-gold/25 text-haze"}`}
+                className={`inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] no-underline ${g.id === group && !q ? "border-nebula bg-nebula text-moon" : "border-accent/25 text-haze"}`}
               >
                 {g.label}
               </Link>
@@ -196,7 +196,7 @@ export function CardsClient({ locale, cards, group, card, fields, pending, live,
                     <span>{cardTitle(c)}</span>
                     {match ? <Excerpt match={match} /> : null}
                   </span>
-                  {c.draft ? <span className="text-[11px] text-gold">Draft</span> : null}
+                  {c.draft ? <span className="text-[11px] text-accent">Draft</span> : null}
                 </Link>
               </li>
             ))}

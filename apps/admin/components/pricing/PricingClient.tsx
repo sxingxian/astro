@@ -181,20 +181,20 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
       </div>
       <FormError message={invalidIn(rows) ? "Enter amounts like 4.00." : error} />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-gold" disabled={!stripeConnected || invalidIn(rows) || changesFor(rows).length === 0} onClick={() => (setPriceTab(product), setAsking("prices"))}>Save and sync to Stripe</button>
+        <button type="button" className="btn btn-primary" disabled={!stripeConnected || invalidIn(rows) || changesFor(rows).length === 0} onClick={() => (setPriceTab(product), setAsking("prices"))}>Save and sync to Stripe</button>
         <span className="text-xs text-muted">Asks for your code. Each price must be 0.50 to 999,999.99 (Stripe's limits).</span>
       </div>
     </>
   );
   return (
     <div className="flex max-w-[960px] flex-col gap-5">
-      {notice ? <p role="status" className="m-0 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm">{notice}</p> : null}
-      <section className={`panel flex flex-col gap-3 p-5 ${mode === "live" ? "border-[#7CC4A4]/50" : "border-gold/50"}`} aria-labelledby="mode-h">
+      {notice ? <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">{notice}</p> : null}
+      <section className={`panel flex flex-col gap-3 p-5 ${mode === "live" ? "border-[#7CC4A4]/50" : "border-accent/50"}`} aria-labelledby="mode-h">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="mode-h" className="m-0 flex items-center gap-2.5 text-base font-semibold">
               Stripe mode
-              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${mode === "live" ? "border-[#7CC4A4]/50 text-[#7CC4A4]" : "border-gold/50 text-gold"}`}>{MODE[mode]}</span>
+              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${mode === "live" ? "border-[#7CC4A4]/50 text-[#7CC4A4]" : "border-accent/50 text-accent"}`}>{MODE[mode]}</span>
             </h2>
             <p className="m-0 text-sm text-haze">{mode === "live" ? "Everyone can buy, and real cards are charged." : "Only staff can buy, with Stripe's test cards. Everyone else sees AI readings as paused."}</p>
           </div>
@@ -209,9 +209,9 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
             <h2 id="ai-h" className="m-0 text-base font-semibold">AI readings</h2>
             <p className="m-0 text-sm text-haze">Test and Live have their own prices in Stripe. Readings already paid keep the price they paid.</p>
           </div>
-          <div role="tablist" aria-label="Prices for" className="flex gap-1 rounded-full border border-gold/30 p-1">
+          <div role="tablist" aria-label="Prices for" className="flex gap-1 rounded-full border border-accent/30 p-1">
             {(["test", "live"] as const).map((m) => (
-              <button key={m} type="button" role="tab" aria-selected={view === m} onClick={() => setView(m)} className={`min-h-9 rounded-full px-4 text-sm ${view === m ? "bg-gold font-semibold text-night" : "text-haze"}`}>
+              <button key={m} type="button" role="tab" aria-selected={view === m} onClick={() => setView(m)} className={`min-h-9 rounded-full px-4 text-sm ${view === m ? "bg-accent font-semibold text-night" : "text-haze"}`}>
                 {MODE[m]} prices
               </button>
             ))}
@@ -230,8 +230,8 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           <legend className="sr-only">Challenge this reading</legend>
           <div className="flex flex-wrap gap-2">
             {CHALLENGE_MODES.map((m) => (
-              <label key={m.value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm ${challenge === m.value ? "border-gold bg-gold/10" : "border-gold/25"}`}>
-                <input type="radio" name="challenge-mode" value={m.value} checked={challenge === m.value} onChange={() => setChallenge(m.value)} className="accent-[#D8B26E]" />
+              <label key={m.value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm ${challenge === m.value ? "border-accent bg-accent/10" : "border-accent/25"}`}>
+                <input type="radio" name="challenge-mode" value={m.value} checked={challenge === m.value} onChange={() => setChallenge(m.value)} className="accent-[#8CB2FF]" />
                 {m.label}
               </label>
             ))}
@@ -239,11 +239,11 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           <span className="text-xs text-muted">{CHALLENGE_MODES.find((m) => m.value === challenge)?.hint} A challenge already asked for finishes whatever you choose.</span>
         </fieldset>
         <div>
-          <button type="button" className="btn btn-gold" disabled={challenge === savedChallenge} onClick={() => setAsking("challenge")}>Save</button>
+          <button type="button" className="btn btn-primary" disabled={challenge === savedChallenge} onClick={() => setAsking("challenge")}>Save</button>
         </div>
         {challenge === "paid" || savedChallenge === "paid" ? (
           <>
-            <p className="m-0 rounded-xl border border-gold/25 px-4 py-3 text-sm text-haze">Stripe keeps about S$0.50 plus 3.4% of each payment, so fees under S$2 lose much of their value. Failed paid challenges are refunded automatically.</p>
+            <p className="m-0 rounded-xl border border-accent/25 px-4 py-3 text-sm text-haze">Stripe keeps about S$0.50 plus 3.4% of each payment, so fees under S$2 lose much of their value. Failed paid challenges are refunded automatically.</p>
             {priceTable(challengeRows, "challenge")}
           </>
         ) : (
@@ -255,7 +255,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         <h2 id="sell-h" className="m-0 text-base font-semibold">AI readings: selling</h2>
         <div className="flex min-h-11 items-center justify-between gap-3">
           <span className="text-sm">AI readings on sale{sellable ? "" : ` (set all four ${MODE[mode]} prices first)`}</span>
-          <button type="button" role="switch" aria-checked={onSale} aria-label="AI readings on sale" disabled={!sellable && !onSale} onClick={() => setOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${onSale ? "border-gold bg-gold" : "border-gold/40 bg-transparent"}`}>
+          <button type="button" role="switch" aria-checked={onSale} aria-label="AI readings on sale" disabled={!sellable && !onSale} onClick={() => setOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${onSale ? "border-accent bg-accent" : "border-accent/40 bg-transparent"}`}>
             <span className={`absolute left-0.5 top-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${onSale ? "translate-x-5 bg-night" : "bg-moon"}`} />
           </button>
         </div>
@@ -270,7 +270,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           <span className="text-xs text-muted">0 to 50. AI readings of draws people log from their own deck; counted apart from the paid questions above.</span>
         </div>
         <div>
-          <button type="button" className="btn btn-gold" disabled={!sellingChanged} onClick={() => setAsking("selling")}>Save</button>
+          <button type="button" className="btn btn-primary" disabled={!sellingChanged} onClick={() => setAsking("selling")}>Save</button>
         </div>
       </section>
 
@@ -286,7 +286,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         <h2 id="reader-sell-h" className="m-0 text-base font-semibold">Real readers: selling, timing and share</h2>
         <div className="flex min-h-11 items-center justify-between gap-3">
           <span className="text-sm">Reader readings on sale{readerSellable ? "" : ` (set all four ${MODE[mode]} reader prices first)`}</span>
-          <button type="button" role="switch" aria-checked={readerOnSale} aria-label="Reader readings on sale" disabled={!readerSellable && !readerOnSale} onClick={() => setReaderOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${readerOnSale ? "border-gold bg-gold" : "border-gold/40 bg-transparent"}`}>
+          <button type="button" role="switch" aria-checked={readerOnSale} aria-label="Reader readings on sale" disabled={!readerSellable && !readerOnSale} onClick={() => setReaderOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${readerOnSale ? "border-accent bg-accent" : "border-accent/40 bg-transparent"}`}>
             <span className={`absolute left-0.5 top-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${readerOnSale ? "translate-x-5 bg-night" : "bg-moon"}`} />
           </button>
         </div>
@@ -301,7 +301,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           ))}
         </div>
         <div>
-          <button type="button" className="btn btn-gold" disabled={!readerChanged} onClick={() => setAsking("reader")}>Save</button>
+          <button type="button" className="btn btn-primary" disabled={!readerChanged} onClick={() => setAsking("reader")}>Save</button>
         </div>
       </section>
       <StepUpDialog
