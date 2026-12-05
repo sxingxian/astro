@@ -152,7 +152,8 @@ After deploy: Portal → Card library → Decks, turn Medieval Feathers on, comp
 
 ### 8.4 Share images, AI and speed
 - Share images draw the line art like any other card (B5).
-- AI readings get the card names and Astro's meanings, as for the Astro deck. La Foundre and Le Consultant use the meanings from §5.5.
+- Meanings: Astro Marseille has its own meaning set, written in the Marseille tradition (number and suit for the pip cards, the numbered order for the trumps) from public-domain sources, never from the Medieval Feathers guidebook. Same fields as today, English and Chinese, editable by the owner in the Card library under keys prefixed `marseille.`. Draft of the trumps and extras for review: "Astro Marseille meanings: trumps and extras (draft)" (5 Dec); the 56 minors follow. Logged Medieval Feathers draws use the same Marseille set.
+- AI readings get the card names and the Astro Marseille meanings.
 - The art is SVG paths in the app's code: a few KB per card, in a separate chunk loaded only by people using Astro Marseille. No image store, no uploads and no extra requests, within Workers Free.
 
 ### 8.5 Portal (B6)
