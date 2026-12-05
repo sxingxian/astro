@@ -116,6 +116,18 @@ A3. Free-text card names for any physical deck. Rejected: no meanings, no AI rea
 - Titles are portal text, so they pass the existing text rules (length, no hidden characters, no links) and are rendered as text, never HTML.
 - Deck data is a few KB, loaded with the card chooser chunk only; no new requests, nothing on the landing page.
 
+### 5.9 As built (Part A, 5 Dec 2026)
+
+Where the build is simpler than the plan above, by design:
+
+- **Titles** are editable in **Portal → Text → App → Medieval Feathers deck** (drafts, preview, publish and history as any wording), in English and 中文; both default to the French. There is no separate Card library → Decks page. XIII has no title key, as it is untitled. "Épées" titles elide ("Deux d'Épées").
+- **Numerals** follow the Marseille order in code and aren't editable.
+- **No on/off switch** for the deck, and the Users page doesn't show it; either can be added if wanted.
+- **Card chooser tabs** keep Astro's labels (Majors, Extras, Wands, Cups, Swords, Pentacles) on both decks; each card shows its French title, numeral and Astro name.
+- **Meanings:** logged Medieval Feathers draws use Astro's meanings for the 78 shared cards, plus the new meanings for La Foundre and Le Consultant. The `marseille.` meaning set ships with Part B.
+- **The deck last logged with** is stored on the user and read by the log forms from `GET /api/log-deck`, not from the session cookie, which caches values that rarely change.
+- **Share images** keep Astro's card names; only the line becomes "Drawn from my own deck · Medieval Feathers".
+
 ## 6. Setup in the browser
 
 After deploy: Portal → Card library → Decks, turn Medieval Feathers on, compare each title and numeral with the printed cards, publish. Check the two new meanings in Card library → Meanings (English and 中文). DEPLOYMENT.md gets a §30 with these steps.
