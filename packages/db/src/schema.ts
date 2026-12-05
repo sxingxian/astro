@@ -29,8 +29,10 @@ export const user = pgTable("user", {
   birthday: text("birthday"),
   birthdaySetAt: ts("birthday_set_at"),
   /** The physical deck they last logged a draw with, preset on the log forms (Medieval Feathers, Part A). */
-  logDeck: text("log_deck", { enum: ["astro", "medieval_feathers"] }).notNull().default("astro")
-}, (t) => [check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
+  logDeck: text("log_deck", { enum: ["astro", "medieval_feathers"] }).notNull().default("astro"),
+  /** The deck Astro's own sealed draws use (Astro Marseille); guests always draw "astro". */
+  deck: text("deck", { enum: ["astro", "astro_marseille"] }).notNull().default("astro")
+}, (t) => [check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
   "session",
@@ -125,7 +127,7 @@ export const drawSession = pgTable(
     season: text("season"),
     /** Astro's sealed deck, or cards drawn from a physical deck by a reader or by the person (can't be verified). */
     source: text("source", { enum: ["sealed", "reader_deck", "own_deck"] }).notNull().default("sealed"),
-    /** The physical deck the cards came from; Astro's sealed draws are always "astro". */
+    /** The deck the cards came from: "astro" or "astro_marseille" for sealed draws, a physical deck for logged ones. */
     deck: text("deck", { enum: ["astro", "medieval_feathers"] }).notNull().default("astro"),
     /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
     question: text("question"),
@@ -142,7 +144,7 @@ export const drawSession = pgTable(
     check("draw_session_season_check", sql`(${t.kind} = 'season') = (${t.season} is not null) and (${t.kind} <> 'season' or ${t.userId} is not null) and (${t.kind} = 'season') = (${t.spread} = 'season') and (${t.season} is null or ${t.season} ~ '^(lny|mid-autumn|new-year|birthday)-[0-9]{4}$')`),
     uniqueIndex("draw_session_season_uq").on(t.userId, t.season).where(sql`${t.kind} = 'season'`),
     check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck', 'own_deck')`),
-    check("draw_session_deck_check", sql`${t.deck} = 'astro' or (${t.deck} = 'medieval_feathers' and ${t.source} in ('reader_deck', 'own_deck'))`),
+    check("draw_session_deck_check", sql`${t.deck} = 'astro' or (${t.deck} = 'astro_marseille' and ${t.source} = 'sealed') or (${t.deck} = 'medieval_feathers' and ${t.source} in ('reader_deck', 'own_deck'))`),
     check("draw_session_question_check", sql`${t.question} is null or (${t.kind} = 'own' and char_length(${t.question}) <= 280)`),
     uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
     uniqueIndex("draw_session_guest_day_uq").on(t.guestHash, t.localDay).where(sql`${t.guestHash} is not null`),
