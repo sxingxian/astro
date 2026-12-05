@@ -10,8 +10,7 @@ import { chineseChecks, MARSEILLE_ZH_CLARIFIER } from "./checks";
 const ids = (list: readonly { cardId: string }[]) => list.map((m) => m.cardId).sort();
 
 describe("Astro Marseille meanings in Chinese", () => {
-  // enabled in Task 3c once all 80 cards are ported
-  it.skip("covers the deck's 80 cards, each once", () => {
+  it("covers the deck's 80 cards, each once", () => {
     expect(ids(marseilleZhMeanings)).toEqual(deckCards("astro_marseille").map((c) => c.id).sort());
   });
 

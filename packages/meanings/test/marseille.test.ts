@@ -12,8 +12,7 @@ const trumps = new Set(deck.filter((c) => c.arcana === "major").map((c) => c.id)
 const ids = marseilleMeanings.map((m) => m.cardId);
 
 describe("Astro Marseille meanings", () => {
-  // enabled in Task 3c once all 80 cards are ported
-  it.skip("covers the deck's 80 cards, each once", () => {
+  it("covers the deck's 80 cards, each once", () => {
     expect([...ids].sort()).toEqual(deck.map((c) => c.id).sort());
   });
 
