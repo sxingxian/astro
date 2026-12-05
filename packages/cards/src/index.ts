@@ -6,7 +6,7 @@ import { zhCards } from "./zh";
 
 export type { Arcana, Card, Element, Suit } from "./types";
 export { majors, minors };
-export { DECKS, deckCards, deckExtras, deckNumeral, inDeck, isDeck, mfHasTitle, mfTitleKey, type DeckId } from "./decks";
+export { DECKS, DRAW_DECKS, deckCards, deckExtras, deckNumeral, drawPools, inDeck, isDeck, isDrawDeck, isMarseille, mfHasTitle, mfTitleKey, type CardDeck, type DeckId, type DrawDeckId } from "./decks";
 
 /** Astro's 78 cards: the sealed deck every Astro draw is shuffled from. */
 export const allCards: readonly Card[] = [...majors, ...minors];
