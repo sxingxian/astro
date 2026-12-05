@@ -58,8 +58,15 @@ export function englishChecks(m: Meaning, trump: boolean): void {
   });
 }
 
+/**
+ * The shape of a set's Chinese clarifier lines. Either way the line starts with its verb, so `pairText` can put it
+ * straight after the card's name: Astro's say "带来…，所以这个主题…。", Astro Marseille's "为旁边的大牌加入…。".
+ */
+export const ASTRO_ZH_CLARIFIER = /^带来[^，]+，所以这个主题.+。$/;
+export const MARSEILLE_ZH_CLARIFIER = /^为(旁边的)?大牌.+。$/;
+
 /** One card's Chinese checks against its English, inside its `describe`. */
-export function chineseChecks(zh: Meaning, en: Meaning): void {
+export function chineseChecks(zh: Meaning, en: Meaning, clarifier: RegExp): void {
   it("has the English's fields and paragraph counts", () => {
     expect(zh.upright.body).toHaveLength(en.upright.body.length);
     expect(zh.reversed.body).toHaveLength(en.reversed.body.length);
@@ -83,6 +90,6 @@ export function chineseChecks(zh: Meaning, en: Meaning): void {
   });
 
   it("reads as a Chinese clarifier", () => {
-    if (zh.asClarifier !== undefined) expect(zh.asClarifier).toMatch(/^带来[^，]+，所以这个主题.+。$/);
+    if (zh.asClarifier !== undefined) expect(zh.asClarifier).toMatch(clarifier);
   });
 }

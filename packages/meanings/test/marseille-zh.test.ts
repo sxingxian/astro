@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { marseilleMeaning, marseilleMeanings } from "../src/marseille/index";
 import { marseilleMeaningIn, marseilleZhMeanings } from "../src/marseille/zh/index";
 import { meaningIn } from "../src/zh/index";
-import { chineseChecks } from "./checks";
+import { chineseChecks, MARSEILLE_ZH_CLARIFIER } from "./checks";
 
 // Astro Marseille's meanings in Chinese, shaped like its English and within the editor's limits.
 
@@ -19,7 +19,7 @@ describe("Astro Marseille meanings in Chinese", () => {
     expect(ids(marseilleZhMeanings)).toEqual(ids(marseilleMeanings));
   });
 
-  for (const zh of marseilleZhMeanings) describe(zh.cardId, () => chineseChecks(zh, marseilleMeaning(zh.cardId)));
+  for (const zh of marseilleZhMeanings) describe(zh.cardId, () => chineseChecks(zh, marseilleMeaning(zh.cardId), MARSEILLE_ZH_CLARIFIER));
 
   it("never repeats a summary", () => {
     const all = marseilleZhMeanings.flatMap((m) => [m.upright.summary, m.reversed.summary]);

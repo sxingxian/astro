@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { pairText } from "../src/compose";
 import { getMeaning } from "../src/index";
 import { meaningIn, zhMeanings } from "../src/zh/index";
-import { chineseChecks } from "./checks";
+import { ASTRO_ZH_CLARIFIER, chineseChecks } from "./checks";
 
 // Plan 5 Part 4a: every card's meaning in Chinese, shaped like the English and within the editor's limits.
 
@@ -12,7 +12,7 @@ describe("Chinese meanings", () => {
     expect(zhMeanings.map((m) => m.cardId).sort()).toEqual([...allCards, ...deckExtras].map((c) => c.id).sort());
   });
 
-  for (const zh of zhMeanings) describe(zh.cardId, () => chineseChecks(zh, getMeaning(zh.cardId)));
+  for (const zh of zhMeanings) describe(zh.cardId, () => chineseChecks(zh, getMeaning(zh.cardId), ASTRO_ZH_CLARIFIER));
 
   it("never repeats a summary", () => {
     const all = zhMeanings.flatMap((m) => [m.upright.summary, m.reversed.summary]);
