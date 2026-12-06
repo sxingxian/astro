@@ -303,7 +303,7 @@ Then **Settings → Variables and Secrets → Add**, choosing type **Secret** fo
 | `BETTER_AUTH_SECRET` | a new 64-character value from your password manager, letters and numbers |
 | `TURNSTILE_SECRET_KEY` | Turnstile secret key (step 6) |
 | `RESEND_API_KEY` | Resend API key (step 7) |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | from step 11 *(plan 4 · part 2)* |
+| Stripe keys | not here: see §22 (test, then live) for each name and which Worker it goes on |
 
 AI company keys are **not** Cloudflare secrets. You add them in the admin portal (step 12), where they're encrypted before they're stored.
 
@@ -338,17 +338,7 @@ Cloudflare updates the database structure on every `astro-api` deploy (`pnpm db:
 
 ## 11. Stripe *(plan 4 · part 2)*
 
-At **dashboard.stripe.com**:
-
-1. Create and activate the account (business details, bank account).
-2. **Developers → Webhooks → Add endpoint**:
-   - URL `https://astroapp.midnightpoetry.studio/api/stripe/webhook`;
-   - events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`.
-
-   Copy the **Signing secret** → `STRIPE_WEBHOOK_SECRET` (step 9).
-3. **Developers → API keys → Create restricted key**, allowing only Checkout Sessions, Prices, Products and Refunds → `STRIPE_SECRET_KEY`.
-4. Prices per currency are set in Astro, not typed into Stripe by hand.
-5. Rehearse in **Test mode** first, paying with card `4242 4242 4242 4242`.
+Create and activate the Stripe account (business details, bank account) at **dashboard.stripe.com**. Everything else, the keys, the webhook and which Worker each one goes on, is in **§22**, for test mode and for going live. (An earlier version of this section listed other webhook events and one combined key: follow §22 instead.)
 
 ## 12. AI services: AI Gateway and keys *(plan 3; AI readings themselves arrive in plan 4)*
 
@@ -679,15 +669,31 @@ If a later change makes a Worker use another shared package, its Include list gr
 2. **Portal → Orders and refunds:** on the first order, **Refund** → a reason and your code. It shows **Refunding**; reload after a minute and it shows **Refunded**. Stripe → **Payments** shows the refund, and you get the "refund made" email.
 3. If a reading doesn't arrive: **Portal → AI settings** → **Test** each service. A failed test there is the usual cause.
 
-**Going live (later, not now):** only after the real Terms, Privacy and refund policy are published. Then, in the browser:
+**Going live (later, not now):** only after the real Terms, Privacy and refund policy are published. Then, in the browser.
 
-1. **Stripe:** switch the dashboard to **Live mode**, finish account activation, and make the same two restricted keys and the same webhook endpoint (same address, same four events) there. Copy each.
-2. **astro-api → Settings → Variables and secrets → Add** (type **Secret**): `STRIPE_LIVE_SECRET_KEY` (`rk_live_…`) and `STRIPE_LIVE_WEBHOOK_SECRET`.
-3. **astro-admin → Settings → Variables and secrets → Add:** `STRIPE_LIVE_PRICES_KEY` (`rk_live_…`).
+Live mode needs **three live values, on two Workers**. Each name below is exact: a Worker ignores any name it doesn't expect, so a misspelt or misplaced key leaves that mode off without an error.
+
+| Name (type **Secret**) | Goes on | Value | Stripe permissions |
+|---|---|---|---|
+| `STRIPE_LIVE_SECRET_KEY` | **astro-api** only | live restricted key `astro-api` (`rk_live_…`) | Checkout Sessions: Write, Refunds: Write, Payment Intents: Write |
+| `STRIPE_LIVE_WEBHOOK_SECRET` | **astro-api** only | the **live** endpoint's signing secret (`whsec_…`) | none (it's not a key) |
+| `STRIPE_LIVE_PRICES_KEY` | **astro-admin** only | live restricted key `astro-admin` (`rk_live_…`) | Products: Write, Prices: Write |
+
+1. **Stripe:** switch the dashboard to **Live mode** and finish account activation. Then, still in Live mode:
+   - **Developers → API keys → Create restricted key** `astro-api`, with the three permissions in the table, everything else **None**. Copy it.
+   - **Create restricted key** `astro-admin`, with **Products: Write** and **Prices: Write**. Copy it.
+   - **Developers → Webhooks → Add endpoint:** the same address and the same four events as the test endpoint (step 1 above). Open it and copy its **Signing secret**. Live and test endpoints have different secrets: the test one won't work here.
+2. **astro-api → Settings → Variables and secrets → Add:** `STRIPE_LIVE_SECRET_KEY` and `STRIPE_LIVE_WEBHOOK_SECRET`.
+3. **astro-admin → Settings → Variables and secrets → Add:** `STRIPE_LIVE_PRICES_KEY`.
 4. **Portal → Pricing → Live prices:** enter the four prices → **Save and sync to Stripe**; each row says **Synced**.
 5. **Stripe mode → Switch to Live** → your code. You're emailed. To pause real sales at any time, **Switch to Test** (customers then see "paused"; readings already paid finish and refund in the mode they were paid in).
 
-A key in the wrong place (a live key in a test setting, or the other way round) is refused, and that mode stays off.
+**Check afterwards:** signed in as staff, open **Ask** and pick each kind of reading. While anything is missing, the reading shows **Why it's paused** (only staff see it). **Live Stripe keys on astro-api** should have a ✓.
+
+- **"Synced" in Pricing but ✗ on that row?** They're different keys: "Synced" only proves astro-admin's prices key. The ✗ means astro-api is missing `STRIPE_LIVE_SECRET_KEY` or `STRIPE_LIVE_WEBHOOK_SECRET`, or one has the wrong name or a test value.
+- **`STRIPE_LIVE_PRICES_KEY` on astro-api by mistake?** Delete it there. astro-api never reads it, and it shouldn't hold a key it doesn't use. Don't rename it to `STRIPE_LIVE_SECRET_KEY` either: it can't take payments, so checkout would be refused.
+- A key in the wrong mode (a live key in a test slot, or the other way round) is refused, and that mode stays off.
+- Saving a secret takes effect straight away: just reload Ask.
 
 **If a reading is refunded with "No AI service":** open **Portal → Orders and refunds**, find the order and press **failed AI tries** under its status. Each try shows the step, the company and why it failed (busy, no answer in time, out of credit, key refused, or a reply that wasn't usable). **Portal → AI settings** also marks the service with "Failed in a paid reading" until you test it again. Each step gets three tries: a fallback from a company the reading isn't using yet, or the same service again 20 seconds later when the failure may pass. With exactly three companies there's never a spare, so a fourth company (even a free Workers AI model) makes readings much sturdier.
 
