@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { CardFace } from "@astro/ui";
 import { useParams } from "react-router";
 import { isMarseille } from "@astro/cards";
@@ -73,7 +74,8 @@ function RevealStage({ face, n, tr, onDone }: { face: ReactNode; n: number | nul
     const done = window.setTimeout(onDone, FLIP_MS + 520);
     return () => { window.clearTimeout(out); window.clearTimeout(done); };
   }, [onDone]);
-  return (
+  // Rendered on <body>, outside the page: it covers the screen while it turns, then fades out and is removed.
+  return createPortal(
     <div className={`reading-sky fixed inset-0 z-50 flex flex-col bg-night transition-opacity duration-300 ${leaving ? "pointer-events-none opacity-0" : "opacity-100"}`}>
       <div className="flex justify-end p-3">
         <button type="button" className="glass glass-btn min-h-11 px-5" onClick={() => { window.dispatchEvent(new Event(FLIP_SKIP_EVENT)); onDone(); }}>{tr("app.reading.skip")}</button>
@@ -85,7 +87,8 @@ function RevealStage({ face, n, tr, onDone }: { face: ReactNode; n: number | nul
         {n ? <p className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent">{tr("app.reading.reveal_status", { n: String(n) })}</p> : null}
         <p className="m-0 max-w-[300px] text-xs leading-relaxed text-haze">{tr("app.reading.reveal_note")}</p>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
