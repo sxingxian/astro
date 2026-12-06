@@ -79,6 +79,13 @@ describe("testService adapters", () => {
     expect(body(calls[0]!.init)).toMatchObject({ model: "model-x", max_tokens: 5 });
   });
 
+  it("says plainly when Gemini refuses the Cloudflare location, and still retries later", async () => {
+    const { fetchFn } = recorder(400, { error: { code: 400, message: "User location is not supported for the API use.", status: "FAILED_PRECONDITION" } });
+    const r = await testService(svc("gemini"), KEY, fetchFn, GW);
+    expect(r).toMatchObject({ ok: false, failure: "other" });
+    expect(r.error).toContain("Cloudflare location");
+  });
+
   it("never echoes the key back in an error", async () => {
     const { fetchFn } = recorder(401, { error: { message: `Incorrect API key provided: ${KEY}. Also ${KEY.slice(3, 15)}` } });
     const r = await testService(svc("openai"), KEY, fetchFn, GW);
