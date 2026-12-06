@@ -183,7 +183,7 @@ export async function startCheckout(
       metadata: { reading_id: id },
       // The card is only held now and charged once the reading is delivered; a reading that fails first lets the
       // hold go, so there's no refund to pay a fee on. Cards only: they're what can be held.
-      payment_method_types: ["card"],
+      allowed_payment_method_types: ["card"],
       payment_intent_data: { capture_method: "manual", metadata: { reading_id: id } },
       customer_email: input.email,
       success_url: `${deps.appUrl}/ask/${id}`,

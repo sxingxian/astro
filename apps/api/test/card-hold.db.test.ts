@@ -66,7 +66,7 @@ describe("the card is held at checkout and charged only on delivery", () => {
     expect(res.status).toBe(200);
     const body = calls("POST /v1/checkout/sessions")[0]!.body;
     expect(body.get("payment_intent_data[capture_method]")).toBe("manual");
-    expect(body.get("payment_method_types[0]")).toBe("card");
+    expect(body.get("allowed_payment_method_types[0]")).toBe("card");
     const [r] = await admin<{ held: boolean }[]>`select held from paid_reading where user_id = ${p.uid}`;
     expect(r?.held).toBe(true);
   });
