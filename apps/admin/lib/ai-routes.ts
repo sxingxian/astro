@@ -14,7 +14,10 @@ export const serviceFields = z.object({
   // Cloudflare Workers AI names start with @ ("@cf/moonshotai/kimi-k2.6"); @ is allowed only there.
   model: z.string().trim().regex(/^@?[A-Za-z0-9._:/-]{1,100}$/),
   baseUrl: z.string().max(300).nullish(),
-  enabled: z.boolean().default(true)
+  enabled: z.boolean().default(true),
+  // USD per million tokens, from the company's price page; 0 for a free tier. Counted against the daily cap.
+  priceIn: z.number().min(0).max(1000).default(0),
+  priceOut: z.number().min(0).max(1000).default(0)
 });
 export const apiKey = z.string().trim().min(8).max(500).regex(/^[\x21-\x7e]+$/);
 

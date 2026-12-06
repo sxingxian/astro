@@ -44,6 +44,8 @@ export const zhApp6: Partial<Record<keyof typeof app, string>> = {
   "app.ask.why_ai_fix": "后台 → AI 设置：每个角色需要来自 3 家公司的 3 个可用服务。",
   "app.ask.why_safety": "近期没有连续的 AI 退款",
   "app.ask.why_safety_fix": "过去 6 小时内有 2 份 AI 解读退款。每个 AI 服务通过测试后即恢复销售：每 15 分钟自动测试，或到 AI 设置中测试。",
+  "app.ask.why_cap": "今天的 AI 花费未达上限",
+  "app.ask.why_cap_fix": "今天（协调世界时）已花费 {spent}，上限 {cap}。可在 AI 设置中提高上限，或等协调世界时午夜重置。",
   "app.ask.why_readers": "有已批准、正在接单的解读师（不含你）",
   "app.ask.why_readers_fix": "后台 → 解读师：批准一位正在接单的解读师。",
   "app.ask.limit_title": "今天已经问了 {n} 个问题",

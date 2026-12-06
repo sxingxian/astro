@@ -353,6 +353,16 @@ const inList = (col: unknown, list: readonly string[]) => sql`${col} in (${sql.r
 export const AI_PROVIDERS = ["anthropic", "openai", "gemini", "openai_compatible", "workers_ai"] as const;
 
 /** An AI service the owner added. The key is AES-256-GCM encrypted (see @astro/server ai/crypto). */
+/**
+ * What the app's AI calls cost each UTC day, in millionths of a dollar, from each reply's tokens and its service's
+ * prices. At the daily cap AI readings and paid challenges stop selling; alertedAt marks the owner's one email.
+ */
+export const aiSpend = pgTable("ai_spend", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  microUsd: bigint("micro_usd", { mode: "number" }).notNull().default(0),
+  alertedAt: ts("alerted_at")
+});
+
 export const aiService = pgTable(
   "ai_service",
   {
@@ -367,6 +377,9 @@ export const aiService = pgTable(
     keyLast4: text("key_last4"),
     enabled: boolean("enabled").notNull().default(true),
     maxTokens: integer("max_tokens").notNull().default(1200),
+    /** Price per million tokens in millionths of a dollar ($0.15 = 150000), from the company's price page; 0 = free. */
+    priceInMicro: integer("price_in_micro").notNull().default(0),
+    priceOutMicro: integer("price_out_micro").notNull().default(0),
     temperature: real("temperature").notNull().default(0.7),
     timeoutMs: integer("timeout_ms").notNull().default(30_000),
     lastTestAt: ts("last_test_at"),

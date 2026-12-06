@@ -44,3 +44,18 @@ test("AI settings say when a tested service later failed in a paid reading", asy
   await row.getByText("Details").click();
   await expect(row).toContainText("No answer within 60 s");
 });
+
+test("AI settings show today's spend against the cap, and each service's prices are edited in its form", async ({ page, context, baseURL }) => {
+  const owner = await seedPerson({ email: `owner-spend-${Date.now()}@example.com`, role: "owner", twoStep: true });
+  await sql`insert into app_setting (key, value) values ('ai_daily_cap_usd', '20'::jsonb) on conflict (key) do update set value = excluded.value`;
+  await sql`insert into ai_spend (day, micro_usd) values (${new Date().toISOString().slice(0, 10)}, 1240000) on conflict (day) do update set micro_usd = excluded.micro_usd, alerted_at = null`;
+  const name = `Priced ${Date.now()}`;
+  await sql`insert into ai_service (provider, name, company, model, enabled, price_in_micro, price_out_micro) values ('workers_ai', ${name}, 'Z.ai', '@cf/zai-org/glm-4.7-flash', true, 150000, 600000)`;
+  await signInAs(context, baseURL, owner.id);
+  await page.goto("/admin/ai");
+  await expect(page.getByText("Spent today (UTC)")).toBeVisible();
+  await expect(page.getByText("$1.24")).toBeVisible();
+  await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: /Edit/ }).click();
+  await expect(page.getByLabel("Price in (USD per 1M tokens)")).toHaveValue("0.15");
+  await expect(page.getByLabel("Price out (USD per 1M tokens)")).toHaveValue("0.6");
+});

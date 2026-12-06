@@ -1,4 +1,4 @@
-import { getSettings, validateRoles } from "@astro/server";
+import { getSettings, spendToday, validateRoles } from "@astro/server";
 import { AiClient } from "@/components/ai/AiClient";
 import { NoAccess } from "@/components/NoAccess";
 import { listServices, listSlots } from "@/lib/ai";
@@ -14,7 +14,7 @@ export default async function AiPage() {
   const staff = await pageStaff("ai.edit");
   if (!staff) return <NoAccess />;
   const db = getDb();
-  const [services, slots, limits] = await Promise.all([listServices(db), listSlots(db), getSettings(db, LIMIT_KEYS)]);
+  const [services, slots, limits, spend] = await Promise.all([listServices(db), listSlots(db), getSettings(db, LIMIT_KEYS), spendToday(db, new Date())]);
   const readiness = validateRoles(slots, services);
   const companies = new Set(slots.map((s) => services.find((x) => x.id === s.serviceId)?.company.trim().toLowerCase())).size;
   return (
@@ -23,6 +23,7 @@ export default async function AiPage() {
       slots={slots}
       readiness={{ ...readiness, companies }}
       limits={limits}
+      spentToday={spend.spent}
     />
   );
 }

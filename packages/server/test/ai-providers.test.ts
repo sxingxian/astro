@@ -131,13 +131,13 @@ describe("generate", () => {
   const prompt = { system: "SYS", user: "USER" };
   it("anthropic: system and user prompt, the text of the first content block", async () => {
     const { calls, fetchFn } = recorder(200, { content: [{ type: "text", text: '{"a":1}' }] });
-    expect(await generate(gen("anthropic"), KEY, fetchFn, GW, prompt)).toEqual({ ok: true, text: '{"a":1}' });
+    expect(await generate(gen("anthropic"), KEY, fetchFn, GW, prompt)).toMatchObject({ ok: true, text: '{"a":1}' });
     expect(body(calls[0]!.init)).toMatchObject({ model: "model-x", max_tokens: 900, temperature: 0.6, system: "SYS", messages: [{ role: "user", content: "USER" }] });
   });
   it("openai and compatible services: messages, JSON output, the first choice's text", async () => {
     for (const s of [gen("openai"), gen("openai_compatible", { baseUrl: "https://llm.example.com/v1" })]) {
       const { calls, fetchFn } = recorder(200, { choices: [{ message: { content: "hello" } }] });
-      expect(await generate(s, KEY, fetchFn, GW, prompt)).toEqual({ ok: true, text: "hello" });
+      expect(await generate(s, KEY, fetchFn, GW, prompt)).toMatchObject({ ok: true, text: "hello" });
       expect(body(calls[0]!.init).messages).toEqual([
         { role: "system", content: "SYS" },
         { role: "user", content: "USER" }
@@ -147,7 +147,7 @@ describe("generate", () => {
   });
   it("gemini: system instruction, JSON output, the first candidate's text, key in a header", async () => {
     const { calls, fetchFn } = recorder(200, { candidates: [{ content: { parts: [{ text: "hi" }] } }] });
-    expect(await generate(gen("gemini"), KEY, fetchFn, GW, prompt)).toEqual({ ok: true, text: "hi" });
+    expect(await generate(gen("gemini"), KEY, fetchFn, GW, prompt)).toMatchObject({ ok: true, text: "hi" });
     expect(body(calls[0]!.init)).toMatchObject({ systemInstruction: { parts: [{ text: "SYS" }] }, generationConfig: { maxOutputTokens: 900, temperature: 0.6, responseMimeType: "application/json" } });
     expect(calls[0]!.url).not.toContain(KEY);
   });
@@ -183,9 +183,9 @@ describe("Cloudflare Workers AI (binding, no key)", () => {
   it("reads the reply as text, as a JSON object, or in the OpenAI shape", async () => {
     const prompt = { system: "s", user: "u" };
     const opts = { ...cf, maxTokens: 900, temperature: 0.7 };
-    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: '{"a":1}' }).ai)).toEqual({ ok: true, text: '{"a":1}' });
-    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: { a: 1 } }).ai)).toEqual({ ok: true, text: '{"a":1}' });
-    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ choices: [{ message: { content: "hi" } }] }).ai)).toEqual({ ok: true, text: "hi" });
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: '{"a":1}' }).ai)).toMatchObject({ ok: true, text: '{"a":1}' });
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: { a: 1 } }).ai)).toMatchObject({ ok: true, text: '{"a":1}' });
+    expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ choices: [{ message: { content: "hi" } }] }).ai)).toMatchObject({ ok: true, text: "hi" });
     expect(await generate(opts, "", unusedFetch, GW, prompt, binding({ response: "  " }).ai)).toMatchObject({ ok: false, failure: "other" });
     const { calls, ai } = binding({ response: "x" });
     await generate(opts, "", unusedFetch, GW, prompt, ai);

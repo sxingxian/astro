@@ -417,6 +417,8 @@ export function AskState({ state, limit, resetsAt, onEdit, reader = false, why }
 type Why = { checks?: PauseCheck[]; mode: "test" | "live"; currency: string };
 
 /** Staff only (the server sends the list to staff alone): each thing a paid reading needs, met or not, with the fix. */
+const dollars = (micro = 0) => `$${(micro / 1_000_000).toFixed(2)}`;
+
 function WhyPaused({ checks, mode, currency, reader }: Required<Why> & { reader: boolean }) {
   const { t } = useSession();
   const m = t(mode === "live" ? "app.ask.why_live" : "app.ask.why_test");
@@ -428,6 +430,7 @@ function WhyPaused({ checks, mode, currency, reader }: Required<Why> & { reader:
     on_sale: [t(reader ? "app.ask.why_on_sale_reader" : "app.ask.why_on_sale_ai"), t("app.ask.why_on_sale_fix")],
     ai: [t("app.ask.why_ai"), t("app.ask.why_ai_fix")],
     safety: [t("app.ask.why_safety"), t("app.ask.why_safety_fix")],
+    cap: [t("app.ask.why_cap"), t("app.ask.why_cap_fix", { spent: dollars(checks.find((c) => c.id === "cap")?.spent), cap: dollars(checks.find((c) => c.id === "cap")?.cap) })],
     readers: [t("app.ask.why_readers"), t("app.ask.why_readers_fix")]
   };
   return (

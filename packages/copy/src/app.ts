@@ -724,6 +724,8 @@ export const app = {
   "app.ask.why_ai_fix": { group: "Ask", label: "Why paused: AI services fix", where: "Ask, staff-only list when paused", default: "Portal → AI settings: each role needs 3 working services from 3 companies.", max: M },
   "app.ask.why_safety": { group: "Ask", label: "Why paused: safety stop", where: "Ask, staff-only list when paused", default: "No run of AI refunds", max: M },
   "app.ask.why_safety_fix": { group: "Ask", label: "Why paused: safety stop fix", where: "Ask, staff-only list when paused", default: "2 AI readings were refunded in the last 6 hours. Sales resume once every AI service passes a test: automatic every 15 minutes, or test them in AI settings.", max: L },
+  "app.ask.why_cap": { group: "Ask", label: "Why paused: spending cap", where: "Ask, staff-only list when paused", default: "Today's AI spend under the cap", max: M },
+  "app.ask.why_cap_fix": { group: "Ask", label: "Why paused: spending cap fix", where: "Ask, staff-only list when paused", default: "{spent} of {cap} today (UTC). Raise the cap in AI settings, or it resets at midnight UTC.", max: L },
   "app.ask.why_readers": { group: "Ask", label: "Why paused: readers", where: "Ask, staff-only list when paused", default: "An approved reader taking requests (not you)", max: M },
   "app.ask.why_readers_fix": { group: "Ask", label: "Why paused: readers fix", where: "Ask, staff-only list when paused", default: "Portal → Readers: approve a reader who is taking requests.", max: M },
   "app.ask.limit_title": { group: "Ask", label: "Daily limit: heading", where: "Ask, after the daily limit", default: "That's {n} questions today", max: M },
