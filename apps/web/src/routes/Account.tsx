@@ -99,13 +99,14 @@ export default function AccountPage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { user, sessions, reader } = data;
-  // Closing a popup re-reads the account, so each row shows what was just saved.
-  const close = () => {
-    setSheet(null);
-    if (window.location.hash) history.replaceState(null, "", window.location.pathname);
+  // Closing a popup re-reads the account, so each row shows what was just saved. A popup closes only itself: the
+  // browser reports a close a moment late, by which time a link may already have opened another one.
+  const close = (id: SheetId) => {
+    setSheet((s) => (s === id ? null : s));
+    if (window.location.hash === `#${id}`) history.replaceState(null, "", window.location.pathname);
     refreshData();
   };
-  const popup = (id: SheetId, title: string, body: ReactNode) => <Sheet id={id} title={title} open={sheet === id} onClose={close}>{body}</Sheet>;
+  const popup = (id: SheetId, title: string, body: ReactNode) => <Sheet id={id} title={title} open={sheet === id} onClose={() => close(id)}>{body}</Sheet>;
   const [bm, bd] = (user.birthday ?? "").split("-").map(Number);
   const birthday = bm && bd ? (t.locale === "zh" ? `${bm}月${bd}日` : `${String(bd).padStart(2, "0")} ${MONTHS[bm - 1]}`) : t("app.account.not_set");
   // The city in English ("Singapore"); in Chinese, the zone's own Chinese name (新加坡标准时间, 协调世界时).
@@ -159,7 +160,7 @@ export default function AccountPage() {
 
       {data.deckOffered ? popup("deck", t("app.deck.am.account_title"), <DeckChoice current={data.deck} art={art} labelledBy="deck-h" />) : null}
       {popup("two-step", t("app.account.two_step"), <TwoStepSetup enabled={user.twoFactorEnabled} />)}
-      {popup("password", t("app.account.password"), <ChangePassword onCancel={close} />)}
+      {popup("password", t("app.account.password"), <ChangePassword onCancel={() => close("password")} />)}
       {popup(
         "devices",
         t("app.account.devices"),
@@ -175,13 +176,13 @@ export default function AccountPage() {
       {popup("time-zone", t("app.account.tz"), <TimeZoneForm current={user.timeZone} zones={Intl.supportedValuesOf("timeZone")} />)}
       {popup("birthday", t("app.account.birthday"), <BirthdayForm current={user.birthday} />)}
       {popup("download", t("app.privacy.download"), <DownloadData />)}
-      {reader ? popup("give-up", t("app.account.give_up"), <GiveUpReader onCancel={close} />) : null}
+      {reader ? popup("give-up", t("app.account.give_up"), <GiveUpReader onCancel={() => close("give-up")} />) : null}
       {popup(
         "delete",
         t("app.account.delete"),
         <div className="flex flex-col gap-3">
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.privacy.delete_account_body")}</p>
-          <DeleteAccount onCancel={close} />
+          <DeleteAccount onCancel={() => close("delete")} />
         </div>
       )}
     </div>
