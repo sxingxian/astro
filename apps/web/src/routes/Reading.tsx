@@ -309,7 +309,7 @@ export default function ReadingPage() {
                 <span className={`relative block ${box}`}>
                   <span className={`absolute left-0 top-0 flex origin-top-left items-end gap-2 ${scale}`}>
                     <span className="flex flex-col items-center gap-1"><FlipCard width={92} height={150} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" deck={face(m.card.id)} /></FlipCard></span>
-                    <span className="flex flex-col items-center gap-1"><FlipCard width={64} height={104} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard></span>
+                    <span className="flex flex-col items-center gap-1 [&_.text-sm]:text-[10.5px] [&_.text-sm]:leading-tight"><FlipCard width={64} height={104} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard></span>
                   </span>
                 </span>
                 <span className={`font-mono text-[10px] uppercase tracking-[0.12em] lg:hidden ${now ? "text-accent" : "text-muted"}`}>{`0${i + 1} · ${tr(LABEL[pos])}`}</span>
