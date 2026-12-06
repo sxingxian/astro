@@ -296,26 +296,27 @@ export default function ReadingPage() {
         <h1 className="sr-only lg:hidden">{tr("app.reading.three_title")}</h1>
 
         {/* The constellation: all six cards, Present raised in the middle (L4, L5). Tapping a pair shows it on phones. */}
-        <div className="reading-glow relative mx-auto h-[214px] w-full max-w-[360px] lg:h-[250px] lg:max-w-none">
+        <div className="reading-glow relative mx-auto h-[214px] w-full max-w-[360px] lg:h-[280px] lg:max-w-none">
           <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path d="M14 70 Q32 30 50 42 T86 26" fill="none" stroke="rgb(140 178 255 / 0.55)" strokeWidth="1.2" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
           </svg>
           {pairs.map(({ pos, i, m, c }) => {
             const now = pos === "present";
-            const place = pos === "past" ? "left-0 top-[96px] lg:left-[8%] lg:top-[72px]" : now ? "left-1/2 top-0 -translate-x-1/2" : "right-0 top-[30px] lg:right-[7%] lg:top-[46px]";
-            // Cards are drawn at 92 × 150 (Major) and 64 × 104 (clarifier) and scaled: L5 desktop 104 × 170 for Present,
-            // 84 × 137 for the others; L4 phones smaller still.
-            const scale = now ? "scale-[0.66] lg:scale-[1.13]" : "scale-[0.46] lg:scale-[0.91]";
-            const box = now ? "h-[99px] w-[108px] lg:h-[170px] lg:w-[185px]" : "h-[69px] w-[75px] lg:h-[137px] lg:w-[149px]";
+            const place = pos === "past" ? "left-0 top-[100px] lg:left-[4%] lg:top-[92px]" : now ? "left-1/2 top-0 -translate-x-1/2" : "right-0 top-[34px] lg:right-[4%] lg:top-[48px]";
+            // Cards are laid out at the sizes their faces were designed for (Major 128 × 216, clarifier 92 × 150), so the
+            // Astro Marseille titles and the "Clarifier" label never overflow, then scaled as a whole: desktop full size
+            // for Present and 80% for the others; phones a thumbnail.
+            const scale = now ? "scale-[0.5] lg:scale-100" : "scale-[0.36] lg:scale-[0.8]";
+            const box = now ? "h-[108px] w-[114px] lg:h-[216px] lg:w-[228px]" : "h-[78px] w-[82px] lg:h-[173px] lg:w-[183px]";
             return (
-              <button key={pos} type="button" aria-label={`${tr(LABEL[pos])}: ${m.title}, ${c.title}`} aria-controls={`pair-${pos}`} onClick={() => setChosen(pos)} className={`absolute flex flex-col items-center gap-1.5 border-0 bg-transparent p-0 transition-opacity ${place} ${pos === chosen ? "opacity-100" : "max-lg:opacity-70"}`}>
+              <button key={pos} type="button" aria-label={`${tr(LABEL[pos])}: ${m.title}, ${c.title}`} aria-controls={`pair-${pos}`} onClick={() => setChosen(pos)} className={`absolute flex cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent p-0 transition-opacity ${place} ${pos === chosen ? "opacity-100" : "max-lg:opacity-70"}`}>
                 <span className={`relative block ${box}`}>
                   <span className={`absolute left-0 top-0 flex origin-top-left items-end gap-2 ${scale}`}>
-                    <span className="flex flex-col items-center gap-1"><FlipCard width={92} height={150} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" deck={face(m.card.id)} /></FlipCard></span>
-                    <span className="flex flex-col items-center gap-1 [&_.text-sm]:text-[10.5px] [&_.text-sm]:leading-tight"><FlipCard width={64} height={104} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard></span>
+                    <FlipCard width={128} height={216} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="md" reversed={m.reversed} className="!h-full !w-full" deck={face(m.card.id)} /></FlipCard>
+                    <FlipCard width={92} height={150} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard>
                   </span>
                 </span>
-                <span className={`font-mono text-[10px] uppercase tracking-[0.12em] lg:hidden ${now ? "text-accent" : "text-muted"}`}>{`0${i + 1} · ${tr(LABEL[pos])}`}</span>
+                <span className={`font-mono text-[10px] uppercase tracking-[0.12em] lg:hidden ${pos === chosen ? "text-accent" : "text-muted"}`}>{`0${i + 1} · ${tr(LABEL[pos])}`}</span>
               </button>
             );
           })}
@@ -323,9 +324,9 @@ export default function ReadingPage() {
 
         <div className="flex flex-col lg:grid lg:grid-cols-3 lg:items-start lg:border-t lg:border-moon/10">
           {pairs.map(({ pos, i, m, c, text }) => (
-            <section key={pos} id={`pair-${pos}`} role="tabpanel" aria-labelledby={`h-${pos}`} className={`flex flex-col gap-3 lg:gap-4 lg:pb-6 lg:pt-7 ${pos === "past" ? "lg:pr-7" : pos === "future" ? "lg:pl-7" : "pair-now lg:-mt-px lg:px-7"} ${pos === chosen ? "" : "max-lg:hidden"}`}>
+            <section key={pos} id={`pair-${pos}`} role="tabpanel" aria-labelledby={`h-${pos}`} className={`flex flex-col gap-3 lg:-mt-px lg:gap-4 lg:px-7 lg:pb-6 lg:pt-7 ${pos === chosen ? "pair-now" : "max-lg:hidden lg:border lg:border-transparent"}`}>
               <div className="flex items-center justify-between gap-3">
-                <h2 id={`h-${pos}`} className={`eyebrow ${pos === "present" ? "lg:text-accent" : ""}`}><span aria-hidden="true">{`0${i + 1} / `}</span>{tr(LABEL[pos])}</h2>
+                <h2 id={`h-${pos}`} className="m-0"><button type="button" aria-pressed={pos === chosen} onClick={() => setChosen(pos)} className={`eyebrow cursor-pointer border-0 bg-transparent p-0 ${pos === chosen ? "lg:text-accent" : ""}`}><span aria-hidden="true">{`0${i + 1} / `}</span>{tr(LABEL[pos])}</button></h2>
                 {m.reversed || c.reversed ? <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{tr("app.card.reversed")}</span> : null}
               </div>
               <p className="m-0 font-display text-[22px] font-semibold leading-snug">{m.title} <span className="font-medium text-muted">{tr("app.reading.with")}</span> {c.title}</p>
