@@ -99,15 +99,17 @@ test("desktop: the picker sits in the side-menu layout with D2's larger fan; the
   await expect(page.getByRole("list", { name: /Your picks: 0 of 3/ })).toBeVisible();
 });
 
-test("phone: everything needed to pick fits on a 390 × 844 screen above the tabs", async ({ browser }) => {
+// Since the liquid glass reading (owner, 6 Dec) the draw screen has no tabs on phones; Turn floats in a glass bar at the bottom.
+test("phone: everything needed to pick fits on a 390 × 844 screen", async ({ browser }) => {
   const ctx = await newVisitor(browser);
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
   await openOneCard(page);
   await expect(stage(page)).toHaveAttribute("data-size", "phone");
   const button = (await page.getByRole("button", { name: "Turn the card" }).boundingBox())!;
-  const tabs = (await page.getByRole("navigation", { name: "App" }).boundingBox())!;
-  expect(button.y + button.height).toBeLessThanOrEqual(tabs.y);
+  const fan = (await stage(page).boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(844);
+  expect(fan.y + fan.height).toBeLessThanOrEqual(button.y);
   await ctx.close();
 });
 

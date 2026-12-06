@@ -27,7 +27,7 @@ const ITEMS: { tab: ShellTab; href: string; label: AppKey }[] = [
 
 
 /** Back on a deeper screen: one step back in the app when there is one, otherwise the given screen. */
-function BackLink({ href, label }: { href: string; label: string }) {
+export function BackLink({ href, label }: { href: string; label: string }) {
   const navigate = useNavigate();
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -47,14 +47,14 @@ function BackLink({ href, label }: { href: string; label: string }) {
  * `back` and `title` make a deeper screen: the phone top bar shows a back arrow and the screen's name instead of the
  * logo. Patterns lives inside Journal on phones, so the phone tabs leave it out; readers get Desk.
  */
-export function AppShell({ current, back, title, children }: { current?: ShellTab; back?: string; title?: string; children: ReactNode }) {
+export function AppShell({ current, back, title, immersive = false, children }: { current?: ShellTab; back?: string; title?: string; immersive?: boolean; children: ReactNode }) {
   const { t, user } = useSession();
   const reader = user?.reader ?? false;
   const phoneTabs = [...ITEMS.filter((i) => i.tab !== "patterns"), ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
   const phoneCurrent = current === "patterns" ? "journal" : current;
   return (
     <div className="lg:flex lg:min-h-dvh">
-      <header className={`sticky top-0 z-30 flex h-14 items-center gap-1 px-2 backdrop-blur lg:hidden ${back ? "bg-night/70" : "border-b border-accent/12 bg-night/95"}`}>
+      <header className={`sticky top-0 z-30 h-14 items-center gap-1 px-2 backdrop-blur lg:hidden ${immersive ? "hidden" : "flex"} ${back ? "bg-night/70" : "border-b border-accent/12 bg-night/95"}`}>
         {back ? (
           <>
             <BackLink href={back} label={t("app.layout.back")} />
@@ -105,10 +105,10 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
           </div>
         )}
       </aside>
-      <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[560px] px-5 pb-28 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10">{children}</div>
+      <div className={`min-w-0 flex-1 ${immersive ? "reading-sky [--bar-offset:0px]" : ""}`}>
+        <div className={`mx-auto w-full max-w-[560px] px-5 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10 ${immersive ? "pb-10" : "pb-28"}`}>{children}</div>
       </div>
-      <nav aria-label={t("app.tabs.label")} className="fixed inset-x-0 bottom-0 z-30 border-t border-accent/15 bg-[#0A0E1A] pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label={t("app.tabs.label")} className={`fixed inset-x-0 bottom-0 z-30 border-t border-accent/15 bg-[#0A0E1A] pb-[env(safe-area-inset-bottom)] lg:hidden ${immersive ? "hidden" : ""}`}>
         <ul className="mx-auto m-0 flex max-w-[560px] list-none p-0">
           {phoneTabs.map((i) => (
             <li key={i.tab} className="flex-1">

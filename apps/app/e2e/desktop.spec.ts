@@ -37,14 +37,19 @@ test("on desktop, screens use two columns where the mockups do; on phones they s
   }
 });
 
-test("every screen has the side menu on desktop and the bottom tabs on phones", async ({ page }) => {
+// Reading screens (draw one, draw three, a reading) are immersive on phones since the liquid glass reading (owner,
+// 6 Dec): their own glass top bar with a back button, no bottom tabs. Every other screen keeps the tabs.
+const immersive = (path: string) => path.startsWith("/draw/") || /^\/reading\/[^/]+$/.test(path);
+
+test("every screen has the side menu on desktop and the bottom tabs on phones (reading screens: a glass back button)", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("shell"));
   // The draw page first: once today's card is drawn it sends you to the reading instead.
   for (const [width, menu] of [[1280, true], [390, false]] as const) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/draw/one");
     await expect(page.getByRole("navigation", { name: "Main menu" }), `/draw/one at ${width}`).toBeVisible({ visible: menu });
-    await expect(page.getByRole("navigation", { name: "App" }), `/draw/one at ${width}`).toBeVisible({ visible: !menu });
+    await expect(page.getByRole("navigation", { name: "App" }), `/draw/one at ${width}`).toBeVisible({ visible: false });
+    if (!menu) await expect(page.getByRole("link", { name: "Back" }), `/draw/one at ${width}`).toBeVisible();
   }
   await page.setViewportSize({ width: 1280, height: 844 });
   await pickCard(page, 7, 78);
@@ -57,7 +62,8 @@ test("every screen has the side menu on desktop and the bottom tabs on phones", 
     for (const path of paths) {
       await page.goto(path);
       await expect(page.getByRole("navigation", { name: "Main menu" }), `${path} at ${width}`).toBeVisible({ visible: menu });
-      await expect(page.getByRole("navigation", { name: "App" }), `${path} at ${width}`).toBeVisible({ visible: tabs });
+      await expect(page.getByRole("navigation", { name: "App" }), `${path} at ${width}`).toBeVisible({ visible: tabs && !immersive(path) });
+      if (!menu && immersive(path)) await expect(page.getByRole("link", { name: "Back" }), `${path} at ${width}`).toBeVisible();
     }
   }
   // Today on desktop follows mockup D1: greeting, Ask panel, the two spreads and the right-hand column.

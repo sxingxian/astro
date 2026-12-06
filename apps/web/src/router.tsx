@@ -57,6 +57,8 @@ interface Screen {
   tab?: ShellTab | ((user: SessionUser | null) => ShellTab);
   back?: (params: Record<string, string | undefined>, search: string) => string;
   title?: AppKey;
+  /** Reading screens (liquid glass, owner 6 Dec): on phones the screen draws its own glass top bar and there are no tabs. */
+  immersive?: boolean;
 }
 
 /** The screen's frame. Opening a screen keeps it in place, so the menu, tabs and top bar never disappear. */
@@ -70,7 +72,7 @@ function ShellLayout() {
   // Opened directly while signed out: straight to sign-in, before the screen asks for data it can't have.
   if (!user && needsSignIn(pathname)) return <Navigate to={signInFor(`${pathname}${search}`)} replace />;
   return (
-    <AppShell current={tab} back={screen.back?.(match?.params ?? {}, search)} title={screen.title ? t(screen.title) : undefined}>
+    <AppShell current={tab} back={screen.back?.(match?.params ?? {}, search)} title={screen.title ? t(screen.title) : undefined} immersive={screen.immersive}>
       <Main>
         <Suspense fallback={<RouteLoading />}>
           <Outlet />
@@ -184,9 +186,9 @@ export const router = createBrowserRouter([
           { path: "/ask", element: <Ask />, handle: { tab: "ask" } satisfies Screen },
           { path: "/ask/:id", element: <AskReading />, handle: { tab: "ask", back: () => "/journal", title: "app.paid.meta" } satisfies Screen },
           { path: "/ask/:id/pick", element: <AskPick />, handle: { tab: "ask", back: () => "/today", title: "app.paid.meta" } satisfies Screen },
-          { path: "/draw/one", element: <DrawOne />, handle: { tab: "today", back: () => "/today", title: "app.draw.one_meta" } satisfies Screen },
-          { path: "/draw/three", element: <DrawThree />, handle: { tab: "today", back: () => "/today", title: "app.draw.three_meta" } satisfies Screen },
-          { path: "/reading/:id", element: <Reading />, handle: { tab: "today", back: () => "/today", title: "app.reading.meta" } satisfies Screen },
+          { path: "/draw/one", element: <DrawOne />, handle: { tab: "today", back: () => "/today", title: "app.draw.one_meta", immersive: true } satisfies Screen },
+          { path: "/draw/three", element: <DrawThree />, handle: { tab: "today", back: () => "/today", title: "app.draw.three_meta", immersive: true } satisfies Screen },
+          { path: "/reading/:id", element: <Reading />, handle: { tab: "today", back: () => "/today", title: "app.reading.meta", immersive: true } satisfies Screen },
           { path: "/reading/:id/verify", element: <Verify />, handle: { tab: (u) => (u ? "journal" : "today"), back: (p, s) => verifyBack(p.id ?? "", s), title: "app.verify.meta" } satisfies Screen },
           { path: "/journal", element: <Journal />, handle: { tab: "journal" } satisfies Screen },
           { path: "/journal/patterns", element: <Patterns />, handle: { tab: "patterns" } satisfies Screen },

@@ -21,32 +21,28 @@ Owner decisions (6 Dec):
   when WebGL is unavailable.
 - Own icons only (Apple's SF Symbols may only be used in apps on Apple platforms).
 
-## What changes
+## What changes (built to match boards L1–L5)
 
-| Where | Change |
-| --- | --- |
-| `globals.css` | `.glass`, `.glass-tint`, `.glass-circle`, `.glass-lens`, fallbacks; `.reading-glow` (A5's 10% blue glow); foil edge and gold glow on turned cards; the flip gets a lift, an expo turn and a gold glow that settles. |
-| `AppShell` | Phones, deeper screens: the top bar loses its hairline and turns see-through; the back arrow is a round glass button and the screen's name is centred (L1, L3). Desktop: the side menu floats as an inset glass panel (10 px in, 22 px corners); the current item is a glass lens. |
-| Picker (`PickerLayout`, `DrawOne`, `DrawThree`, `DrawSeason`) | Soft glow behind the fan; the main button is tinted glass, floating in a bar above the tabs on phones (L1) and in line on desktop. The desktop picker panel is plain ink (its old radial gradient is gone). Fan behaviour unchanged. |
-| `FlipCard` + `FlipSparks` | Lift (140 ms) → turn (520 ms, expo) → gold glow settles. The first card of a reading throws a small burst of gold and blue sparks (our own WebGL, about 3 KB, ≤ 120 sparks, removed after 900 ms). A glass **Skip** button (top right of the bar on phones, bottom right on desktop) finishes every flip at once. |
-| Reading, one card | Phones: a larger card (152 × 258), centred with the mockup's slight tilt; desktop keeps it in the left column. Glow behind the card; keywords as outlined pills; a glass action bar: Share (tinted) and Notes (jumps to the notes). Phones: the bar floats above the tabs. Desktop: it sits at the top right. |
-| Reading, Three pairs | Phones: a glass Past / Present / Future switcher at the top that jumps to each pair, its lens following the pair on screen (all three stay on the page, so screen readers and search still get everything). Desktop: three columns divided by hairlines; Present gets the blue halo. |
+| Board | Screen | Built |
+| --- | --- | --- |
+| L1 | Pick one card (phones) | The screen draws its own glass top bar (round back button, "Today's card" centred); no tabs. Soft glow behind the fan; a dial under the fan marks the chosen card's place; "Turn the card" floats as tinted glass at the bottom. |
+| L2 | The reveal (after a draw) | Full screen: the card turns over on its own (lift → 3D turn → gold glow) with a burst of gold and blue sparks; Skip at the top right; "Card N · turning · sealed" and "The card was fixed when the deck was sealed" underneath. Then the reading shows, card already face up. Not shown when reopening a reading, or with reduced motion. |
+| L3 | Your card (phones) | Top bar: back, the date, and a glass capsule with check-the-shuffle and Share. Large centred card with a slight tilt and gold halo; Upright/Reversed plus keywords as mono pills; the name; the meaning. A floating glass bar: Notes and the tinted "Ask AI or a reader" (opens Ask). No tabs. |
+| L4 | Three pairs (phones) | The Past / Present / Future switcher sits in the top bar (glass, with a lens on the chosen pair), Share at the end. A constellation of all six cards on a dashed path, Present raised in the middle; tapping a pair shows it. One pair's text at a time. Same floating bar as L3. |
+| L5 | Three pairs (desktop) | Heading, the verify link with the seal under it; a glass Share \| Note capsule and the tinted Ask at the top right. The constellation across the width (Present 104 × 170). Three columns on a hairline; Present in a boxed column with a blue top edge and halo. Inset glass side menu. |
 
-The mockup's "Ask AI or a reader" button is left out of the reading page: a paid question draws new cards, so that label
-on a reading would promise something it doesn't do. Share is the tinted action instead.
+Shared: `.glass`, `.glass-tint`, `.glass-circle`, `.glass-lens`, `.glass-bar`, `.reading-glow` (A5's 10% blue glow) in
+`globals.css`; solid #1B2336 where the browser can't blur or the person asks for less transparency. No grid lines and no
+gradient backgrounds (owner, 6 Dec). Desktop picker panel: plain ink.
 
-## Not changed
+New editable lines (Portal → Text → App → Readings, English and 中文): Skip, Ask AI or a reader, the reveal's two lines,
+Share and Note (short), the seal line, and the switcher's screen-reader name.
 
-Wording, apart from two new lines (Portal → Text → App → Readings, English and 中文): "Skip" (跳过) on the flip, and the screen-reader name of the Three pairs switcher, "Go to a position" (跳到某个位置). The fan picker's behaviour, the phone bottom
-tabs (owner to decide whether they become a glass capsule), Today, Journal, Patterns, Account, the portal, share
-images and emails. No new packages and no new outside hosts, so the Content Security Policy doesn't change.
+"Ask AI or a reader" opens Ask, where a question gets its own newly drawn cards (the wording doesn't promise a reading of
+these cards). The reveal says "sealed", not "seal ✓": the shuffle is checked on the verify page, not during the reveal.
 
-## Left out, on purpose
-
-- The mockups' position dial under the fan: the fan already says "Card 39 of 78" in words.
-- The constellation strip of all six cards above the Three pairs text (L4, L5): each pair keeps its two cards in its own
-  section, so the cards stay next to their meaning on phones.
-- The phone tab bar stays visible on reading screens (the mockups hid it); the glass bars float above it.
+Tests changed on purpose: reading screens have no bottom tabs on phones (desktop.spec, fan.spec), and the reading's top
+bar shows the date (navigation.spec).
 
 ## Checks
 

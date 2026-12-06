@@ -17,10 +17,12 @@ type Phase = "back" | "lifting" | "flipped" | "landed";
  * 6 Dec). `sparks` throws a small burst of sparks as this card turns (one card per reading). Reduced motion gets a short
  * crossfade instead (globals.css), and no sparks.
  */
-export function FlipCard({ children, width, height, delay = 0, sparks = false }: { children: ReactNode; width: number; height: number; delay?: number; sparks?: boolean }) {
-  const [phase, setPhase] = useState<Phase>("back");
-  const [instant, setInstant] = useState(false);
+export function FlipCard({ children, width, height, delay = 0, sparks = false, landed = false }: { children: ReactNode; width: number; height: number; delay?: number; sparks?: boolean; landed?: boolean }) {
+  // `landed`: already turned (the full-screen reveal showed it), so it starts face up with no animation.
+  const [phase, setPhase] = useState<Phase>(landed ? "landed" : "back");
+  const [instant, setInstant] = useState(landed);
   useEffect(() => {
+    if (landed) return;
     const timers = [
       window.setTimeout(() => setPhase("lifting"), 120 + delay),
       window.setTimeout(() => setPhase("flipped"), 260 + delay),
@@ -36,7 +38,7 @@ export function FlipCard({ children, width, height, delay = 0, sparks = false }:
       timers.forEach((t) => window.clearTimeout(t));
       window.removeEventListener(FLIP_SKIP_EVENT, skip);
     };
-  }, [delay]);
+  }, [delay, landed]);
   const turned = phase === "flipped" || phase === "landed";
   const cls = ["flip", phase === "lifting" && "is-lifting", turned && "is-flipped", phase === "landed" && "is-landed", instant && "is-instant"].filter(Boolean).join(" ");
   return (

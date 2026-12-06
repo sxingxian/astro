@@ -161,6 +161,18 @@
     .glass-tint:hover:not(:disabled) { background-color: rgb(169 198 255 / 0.9); }
   }
 
+  /* Reading screens: plain night, no grid lines (owner, 6 Dec). */
+  .reading-sky { min-height: 100dvh; }
+  /* The phone top bar a reading screen draws itself (L1, L3, L4): glass buttons over a see-through bar. */
+  .glass-bar {
+    position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px;
+    margin: -20px -20px 0; padding: 10px 12px; min-height: 64px; box-sizing: border-box;
+    background: linear-gradient(rgb(6 8 15 / 0.92), rgb(6 8 15 / 0.6) 70%, rgb(6 8 15 / 0));
+  }
+  @media (min-width: 1024px) { .glass-bar { display: none; } }
+  .glass-group { display: inline-flex; align-items: center; border-radius: 999px; padding: 0 2px; }
+  .glass-group > :is(a, button) { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 999px; }
+
   /* Board A5's soft blue glow behind the cards: about 10% Orbit blue, fading out. No other background light. */
   .reading-glow { position: relative; isolation: isolate; }
   .reading-glow::before {
@@ -170,7 +182,7 @@
 
   /* Reading actions: on phones a glass bar floating above the tabs (content scrolls under it); on desktop a row. */
   .reading-actions {
-    position: fixed; z-index: 25; left: 12px; right: 12px; bottom: calc(57px + env(safe-area-inset-bottom) + 12px);
+    position: fixed; z-index: 25; left: 12px; right: 12px; bottom: calc(var(--bar-offset, 57px) + env(safe-area-inset-bottom) + 14px);
     display: flex; align-items: center; gap: 10px; max-width: 536px; margin: 0 auto;
   }
   .reading-actions > .glass-btn { flex: 1; }
@@ -184,7 +196,7 @@
 
   /* Three pairs on desktop: columns divided by hairlines; Present (now) gets the blue halo. */
   @media (min-width: 1024px) {
-    .pair-now { background: var(--astro-ink); border-top: 2px solid var(--astro-accent); border-radius: 0 0 18px 18px; box-shadow: inset 0 0 0 1px rgb(140 178 255 / 0.25), 0 20px 60px -20px rgb(140 178 255 / 0.35); }
+    .pair-now { background: var(--astro-ink); border: 1px solid rgb(140 178 255 / 0.25); border-top: 2px solid var(--astro-accent); border-radius: 0 0 18px 18px; box-shadow: 0 20px 60px -20px rgb(140 178 255 / 0.35); }
   }
 
   /* Solid glass where the browser can't blur, or the person has asked for less transparency. */
