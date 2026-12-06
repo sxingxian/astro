@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CardFace } from "@astro/ui";
 import { useParams } from "react-router";
 import { isMarseille } from "@astro/cards";
 import { DeckTag } from "@/components/DeckTag";
-import { FlipCard } from "@/components/draw/FlipCard";
+import { FLIP_MS, FLIP_SKIP_EVENT, FlipCard } from "@/components/draw/FlipCard";
 import { deckFace } from "@/lib/deck";
 import { DeleteReading } from "@/components/journal/DeleteReading";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
@@ -25,6 +25,49 @@ const POSITIONS = ["past", "present", "future"] as const;
 const LABEL = { past: "app.draw.past", present: "app.draw.present", future: "app.draw.future" } as const;
 
 const dayLabel = (r: Reading, t: T) => formatDate(r.localDay, "UTC", t.locale);
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Liquid glass "Skip" while the cards turn over: lands every card at once. Hidden once they've landed. */
+function SkipFlip({ label }: { label: string }) {
+  const [shown, setShown] = useState(() => !reducedMotion());
+  useEffect(() => {
+    const t = window.setTimeout(() => setShown(false), FLIP_MS + 500); // the last card starts up to 400 ms later
+    return () => window.clearTimeout(t);
+  }, []);
+  if (!shown) return null;
+  return (
+    <button type="button" className="glass glass-btn fixed right-3 top-1.5 z-40 min-h-11 px-5 lg:bottom-8 lg:right-8 lg:top-auto" onClick={() => { window.dispatchEvent(new Event(FLIP_SKIP_EVENT)); setShown(false); }}>
+      {label}
+    </button>
+  );
+}
+
+/** Three pairs on phones: a glass Past / Present / Future switcher that jumps to each pair; its lens follows the pair on screen. */
+function PairJump({ label, names }: { label: string; names: Record<(typeof POSITIONS)[number], string> }) {
+  const [now, setNow] = useState<(typeof POSITIONS)[number]>("past");
+  useEffect(() => {
+    const sections = POSITIONS.map((p) => document.getElementById(`pair-${p}`)).filter((el): el is HTMLElement => el !== null);
+    const seen = new Map<string, number>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
+      let best: string | null = null;
+      let top = 0;
+      for (const [id, r] of seen) if (r > top) { top = r; best = id; }
+      if (best) setNow(best.replace("pair-", "") as (typeof POSITIONS)[number]);
+    }, { rootMargin: "-120px 0px -40% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] });
+    sections.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+  return (
+    <nav aria-label={label} className="glass sticky top-[64px] z-20 grid grid-cols-3 gap-1 rounded-full p-1 lg:hidden">
+      {POSITIONS.map((p) => (
+        <a key={p} href={`#pair-${p}`} aria-current={p === now ? "location" : undefined} className={`flex min-h-10 items-center justify-center rounded-full text-sm font-semibold no-underline ${p === now ? "glass-lens text-moon" : "text-haze"}`}>
+          {names[p]}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 export default function ReadingPage() {
   const { id = "" } = useParams();
@@ -74,12 +117,25 @@ export default function ReadingPage() {
       hasQuestion={false}
       hasLines={shareLines.length > 0}
       input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading, tr), positions, question: null, lines: shareLines, verified: true, host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
+      className="glass-tint glass-btn"
     />
   );
+  // Liquid glass actions (boards L3, L5): Notes (jumps to the journal note) and Share, the screen's one tinted action.
+  // Phones: a bar floating above the tabs; desktop: a row at the top right.
+  const showShare = !(privateNow ?? reading.private);
+  const actions = showShare || user ? (
+    <div className="reading-actions">
+      {user ? (
+        <a href="#notes-h" className="glass glass-circle" aria-label={tr("app.notes.heading")}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+        </a>
+      ) : null}
+      {showShare ? share : null}
+    </div>
+  ) : null;
 
   const footer = (
     <div className="flex flex-col gap-4">
-      {(privateNow ?? reading.private) ? null : share}
       {user ? (
         <>
           <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} onPrivateChange={setPrivateNow} />
@@ -104,10 +160,16 @@ export default function ReadingPage() {
     const t = describe(drawn.cardId, drawn.orientation, tr, meaningOf);
     const printed = face(drawn.cardId);
     return (
-      <article data-page className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(220px,300px)_1fr] lg:items-start lg:gap-x-12">
-        <p className="eyebrow lg:col-span-2">{tr("app.reading.one_eyebrow", { date: dayLabel(reading, tr) })}</p>
-        <div className="flex flex-col items-start gap-2 py-2 lg:sticky lg:top-8 lg:row-span-4">
-          <FlipCard width={104} height={176}><CardFace locale={tr.locale} id={t.card.id} size="lg" reversed={t.reversed} deck={printed} /></FlipCard>
+      <article data-page className="flex flex-col gap-6 pb-24 lg:grid lg:grid-cols-[minmax(220px,300px)_1fr] lg:items-start lg:gap-x-12 lg:pb-0">
+        <SkipFlip label={tr("app.reading.skip")} />
+        <div className="flex items-center justify-between gap-4 lg:col-span-2">
+          <p className="eyebrow">{tr("app.reading.one_eyebrow", { date: dayLabel(reading, tr) })}</p>
+          {actions}
+        </div>
+        <div className="reading-glow flex flex-col items-center gap-2 py-2 lg:sticky lg:top-8 lg:row-span-4 lg:items-start">
+          <div className="max-lg:[transform:perspective(800px)_rotateX(5deg)_rotateY(-9deg)]">
+            <FlipCard width={152} height={258} sparks><CardFace locale={tr.locale} id={t.card.id} size="md" reversed={t.reversed} className="!h-full !w-full" deck={printed} /></FlipCard>
+          </div>
           {t.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
           <DeckTag deck={reading.deck} className="mt-1" />
         </div>
@@ -132,12 +194,17 @@ export default function ReadingPage() {
   const majorsDeck = reading.decks.find((d) => d.stage === "majors");
   const minorsDeck = reading.decks.find((d) => d.stage === "minors");
   return (
-    <article data-page className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <p className="eyebrow">{tr("app.reading.three_eyebrow", { date: dayLabel(reading, tr) })}</p>
-        <h1 className="m-0 font-display text-4xl font-medium leading-tight">{tr("app.reading.three_title")}</h1>
+    <article data-page className="flex flex-col gap-8 pb-24 lg:pb-0">
+      <SkipFlip label={tr("app.reading.skip")} />
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <p className="eyebrow">{tr("app.reading.three_eyebrow", { date: dayLabel(reading, tr) })}</p>
+          <h1 className="m-0 font-display text-4xl font-medium leading-tight">{tr("app.reading.three_title")}</h1>
+        </div>
+        {actions}
       </div>
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:gap-5">
+      <PairJump label={tr("app.reading.jump")} names={{ past: tr("app.draw.past"), present: tr("app.draw.present"), future: tr("app.draw.future") }} />
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-3 lg:gap-0">
       {POSITIONS.map((pos, i) => {
         const major = majorsDeck?.cards[i];
         const minor = minorsDeck?.cards[i];
@@ -146,11 +213,11 @@ export default function ReadingPage() {
         const c = describe(minor.cardId, minor.orientation, tr, meaningOf);
         const text = pairText({ meaning: m.meaning, name: m.card.name, reversed: m.reversed }, { meaning: c.meaning, name: c.card.name, reversed: c.reversed }, pos, tr.locale);
         return (
-          <section key={pos} aria-labelledby={`h-${pos}`} className="panel flex flex-col gap-4 p-5">
-            <h2 id={`h-${pos}`} className="eyebrow">{tr(LABEL[pos])}</h2>
-            <div className="flex items-end gap-3">
+          <section key={pos} id={`pair-${pos}`} aria-labelledby={`h-${pos}`} className={`flex scroll-mt-32 flex-col gap-4 border-t border-moon/10 pt-6 lg:px-6 lg:pb-6 ${pos === "present" ? "pair-now" : ""}`}>
+            <h2 id={`h-${pos}`} className={`eyebrow ${pos === "present" ? "lg:text-accent" : ""}`}>{tr(LABEL[pos])}</h2>
+            <div className="reading-glow flex items-end gap-3">
               <div className="flex flex-col items-center gap-1.5">
-                <FlipCard width={92} height={156} delay={i * 160}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" deck={face(m.card.id)} /></FlipCard>
+                <FlipCard width={92} height={156} delay={i * 160} sparks={pos === "present"}><CardFace locale={tr.locale} id={m.card.id} size="sm" reversed={m.reversed} className="!h-full !w-full" deck={face(m.card.id)} /></FlipCard>
                 {m.reversed ? <span className="card-reversed">{tr("app.card.reversed")}</span> : null}
               </div>
               <div className="flex flex-col items-center gap-1.5">

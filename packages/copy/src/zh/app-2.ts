@@ -50,6 +50,8 @@ export const zhApp2: Partial<Record<keyof typeof app, string>> = {
   "app.reading.three_title": "过去 · 现在 · 未来",
   "app.reading.with": "配",
   "app.reading.read_both": "阅读两张牌的牌义",
+  "app.reading.skip": "跳过",
+  "app.reading.jump": "跳到某个位置",
 
   "app.verify.meta": "验证这次洗牌",
   "app.verify.back": "← 返回解读",

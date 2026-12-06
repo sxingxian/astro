@@ -17,7 +17,11 @@ export const colors = {
 
 export const ease = {
   out: "cubic-bezier(0.23,1,0.32,1)",
-  inOut: "cubic-bezier(0.77,0,0.175,1)"
+  inOut: "cubic-bezier(0.77,0,0.175,1)",
+  /** The card turning over (liquid glass reading). */
+  expo: "cubic-bezier(0.87,0,0.13,1)",
+  /** Glass swelling when pressed. */
+  spring: "cubic-bezier(0.34,1.56,0.64,1)"
 } as const;
 
 /** Durations in milliseconds. UI transitions stay at or under 300 ms. */

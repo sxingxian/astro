@@ -197,6 +197,8 @@ export const app = {
   "app.reading.three_title": { group: "Readings", label: "Three pairs: heading", where: "Top of the reading", default: "Past · Present · Future", max: S },
   "app.reading.with": { group: "Readings", label: "Between the two cards", where: "Three pairs, '<Major> with <Minor>'", default: "with", max: 20 },
   "app.reading.read_both": { group: "Readings", label: "Show both meanings", where: "Three pairs, each position", default: "Read both card meanings", max: S },
+  "app.reading.skip": { group: "Readings", label: "Skip the card turn", where: "Glass button while the cards turn over", default: "Skip", max: 20 },
+  "app.reading.jump": { group: "Readings", label: "Three pairs: position switcher", where: "Screen reader name of the Past / Present / Future switcher", default: "Go to a position", max: S },
   "app.verify.meta": { group: "Checking a shuffle", label: "Page title", where: "Browser tab", default: "Verify this shuffle", max: S },
   "app.verify.back": { group: "Checking a shuffle", label: "Back link", where: "Top of the page", default: "← Back to the reading", max: S },
   "app.verify.title": { group: "Checking a shuffle", label: "Heading", where: "Top of the page", default: "Verify this shuffle", max: S },

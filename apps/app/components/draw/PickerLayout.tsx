@@ -13,7 +13,7 @@ export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer }:
   const t = useT();
   const filled = slots.filter((s) => s.filled).length;
   return (
-    <section aria-labelledby="pick-h" className="picker flex flex-col gap-3 lg:gap-4 lg:rounded-3xl lg:border lg:border-accent/15 lg:p-7">
+    <section aria-labelledby="pick-h" className="picker flex flex-col gap-3 pb-24 lg:gap-4 lg:rounded-3xl lg:border lg:border-accent/15 lg:p-7">
       <div className="flex flex-col gap-4 px-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
         <div className="flex flex-col gap-2">
           <p className="eyebrow">{eyebrow}</p>
@@ -30,7 +30,7 @@ export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer }:
           ))}
         </ol>
       </div>
-      {fan}
+      <div className="reading-glow">{fan}</div>
       <div className="flex flex-col gap-3 px-5 lg:px-0">{footer}</div>
     </section>
   );
