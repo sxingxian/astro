@@ -9,6 +9,12 @@ export interface StripeConfig {
   fetch?: typeof fetch;
 }
 
+/**
+ * The Stripe API version every request is written for. Pinned, so a change to the account's default version (Stripe
+ * moves new accounts to the newest) can't change what a request means. Moving it is a code change, tested first.
+ */
+export const STRIPE_VERSION = "2026-09-30.endive";
+
 export class StripeError extends Error {
   constructor(
     readonly status: number,
@@ -37,7 +43,7 @@ export function stripe(cfg: StripeConfig) {
   const base = (cfg.apiUrl ?? "https://api.stripe.com").replace(/\/$/, "");
   const doFetch = cfg.fetch ?? fetch;
   async function call<T>(method: "GET" | "POST", path: string, params?: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
-    const headers: Record<string, string> = { authorization: `Bearer ${cfg.key}` };
+    const headers: Record<string, string> = { authorization: `Bearer ${cfg.key}`, "stripe-version": STRIPE_VERSION };
     if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
     if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
     // Never follow a redirect: the key would go wherever it points.

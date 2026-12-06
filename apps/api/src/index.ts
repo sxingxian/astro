@@ -95,8 +95,8 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((e, c) => {
-    // The error's kind and database code only: Drizzle's messages carry the query's values (a session token).
-    const code = (e as { cause?: { code?: unknown } }).cause?.code;
+    // The error's kind and code only (a database or Stripe code): Drizzle's messages carry the query's values (a session token).
+    const code = (e as { cause?: { code?: unknown } }).cause?.code ?? (e as { code?: unknown }).code;
     console.error("astro-api:", e instanceof Error ? e.name : "error", typeof code === "string" ? code : "");
     return c.json({ error: "server_error" }, 500);
   });
