@@ -1,5 +1,6 @@
 import { eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
-import { decryptKey, generate, pickServices, testService, validateRoles, type Failure, type RoleService, type Slot, type WorkersAi } from "@astro/server";
+import { addSpend, capReached, decryptKey, generate, ownerCapEmail, pickServices, spendDay, spendToday, testService, usd, validateRoles, type Failure, type Mail, type RoleService, type Slot, type WorkersAi } from "@astro/server";
+import { emailWording } from "../copy";
 
 /** The AI services behind one paid reading or challenge: one per role, three different companies. */
 export type Role = "writer" | "checker_1" | "checker_2";
@@ -25,7 +26,8 @@ const UNTIL_TESTED = new Date(8.64e15);
  * isn't on. Selling stops before a reading would fail, so nobody pays for a refund.
  */
 export async function aiReady(db: AnyDb, now: Date): Promise<boolean> {
-  return (await servicesReady(db, now)) && (await badRefunds(db, now)) < BREAKER_AT;
+  const [services, refunds, capped] = await Promise.all([servicesReady(db, now), badRefunds(db, now), capReached(db, now)]);
+  return services && refunds < BREAKER_AT && !capped;
 }
 
 /** The services half of aiReady: roles set up and one usable service per role, ignoring the safety stop. */
@@ -90,6 +92,7 @@ export async function retestPaused(deps: { db: AnyDb; fetch: typeof fetch; maste
       key = await decryptKey(deps.masterKey, { ciphertext: new Uint8Array(s.keyCiphertext), iv: new Uint8Array(s.keyIv) }, s.id);
     }
     const r = await testService({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, key, deps.fetch, deps.gatewayUrl, deps.ai);
+    await addSpend(db, s, r.usage, now);
     await db
       .update(schema.aiService)
       .set({ lastTestAt: now, lastTestOk: r.ok, lastError: r.ok ? null : `${r.failure}: ${r.error ?? ""}`.slice(0, 300), ...(r.ok ? { cooldownUntil: null } : {}) })
@@ -148,13 +151,14 @@ export async function coolDown(db: AnyDb, id: string, f: FailedTry, now: Date): 
 
 export async function serviceRow(db: AnyDb, id: string) {
   const [s] = await db
-    .select({ id: schema.aiService.id, provider: schema.aiService.provider, model: schema.aiService.model, baseUrl: schema.aiService.baseUrl, keyCiphertext: schema.aiService.keyCiphertext, keyIv: schema.aiService.keyIv, maxTokens: schema.aiService.maxTokens, temperature: schema.aiService.temperature, timeoutMs: schema.aiService.timeoutMs })
+    .select({ id: schema.aiService.id, provider: schema.aiService.provider, model: schema.aiService.model, baseUrl: schema.aiService.baseUrl, keyCiphertext: schema.aiService.keyCiphertext, keyIv: schema.aiService.keyIv, maxTokens: schema.aiService.maxTokens, temperature: schema.aiService.temperature, timeoutMs: schema.aiService.timeoutMs, priceInMicro: schema.aiService.priceInMicro, priceOutMicro: schema.aiService.priceOutMicro })
     .from(schema.aiService)
     .where(eq(schema.aiService.id, id));
   return s ?? null;
 }
 
-export async function call(deps: { fetch: typeof fetch; masterKey: string; gatewayUrl: string; ai?: WorkersAi }, s: NonNullable<Awaited<ReturnType<typeof serviceRow>>>, prompt: { system: string; user: string }) {
+/** One AI call for a reading, its cost added to the day's total (the spending cap). */
+export async function call(deps: { db: AnyDb; fetch: typeof fetch; masterKey: string; gatewayUrl: string; ai?: WorkersAi }, s: NonNullable<Awaited<ReturnType<typeof serviceRow>>>, prompt: { system: string; user: string }) {
   // Workers AI runs through the Worker's own binding and has no key.
   let key = "";
   if (s.provider !== "workers_ai") {
@@ -164,5 +168,26 @@ export async function call(deps: { fetch: typeof fetch; masterKey: string; gatew
   // Paid readings need room for three paragraphs and a closing question, whatever the connection test used. Models
   // that think first (Gemini 2.5, gpt-oss) spend part of the limit thinking, so the floor leaves room for that too,
   // and a reply that long gets at least a minute (waiting costs a Worker no CPU time).
-  return generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: Math.max(s.timeoutMs, 60_000), maxTokens: Math.max(s.maxTokens, MIN_TOKENS), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt, deps.ai);
+  const out = await generate({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: Math.max(s.timeoutMs, 60_000), maxTokens: Math.max(s.maxTokens, MIN_TOKENS), temperature: s.temperature }, key, deps.fetch, deps.gatewayUrl, prompt, deps.ai);
+  await addSpend(deps.db, s, out.usage, new Date());
+  return out;
+}
+
+/**
+ * Emails the owner once a day, the first time the day's AI spend reaches the cap (the sweep checks every 5 minutes).
+ * The day's row is marked first, so two sweeps never send it twice.
+ */
+export async function alertCap(deps: { db: AnyDb; mail: (m: Mail) => Promise<void> }, now: Date): Promise<boolean> {
+  const { db } = deps;
+  const { spent, cap } = await spendToday(db, now);
+  if (!(spent > 0 && spent >= cap)) return false;
+  const marked = await db
+    .update(schema.aiSpend)
+    .set({ alertedAt: now })
+    .where(sql`${schema.aiSpend.day} = ${spendDay(now)} and ${schema.aiSpend.alertedAt} is null`)
+    .returning({ day: schema.aiSpend.day });
+  if (!marked.length) return false;
+  const [owner] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select u.email, u.locale from "user" u join staff_role s on s.user_id = u.id where s.role = 'owner' and s.revoked_at is null limit 1`));
+  if (owner) await deps.mail(ownerCapEmail(owner.email, usd(spent), usd(cap), await emailWording(db, owner.locale))).catch(() => console.error("astro-api: cap email not sent"));
+  return true;
 }

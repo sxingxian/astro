@@ -656,7 +656,7 @@ If a later change makes a Worker use another shared package, its Include list gr
 
 1. **Stripe (sandbox):** sign in at dashboard.stripe.com and make sure **Test mode** is on.
    - **Settings → Business → Public details:** business name **Astro**, statement descriptor **ASTRO READING**.
-   - **Developers → API keys → Create restricted key**, named `astro-api`, with exactly: **Checkout Sessions: Write**, **Refunds: Write**, **Payment Intents: Write**. Everything else stays **None**. (Write, not Read: the app charges a held card once the reading is delivered, and lets the hold go if it isn't. See §32.) Copy the key (it starts `rk_test_`).
+   - **Developers → API keys → Create restricted key**, named `astro-api`, with exactly: **Checkout Sessions: Write**, **Refunds: Write**, **Payment Intents: Write**. Everything else stays **None**. (Write, not Read: the app charges a held card once the reading is delivered, and lets the hold go if it isn't. See §33.) Copy the key (it starts `rk_test_`).
    - **Create restricted key** again, named `astro-admin`, with exactly: **Products: Write**, **Prices: Write**. Copy it.
    - **Developers → Webhooks → Add endpoint:** address `https://astroapp.midnightpoetry.studio/api/stripe/webhook`, events `checkout.session.completed`, `checkout.session.expired`, `charge.refunded` and `refund.updated`. Open the new endpoint and copy its **Signing secret** (it starts `whsec_`).
 2. **Cloudflare → Storage & databases → Queues → Create queue:** name `astro-readings` → **Create**. (Free plan. Readings are written one step per message, and the 5-minute sweep that looks after stuck, unpaid and unpicked readings runs through it too, so Astro needs none of the account's 5 scheduled jobs. It uses about 900 of the 10,000 free queue operations a day.)
@@ -909,7 +909,7 @@ When a signed-in person starts a draw, the server makes one extra database read,
 - Developer setup and commands are in `docs/DEVELOPMENT.md`; they aren't needed to deploy.
 - To do: pin GitHub Actions to exact commit SHAs.
 
-## 32. Card holds and the AI safety stop
+## 33. Card holds and the AI safety stop
 
 > **Why:** a refund costs you Stripe's fee, which Stripe doesn't return. Now a paid reading's card is only **held** at checkout and **charged once the reading is delivered**. A reading that fails first lets the hold go: no refund, and the person is told they weren't charged. And AI sales stop by themselves before a reading would fail.
 
@@ -934,3 +934,21 @@ Without step 1 and 2, the app can't charge a delivered reading (it logs "charge 
   - Staff see the reason in the **Why it's paused** box on Ask.
 
 Paid challenges (§26) still charge at checkout, as before.
+
+## 34. The daily AI spending cap
+
+> **Why:** the cap in **Portal → AI settings → Limits** was saved but not enforced. Now every AI call's cost is counted, and AI readings and paid challenges stop selling once the day's total reaches the cap.
+
+**After merging** (in the browser):
+
+1. Wait for the astro-api and astro-admin builds to say **Success**. The database update runs by itself (§20).
+2. **Portal → AI settings**: for each service, open **Edit** and enter **Price in** and **Price out** in US dollars per million tokens, from the company's price page (for example a model at "$0.15 / $0.60 per 1M tokens" is 0.15 and 0.60). Leave 0 for free tiers such as Workers AI's daily allowance or Gemini's free quota. Saving asks for your code.
+3. Check **Limits → Daily spending cap**. **Spent today (UTC)** shows the running total.
+
+**How it works:**
+
+- **What's counted:** every AI call the app makes, from the tokens the company reports (or an estimate from the text's length when it reports none), times that service's prices. That includes readings, checks, challenges, reader-reply screening and tests. Days are UTC days, as on the dashboard.
+- **At the cap:** AI readings and paid challenges stop selling. Readings already paid for still finish, so the day can end slightly over the cap.
+  - You get one email that day, and staff see "Today's AI spend under the cap" in **Why it's paused** on Ask.
+  - Sales resume at midnight UTC (8 am in Singapore), or as soon as you raise the cap.
+- **No prices entered:** nothing is counted for that service, so the cap can't protect you from it. Enter real prices for every paid service.

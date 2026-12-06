@@ -124,7 +124,8 @@ type ReaderMailKind =
   | "owner_no_reader"
   | "owner_follow_up_missed"
   | "owner_profile_waiting"
-  | "owner_ai_paused";
+  | "owner_ai_paused"
+  | "owner_ai_cap";
 
 /** Reader-reading emails: a heading, two paragraphs and, with a link, a button. None names the question or an email address. */
 function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<string, string>, url?: string): Mail {
@@ -156,4 +157,6 @@ export const ownerNoReaderEmail = (to: string, readingRef: string, t: EmailT = d
 export const ownerFollowUpMissedEmail = (to: string, readingRef: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_follow_up_missed", { ref: readingRef });
 /** AI sales stopped by the safety stop: how many readings were refunded. No question, no person. */
 export const ownerAiPausedEmail = (to: string, count: number, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_ai_paused", { count: String(count) });
+/** The day's AI spend reached the cap: what was spent and the cap. No question, no person. */
+export const ownerCapEmail = (to: string, spent: string, cap: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_ai_cap", { spent, cap });
 export const ownerProfileWaitingEmail = (to: string, readerName: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_profile_waiting", { name: readerName });

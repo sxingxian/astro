@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { localDay, nextLocalMidnight } from "@astro/draw";
-import { createCheckoutSession, expireCheckoutSession, getSettings, HttpError, retrieveCheckoutSession, StripeError, type StripeConfig } from "@astro/server";
+import { createCheckoutSession, expireCheckoutSession, getSettings, HttpError, retrieveCheckoutSession, spendToday, StripeError, type StripeConfig } from "@astro/server";
 import type { StripeMode } from "@astro/db/schema";
 import { drawDeckShape, deckOfferedSql } from "../deck-choice";
 import { getReading, newDecks, type Reading } from "../draw/service";
@@ -23,7 +23,7 @@ export type Spread = "one" | "three";
  * One thing a paid reading needs before it can be sold, met or not. Only staff are sent these, and only while paused,
  * so they can see what's missing; never a secret's value, just whether it's there.
  */
-export type PauseCheck = { id: "mode" | "keys" | "prices" | "on_sale" | "ai" | "safety" | "readers"; ok: boolean };
+export type PauseCheck = { id: "mode" | "keys" | "prices" | "on_sale" | "ai" | "safety" | "cap" | "readers"; ok: boolean; spent?: number; cap?: number };
 
 export interface AskOptions {
   currency: Currency;
@@ -63,14 +63,15 @@ export async function askOptions(db: AnyDb, userId: string, country: string | nu
   ]);
   const staff = mode === "test" ? staffUser : true;
   // The AI check costs a few queries, so it's skipped when nothing could be sold anyway, unless staff need the list.
-  const [servicesOk, refunds] = paidReady || staffUser ? await Promise.all([servicesReady(db, now), badRefunds(db, now)]) : [false, 0];
+  const [servicesOk, refunds, spend] = paidReady || staffUser ? await Promise.all([servicesReady(db, now), badRefunds(db, now), spendToday(db, now)]) : [false, 0, { spent: 0, cap: 0 }];
   const safe = refunds < BREAKER_AT;
-  const ready = servicesOk && safe;
+  const underCap = !(spend.spent > 0 && spend.spent >= spend.cap);
+  const ready = servicesOk && safe && underCap;
   const priceOf = (s: Spread) => prices.find((p) => p.spread === s && p.stripePriceId)?.amountMinor ?? null;
   const max = limit === "own" ? settings.own_ai_per_person_per_day : settings.ai_per_person_per_day;
   const priced = priceOf("one") !== null || priceOf("three") !== null;
   const open = paidReady && staff && settings.ai_reading_on_sale && ready && priced;
-  const checks: PauseCheck[] = [{ id: "mode", ok: true }, { id: "keys", ok: paidReady }, { id: "prices", ok: priced }, { id: "on_sale", ok: settings.ai_reading_on_sale }, { id: "ai", ok: servicesOk }, { id: "safety", ok: safe }];
+  const checks: PauseCheck[] = [{ id: "mode", ok: true }, { id: "keys", ok: paidReady }, { id: "prices", ok: priced }, { id: "on_sale", ok: settings.ai_reading_on_sale }, { id: "ai", ok: servicesOk }, { id: "safety", ok: safe }, { id: "cap", ok: underCap, spent: spend.spent, cap: spend.cap }];
   return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= max ? "limit" : "open", limit: max, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode, ...(!open && staffUser ? { checks } : {}) };
 }
 

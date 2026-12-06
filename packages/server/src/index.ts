@@ -17,6 +17,7 @@ export * from "./settings";
 export * from "./ai/crypto";
 export * from "./ai/roles";
 export * from "./ai/providers";
+export * from "./ai/spend";
 export * from "./stripe";
 export * from "./contact";
 export * from "./legal-tokens";

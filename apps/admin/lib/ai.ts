@@ -1,5 +1,5 @@
 import { and, asc, eq, schema, sql, type Db } from "@astro/db";
-import { decryptKey, encryptKey, HttpError, testService, validateRoles, type AiRole, type Failure, type Provider, type RoleService, type Slot, type WorkersAi } from "@astro/server";
+import { addSpend, decryptKey, encryptKey, HttpError, testService, validateRoles, type AiRole, type Failure, type Provider, type RoleService, type Slot, type WorkersAi } from "@astro/server";
 
 /** What the portal may show about a service. Never the key or its ciphertext. */
 export interface PublicService {
@@ -16,6 +16,8 @@ export interface PublicService {
   lastError: string | null;
   lastErrorAt: Date | null;
   cooldownUntil: Date | null;
+  priceInMicro: number;
+  priceOutMicro: number;
 }
 
 const PUBLIC = {
@@ -31,7 +33,9 @@ const PUBLIC = {
   lastTestOk: schema.aiService.lastTestOk,
   lastError: schema.aiService.lastError,
   lastErrorAt: schema.aiService.lastErrorAt,
-  cooldownUntil: schema.aiService.cooldownUntil
+  cooldownUntil: schema.aiService.cooldownUntil,
+  priceInMicro: schema.aiService.priceInMicro,
+  priceOutMicro: schema.aiService.priceOutMicro
 };
 
 export const listServices = (db: Db): Promise<PublicService[]> => db.select(PUBLIC).from(schema.aiService).orderBy(asc(schema.aiService.name)) as Promise<PublicService[]>;
@@ -63,7 +67,13 @@ export interface ServiceInput {
   model: string;
   baseUrl?: string | null;
   enabled: boolean;
+  /** USD per million tokens, in and out. */
+  priceIn?: number;
+  priceOut?: number;
 }
+
+/** USD per million tokens as stored: millionths of a dollar. */
+const prices = (i: ServiceInput) => ({ priceInMicro: Math.round((i.priceIn ?? 0) * 1_000_000), priceOutMicro: Math.round((i.priceOut ?? 0) * 1_000_000) });
 
 /**
  * Adds a service with its key, encrypted with the row id bound in. Workers AI has no key (it runs through the
@@ -74,13 +84,13 @@ export async function addService(db: Db, actorId: string, input: ServiceInput, k
   const baseUrl = input.provider === "openai_compatible" ? validateBaseUrl(input.baseUrl ?? "") : null;
   if (input.provider === "workers_ai") {
     if (key) throw new HttpError(400, "no_key_needed");
-    await db.insert(schema.aiService).values({ id, provider: input.provider, name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, updatedBy: actorId });
+    await db.insert(schema.aiService).values({ id, provider: input.provider, name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, ...prices(input), updatedBy: actorId });
     return { id, last4: null };
   }
   if (!key) throw new HttpError(400, "key_required");
   const box = await encryptKey(masterHex, key, id);
   const last4 = key.slice(-4);
-  await db.insert(schema.aiService).values({ id, provider: input.provider, name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, keyCiphertext: Buffer.from(box.ciphertext), keyIv: Buffer.from(box.iv), keyLast4: last4, updatedBy: actorId });
+  await db.insert(schema.aiService).values({ id, provider: input.provider, name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, ...prices(input), keyCiphertext: Buffer.from(box.ciphertext), keyIv: Buffer.from(box.iv), keyLast4: last4, updatedBy: actorId });
   return { id, last4 };
 }
 
@@ -93,7 +103,7 @@ export async function updateService(db: Db, actorId: string, id: string, input: 
   const retest = baseUrl !== cur.baseUrl || input.model !== cur.model;
   await db
     .update(schema.aiService)
-    .set({ name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, updatedBy: actorId, updatedAt: new Date(), ...(retest ? { lastTestOk: null, lastError: null, lastErrorAt: null } : {}) })
+    .set({ name: input.name, company: input.company, model: input.model, baseUrl, enabled: input.enabled, ...prices(input), updatedBy: actorId, updatedAt: new Date(), ...(retest ? { lastTestOk: null, lastError: null, lastErrorAt: null } : {}) })
     .where(eq(schema.aiService.id, id));
 }
 
@@ -157,6 +167,7 @@ export async function runTest(db: Db, id: string, deps: { masterHex: string; gat
     key = await decryptKey(deps.masterHex, { ciphertext: new Uint8Array(s.keyCiphertext), iv: new Uint8Array(s.keyIv) }, s.id);
   }
   const r = await testService({ provider: s.provider, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, key, deps.fetchFn, deps.gatewayUrl, deps.ai);
+  await addSpend(db, s, r.usage, new Date()); // a test's few tokens count toward the daily cap too
   await db
     .update(schema.aiService)
     .set({ lastTestAt: new Date(), lastTestOk: r.ok, lastError: r.ok ? null : `${r.failure}: ${r.error ?? ""}`.slice(0, 300), ...(r.ok ? { cooldownUntil: null } : {}) })

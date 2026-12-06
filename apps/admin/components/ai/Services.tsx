@@ -206,10 +206,13 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-/** Add a service, or edit one: name, company, model, address, a new key and "In use". Saving asks for a code. */
+/** USD per million tokens for the form, from millionths of a dollar ("0.15"; "0" when free). */
+const price = (micro?: number) => String((micro ?? 0) / 1_000_000);
+
+/** Add a service, or edit one: name, company, model, address, prices, a new key and "In use". Saving asks for a code. */
 function ServiceForm({ service, ask, onDone, onCancel, onDelete }: { service?: ServiceView; ask: Ask; onDone: (notice: string, testId?: string) => void; onCancel: () => void; onDelete?: () => void }) {
   const [provider, setProvider] = useState<Provider>(service?.provider ?? "anthropic");
-  const [f, setF] = useState({ name: service?.name ?? typeOf("anthropic").name, company: service?.company ?? typeOf("anthropic").company, model: service?.model ?? "", baseUrl: service?.baseUrl ?? "", key: "", enabled: service?.enabled ?? true });
+  const [f, setF] = useState({ name: service?.name ?? typeOf("anthropic").name, company: service?.company ?? typeOf("anthropic").company, model: service?.model ?? "", baseUrl: service?.baseUrl ?? "", key: "", enabled: service?.enabled ?? true, priceIn: price(service?.priceInMicro), priceOut: price(service?.priceOutMicro) });
   const [touched, setTouched] = useState({ name: Boolean(service), company: Boolean(service) });
   const [error, setError] = useState<string | null>(null);
   const t = typeOf(provider);
@@ -232,7 +235,7 @@ function ServiceForm({ service, ask, onDone, onCancel, onDelete }: { service?: S
     e.preventDefault();
     setError(null);
     const retest = service ? f.model !== service.model || (provider === "openai_compatible" && f.baseUrl !== (service.baseUrl ?? "")) || f.key !== "" : true;
-    const body = { provider, name: f.name.trim(), company: f.company.trim(), model: f.model.trim(), baseUrl: provider === "openai_compatible" ? f.baseUrl.trim() : null, enabled: f.enabled, ...(f.key && !keyless ? { key: f.key } : {}) };
+    const body = { provider, name: f.name.trim(), company: f.company.trim(), model: f.model.trim(), baseUrl: provider === "openai_compatible" ? f.baseUrl.trim() : null, enabled: f.enabled, priceIn: Number(f.priceIn) || 0, priceOut: Number(f.priceOut) || 0, ...(f.key && !keyless ? { key: f.key } : {}) };
     ask({
       description: service
         ? `Save the changes to ${service.name}?${f.key ? " The new key replaces the old one, and the owner will be emailed." : ""} Enter the code from your authenticator app to continue.`
@@ -275,6 +278,14 @@ function ServiceForm({ service, ask, onDone, onCancel, onDelete }: { service?: S
         </Field>
         <Field label="Company" hint={provider === "workers_ai" || provider === "openai_compatible" ? "The company that made the model, not the service it runs on." : "Each reading uses three different companies."}>
           <input className="input" required maxLength={60} value={f.company} onChange={(e) => { setTouched((x) => ({ ...x, company: true })); set("company", e.target.value); }} />
+        </Field>
+      </div>
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+        <Field label="Price in (USD per 1M tokens)" hint="From the company's price page. 0 for a free tier.">
+          <input className="input" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={f.priceIn} onChange={(e) => set("priceIn", e.target.value)} />
+        </Field>
+        <Field label="Price out (USD per 1M tokens)" hint="Counts toward the daily spending cap.">
+          <input className="input" inputMode="decimal" pattern="[0-9]*[.]?[0-9]*" value={f.priceOut} onChange={(e) => set("priceOut", e.target.value)} />
         </Field>
       </div>
       {keyless ? (

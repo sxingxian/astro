@@ -81,6 +81,21 @@ function textOf(provider: Provider, body: unknown): string | null {
   return typeof t === "string" && t.trim() ? t : null;
 }
 
+/** Tokens a reply used, as the provider bills them: in (the prompt) and out (the reply, thinking included). */
+export type Usage = { in: number; out: number };
+
+/** The usage each provider reports, or null when it reports none (some Workers AI models). */
+export function usageOf(body: unknown): Usage | null {
+  const b = body as { usage?: Record<string, unknown>; usageMetadata?: Record<string, unknown> } | null;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  if (b?.usageMetadata) return { in: n(b.usageMetadata.promptTokenCount), out: n(b.usageMetadata.candidatesTokenCount) + n(b.usageMetadata.thoughtsTokenCount) };
+  const u = b?.usage;
+  if (u && (typeof (u.prompt_tokens ?? u.input_tokens) === "number" || typeof (u.completion_tokens ?? u.output_tokens) === "number")) return { in: n(u.prompt_tokens ?? u.input_tokens), out: n(u.completion_tokens ?? u.output_tokens) };
+  return null;
+}
+/** About four characters to a token, for a provider that doesn't say. */
+const estimate = (chars: number) => Math.ceil(chars / 4);
+
 /** Sorts a failed call so the caller knows whether to fall back, cool down, or tell the owner the key is wrong. */
 export function classifyFailure(status: number, body: string): Failure {
   if (status === 402 || status === 429 || /insufficient_quota|credit balance|quota/i.test(body)) return "quota";
@@ -108,9 +123,9 @@ export function redact(text: string, key: string): string {
 }
 
 /** One tiny request to check the address, model and key work. The error, if any, is short and never holds the key. */
-export async function testService(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, ai?: WorkersAi): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure }> {
+export async function testService(s: ProviderService, key: string, fetchFn: typeof fetch, gatewayUrl: string, ai?: WorkersAi): Promise<{ ok: boolean; ms: number; error?: string; failure?: Failure; usage?: Usage }> {
   const r = await send(s, key, fetchFn, gatewayUrl, TEST, ai);
-  return r.ok ? { ok: true, ms: r.ms } : { ok: false, ms: r.ms, failure: r.failure, error: r.error };
+  return r.ok ? { ok: true, ms: r.ms, usage: usageOf(r.body) ?? { in: estimate(TEST.user.length + (TEST.system?.length ?? 0)), out: estimate(textOf(s.provider, r.body)?.length ?? 0) } } : { ok: false, ms: r.ms, failure: r.failure, error: r.error };
 }
 
 type Call = { ok: true; status: number; body: unknown } | { ok: false; failure: Failure; error: string };
@@ -194,13 +209,15 @@ export async function generate(
   gatewayUrl: string,
   prompt: { system: string; user: string },
   ai?: WorkersAi
-): Promise<{ ok: true; text: string } | { ok: false; failure: Failure; error: string }> {
+): Promise<{ ok: true; text: string; usage: Usage } | { ok: false; failure: Failure; error: string; usage?: Usage }> {
   const r = await send(s, key, fetchFn, gatewayUrl, { ...prompt, maxTokens: s.maxTokens, temperature: s.temperature, json: true }, ai);
   if (!r.ok) return { ok: false, failure: r.failure, error: r.error };
   const text = textOf(s.provider, r.body);
-  if (text !== null) return { ok: true, text };
+  // Billed whether or not the reply is usable, so it's counted either way.
+  const usage = usageOf(r.body) ?? { in: estimate(prompt.system.length + prompt.user.length), out: estimate(text?.length ?? 0) };
+  if (text !== null) return { ok: true, text, usage };
   // Models that think first can spend the whole limit thinking and send nothing back.
   const b = r.body as { choices?: { finish_reason?: string }[]; candidates?: { finishReason?: string }[]; stop_reason?: string } | null;
   const end = b?.choices?.[0]?.finish_reason ?? b?.candidates?.[0]?.finishReason ?? b?.stop_reason;
-  return { ok: false, failure: "other", error: /length|max_tokens/i.test(end ?? "") ? "The reply ran out of room before any text (the model spent it thinking)." : `The reply had no text${end ? ` (${end})` : ""}` };
+  return { ok: false, failure: "other", usage, error: /length|max_tokens/i.test(end ?? "") ? "The reply ran out of room before any text (the model spent it thinking)." : `The reply had no text${end ? ` (${end})` : ""}` };
 }

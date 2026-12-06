@@ -26,6 +26,9 @@ export interface ServiceView {
   /** When a paid reading's call last failed; lastError then holds why. */
   lastErrorAt?: string | null;
   cooldownUntil: string | null;
+  /** USD per million tokens, in millionths of a dollar. */
+  priceInMicro?: number;
+  priceOutMicro?: number;
 }
 
 interface Props {
@@ -33,6 +36,8 @@ interface Props {
   slots: { role: Role; position: number; serviceId: string }[];
   readiness: { ok: boolean; errors: string[]; warnings: string[]; companies: number };
   limits: { ai_max_tokens: number; ai_temperature: number; ai_timeout_seconds: 30 | 45 | 60; ai_daily_cap_usd: number; ai_per_person_per_day: number };
+  /** Today's AI spend (UTC day), in millionths of a dollar. */
+  spentToday?: number;
 }
 
 const ROLES: { role: Role; label: string }[] = [
@@ -55,7 +60,7 @@ function roleError(code: string, services: ServiceView[]): string {
 }
 
 
-export function AiClient({ services, slots, readiness, limits }: Props) {
+export function AiClient({ services, slots, readiness, limits, spentToday }: Props) {
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -209,6 +214,7 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
         </section>
         <section className="panel p-5 flex flex-col gap-3.5" aria-labelledby="bud-h">
           <h2 id="bud-h" className="m-0 text-base font-semibold">Limits</h2>
+          <SpendToday spent={spentToday ?? 0} cap={Math.round(Number(lim.ai_daily_cap_usd || 0) * 1_000_000)} />
           <label className="field">Daily spending cap, all services (USD)<input className="input" inputMode="decimal" value={lim.ai_daily_cap_usd} onChange={(e) => setLim({ ...lim, ai_daily_cap_usd: e.target.value })} /></label>
           <label className="field">AI readings per person per day<input className="input" inputMode="numeric" value={lim.ai_per_person_per_day} onChange={(e) => setLim({ ...lim, ai_per_person_per_day: e.target.value })} /></label>
           <button type="submit" className="btn btn-primary self-start">Save writing and limits</button>
@@ -226,3 +232,26 @@ export function AiClient({ services, slots, readiness, limits }: Props) {
     </div>
   );
 }
+
+const dollars = (micro: number) => `$${(micro / 1_000_000).toFixed(2)}`;
+
+/** Today's AI spend against the cap: at the cap AI readings and paid challenges stop selling until midnight UTC. */
+function SpendToday({ spent, cap }: { spent: number; cap: number }) {
+  const reached = spent > 0 && spent >= cap;
+  const share = cap > 0 ? Math.min(100, (spent / cap) * 100) : spent > 0 ? 100 : 0;
+  return (
+    <div className="rounded-xl border border-accent/15 px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span>Spent today (UTC)</span>
+        <span className="font-semibold">{dollars(spent)} <span className="font-normal text-muted">of {dollars(cap)}</span></span>
+      </div>
+      <div className="my-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${Math.round(share)}% of the cap`}>
+        <div className={`h-full ${reached ? "bg-[#F0997B]" : "bg-accent"}`} style={{ width: `${share}%` }} />
+      </div>
+      <p className={`m-0 text-xs ${reached ? "text-[#F0997B]" : "text-muted"}`}>
+        {reached ? "Cap reached: AI readings and paid challenges are paused until midnight UTC, or until you raise the cap." : "AI readings and paid challenges pause when this reaches the cap, until midnight UTC. Each service's prices are set under Edit."}
+      </p>
+    </div>
+  );
+}
+
