@@ -73,7 +73,7 @@ describe("paid readings", () => {
 
   it("refuses a paid reading with a question over 280 characters or an amount under 1", async () => {
     await expect(reading("x".repeat(281))).rejects.toThrow(/check/i);
-    await expect(reading("")).rejects.toThrow(/check/i);
+    await expect(reading("")).resolves.toHaveLength(1); // a general reading of an own-deck draw has no question (7 Dec)
     await expect(reading("ok", 0)).rejects.toThrow(/check/i);
   });
 });

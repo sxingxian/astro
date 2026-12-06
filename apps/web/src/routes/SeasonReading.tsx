@@ -104,7 +104,7 @@ export default function SeasonReadingPage() {
               {aiReadings.map((r) => (
                 <li key={r.id}>
                   <a href={`/ask/${r.id}`} className="panel flex flex-col gap-0.5 p-3 text-moon no-underline">
-                    <span className="truncate font-display text-lg leading-tight">{r.question}</span>
+                    <span className="truncate font-display text-lg leading-tight">{r.question || t("app.paid.general")}</span>
                     <span className="text-xs text-muted">{t("app.journal.ai_reading")} · {formatDate(r.createdAt, "UTC", t.locale)}</span>
                   </a>
                 </li>

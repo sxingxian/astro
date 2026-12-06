@@ -29,6 +29,17 @@ export function ownRoutes(app: App) {
     })
   );
 
+  // The Log a draw form's "Ask AI to read it" choice: price and whether it can be bought now (before /own/:id).
+  app.get("/own/options", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      return c.json(await askOptions(c.get("db")(), w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, c.get("env")), "own"));
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
   app.get("/own/:id", async (c) => {
     try {
       const w = await who(c);
@@ -55,7 +66,7 @@ export function ownRoutes(app: App) {
   // A paid AI reading of the draw: the cards are already drawn, so its spread is the draw's, never the request's.
   app.post(
     "/own/:id/checkout",
-    mutation(z.object({ question: z.string().trim().min(1).max(280) }), async (c, { user, body }) => {
+    mutation(z.object({ question: z.string().trim().max(280).default("") }), async (c, { user, body }) => {
       if (!user.emailVerified) return fail(c, 403, "email_not_verified");
       const id = c.req.param("id") ?? "";
       if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(c, 404, "not_found");
@@ -66,7 +77,7 @@ export function ownRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: draw.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id }
+        { userId: user.uid, email: user.email, question: body.question, spread: draw.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id, backTo: `/own/${id}` }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

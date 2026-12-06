@@ -2,7 +2,7 @@ import { CardFace } from "@astro/ui";
 import { deckFace } from "@/lib/deck";
 import { formatMoney } from "@astro/app-core/paid/money";
 import { useState } from "react";
-import { useLocation, useParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { kindOf, seasonName } from "@/lib/season";
 import { postJson } from "@/lib/client";
 import { Failed, Loading, useData } from "../data";
@@ -33,7 +33,9 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
   useTitle(t("app.own.ask_heading"));
   const [question, setQuestion] = useState(data.question ?? "");
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<Refused>(null);
+  // Arriving from the Log a draw form after its checkout was refused (?why=…): show why, with the draw already saved.
+  const why = useSearchParams()[0].get("why");
+  const [refused, setRefused] = useState<Refused>(why === "support" || why === "paused" || why === "limit" || why === "verify" || why === "failed" ? why : null);
   const { reading, options } = data;
   const art = useMarseilleArt(reading.deck === "astro_marseille") ?? undefined; // already loaded by the page
   const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
@@ -41,7 +43,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
   const spreadName = reading.spread === "season" ? seasonName(kindOf(reading.season), t) : t(reading.spread === "one" ? "app.journal.one" : "app.journal.three");
   const state = refused === "verify" || refused === "failed" ? null : (refused ?? (options.state === "open" ? null : options.state));
   const q = question.trim();
-  const canPay = !busy && !state && q.length > 0 && price !== null;
+  const canPay = !busy && !state && price !== null; // the question is optional: none gets a general reading
   // Reading order: Majors then Minors for three pairs, as the cards were logged.
   const cards = reading.spread === "one" ? reading.decks[0]?.cards.slice(0, 1) ?? [] : reading.spread === "season" ? reading.decks[0]?.cards ?? [] : [0, 1, 2].flatMap((i) => reading.decks.map((d) => d.cards[i]).filter((c) => c !== undefined));
 
@@ -80,8 +82,9 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
       ) : (
         <>
           <div className="field">
-            <label htmlFor="own-ask-q">{t("app.ask.question_label")}</label>
-            <textarea id="own-ask-q" className="input min-h-[84px] resize-none py-2.5" rows={3} maxLength={280} value={question} onChange={(e) => setQuestion(e.target.value)} />
+            <label htmlFor="own-ask-q">{t("app.ask.question_label")} <span className="font-normal text-muted">{t("app.own.optional")}</span></label>
+            <textarea id="own-ask-q" className="input min-h-[84px] resize-none py-2.5" rows={3} maxLength={280} value={question} aria-describedby="own-ask-q-h" onChange={(e) => setQuestion(e.target.value)} />
+            <span id="own-ask-q-h" className="text-xs text-muted">{t("app.own.question_hint")}</span>
             <span className="text-right text-xs text-muted">{question.length} / 280</span>
           </div>
           <div>

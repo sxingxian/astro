@@ -61,16 +61,18 @@ const OWN_DECK = "The person drew these cards themselves, from their own physica
 const MF_DECK =
   "The cards come from a Marseille-style deck (the Medieval Feathers Tarot) with pip minors; each card's deck title is in brackets and may be used as its name. Use only Astro's meaning for each card; don't use the deck's guidebook or any feather meanings.";
 const deckLine = (cards: DrawnForPrompt[]) => (cards.some((c) => c.fromDeck === "medieval_feathers") ? `${MF_DECK}\n\n` : "");
+/** The question line; an own-deck or seasonal reading may have none (7 Dec), and then reads the whole spread. */
+const asked = (question: string) => (question.trim() ? `Question: ${question}` : "No question was asked: give a general reading of the spread as a whole.");
 const drawn = (cards: DrawnForPrompt[], ownDeck: boolean) => `${deckLine(cards)}${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}`;
 
 export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
-  return { system: writer(lang), user: `Question: ${question}\n\n${drawn(cards, ownDeck)}` };
+  return { system: writer(lang), user: `${asked(question)}\n\n${drawn(cards, ownDeck)}` };
 }
 
 export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: Draft, issues: string[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
   return {
     system: writer(lang),
-    user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
+    user: `${asked(question)}\n\n${drawn(cards, ownDeck)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
   };
 }
 
@@ -88,7 +90,7 @@ export function screenPrompt(question: string, cards: DrawnForPrompt[], reply: D
       SAFETY_RULES.replace(/\n- If the question is about[^\n]*$/, ""),
       CHECK_SHAPE
     ].join("\n\n"),
-    user: `Question: ${question}\n\n${deckLine(cards)}Cards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}${extra}`
+    user: `${asked(question)}\n\n${deckLine(cards)}Cards drawn:\n${cardList(cards, true)}\n\nReading:\n${draftText(reply)}${extra}`
   };
 }
 
@@ -125,7 +127,7 @@ const challenger = (lang: Lang) =>
   ].join("\n\n");
 
 export function challengePrompt(question: string, cards: DrawnForPrompt[], original: Draft, ownDeck = false, lang: Lang = "en"): { system: string; user: string } {
-  return { system: challenger(lang), user: `Question: ${question}\n\n${drawn(cards, ownDeck)}\n\nThe first reading:\n${draftText(original)}` };
+  return { system: challenger(lang), user: `${asked(question)}\n\n${drawn(cards, ownDeck)}\n\nThe first reading:\n${draftText(original)}` };
 }
 
 export function challengeRevisePrompt(question: string, cards: DrawnForPrompt[], original: Draft, draft: Draft, issues: string[], ownDeck = false, lang: Lang = "en"): { system: string; user: string } {

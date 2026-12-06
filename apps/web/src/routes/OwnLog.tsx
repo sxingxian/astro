@@ -1,3 +1,5 @@
+import type { AskOptions } from "@astro/app-core/paid/checkout";
+import { formatMoney } from "@astro/app-core/paid/money";
 import { inDeck, type DeckId } from "@astro/cards";
 import { useState } from "react";
 import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
@@ -7,6 +9,7 @@ import { deckCardName } from "@/lib/deck";
 import { useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
+import { checkoutUrl, Choice } from "./Ask";
 
 type Spread = "one" | "three";
 type Slot = { pos: number; kind: "major" | "minor" | "card" };
@@ -27,6 +30,13 @@ export default function OwnLogPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cleared, setCleared] = useState(false);
+  // Who reads it (7 Dec): the person, free, or a paid AI reading started right after saving.
+  const [reader, setReader] = useState<"self" | "ai">("self");
+  const options = useData<AskOptions>("/api/own/options").data;
+  const price = options?.prices[spread] ?? null;
+  const aiOpen = options?.state === "open" && price !== null;
+  const ai = reader === "ai" && aiOpen;
+  const priceText = price === null || !options ? "" : formatMoney(price, options.currency);
   // The deck last logged with, until the person picks one here.
   const last = useData<{ deck: DeckId }>("/api/log-deck").data?.deck;
   const [picked, setPicked] = useState<DeckId | null>(null);
@@ -67,8 +77,18 @@ export default function OwnLogPage() {
       ...(question.trim() ? { question: question.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {})
     });
+    if (res.ok && typeof res.data.id === "string") {
+      const id = res.data.id;
+      if (!ai) return go(`/own/${id}`, { replace: true });
+      // The draw is saved; now its AI reading. Any refusal lands on the draw's Ask page, which explains it.
+      const pay = await postJson<{ url: string }>(`/api/own/${id}/checkout`, { question: question.trim() });
+      const url = pay.ok ? checkoutUrl(pay.data.url) : null;
+      if (url) return window.location.assign(url);
+      const code = (pay.data as { error?: string }).error;
+      const why = code === "email_not_verified" ? "verify" : code === "support" || code === "paused" || code === "limit" ? code : "failed";
+      return go(`/own/${id}/ask?why=${why}`, { replace: true });
+    }
     setBusy(false);
-    if (res.ok && typeof res.data.id === "string") return go(`/own/${res.data.id}`, { replace: true });
     const code = (res.data as { error?: string }).error;
     setError(t(code === "own_limit" ? "app.own.limit" : code === "bad_cards" ? "app.own.invalid" : code === "bad_question" || code === "bad_note" ? "app.own.bad_text" : "app.common.went_wrong"));
   }
@@ -119,9 +139,22 @@ export default function OwnLogPage() {
         <span className="text-xs text-muted">{t("app.own.slot_hint")}</span>
       </div>
 
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
+        <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>
+        <div className="grid gap-2.5 lg:grid-cols-2">
+          <Choice name="reader" compact on={!ai} onSelect={() => setReader("self")} title={t("app.own.who_self")}>
+            <span className="text-sm leading-relaxed text-haze">{t("app.own.who_self_body")}</span>
+          </Choice>
+          <Choice name="reader" compact on={ai} disabled={!aiOpen} onSelect={() => setReader("ai")} title={t("app.own.who_ai")} aside={aiOpen ? priceText : options?.state === "limit" ? t("app.own.who_limit") : options ? t("app.ask.soon") : undefined}>
+            <span className="text-sm leading-relaxed text-haze">{aiOpen || !options ? t("app.own.who_ai_body") : options.state === "limit" ? t("app.own.ai_limit", { n: String(options.limit) }) : t("app.own.who_soon_body")}</span>
+          </Choice>
+        </div>
+      </fieldset>
+
       <div className="field">
         <label htmlFor="own-q">{t("app.ask.question_label")} <span className="font-normal text-muted">{t("app.own.optional")}</span></label>
-        <input id="own-q" className="input" maxLength={280} value={question} onChange={(e) => setQuestion(e.target.value)} autoComplete="off" />
+        <input id="own-q" className="input" maxLength={280} value={question} onChange={(e) => setQuestion(e.target.value)} autoComplete="off" aria-describedby={ai ? "own-q-h" : undefined} />
+        {ai ? <span id="own-q-h" className="text-xs text-muted">{t("app.own.question_hint")}</span> : null}
       </div>
       <div className="field">
         <label htmlFor="own-n">{t("app.own.notes")} <span className="font-normal text-muted">{t("app.own.optional")}</span></label>
@@ -129,7 +162,8 @@ export default function OwnLogPage() {
       </div>
 
       {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
-      <button type="submit" className="btn-primary lg:self-start" disabled={busy}>{busy ? t("app.own.saving") : t("app.own.save")}</button>
+      <button type="submit" className="btn-primary lg:self-start" disabled={busy}>{busy ? t(ai ? "app.ask.paying" : "app.own.saving") : ai ? t("app.own.save_pay", { price: priceText }) : t("app.own.save")}</button>
+      {ai ? <p className="-mt-2 m-0 text-xs leading-relaxed text-muted">{t("app.own.pay_note")}</p> : null}
 
       <CardChooser
         open={target !== null}

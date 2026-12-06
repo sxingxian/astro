@@ -53,6 +53,16 @@ describe("own-deck draws", () => {
     expect(writerPrompt("q", cards).user).not.toContain("own physical deck");
     expect(revisePrompt("q", cards, { paragraphs: ["a"], closing: "b" }, ["x"], true).user).toContain("from their own physical deck");
   });
+
+  it("asks for a general reading when no question was asked (7 Dec)", () => {
+    for (const q of ["", "  "]) {
+      const user = writerPrompt(q, cards, true).user;
+      expect(user).toMatch(/^No question was asked: give a general reading of the spread as a whole\./);
+      expect(user).not.toContain("Question:");
+    }
+    expect(revisePrompt("", cards, { paragraphs: ["a"], closing: "b" }, ["x"], true).user).toMatch(/^No question was asked/);
+    expect(writerPrompt("Will it rain?", cards).user).toMatch(/^Question: Will it rain\?/);
+  });
 });
 
 describe("prompts in Chinese (Plan 5 Part 4a)", () => {

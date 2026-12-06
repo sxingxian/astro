@@ -134,7 +134,7 @@ export default function TodayPage() {
               data.paid ? (
               <section aria-labelledby="paid-h" className="panel flex flex-col gap-3 border-accent/45 bg-[linear-gradient(160deg,#18213B,#0E1424)] p-5 lg:p-6">
                 <span className="eyebrow">{t("app.today.paid_eyebrow", { spread: t(data.paid.spread === "one" ? "app.ask.spread_one" : "app.ask.spread_three") })}</span>
-                <h2 id="paid-h" className="m-0 font-display text-2xl font-medium leading-tight lg:text-[28px]">“{data.paid.question}”</h2>
+                <h2 id="paid-h" className="m-0 font-display text-2xl font-medium leading-tight lg:text-[28px]">{data.paid.question ? `“${data.paid.question}”` : t("app.paid.general")}</h2>
                 <p className="m-0 text-[15px] leading-relaxed text-haze">{data.paid.status === "picking" ? t("app.today.paid_picking") : data.paid.kind === "reader" ? t("app.today.paid_reader") : t("app.today.paid_writing")}</p>
                 <div className="actions">
                   {data.paid.status === "picking" ? (

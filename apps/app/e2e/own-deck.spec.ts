@@ -86,6 +86,36 @@ test("asks AI about an own-deck draw and pays with the stand-in Stripe", async (
   await expect(page.getByRole("link", { name: /What should I focus on as the year ends\?/ })).toBeVisible();
 });
 
+test("chooses AI on the Log a draw form, with no question, and gets a general reading (7 Dec)", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("own-who"));
+  await page.goto("/own/new");
+  await expect(page.getByRole("radio", { name: /I'll read it myself/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Save to my Journal" })).toBeVisible();
+  await pick(page, /choose the card/, "star", "The Star");
+  await page.getByText("Ask AI to read it", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Ask AI to read it/ })).toBeChecked();
+  await expect(page.getByText("Leave it blank for a general reading of your spread, or ask about one thing to focus it.")).toBeVisible();
+  await page.getByRole("button", { name: /^Save and pay / }).click();
+  await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "General reading" })).toBeVisible({ timeout: 60_000 });
+  await page.goto("/journal");
+  await expect(page.getByRole("link", { name: /Own deck · AI reading · One card/ })).toBeVisible();
+});
+
+test("the AI choice says Coming soon when AI readings aren't on sale", async ({ page }) => {
+  await seedPaidSetup({ onSale: false });
+  try {
+    await signUpVerified(page, uniqueEmail("own-soon"));
+    await page.goto("/own/new");
+    const ai = page.getByRole("radio", { name: /Ask AI to read it/ });
+    await expect(ai).toBeDisabled();
+    await expect(page.getByText("Coming soon")).toBeVisible();
+    await expect(page.getByText("AI readings of your own draws aren't open yet.")).toBeVisible();
+  } finally {
+    await seedPaidSetup();
+  }
+});
+
 test("deletes a draw with no reading; can't delete one with a reading", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("own-del"));
   const id = await logThreePairs(page);
