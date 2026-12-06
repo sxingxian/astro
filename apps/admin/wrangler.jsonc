@@ -34,6 +34,8 @@
     "OWNER_ALERTS": "on"
   },
   "observability": { "enabled": true },
+  // Run next to the database in Singapore. This also keeps calls out of Hong Kong, where Gemini refuses them.
+  "placement": { "region": "aws:ap-southeast-1" },
   // Wrangler uploads source maps unless told not to, and Cloudflare refuses them above 60 MiB (this portal's are about 62).
   "upload_source_maps": false,
   "dev": { "ip": "127.0.0.1", "port": 8791, "host": "127.0.0.1:8791", "local_protocol": "http", "upstream_protocol": "http" }

@@ -697,6 +697,8 @@ Live mode needs **three live values, on two Workers**. Each name below is exact:
 
 **If a reading is refunded with "No AI service":** open **Portal → Orders and refunds**, find the order and press **failed AI tries** under its status. Each try shows the step, the company and why it failed (busy, no answer in time, out of credit, key refused, or a reply that wasn't usable). **Portal → AI settings** also marks the service with "Failed in a paid reading" until you test it again. Each step gets three tries: a fallback from a company the reading isn't using yet, or the same service again 20 seconds later when the failure may pass. With exactly three companies there's never a spare, so a fourth company (even a free Workers AI model) makes readings much sturdier.
 
+**"Google refused the request because of the Cloudflare location it came from":** Gemini doesn't serve some places, such as Hong Kong, and Cloudflare sometimes handles Singapore traffic there. Both Workers are pinned to run in Singapore (`placement` in their `wrangler.jsonc`), next to the database, so this should be rare. A reading retries the same service 20 seconds later. If it keeps happening, tell Claude.
+
 ## 23. Readings by real readers
 
 > **Why:** people can pay for a reading written by a real reader you trust, instead of the AI. They choose a reader (or "Any reader"), and either pick their own cards or let the reader pick them, from the sealed deck or the reader's own deck. They can ask one follow-up. Every payment ends with a delivered reading or a full refund. Readers see what they've earned in the app; you pay them yourself each month (bank transfer, PayNow) and mark it paid in the portal.

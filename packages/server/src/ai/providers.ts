@@ -169,6 +169,9 @@ export function workersAiFailure(message: string): { failure: Failure; error: st
   return { failure: "other", error: message };
 }
 
+/** Gemini refuses calls from places it doesn't serve, such as Cloudflare's Hong Kong data centre. */
+const LOCATION_REFUSED = /User location is not supported/i;
+
 /** AI Gateway's own refusal (no gateway by that name, or one that wants a Cloudflare token), not the company's answer. */
 const GATEWAY_REFUSED = /"name"\s*:\s*"AiGatewayError"/;
 
@@ -192,7 +195,8 @@ async function sendOnce(s: ProviderService, key: string, fetchFn: typeof fetch, 
     if (res.status >= 300 && res.status < 400) return { ok: false, ms, failure: "other", error: `${res.status} The service redirected elsewhere. Check the address.` };
     if (res.ok) return { ok: true, ms, status: res.status, body: await res.json().catch(() => null) };
     const text = (await res.text().catch(() => "")).slice(0, 2000);
-    return { ok: false, ms, failure: classifyFailure(res.status, text), error: redact(`${res.status} ${text}`, key).slice(0, 300), ...(GATEWAY_REFUSED.test(text) ? { refused: true as const } : {}) };
+    const said = LOCATION_REFUSED.test(text) ? `${res.status} Google refused the request because of the Cloudflare location it came from (not your key). The next try usually works.` : `${res.status} ${text}`;
+    return { ok: false, ms, failure: classifyFailure(res.status, text), error: redact(said, key).slice(0, 300), ...(GATEWAY_REFUSED.test(text) ? { refused: true as const } : {}) };
   } catch (e) {
     const ms = Date.now() - started;
     const name = e instanceof Error ? e.name : "";
