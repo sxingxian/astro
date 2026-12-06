@@ -56,7 +56,7 @@ export function DrawSeason({ seasonKey }: { seasonKey: string }) {
         deck ? (
           <>
             <FormError message={error} />
-            <button type="button" className="btn-primary lg:self-start lg:px-10" disabled={selected.length !== count || busy} onClick={() => void turn()}>{t("app.season.turn")}</button>
+            <div className="reading-actions reading-actions-start"><button type="button" className="glass-tint glass-btn lg:px-10" disabled={selected.length !== count || busy} onClick={() => void turn()}>{t("app.season.turn")}</button></div>
             <FingerprintText fingerprint={deck.fingerprint} label={t("app.draw.fingerprint")} />
             <p className="m-0 text-xs text-muted">{t(state?.deck === "astro_marseille" ? "app.deck.am.season_note" : "app.season.pick_note")}</p>
           </>

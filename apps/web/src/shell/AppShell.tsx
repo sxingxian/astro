@@ -27,7 +27,7 @@ const ITEMS: { tab: ShellTab; href: string; label: AppKey }[] = [
 
 
 /** Back on a deeper screen: one step back in the app when there is one, otherwise the given screen. */
-function BackLink({ href, label }: { href: string; label: string }) {
+export function BackLink({ href, label }: { href: string; label: string }) {
   const navigate = useNavigate();
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -37,7 +37,7 @@ function BackLink({ href, label }: { href: string; label: string }) {
     }
   };
   return (
-    <a href={href} onClick={onClick} aria-label={label} className="flex size-11 flex-none items-center justify-center rounded-full text-moon">
+    <a href={href} onClick={onClick} aria-label={label} className="glass glass-circle">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </a>
   );
@@ -47,18 +47,19 @@ function BackLink({ href, label }: { href: string; label: string }) {
  * `back` and `title` make a deeper screen: the phone top bar shows a back arrow and the screen's name instead of the
  * logo. Patterns lives inside Journal on phones, so the phone tabs leave it out; readers get Desk.
  */
-export function AppShell({ current, back, title, children }: { current?: ShellTab; back?: string; title?: string; children: ReactNode }) {
+export function AppShell({ current, back, title, immersive = false, children }: { current?: ShellTab; back?: string; title?: string; immersive?: boolean; children: ReactNode }) {
   const { t, user } = useSession();
   const reader = user?.reader ?? false;
   const phoneTabs = [...ITEMS.filter((i) => i.tab !== "patterns"), ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
   const phoneCurrent = current === "patterns" ? "journal" : current;
   return (
     <div className="lg:flex lg:min-h-dvh">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-accent/12 bg-night/95 px-2 backdrop-blur lg:hidden">
+      <header className={`sticky top-0 z-30 h-14 items-center gap-1 px-2 backdrop-blur lg:hidden ${immersive ? "hidden" : "flex"} ${back ? "bg-night/70" : "border-b border-accent/12 bg-night/95"}`}>
         {back ? (
           <>
             <BackLink href={back} label={t("app.layout.back")} />
-            <span className="truncate text-base font-semibold">{title}</span>
+            <span className="min-w-0 flex-1 truncate text-center text-base font-semibold">{title}</span>
+            <span aria-hidden="true" className="w-11 flex-none" />
           </>
         ) : (
           <>
@@ -72,27 +73,28 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
           </>
         )}
       </header>
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[248px] lg:flex-none lg:flex-col lg:gap-6 lg:border-r lg:border-accent/12 lg:bg-[#0A0E1A] lg:px-4 lg:py-6">
+      {/* Desktop side menu: an inset glass panel floating 10 px in from the edges (liquid glass, board L5). */}
+      <aside className="glass hidden lg:sticky lg:top-2.5 lg:m-2.5 lg:flex lg:h-[calc(100dvh-20px)] lg:w-[244px] lg:flex-none lg:flex-col lg:gap-6 lg:rounded-[22px] lg:px-3 lg:py-5">
         <a href="/today" className="flex items-center gap-2 px-3 py-1 text-moon no-underline">
           <AstroMark size={22} />
           <span className="font-display text-2xl font-semibold lowercase tracking-[-0.03em]">Astro</span>
         </a>
         <nav aria-label={t("app.nav.label")} className="flex flex-col gap-1">
           {ITEMS.map((i) => (
-            <a key={i.tab} href={i.href} aria-current={i.tab === current ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] no-underline ${i.tab === current ? "bg-nebula font-semibold text-moon" : "text-haze"}`}>
+            <a key={i.tab} href={i.href} aria-current={i.tab === current ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-full px-3 text-[15px] no-underline ${i.tab === current ? "glass-lens font-semibold text-moon" : "text-haze"}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">{ICONS[i.tab]}</svg>
               {t(i.label)}
             </a>
           ))}
           {reader ? (
-            <a href="/desk" aria-current={current === "desk" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] no-underline ${current === "desk" ? "bg-nebula font-semibold text-moon" : "text-haze"}`}>
+            <a href="/desk" aria-current={current === "desk" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-full px-3 text-[15px] no-underline ${current === "desk" ? "glass-lens font-semibold text-moon" : "text-haze"}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">{ICONS.desk}</svg>
               {t("app.tabs.desk")}
             </a>
           ) : null}
         </nav>
         {user ? (
-          <a href="/account" className="mt-auto flex flex-col gap-0.5 rounded-xl border border-accent/14 p-3 text-xs text-muted no-underline">
+          <a href="/account" className="mt-auto flex flex-col gap-0.5 rounded-2xl bg-night/40 p-3 text-xs text-haze no-underline">
             <span className="truncate text-sm text-moon">{user.email}</span>
             <span>{reader ? t("app.nav.account_reader") : t("app.nav.account_free")} · {user.twoFactor ? t("app.nav.two_step_on") : t("app.nav.two_step_off")}</span>
           </a>
@@ -103,10 +105,10 @@ export function AppShell({ current, back, title, children }: { current?: ShellTa
           </div>
         )}
       </aside>
-      <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[560px] px-5 pb-28 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10">{children}</div>
+      <div className={`min-w-0 flex-1 ${immersive ? "reading-sky [--bar-offset:0px]" : ""}`}>
+        <div className={`mx-auto w-full max-w-[560px] px-5 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10 ${immersive ? "pb-10" : "pb-28"}`}>{children}</div>
       </div>
-      <nav aria-label={t("app.tabs.label")} className="fixed inset-x-0 bottom-0 z-30 border-t border-accent/15 bg-[#0A0E1A] pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label={t("app.tabs.label")} className={`fixed inset-x-0 bottom-0 z-30 border-t border-accent/15 bg-[#0A0E1A] pb-[env(safe-area-inset-bottom)] lg:hidden ${immersive ? "hidden" : ""}`}>
         <ul className="mx-auto m-0 flex max-w-[560px] list-none p-0">
           {phoneTabs.map((i) => (
             <li key={i.tab} className="flex-1">

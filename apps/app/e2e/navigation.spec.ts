@@ -47,8 +47,9 @@ test("after a draw, the reading opens in place; its back arrow returns to Today"
   await expect(page).toHaveURL(/\/reading\//);
   expect(await kept(page)).toBe(true);
 
-  const bar = page.getByRole("banner");
-  await expect(bar.getByText("Your reading")).toBeVisible();
+  // Liquid glass reading (owner, 6 Dec): the reading draws its own glass top bar with the date (board L3).
+  const bar = page.locator(".glass-bar");
+  await expect(bar.getByText(/^\d{2} [A-Z][a-z]{2} \d{4}$/)).toBeVisible();
   await bar.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/(today|draw\/one)$/);
   expect(await kept(page)).toBe(true);
