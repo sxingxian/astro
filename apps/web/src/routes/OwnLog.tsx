@@ -142,11 +142,9 @@ export default function OwnLogPage() {
       <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
         <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>
         <div className="grid gap-2.5 lg:grid-cols-2">
-          <Choice name="reader" compact on={!ai} onSelect={() => setReader("self")} title={t("app.own.who_self")}>
-            <span className="text-sm leading-relaxed text-haze">{t("app.own.who_self_body")}</span>
-          </Choice>
+          <Choice name="reader" compact on={!ai} onSelect={() => setReader("self")} title={t("app.own.who_self")} aside={t("app.own.who_self_body")} />
           <Choice name="reader" compact on={ai} disabled={!aiOpen} onSelect={() => setReader("ai")} title={t("app.own.who_ai")} aside={aiOpen ? priceText : options?.state === "limit" ? t("app.own.who_limit") : options ? t("app.ask.soon") : undefined}>
-            <span className="text-sm leading-relaxed text-haze">{aiOpen || !options ? t("app.own.who_ai_body") : options.state === "limit" ? t("app.own.ai_limit", { n: String(options.limit) }) : t("app.own.who_soon_body")}</span>
+            {aiOpen ? <span className="text-sm text-haze">{t("app.own.who_ai_body")}</span> : null}
           </Choice>
         </div>
       </fieldset>

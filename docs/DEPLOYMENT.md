@@ -963,7 +963,7 @@ Paid challenges (§26) still charge at checkout, as before.
 
 ## 35. "Who reads it?" on Log a draw (AI reads your own-deck draw)
 
-> **Why:** you asked where the option is for AI to read a draw logged from your own deck. It was only on the saved draw, and only once AI readings were on sale, so nobody could find it. Now **Log a draw** asks **Who reads it?**: **I'll read it myself** (free, as before) or **Ask AI to read it** at the usual AI reading price. The question is optional: with none, the AI gives a **General reading** of the whole spread. Design: docs/spec/2026-12-07-ai-reads-your-log-design.md.
+> **Why:** you asked where the option is for AI to read a draw logged from your own deck. It was only on the saved draw, and only once AI readings were on sale, so nobody could find it. Now **Log a draw** asks **Who reads it?**: **Read it myself** (free, as before) or **AI reading** at the usual AI reading price. The question is optional: with none, the AI gives a **General reading** of the whole spread. Design: docs/spec/2026-12-07-ai-reads-your-log-design.md.
 
 **Nothing to do before "merge".** No new secrets, settings or Workers. The database update (migration 0025, which lets a paid reading's question be empty) runs by itself in astro-api's build (§20).
 
@@ -975,9 +975,9 @@ Paid challenges (§26) still charge at checkout, as before.
 **Check afterwards:**
 
 1. **Journal → Log a draw from my own deck**: **Who reads it?** shows two choices.
-   - Until AI readings are on sale for you (§22: prices, **AI readings** on, three tested services per role, and in Test mode only staff can buy), **Ask AI to read it** is greyed out and says **Coming soon**. That's expected.
+   - Until AI readings are on sale for you (§22: prices, **AI readings** on, three tested services per role, and in Test mode only staff can buy), **AI reading** is greyed out and says **Coming soon**. That's expected.
    - Once on sale, it shows the price for the chosen spread.
-2. With AI on sale, choose **Ask AI to read it**, leave the question blank and press **Save and pay**. In Stripe test mode, pay with the test card. The reading opens titled **General reading**, and the Journal row says **Own deck · AI reading**.
+2. With AI on sale, choose **AI reading**, leave the question blank and press **Save and pay**. In Stripe test mode, pay with the test card. The reading opens titled **General reading**, and the Journal row says **Own deck · AI reading**.
 3. Log another draw with AI chosen, then leave Stripe without paying: you land back on the saved draw, which still offers **Ask AI to read these cards**.
 
 **Workers Free:** opening **Log a draw** makes one extra request (`/api/own/options`, the same work as the saved draw's AI box already does). Nothing else changes.

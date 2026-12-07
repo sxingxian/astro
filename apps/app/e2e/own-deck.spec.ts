@@ -89,12 +89,12 @@ test("asks AI about an own-deck draw and pays with the stand-in Stripe", async (
 test("chooses AI on the Log a draw form, with no question, and gets a general reading (7 Dec)", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("own-who"));
   await page.goto("/own/new");
-  await expect(page.getByRole("radio", { name: /I'll read it myself/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Read it myself/ })).toBeChecked();
   await expect(page.getByRole("button", { name: "Save to my Journal" })).toBeVisible();
   await pick(page, /choose the card/, "star", "The Star");
-  await page.getByText("Ask AI to read it", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: /Ask AI to read it/ })).toBeChecked();
-  await expect(page.getByText("Leave it blank for a general reading of your spread, or ask about one thing to focus it.")).toBeVisible();
+  await page.getByText("AI reading", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /^AI reading/ })).toBeChecked();
+  await expect(page.getByText("Leave blank for a general reading.")).toBeVisible();
   await page.getByRole("button", { name: /^Save and pay / }).click();
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1, name: "General reading" })).toBeVisible({ timeout: 60_000 });
@@ -107,10 +107,9 @@ test("the AI choice says Coming soon when AI readings aren't on sale", async ({ 
   try {
     await signUpVerified(page, uniqueEmail("own-soon"));
     await page.goto("/own/new");
-    const ai = page.getByRole("radio", { name: /Ask AI to read it/ });
+    const ai = page.getByRole("radio", { name: /^AI reading/ });
     await expect(ai).toBeDisabled();
     await expect(page.getByText("Coming soon")).toBeVisible();
-    await expect(page.getByText("AI readings of your own draws aren't open yet.")).toBeVisible();
   } finally {
     await seedPaidSetup();
   }
