@@ -1,11 +1,12 @@
 import type { AskOptions } from "@astro/app-core/paid/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
 import { inDeck, type DeckId } from "@astro/cards";
+import { CardFace } from "@astro/ui";
 import { useState } from "react";
 import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser";
 import { DeckRow } from "@/components/reader-log/DeckRow";
 import { postJson } from "@/lib/client";
-import { deckCardName } from "@/lib/deck";
+import { deckCardName, deckFace } from "@/lib/deck";
 import { useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
@@ -113,24 +114,24 @@ export default function OwnLogPage() {
 
       <div className="flex flex-col gap-2.5">
         <span className="eyebrow">{t(spread === "one" ? "app.own.cards_one" : "app.own.cards_three")}</span>
-        <div className={`grid gap-2 ${spread === "one" ? "grid-cols-[minmax(0,140px)]" : "grid-cols-3 lg:max-w-[480px]"}`}>
+        {/* Card-sized spaces (the saved draw's size); a chosen card shows its face, as on every reading screen. */}
+        <div className="grid grid-cols-[repeat(3,92px)] items-start gap-x-3 gap-y-3">
           {spread === "three" ? POS.map((p) => <span key={p} className="text-center text-xs text-muted">{t(p)}</span>) : null}
           {/* Majors on the top row, Minors underneath, each under its position. */}
           {(spread === "one" ? [0] : [0, 2, 4, 1, 3, 5]).map((i) => {
             const c = cards[i];
             const s = slots[i]!;
             return (
-              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${nameOf(c.id)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className={`flex h-24 flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center text-xs ${c ? "border-accent bg-[linear-gradient(180deg,#16203A,#0E1424)] text-moon" : "border-dashed border-accent/45 bg-ink text-haze"}`}>
+              <button key={i} type="button" onClick={() => setTarget(i)} aria-label={`${label(i)}${c ? `, ${nameOf(c.id)}${c.reversed ? `, ${t("app.card.reversed")}` : ""}` : ""}`} className="group flex flex-col items-center rounded-xl p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
                 {c ? (
-                  <>
-                    <span className="font-display text-[15px] leading-tight">{nameOf(c.id)}</span>
-                    {c.reversed ? <span className="text-[10px] text-haze">{t("app.card.reversed")}</span> : null}
-                  </>
+                  <span aria-hidden="true" className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-active:scale-[0.97]">
+                    <CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} reversedLabel={c.reversed ? t("app.card.reversed") : undefined} deck={deckFace(t, deck, c.id)} />
+                  </span>
                 ) : (
-                  <>
+                  <span className="flex h-[150px] w-[92px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-accent/45 bg-ink px-2 text-center text-xs leading-snug text-haze transition-colors group-hover:border-accent group-hover:text-moon">
                     <span aria-hidden="true" className="text-lg text-accent">+</span>
                     {t(s.kind === "major" ? "app.own.choose_major" : s.kind === "minor" ? "app.own.choose_minor" : "app.own.choose_card")}
-                  </>
+                  </span>
                 )}
               </button>
             );
@@ -142,11 +143,9 @@ export default function OwnLogPage() {
       <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
         <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>
         <div className="grid gap-2.5 lg:grid-cols-2">
-          <Choice name="reader" compact on={!ai} onSelect={() => setReader("self")} title={t("app.own.who_self")}>
-            <span className="text-sm leading-relaxed text-haze">{t("app.own.who_self_body")}</span>
-          </Choice>
+          <Choice name="reader" compact on={!ai} onSelect={() => setReader("self")} title={t("app.own.who_self")} aside={t("app.own.who_self_body")} />
           <Choice name="reader" compact on={ai} disabled={!aiOpen} onSelect={() => setReader("ai")} title={t("app.own.who_ai")} aside={aiOpen ? priceText : options?.state === "limit" ? t("app.own.who_limit") : options ? t("app.ask.soon") : undefined}>
-            <span className="text-sm leading-relaxed text-haze">{aiOpen || !options ? t("app.own.who_ai_body") : options.state === "limit" ? t("app.own.ai_limit", { n: String(options.limit) }) : t("app.own.who_soon_body")}</span>
+            {aiOpen ? <span className="text-sm text-haze">{t("app.own.who_ai_body")}</span> : null}
           </Choice>
         </div>
       </fieldset>

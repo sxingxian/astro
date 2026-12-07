@@ -12,10 +12,10 @@ blank one gets a general reading of the spread; the choice sits on the Log a dra
 ## 1. Log a draw (`/own/new`), AI1, AI2, AI6
 
 - A new section after the cards, "Who reads it?", two radio choices:
-  - **I'll read it myself** (default): free; the form saves as today ("Save to my Journal").
-  - **Ask AI to read it · {price}**: the price for the chosen spread in the person's currency, from the same options
+  - **Read it myself** (default), marked "Free"; the form saves as today ("Save to my Journal").
+  - **AI reading · {price}**, with one line, "Checked by two other AIs.": the price for the chosen spread in the person's currency, from the same options
     as the saved draw's AI box (`askOptions(…, "own")`, new `GET /api/own/options`).
-- With AI chosen, the question gets the hint "Leave it blank for a general reading…", and the button reads
+- With AI chosen, the question gets the hint "Leave blank for a general reading.", and the button reads
   "Save and pay {price}". Pressing it saves the draw (`POST /api/own`, unchanged), then starts the checkout of that
   draw (`POST /api/own/:id/checkout`, unchanged apart from §2) and goes to Stripe.
 - If the checkout is refused after the draw is saved (unsafe question, sold out for the day, paused, or anything else),
@@ -62,6 +62,13 @@ Staff in test mode can buy, as everywhere else.
 
 Reused from Ask: `app.ask.who_label` (Who reads it?) and `app.ask.soon` (Coming soon), with Ask's card-style choice.
 New: `app.own.who_self`, `app.own.who_self_body`, `app.own.who_ai`,
-`app.own.who_ai_body`, `app.own.who_soon_body`, `app.own.who_limit`, `app.own.question_hint`,
+`app.own.who_ai_body`, `app.own.who_limit`, `app.own.question_hint`,
 `app.own.save_pay`, `app.own.pay_note`, `app.paid.general`. Changed default: `app.own.ask_body` (no longer assumes a
 question).
+
+## 5. Shorter wording (owner, 7 Dec, after the merge: "this is so wordy")
+
+Each choice is now a title and its price: "Read it myself · Free" and "AI reading · {price}", with one line under AI
+("Checked by two other AIs."). Not on sale or at the limit, the AI card shows only "Coming soon" or "Back tomorrow".
+The question hint is "Leave blank for a general reading." and the note under the button "Your draw is saved first,
+even if you don't pay." `app.own.who_soon_body` was removed.

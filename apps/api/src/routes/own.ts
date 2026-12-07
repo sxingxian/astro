@@ -29,7 +29,7 @@ export function ownRoutes(app: App) {
     })
   );
 
-  // The Log a draw form's "Ask AI to read it" choice: price and whether it can be bought now (before /own/:id).
+  // The Log a draw form's "AI reading" choice: price and whether it can be bought now (before /own/:id).
   app.get("/own/options", async (c) => {
     try {
       const w = await who(c);
