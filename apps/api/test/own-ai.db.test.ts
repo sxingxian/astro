@@ -110,6 +110,24 @@ describe("AI readings of an own-deck draw", () => {
     expect((await checkout(owner.cookie, crypto.randomUUID())).status).toBe(404);
   });
 
+  it("sells a general reading with no question, and leaving Stripe returns to the draw (7 Dec)", async () => {
+    const p = await person();
+    const options = await json(await call("/api/own/options", { cookie: p.cookie }));
+    expect(options).toMatchObject({ state: "open", limit: 10, currency: "sgd" });
+    expect(options.prices.three).toBeGreaterThan(0);
+    expect((await call("/api/own/options")).status).toBe(401);
+    const drawId = await logDraw(p.cookie);
+    for (const body of [{ question: "" }, {}]) {
+      const res = await call(`/api/own/${drawId}/checkout`, { method: "POST", cookie: p.cookie, body });
+      expect(res.status).toBe(200);
+    }
+    const [row] = await admin<{ question: string }[]>`select question from paid_reading where user_id = ${p.uid} and status = 'awaiting_payment'`;
+    expect(row!.question).toBe("");
+    const created = stripe.calls.filter((c) => c.method === "POST" && c.path === "/v1/checkout/sessions");
+    expect(created.at(-1)!.body.get("cancel_url")).toBe(`${env.APP_URL}/own/${drawId}`);
+    expect((await checkout(p.cookie, drawId, "x".repeat(281))).status).toBe(400);
+  });
+
   it("reuses an open checkout only for the same draw and question, and closes one for another draw first", async () => {
     const p = await person();
     const a = await logDraw(p.cookie);

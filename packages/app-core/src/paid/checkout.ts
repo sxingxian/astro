@@ -98,6 +98,8 @@ export interface CheckoutInput {
   pickedBy?: "person" | "reader";
   /** An AI reading of a draw the person logged from their own deck (Plan 5 Part 1): its cards are already drawn. */
   ownDrawId?: string;
+  /** Where leaving Stripe without paying returns to (an app path); the Ask tab when not given. */
+  backTo?: string;
 }
 
 /**
@@ -187,7 +189,7 @@ export async function startCheckout(
       payment_intent_data: { capture_method: "manual", metadata: { reading_id: id } },
       customer_email: input.email,
       success_url: `${deps.appUrl}/ask/${id}`,
-      cancel_url: `${deps.appUrl}/ask?cancelled=1`,
+      cancel_url: `${deps.appUrl}${input.backTo ?? "/ask?cancelled=1"}`,
       expires_at: Math.floor(now.getTime() / 1000) + OPEN_MS / 1000
     },
     `checkout-${id}`

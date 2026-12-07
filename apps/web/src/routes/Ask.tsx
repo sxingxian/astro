@@ -307,7 +307,7 @@ function AskForm() {
 }
 
 /** One option of a radio group, drawn as a card (mockup R1). The input stays in the page for keyboards and readers. */
-function Choice({ name, on, onSelect, title, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
+export function Choice({ name, on, onSelect, title, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
   return (
     <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
       <input type="radio" name={name} checked={on} disabled={disabled} onChange={onSelect} className="sr-only" />

@@ -105,7 +105,7 @@ function Confirming({ view }: { view: PaidView }) {
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.confirming_text")}</p>
       </div>
       <div className="w-full text-left">
-        <Rows rows={[[t("app.paid.row_question"), view.question], [t("app.paid.row_spread"), spreadName(t, view.spread, view.reading)], [t("app.paid.row_paid"), formatMoney(view.amount, view.currency)]]} />
+        <Rows rows={[[t("app.paid.row_question"), view.question || t("app.paid.general")], [t("app.paid.row_spread"), spreadName(t, view.spread, view.reading)], [t("app.paid.row_paid"), formatMoney(view.amount, view.currency)]]} />
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.leave_note")}</p>
     </div>
@@ -221,7 +221,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
       day={view.reading.localDay}
       hasQuestion
       hasLines={Boolean(text)}
-      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
     />
   );
 }
@@ -236,7 +236,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
         <span className="eyebrow">
           {day} · {t("app.journal.ai_reading")} · {spreadName(t, view.spread, view.reading)}
         </span>
-        <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
+        <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question || t("app.paid.general")}</h1>
       </div>
       <p className="m-0 flex items-center gap-2.5 self-start rounded-xl border border-ok/35 bg-ok/10 px-3 py-2.5 text-sm">
         {t("app.paid.checked_badge")} <a href="#how">{t("app.paid.how_link")}</a>
@@ -636,7 +636,7 @@ function Refunded({ view }: { view: PaidView }) {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <section className="panel flex flex-col gap-4 p-5 lg:p-6">
           <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{released ? t(reason === "no_reader" ? "app.paid.released_no_reader" : reason === "cancelled" ? "app.paid.released_cancelled" : "app.paid.released_text") : t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
-          <blockquote className="m-0 rounded-[14px] bg-night px-4 py-3.5 font-display text-xl leading-snug">“{view.question}”</blockquote>
+          <blockquote className="m-0 rounded-[14px] bg-night px-4 py-3.5 font-display text-xl leading-snug">{view.question ? `“${view.question}”` : t("app.paid.general")}</blockquote>
           <div className="actions">
             <a className="btn-primary" href="/ask">
               {t("app.paid.ask_again")}

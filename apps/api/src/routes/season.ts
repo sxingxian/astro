@@ -37,7 +37,7 @@ export function seasonRoutes(app: App) {
 
   app.post(
     "/season/:id/checkout",
-    mutation(z.object({ question: z.string().trim().min(1).max(280) }), async (c, { user, body }) => {
+    mutation(z.object({ question: z.string().trim().max(280).default("") }), async (c, { user, body }) => {
       if (!user.emailVerified) return fail(c, 403, "email_not_verified");
       const id = c.req.param("id") ?? "";
       if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(c, 404, "not_found");
@@ -48,7 +48,7 @@ export function seasonRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: "three", country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id }
+        { userId: user.uid, email: user.email, question: body.question, spread: "three", country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id, backTo: `/season/${id}` }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

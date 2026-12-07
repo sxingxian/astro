@@ -568,7 +568,8 @@ export const paidReading = pgTable(
     check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),
     check("paid_reading_step_check", sql`${t.step} is null or ${inList(t.step, PAID_STEPS)}`),
     check("paid_reading_refund_reason_check", sql`${t.refundReason} is null or ${inList(t.refundReason, REFUND_REASONS)}`),
-    check("paid_reading_question_check", sql`char_length(${t.question}) between 1 and 280`),
+    // Empty for a general reading of an own-deck or seasonal draw (7 Dec); the Ask tab still requires a question.
+    check("paid_reading_question_check", sql`char_length(${t.question}) <= 280`),
     check("paid_reading_amount_check", sql`${t.amountMinor} >= 1`),
     check("paid_reading_picked_by_check", sql`${t.pickedBy} in ('person', 'reader')`),
     check("paid_reading_follow_up_question_check", sql`${t.followUpQuestion} is null or char_length(${t.followUpQuestion}) between 1 and 500`),
