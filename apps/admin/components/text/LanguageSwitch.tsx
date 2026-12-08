@@ -5,7 +5,7 @@ export function LanguageSwitch({ locale, href }: { locale: "en" | "zh"; href: (l
   return (
     <nav aria-label="Language" className="flex gap-1 rounded-full border border-accent/25 p-1">
       {([["en", "English"], ["zh", "中文"]] as const).map(([l, name]) => (
-        <Link
+        <Link prefetch={false}
           key={l}
           href={href(l)}
           lang={l === "zh" ? "zh-Hans" : "en"}

@@ -86,7 +86,7 @@ export function LegalClient({ page, items, live, history, appUrl }: { page: Lega
       <nav className="panel flex max-w-[300px] flex-[1_1_250px] flex-col gap-1 p-4" aria-label="Legal pages">
         <span className="label px-1 pb-1">Legal</span>
         {items.map((i) => (
-          <Link key={i.kind} href={`/text?tab=legal&page=${i.kind}`} aria-current={i.kind === page ? "page" : undefined} className={`flex min-h-11 items-center justify-between gap-2 rounded-[10px] px-3 text-sm no-underline ${i.kind === page ? "bg-nebula text-moon" : "text-haze"}`}>
+          <Link prefetch={false} key={i.kind} href={`/text?tab=legal&page=${i.kind}`} aria-current={i.kind === page ? "page" : undefined} className={`flex min-h-11 items-center justify-between gap-2 rounded-[10px] px-3 text-sm no-underline ${i.kind === page ? "bg-nebula text-moon" : "text-haze"}`}>
             <span>{i.label}</span>
             {i.pending ? <span className="pill">Draft</span> : null}
           </Link>

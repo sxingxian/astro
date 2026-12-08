@@ -42,7 +42,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Dashboard" lede="Counts use UTC days.">
         <nav aria-label="Date range" className="flex gap-2">
           {(["today", "7d"] as const).map((r) => (
-            <Link key={r} href={r === "today" ? "/" : "/?range=7d"} aria-current={range === r ? "page" : undefined} className={`btn ${range === r ? "btn-primary" : ""}`}>
+            <Link prefetch={false} key={r} href={r === "today" ? "/" : "/?range=7d"} aria-current={range === r ? "page" : undefined} className={`btn ${range === r ? "btn-primary" : ""}`}>
               {r === "today" ? "Today" : "Last 7 days"}
             </Link>
           ))}
@@ -77,7 +77,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <section className="panel p-2" aria-labelledby="recent-h">
             <div className="flex justify-between items-center px-3 pt-3 pb-1">
               <h2 id="recent-h" className="m-0 text-base font-semibold">Recent changes</h2>
-              <Link href="/audit" className="text-[13px]">Audit log</Link>
+              <Link prefetch={false} href="/audit" className="text-[13px]">Audit log</Link>
             </div>
             <ul className="m-0 p-0 list-none">
               {recent.entries.map((e) => (

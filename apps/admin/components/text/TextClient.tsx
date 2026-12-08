@@ -325,7 +325,7 @@ function Elsewhere({ state, locale }: { state: { query: string; found: Found[]; 
     <div className="flex flex-col gap-1.5">
       <p className="m-0 text-[13px] text-muted">{state.searching ? "Not on this tab. Looking on the others…" : state.found.length ? "Not on this tab. Found on:" : "Nothing matches on any tab."}</p>
       {state.found.slice(0, 30).map((f) => (
-        <Link key={`${f.tab}-${f.key}`} href={textHref(f.tab, locale, f.key)} className="flex min-h-11 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm text-haze no-underline hover:bg-nebula">
+        <Link prefetch={false} key={`${f.tab}-${f.key}`} href={textHref(f.tab, locale, f.key)} className="flex min-h-11 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm text-haze no-underline hover:bg-nebula">
           <span>
             {TAB_NAMES[f.tab]} · {f.group} · {f.label}
           </span>
