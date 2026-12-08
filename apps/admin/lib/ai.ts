@@ -1,46 +1,7 @@
-import { and, asc, eq, schema, sql, type Db } from "@astro/db";
+import { and, eq, schema, sql, type Db } from "@astro/db";
 import { addSpend, decryptKey, encryptKey, HttpError, testService, validateRoles, type AiRole, type Failure, type Provider, type RoleService, type Slot, type WorkersAi } from "@astro/server";
 
-/** What the portal may show about a service. Never the key or its ciphertext. */
-export interface PublicService {
-  id: string;
-  provider: Provider;
-  name: string;
-  company: string;
-  baseUrl: string | null;
-  model: string;
-  keyLast4: string | null;
-  enabled: boolean;
-  lastTestAt: Date | null;
-  lastTestOk: boolean | null;
-  lastError: string | null;
-  lastErrorAt: Date | null;
-  cooldownUntil: Date | null;
-  priceInMicro: number;
-  priceOutMicro: number;
-}
-
-const PUBLIC = {
-  id: schema.aiService.id,
-  provider: schema.aiService.provider,
-  name: schema.aiService.name,
-  company: schema.aiService.company,
-  baseUrl: schema.aiService.baseUrl,
-  model: schema.aiService.model,
-  keyLast4: schema.aiService.keyLast4,
-  enabled: schema.aiService.enabled,
-  lastTestAt: schema.aiService.lastTestAt,
-  lastTestOk: schema.aiService.lastTestOk,
-  lastError: schema.aiService.lastError,
-  lastErrorAt: schema.aiService.lastErrorAt,
-  cooldownUntil: schema.aiService.cooldownUntil,
-  priceInMicro: schema.aiService.priceInMicro,
-  priceOutMicro: schema.aiService.priceOutMicro
-};
-
-export const listServices = (db: Db): Promise<PublicService[]> => db.select(PUBLIC).from(schema.aiService).orderBy(asc(schema.aiService.name)) as Promise<PublicService[]>;
-export const listSlots = (db: Db): Promise<Slot[]> =>
-  db.select({ role: schema.aiRoleSlot.role, position: schema.aiRoleSlot.position, serviceId: schema.aiRoleSlot.serviceId }).from(schema.aiRoleSlot).orderBy(schema.aiRoleSlot.role, schema.aiRoleSlot.position);
+export { listServices, listSlots, type PublicService } from "@astro/server";
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 

@@ -50,34 +50,76 @@ function keyFor(secret: string): Promise<CryptoKey> {
 
 const tokenHash = async (token: string) => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(token))));
 
-/** A pass for this person, bound to their session token. */
-export async function signPass(who: Omit<Pass, "th" | "exp">, sessionToken: string, secret: string, now = Date.now()): Promise<string> {
-  const payload: Pass = { uid: who.uid, sid: who.sid, reader: who.reader, tz: who.tz, email: who.email, ev: who.ev, tf: who.tf, lc: who.lc, th: await tokenHash(sessionToken), exp: Math.floor(now / 1000) + PASS_TTL_S };
+/** `body.signature`: the payload as base64url JSON, HMAC-SHA-256 signed. */
+async function seal(payload: object, secret: string): Promise<string> {
   const body = b64url(enc.encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await keyFor(secret), enc.encode(body)));
   return `${body}.${b64url(sig)}`;
 }
 
-/** The pass if it is genuine, unexpired, well-formed and belongs to this session token; otherwise null. */
-export async function readPass(cookie: string | undefined, sessionToken: string | undefined, secret: string, now = Date.now()): Promise<Pass | null> {
+/** The payload of a genuine, unexpired pass bound to this session token; null otherwise. Fields are not yet checked. */
+async function unseal(cookie: string | undefined, sessionToken: string | undefined, secret: string, now: number): Promise<Record<string, unknown> | null> {
   if (!cookie || !sessionToken) return null;
   const [body, sig, extra] = cookie.split(".");
   if (!body || !sig || extra !== undefined) return null;
   const sigBytes = fromB64url(sig);
   if (!sigBytes) return null;
   if (!(await crypto.subtle.verify("HMAC", await keyFor(secret), sigBytes, enc.encode(body)))) return null;
-  let p: Partial<Pass>;
+  let p: unknown;
   try {
     const raw = fromB64url(body);
     if (!raw) return null;
-    p = JSON.parse(new TextDecoder().decode(raw)) as Partial<Pass>;
+    p = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     return null;
   }
+  if (!p || typeof p !== "object") return null;
+  const r = p as Record<string, unknown>;
+  if (typeof r.exp !== "number" || r.exp * 1000 <= now) return null;
+  if (typeof r.th !== "string" || r.th !== (await tokenHash(sessionToken))) return null;
+  return r;
+}
+
+/** A pass for this person, bound to their session token. */
+export async function signPass(who: Omit<Pass, "th" | "exp">, sessionToken: string, secret: string, now = Date.now()): Promise<string> {
+  const payload: Pass = { uid: who.uid, sid: who.sid, reader: who.reader, tz: who.tz, email: who.email, ev: who.ev, tf: who.tf, lc: who.lc, th: await tokenHash(sessionToken), exp: Math.floor(now / 1000) + PASS_TTL_S };
+  return seal(payload, secret);
+}
+
+/** The pass if it is genuine, unexpired, well-formed and belongs to this session token; otherwise null. */
+export async function readPass(cookie: string | undefined, sessionToken: string | undefined, secret: string, now = Date.now()): Promise<Pass | null> {
+  const p = await unseal(cookie, sessionToken, secret, now);
+  if (!p) return null;
   const ok =
-    typeof p.uid === "string" && p.uid !== "" && typeof p.sid === "string" && p.sid !== "" && typeof p.th === "string" && typeof p.reader === "boolean" && typeof p.tz === "string" && typeof p.email === "string" && typeof p.ev === "boolean" && typeof p.tf === "boolean" && (p.lc === "en" || p.lc === "zh") && typeof p.exp === "number";
-  if (!ok) return null;
-  if (p.exp! * 1000 <= now) return null;
-  if (p.th !== (await tokenHash(sessionToken))) return null;
-  return p as Pass;
+    typeof p.uid === "string" && p.uid !== "" && typeof p.sid === "string" && p.sid !== "" && typeof p.reader === "boolean" && typeof p.tz === "string" && typeof p.email === "string" && typeof p.ev === "boolean" && typeof p.tf === "boolean" && (p.lc === "en" || p.lc === "zh");
+  return ok ? (p as unknown as Pass) : null;
+}
+
+/** The admin portal's pass: same signing and five minutes, its own cookie, carrying the staff role. */
+export const STAFF_PASS_COOKIE = "astro-admin.pass";
+
+export interface StaffPass {
+  uid: string;
+  sid: string;
+  th: string;
+  role: "owner" | "admin" | "moderator";
+  /** Two-step on (the portal requires it). */
+  tf: boolean;
+  exp: number;
+}
+
+const STAFF_ROLES: readonly unknown[] = ["owner", "admin", "moderator"];
+
+/** A staff pass, bound to the portal session token. */
+export async function signStaffPass(who: Omit<StaffPass, "th" | "exp">, sessionToken: string, secret: string, now = Date.now()): Promise<string> {
+  const payload: StaffPass = { uid: who.uid, sid: who.sid, role: who.role, tf: who.tf, th: await tokenHash(sessionToken), exp: Math.floor(now / 1000) + PASS_TTL_S };
+  return seal(payload, secret);
+}
+
+/** The staff pass if genuine, unexpired, well-formed and bound to this portal session token; otherwise null. */
+export async function readStaffPass(cookie: string | undefined, sessionToken: string | undefined, secret: string, now = Date.now()): Promise<StaffPass | null> {
+  const p = await unseal(cookie, sessionToken, secret, now);
+  if (!p) return null;
+  const ok = typeof p.uid === "string" && p.uid !== "" && typeof p.sid === "string" && p.sid !== "" && STAFF_ROLES.includes(p.role) && typeof p.tf === "boolean";
+  return ok ? (p as unknown as StaffPass) : null;
 }

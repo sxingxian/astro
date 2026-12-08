@@ -22,9 +22,12 @@ export async function addSpend(db: AnyDb, p: Prices, u: Usage | undefined, now: 
     .catch((e: unknown) => console.error("astro: AI spend not recorded", e instanceof Error ? e.message : e));
 }
 
+/** The query for today's spend so far, for a batch: at most one row, `micro` in millionths of a dollar. */
+export const spendTodayQuery = (db: Pick<AnyDb, "select">, now: Date) => db.select({ micro: schema.aiSpend.microUsd }).from(schema.aiSpend).where(eq(schema.aiSpend.day, spendDay(now)));
+
 /** Today's spend and the cap, both in millionths of a dollar. */
 export async function spendToday(db: AnyDb, now: Date): Promise<{ spent: number; cap: number }> {
-  const [[row], settings] = await Promise.all([db.select({ micro: schema.aiSpend.microUsd }).from(schema.aiSpend).where(eq(schema.aiSpend.day, spendDay(now))), getSettings(db, ["ai_daily_cap_usd"])]);
+  const [[row], settings] = await Promise.all([spendTodayQuery(db, now), getSettings(db, ["ai_daily_cap_usd"])]);
   return { spent: Number(row?.micro ?? 0), cap: Math.round(settings.ai_daily_cap_usd * 1_000_000) };
 }
 

@@ -981,3 +981,41 @@ Paid challenges (§26) still charge at checkout, as before.
 3. Log another draw with AI chosen, then leave Stripe without paying: you land back on the saved draw, which still offers **Ask AI to read these cards**.
 
 **Workers Free:** opening **Log a draw** makes one extra request (`/api/own/options`, the same work as the saved draw's AI box already does). Nothing else changes.
+
+## 36. Admin portal on Workers Free, Stage 0: measurement Worker `astro-admin-api`
+
+> **Why:** on 8 Dec `/admin/ai` showed **Error 1102** (Worker exceeded CPU time limit). Every admin portal page uses 300–1,100 ms of processing time per request; Workers Free allows about 10 ms. The fix is the one the app got (§17–§19): pre-built pages and a small data Worker (plan: the "admin-portal-free-plan" doc in the Claude project; design: `docs/spec/2026-11-27-free-plan-architecture-design.md`, Stage 3). In this stage the new Worker only answers `astro.midnightpoetry.studio/admin/api/v2/…`, so its real processing time can be read before any portal page changes. **The portal itself is untouched.**
+
+At **dash.cloudflare.com** → **Workers & Pages → Create → Import a repository** → `sxingxian/astro`:
+
+- **Project name:** `astro-admin-api` (exactly this)
+- **Build command:** `pnpm install --frozen-lockfile && pnpm cf:build:admin-api`
+- **Deploy command:** `pnpm cf:deploy:admin-api` (no database updates)
+- **Root directory:** `/`
+
+Open the Worker → **Settings → Build**:
+
+- **Git branch (production):** `main`
+- **Non-production branch builds: off.**
+- **Build variables and secrets:** add `NODE_VERSION` = `22` (Text). Nothing else.
+- **Build watch paths → Include:** `apps/admin-api/*`, `packages/*`, `package.json`, `pnpm-lock.yaml`, `turbo.json`
+
+Then **Settings → Variables and Secrets → Add**, choosing type **Secret** for each:
+
+| Name | Value |
+| --- | --- |
+| `DATABASE_URL` | the **astro_admin** database address from your password manager ("Astro · Neon astro_admin address", step 4 item 6: the one you gave Hyperdrive `astro-admin`). |
+| `BETTER_AUTH_SECRET` | **the same value** as `astro-admin`'s (and `astro-api`'s), from your password manager. It lets this Worker recognise the portal's sign-in cookie. |
+| `PASS_SECRET` | a **new** 64-character value from your password manager ("Astro · astro-admin-api pass secret"), letters and numbers. It signs the 5-minute staff pass. It must differ from the sign-in secret. |
+
+Finally, **Deployments → Retry build**. The deploy creates the route `astro.midnightpoetry.studio/admin/api/v2/*`; every other `/admin` address keeps going to `astro-admin`.
+
+**Check it:** open `https://astro.midnightpoetry.studio/admin/api/v2/health`. It should show `{"ok":true}`.
+
+**Measure (then tell Claude):**
+
+1. Sign in to the admin portal in the same browser, as the owner.
+2. Open `https://astro.midnightpoetry.studio/admin/api/v2/ai` and reload it about ten times over a minute, then once more after waiting six minutes (the pass expires after five). You should see your AI settings as text, with no keys in it. (`signed_out` means the sign-in cookie wasn't sent: sign in to the portal again.)
+3. Tell Claude. Claude reads each request's processing time in **astro-admin-api → Observability** and decides with you whether to go on to Stage 1 (the gate: under 6 ms for ordinary requests).
+
+To remove it again: **astro-admin-api → Settings → Delete**. The portal is unaffected.
