@@ -181,7 +181,7 @@ export function CardsClient({ locale, deck, cards, group, card, fields, pending,
           </div>
           <nav aria-label="Deck" className="flex flex-wrap gap-1.5">
             {DECKS.map((d) => (
-              <Link
+              <Link prefetch={false}
                 key={d.id}
                 href={`/cards?${d.id === "astro" ? "" : `deck=${d.id}`}${locale === "zh" ? `${d.id === "astro" ? "" : "&"}lang=zh` : ""}`}
                 aria-current={d.id === deck ? "page" : undefined}
@@ -193,7 +193,7 @@ export function CardsClient({ locale, deck, cards, group, card, fields, pending,
           </nav>
           <nav aria-label="Card groups" className="flex flex-wrap gap-1.5">
             {GROUPS.map((g) => (
-              <Link
+              <Link prefetch={false}
                 key={g.id}
                 href={`/cards?group=${g.id}${deckQuery(deck)}${locale === "zh" ? "&lang=zh" : ""}`}
                 aria-current={g.id === group && !q ? "page" : undefined}
@@ -207,7 +207,7 @@ export function CardsClient({ locale, deck, cards, group, card, fields, pending,
             {q && found.length === 0 ? <li className="px-1 text-[13px] text-muted">{meanings ? "Nothing matches." : "Looking…"}</li> : null}
             {found.map(({ card: c, match }) => (
               <li key={c.id}>
-                <Link
+                <Link prefetch={false}
                   href={cardHref(c.id, c.group, locale, deck)}
                   aria-current={c.id === card.id ? "true" : undefined}
                   className={`flex min-h-11 items-center justify-between gap-2 rounded-[10px] px-3 py-1.5 text-sm no-underline ${c.id === card.id ? "bg-nebula text-moon" : "text-haze"}`}

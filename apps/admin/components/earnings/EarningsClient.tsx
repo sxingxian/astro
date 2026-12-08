@@ -47,11 +47,11 @@ export function EarningsClient({ month, current, rows: initial }: { month: strin
   return (
     <div className="flex max-w-[1080px] flex-col gap-4">
       <nav aria-label="Month" className="flex items-center gap-1 self-start rounded-full border border-white/10 p-0.5">
-        <Link className={`${arrow} hover:bg-white/5`} href={`/earnings?month=${shift(month, -1)}`} aria-label={`Earlier: ${monthName(shift(month, -1))}`}>{chevron("M15 5l-7 7 7 7")}</Link>
+        <Link prefetch={false} className={`${arrow} hover:bg-white/5`} href={`/earnings?month=${shift(month, -1)}`} aria-label={`Earlier: ${monthName(shift(month, -1))}`}>{chevron("M15 5l-7 7 7 7")}</Link>
         <span className="min-w-[88px] text-center text-sm font-semibold whitespace-nowrap">{monthName(month)}</span>
         {/* No months ahead of this one: nothing can be earned there yet. */}
         {later <= current ? (
-          <Link className={`${arrow} hover:bg-white/5`} href={`/earnings?month=${later}`} aria-label={`Later: ${monthName(later)}`}>{chevron("M9 5l7 7-7 7")}</Link>
+          <Link prefetch={false} className={`${arrow} hover:bg-white/5`} href={`/earnings?month=${later}`} aria-label={`Later: ${monthName(later)}`}>{chevron("M9 5l7 7-7 7")}</Link>
         ) : (
           <span className={`${arrow} text-muted opacity-40`} aria-hidden="true">{chevron("M9 5l7 7-7 7")}</span>
         )}

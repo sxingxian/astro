@@ -36,7 +36,7 @@ export default async function TextPage({ searchParams }: { searchParams: Promise
           {tab === "legal" ? null : <LanguageSwitch locale={locale} href={(l) => textHref(tab, l)} />}
           <nav aria-label="Where the text appears" className="flex flex-wrap gap-2">
             {TABS.map((t) => (
-              <Link
+              <Link prefetch={false}
                 key={t.tab}
                 href={textHref(t.tab, locale)}
                 aria-current={t.tab === tab ? "page" : undefined}

@@ -49,7 +49,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-[13px] text-muted">
           Showing {entries.length} {entries.length === 1 ? "entry" : "entries"}
-          {nextCursor ? <> · <Link href={`/audit${queryString(query, { cursor: String(nextCursor) })}`}>Older entries</Link></> : null}
+          {nextCursor ? <> · <Link prefetch={false} href={`/audit${queryString(query, { cursor: String(nextCursor) })}`}>Older entries</Link></> : null}
         </span>
         <a className="btn" href={`/admin/api/audit/export${queryString(query)}`} download>Download as CSV</a>
       </div>
