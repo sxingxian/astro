@@ -14,11 +14,12 @@ describe("the date picker's calendar", () => {
     expect(addMonths("2026-01", -1)).toBe("2025-12");
   });
 
-  it("lays a month out from Monday", () => {
+  it("lays a month out from Sunday", () => {
     const dec = monthGrid("2026-12"); // 1 Dec 2026 is a Tuesday
-    expect(dec.slice(0, 2)).toEqual([null, "2026-12-01"]);
+    expect(dec.slice(0, 3)).toEqual([null, null, "2026-12-01"]);
     expect(dec.at(-1)).toBe("2026-12-31");
-    expect(monthGrid("2026-06")[0]).toBe("2026-06-01"); // a Monday
+    expect(monthGrid("2026-11")[0]).toBe("2026-11-01"); // a Sunday
+    expect(monthGrid("2026-08").indexOf("2026-08-01")).toBe(6); // a Saturday
   });
 
   it("offers ten years back, or further for an older saved day", () => {

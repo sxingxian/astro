@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { addDays, addMonths, monthGrid } from "@/lib/date-field";
 
 type Labels = { prev: string; next: string; today: string; yesterday: string };
-const WEEK = { en: ["M", "T", "W", "T", "F", "S", "S"], zh: ["一", "二", "三", "四", "五", "六", "日"] } as const;
+const WEEK = { en: ["S", "M", "T", "W", "T", "F", "S"], zh: ["日", "一", "二", "三", "四", "五", "六"] } as const;
 const STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 /**

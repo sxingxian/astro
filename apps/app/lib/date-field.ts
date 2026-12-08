@@ -11,10 +11,10 @@ export function addMonths(month: string, n: number): string {
   return new Date(Date.UTC(y!, m! - 1 + n, 1)).toISOString().slice(0, 7);
 }
 
-/** A month's days in calendar order, weeks starting on Monday; null fills the days before the 1st. */
+/** A month's days in calendar order, weeks starting on Sunday; null fills the days before the 1st. */
 export function monthGrid(month: string): (string | null)[] {
   const [y, m] = month.split("-").map(Number);
-  const lead = (new Date(Date.UTC(y!, m! - 1, 1)).getUTCDay() + 6) % 7;
+  const lead = new Date(Date.UTC(y!, m! - 1, 1)).getUTCDay();
   return [...Array<null>(lead).fill(null), ...Array.from({ length: daysIn(m!, y!) }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
 }
 
