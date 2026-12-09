@@ -71,7 +71,13 @@ export interface PartnerDeps {
   now: () => number;
   /** Calls per partner per minute (a Workers rate limit binding); missing in tests. */
   limit?: (key: string) => Promise<boolean>;
+  /** The app's address (APP_URL), for each card's picture under /cards (apps/web/scripts/render-cards.mjs). */
+  appUrl?: string;
 }
+
+/** A drawn card's picture, as the app draws it: public, the same for everyone, never tied to a reading. */
+export const cardImage = (appUrl: string, deck: string, cardId: string, reversed: boolean) =>
+  `${appUrl.replace(/\/+$/, "")}/cards/${encodeURIComponent(deck)}/${encodeURIComponent(cardId)}${reversed ? "-r" : ""}.jpg`;
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -124,7 +130,7 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
         status: r.status,
         localDay: r.localDay,
         decks: r.decks.map((d) => ({ stage: d.stage, size: d.size, fingerprint: d.fingerprint, picks: d.picks })),
-        cards,
+        cards: cards.map((c) => ({ ...c, image: deps.appUrl ? cardImage(deps.appUrl, r.deck, c.cardId, c.orientation === "reversed") : null })),
         reveal: r.reveal ?? null
       }
     };
@@ -146,7 +152,8 @@ export class TarotPartner extends WorkerEntrypoint<RawEnv> {
         db: httpDb(env),
         key: this.env.PARTNER_METADOSI_KEY,
         now: Date.now,
-        limit: limiter ? async (k) => (await limiter.limit({ key: k })).success : undefined
+        limit: limiter ? async (k) => (await limiter.limit({ key: k })).success : undefined,
+        appUrl: env.APP_URL
       },
       input
     );

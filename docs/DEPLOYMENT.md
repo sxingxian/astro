@@ -1048,6 +1048,11 @@ The database update (migration 0028: a `partner_subject` on draws and the `start
 
 **What Astro keeps:** a random id per person per bot (never a Telegram id, name or phone) and their free readings, deleted after 30 days. Metadosi's "Delete my sign-up" also deletes them here. The Portal dashboard counts these draws with guest draws.
 
+### 39b. Card pictures in Telegram
+
+Telegram shows each drawn card as a picture, the same face the app draws. The pictures are files in `apps/web/public/cards/<deck>/<card id>[-r].jpg` (`-r`: reversed), served by `astro-api` at `APP_URL/cards/…`; readings sent to Metadosi carry each card's address. Nothing to set up: they ship with the next `astro-api` deploy.
+
+If cards ever look different in the app (new art, a new title, a new card), render them again and commit the files: `pnpm --filter @astro/web render:cards`. It needs Chromium (`pnpm exec playwright install chromium`, once). Titles use the default English wording, not your copy overrides. `apps/api/test/partner.db.test.ts` fails if any card is missing a picture.
 
 
 ## 40. Zi Wei Dou Shu, Part B (the Chart tab)
