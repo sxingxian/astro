@@ -1,0 +1,184 @@
+/**
+ * Casting a chart: the only module that imports the engine (iztro). It runs in the browser only (a chart costs
+ * ~24 ms of CPU, far over Workers Free's 10 ms), loaded on demand by the Chart tab and the guest monthly reading.
+ */
+import { astro } from "iztro";
+import { lunar2solar, solar2lunar } from "lunar-lite";
+import {
+  BRANCHES, BRANCH_BY_ZH, BRIGHTNESS_BY_ZH, BUREAU_BY_ZH, MUTAGENS, MUTAGEN_BY_ZH, PALACE_BY_ZH, STAR_BY_ZH, STEM_BY_ZH,
+  AUX_STARS, MAIN_STARS, type AuxStar, type Branch, type CalcAs, type MainStar, type Mutagen, type Star, type Stem
+} from "./keys.ts";
+import { ENGINE, RULES } from "./rules.ts";
+import { sunTime, type SunTime } from "./suntime.ts";
+import type { ChartPalace, StarPlacement, ZiweiChart } from "./chart.ts";
+
+astro.config({ yearDivide: "normal", horoscopeDivide: "normal", dayDivide: "forward", ageDivide: "normal", algorithm: "default" });
+
+export type BirthTime =
+  /** A clock time (minutes past midnight) at a city: corrected to sun time. */
+  | { kind: "clock"; minutes: number; timeZone: string; longitude: number }
+  /** A two-hour period the person chose (0 早子 … 12 晚子): used as given. */
+  | { kind: "period"; hour: number };
+
+export type BirthDate =
+  | { calendar: "solar"; date: string }
+  | { calendar: "lunar"; year: number; month: number; day: number; leap: boolean };
+
+export interface BirthInput {
+  date: BirthDate;
+  time: BirthTime;
+  calcAs: CalcAs;
+}
+
+export class BirthInputError extends Error {}
+
+const ymd = (s: string) => s.split("-").map(Number) as [number, number, number];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** A lunar date → its solar date (YYYY-MM-DD). Throws if that lunar day doesn't exist (e.g. a leap month that year doesn't have). */
+export function lunarToSolar(year: number, month: number, day: number, leap: boolean): string {
+  if (![year, month, day].every(Number.isInteger) || year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 30) {
+    throw new BirthInputError("no such lunar date");
+  }
+  let iso: string;
+  try {
+    const s = lunar2solar(`${year}-${month}-${day}`, leap);
+    iso = `${s.solarYear}-${pad(s.solarMonth)}-${pad(s.solarDay)}`;
+  } catch {
+    throw new BirthInputError("no such lunar date");
+  }
+  // The converter quietly ignores a leap flag the year doesn't have, and rolls day 30 of a short month on: check the way back.
+  const back = solar2lunar(iso);
+  if (back.lunarYear !== year || back.lunarMonth !== month || back.lunarDay !== day || back.isLeap !== leap) {
+    throw new BirthInputError("no such lunar date");
+  }
+  return iso;
+}
+
+/** The solar date and two-hour period the chart is cast for, after the lunar and sun-time steps. */
+export function castMoment(input: BirthInput): { date: string; hour: number; sun: SunTime | null } {
+  const solar = input.date.calendar === "solar" ? input.date.date : lunarToSolar(input.date.year, input.date.month, input.date.day, input.date.leap);
+  if (input.time.kind === "period") {
+    if (!Number.isInteger(input.time.hour) || input.time.hour < 0 || input.time.hour > 12) throw new BirthInputError("hour");
+    return { date: solar, hour: input.time.hour, sun: null };
+  }
+  const { minutes, timeZone, longitude } = input.time;
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes >= 1440) throw new BirthInputError("time");
+  if (!Number.isFinite(longitude) || Math.abs(longitude) > 180) throw new BirthInputError("longitude");
+  const sun = sunTime(solar, minutes, timeZone, longitude);
+  return { date: sun.date, hour: sun.hour, sun };
+}
+
+interface RawStar {
+  name: string;
+  brightness?: string;
+  mutagen?: string;
+}
+
+function star<S extends Star>(raw: RawStar, allowed: readonly S[]): StarPlacement<S> | null {
+  const key = STAR_BY_ZH[raw.name];
+  if (!key || !(allowed as readonly string[]).includes(key)) return null;
+  return {
+    star: key as S,
+    brightness: raw.brightness ? (BRIGHTNESS_BY_ZH[raw.brightness] ?? null) : null,
+    mutagen: raw.mutagen ? (MUTAGEN_BY_ZH[raw.mutagen] ?? null) : null
+  };
+}
+
+const must = <T>(x: T | undefined, what: string): T => {
+  if (x === undefined) throw new Error(`engine output: ${what}`);
+  return x;
+};
+
+const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Casts the chart for a solar date and two-hour period (after the lunar and sun-time steps).
+ *
+ * 23:00–24:00 (晚子, index 12) is cast as 早子 (index 0) of the next day, so the next day's lunar month and day are
+ * both used. The engine's own late-子 handling moves the day but not the month when the next day starts a lunar
+ * month (found by the golden tests, 9 Dec 2026), which would break Astro's rule.
+ */
+export function castChart(date: string, hour: number, calcAs: CalcAs): ZiweiChart {
+  if (hour === 12) return castChart(nextDay(date), 0, calcAs);
+  const [y, m, d] = ymd(date);
+  const a = astro.bySolar(`${y}-${m}-${d}`, hour, calcAs, true, "zh-CN");
+  const raw = a.rawDates;
+  const palaces = BRANCHES.map((): ChartPalace | null => null);
+  for (const p of a.palaces) {
+    const branch = must(BRANCH_BY_ZH[p.earthlyBranch], "branch");
+    palaces[BRANCHES.indexOf(branch)] = {
+      branch,
+      stem: must(STEM_BY_ZH[p.heavenlyStem], "stem"),
+      palace: must(PALACE_BY_ZH[p.name], `palace ${p.name}`),
+      body: p.isBodyPalace,
+      main: p.majorStars.map((s) => star<MainStar>(s, MAIN_STARS)).filter((s): s is StarPlacement<MainStar> => s !== null),
+      aux: p.minorStars.map((s) => star<AuxStar>(s, AUX_STARS)).filter((s): s is StarPlacement<AuxStar> => s !== null),
+      decade: [p.decadal.range[0], p.decadal.range[1]]
+    };
+  }
+  return {
+    v: 1,
+    engine: ENGINE,
+    rules: RULES,
+    calcAs,
+    solarDate: `${y}-${pad(m)}-${pad(d)}`,
+    lunar: { year: raw.lunarDate.lunarYear, month: raw.lunarDate.lunarMonth, day: raw.lunarDate.lunarDay, leap: raw.lunarDate.isLeap },
+    yearStem: must(STEM_BY_ZH[raw.chineseDate.yearly[0]], "year stem"),
+    yearBranch: must(BRANCH_BY_ZH[raw.chineseDate.yearly[1]], "year branch"),
+    hour,
+    bureau: must(BUREAU_BY_ZH[a.fiveElementsClass], "bureau"),
+    lifeBranch: must(BRANCH_BY_ZH[a.earthlyBranchOfSoulPalace], "life branch"),
+    bodyBranch: must(BRANCH_BY_ZH[a.earthlyBranchOfBodyPalace], "body branch"),
+    palaces: palaces.map((p) => must(p ?? undefined, "palace missing"))
+  };
+}
+
+/** The whole path: birth details → chart. */
+export function buildChart(input: BirthInput): { chart: ZiweiChart; sun: SunTime | null } {
+  const { date, hour, sun } = castMoment(input);
+  return { chart: castChart(date, hour, input.calcAs), sun };
+}
+
+export interface TimingLayer {
+  /** Where this layer's Life palace falls on the birth chart. */
+  branch: Branch;
+  stem: Stem;
+  /** Which star each transformation of this layer lands on. */
+  mutagens: Record<Mutagen, Star>;
+}
+
+export interface Timing {
+  /** The person's local date the timing is for (YYYY-MM-DD). */
+  date: string;
+  lunar: { year: number; month: number; day: number; leap: boolean };
+  decade: TimingLayer & { range: [number, number] };
+  year: TimingLayer & { yearBranch: Branch };
+  month: TimingLayer;
+  day: TimingLayer;
+}
+
+const layer = (h: { index: number; heavenlyStem: string; mutagen: string[] }): TimingLayer => ({
+  branch: must(BRANCHES[(h.index + 2) % 12], "layer branch"),
+  stem: must(STEM_BY_ZH[h.heavenlyStem], "layer stem"),
+  mutagens: Object.fromEntries(MUTAGENS.map((k, i) => [k, must(STAR_BY_ZH[must(h.mutagen[i], "mutagen")], `star ${h.mutagen[i]}`)])) as Record<Mutagen, Star>
+});
+
+/** The decade, year, lunar month and day layers for a chart on the person's local date (YYYY-MM-DD). */
+export function timing(chart: ZiweiChart, localDate: string): Timing {
+  const [y, m, d] = ymd(chart.solarDate);
+  const a = astro.bySolar(`${y}-${m}-${d}`, chart.hour, chart.calcAs, true, "zh-CN");
+  const [ty, tm, td] = ymd(localDate);
+  // Noon (午, index 6), so the day layer never sits on the 子-hour boundary.
+  const h = a.horoscope(`${ty}-${tm}-${td}`, 6);
+  const lunar = solar2lunar(`${ty}-${tm}-${td}`);
+  const decadeRange = must(a.palaces[h.decadal.index], "decade palace").decadal.range;
+  return {
+    date: localDate,
+    lunar: { year: lunar.lunarYear, month: lunar.lunarMonth, day: lunar.lunarDay, leap: lunar.isLeap },
+    decade: { ...layer(h.decadal), range: [decadeRange[0], decadeRange[1]] },
+    year: { ...layer(h.yearly), yearBranch: must(BRANCH_BY_ZH[h.yearly.earthlyBranch], "year branch") },
+    month: layer(h.monthly),
+    day: layer(h.daily)
+  };
+}
