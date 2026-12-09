@@ -82,5 +82,5 @@ export const palaceText = (lib: ZiweiLibrary, p: Palace): PalaceText => lib.pala
 export const mainStarText = (lib: ZiweiLibrary, s: MainStar): MainStarText => lib.mainStars.find((x) => x.star === s)!;
 export const auxStarText = (lib: ZiweiLibrary, s: AuxStar): AuxStarText => lib.auxStars.find((x) => x.star === s)!;
 export const mutagenText = (lib: ZiweiLibrary, m: Mutagen): MutagenText => lib.mutagens.find((x) => x.mutagen === m)!;
-/** A main star's meaning in a palace, or undefined while its batch isn't written yet. */
+/** A main star's meaning in a palace. */
 export const starInPalaceText = (lib: ZiweiLibrary, s: MainStar, p: Palace): StarInPalaceText | undefined => lib.inPalace.find((x) => x.star === s && x.palace === p);

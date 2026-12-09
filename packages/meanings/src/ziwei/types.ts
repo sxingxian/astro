@@ -64,7 +64,7 @@ export interface ZiweiLibrary {
   mainStars: readonly MainStarText[];
   auxStars: readonly AuxStarText[];
   mutagens: readonly MutagenText[];
-  /** Star-in-palace meanings written so far (batch 2 arrives star by star; a star is either complete or absent). */
+  /** All 168 star-in-palace meanings (14 main stars × 12 palaces). */
   inPalace: readonly StarInPalaceText[];
   labels: Labels;
 }

@@ -141,8 +141,9 @@ describe("Zi Wei overrides", () => {
 describe("Zi Wei star-in-palace meanings", () => {
   const starsWritten = [...new Set(en.inPalace.map((e) => e.star))];
 
-  it("covers every palace for each star written so far, in both languages, in key order", () => {
-    expect(starsWritten.length).toBeGreaterThan(0);
+  it("covers every main star in every palace (168), in both languages, in key order", () => {
+    expect(starsWritten).toEqual([...MAIN_STARS]);
+    expect(en.inPalace).toHaveLength(168);
     const expected = MAIN_STARS.filter((s) => starsWritten.includes(s)).flatMap((s) => PALACES.map((p) => `${s}/${p}`));
     expect(en.inPalace.map((e) => `${e.star}/${e.palace}`)).toEqual(expected);
     expect(zh.inPalace.map((e) => `${e.star}/${e.palace}`)).toEqual(expected);
@@ -183,6 +184,6 @@ describe("Zi Wei star-in-palace meanings", () => {
     const key = `ziwei.in.${first.star}_${first.palace}.text`;
     expect(ZIWEI_FIELDS.map((f) => f.key)).toContain(key);
     expect(starInPalaceText(ziweiWith("en", { [key]: "Edited." }), first.star, first.palace)?.text).toBe("Edited.");
-    expect(starInPalaceText(en, "po_jun", "life") === undefined || starsWritten.includes("po_jun")).toBe(true);
+    expect(starInPalaceText(en, "po_jun", "parents")?.text).toMatch(/independence/);
   });
 });

@@ -1,3 +1,5 @@
+import { inPalaceEnD } from "./in-palace/en-d";
+import { inPalaceEnC } from "./in-palace/en-c";
 import { inPalaceEnB } from "./in-palace/en-b";
 import { inPalaceEnA } from "./in-palace/en-a";
 import type { ZiweiLibrary } from "./types";
@@ -218,7 +220,7 @@ export const ziweiEn: ZiweiLibrary = {
     { mutagen: "ji", name: "Friction", about: "化忌 marks where effort concentrates: concern, attachment and the lessons that take time. It isn't bad luck. The palace holding it is where care and patience matter most." }
   ],
 
-  inPalace: [...inPalaceEnA, ...inPalaceEnB],
+  inPalace: [...inPalaceEnA, ...inPalaceEnB, ...inPalaceEnC, ...inPalaceEnD],
 
   labels: {
     brightness: { miao: "Peak", wang: "Strong", de: "Good", li: "Fair", ping: "Even", bu: "Weak", xian: "Dim" },
