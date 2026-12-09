@@ -127,4 +127,9 @@ export const zhApp11: Partial<Record<keyof typeof app, string>> = {
   "app.chart.save_day": "保存到日记",
   "app.chart.saved_day": "已保存到日记",
   "app.chart.entry_meta": "紫微 · 日记",
+  "app.ziwei_reader.desk_title": "我会解读紫微斗数",
+  "app.ziwei_reader.desk_note": "大家可以请你解读他们的紫微命盘：大限、今年或一个问题。你会看到命盘和出生资料，但不会看到名字。需要先由站长或管理员批准。",
+  "app.ziwei_reader.desk_waiting": "等待批准。批准后，紫微请求才会送到你这里。",
+  "app.ziwei_reader.desk_approved": "已批准。紫微请求可以送到你这里。",
+  "app.ziwei_reader.desk_off": "关闭后批准会取消。你已有的请求仍由你处理。",
 };

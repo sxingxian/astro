@@ -743,6 +743,10 @@ export const readerProfile = pgTable(
     languages: text("languages").array().notNull().default(sql`'{en}'::text[]`),
     /** "I read oracle cards" (guidance card): only these readers get requests with a guidance card. */
     readsOracle: boolean("reads_oracle").notNull().default(false),
+    /** "Reads Zi Wei Dou Shu": the reader asks; only an approval (owner or admin) lets Zi Wei requests reach them. */
+    readsZiwei: boolean("reads_ziwei").notNull().default(false),
+    ziweiApprovedAt: ts("ziwei_approved_at"),
+    ziweiApprovedBy: text("ziwei_approved_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [
@@ -750,7 +754,8 @@ export const readerProfile = pgTable(
     check("reader_profile_bio_check", sql`${t.bio} is null or char_length(${t.bio}) <= 300`),
     check("reader_profile_pending_name_check", sql`${t.pendingDisplayName} is null or char_length(${t.pendingDisplayName}) between 2 and 40`),
     check("reader_profile_pending_bio_check", sql`${t.pendingBio} is null or char_length(${t.pendingBio}) <= 300`),
-    check("reader_profile_languages_check", sql`cardinality(${t.languages}) between 1 and 2 and ${t.languages} <@ array['en', 'zh']::text[]`)
+    check("reader_profile_languages_check", sql`cardinality(${t.languages}) between 1 and 2 and ${t.languages} <@ array['en', 'zh']::text[]`),
+    check("reader_profile_ziwei_check", sql`${t.ziweiApprovedAt} is null or ${t.readsZiwei}`)
   ]
 );
 

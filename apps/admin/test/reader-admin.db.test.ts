@@ -3,7 +3,7 @@ import { resetAndMigrate } from "@astro/db/testing";
 import type { Mail } from "@astro/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { markPaid, monthEarnings } from "@/lib/earnings";
-import { approveProfile, listReaders, setLock } from "@/lib/reader-admin";
+import { approveProfile, listReaders, setLock, setZiweiApproval } from "@/lib/reader-admin";
 
 const url = process.env.DATABASE_URL_TEST;
 if (!url) throw new Error("DATABASE_URL_TEST is not set");
@@ -58,6 +58,27 @@ describe("reader profiles", () => {
     await setLock(db, deps, owner, r, false);
     expect((await root.$client<{ check_locked: boolean }[]>`select check_locked from reader_profile where user_id = ${r}`)[0]!.check_locked).toBe(false);
     expect(audits[1]).toMatchObject({ action: "reader.lock", summary: { readerId: r, locked: false } });
+  });
+
+  it("lets the owner or an admin approve and remove Zi Wei, only once the reader asked, audit-logged", async () => {
+    const r = await reader({ name: "Wen", approved: "2026-11-01T00:00:00Z" });
+    const moderator = { id: "m1", role: "moderator" as const, email: "m@example.com" };
+    expect(await code(setZiweiApproval(db, deps, admin, r, true))).toBe("409 nothing_pending");
+    await root.$client`update reader_profile set reads_ziwei = true where user_id = ${r}`;
+    expect(await code(setZiweiApproval(db, deps, moderator, r, true))).toBe("403 forbidden");
+    expect((await listReaders(db, admin)).find((x) => x.userId === r)?.ziwei).toBe("waiting");
+    await setZiweiApproval(db, deps, admin, r, true);
+    const [p] = await root.$client<{ ziwei_approved_at: string | null; ziwei_approved_by: string }[]>`select ziwei_approved_at, ziwei_approved_by from reader_profile where user_id = ${r}`;
+    expect(p!.ziwei_approved_at).not.toBeNull();
+    expect(p!.ziwei_approved_by).toBe("a1");
+    expect((await listReaders(db, owner)).find((x) => x.userId === r)?.ziwei).toBe("approved");
+    expect(await code(setZiweiApproval(db, deps, owner, r, true))).toBe("409 nothing_pending");
+    await setZiweiApproval(db, deps, owner, r, false);
+    expect((await listReaders(db, owner)).find((x) => x.userId === r)?.ziwei).toBe("waiting");
+    expect(audits.map((a) => a.action)).toEqual(["reader.ziwei_approve", "reader.ziwei_remove"]);
+    // An approval needs the reader's own ask: the database refuses one without it.
+    await root.$client`update reader_profile set reads_ziwei = false where user_id = ${r}`;
+    await expect(root.$client`update reader_profile set ziwei_approved_at = now() where user_id = ${r}`).rejects.toThrow(/reader_profile_ziwei_check/);
   });
 
   it("sends a change back, keeping what people see", async () => {
