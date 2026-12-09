@@ -20,6 +20,7 @@ export interface SiteSettings {
   astro_marseille: boolean;
   guidance_cards: boolean;
   telegram_partner_on: boolean;
+  ziwei_enabled: boolean;
 }
 
 type SeasonSwitch = "season_lny" | "season_mid_autumn" | "season_new_year" | "season_birthday";
@@ -46,6 +47,7 @@ interface Draft {
   astro_marseille: boolean;
   guidance_cards: boolean;
   telegram_partner_on: boolean;
+  ziwei_enabled: boolean;
 }
 
 const LABELS: Record<string, string> = {
@@ -62,6 +64,7 @@ const LABELS: Record<string, string> = {
   astro_marseille: "Astro Marseille",
   guidance_cards: "Guidance cards",
   telegram_partner_on: "Telegram readings",
+  ziwei_enabled: "Zi Wei Dou Shu",
 };
 
 const toDraft = (s: SiteSettings): Draft => ({
@@ -78,6 +81,7 @@ const toDraft = (s: SiteSettings): Draft => ({
   astro_marseille: s.astro_marseille,
   guidance_cards: s.guidance_cards,
   telegram_partner_on: s.telegram_partner_on,
+  ziwei_enabled: s.ziwei_enabled,
 });
 
 // Text that isn't a number stays text, so the server rejects it by name instead of it silently becoming 0.
@@ -103,6 +107,7 @@ const fromDraft = (d: Draft) => ({
   astro_marseille: d.astro_marseille,
   guidance_cards: d.guidance_cards,
   telegram_partner_on: d.telegram_partner_on,
+  ziwei_enabled: d.ziwei_enabled,
 });
 
 export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode; oraclePreview?: ReactNode }) {
@@ -446,6 +451,29 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
             >
               <span
                 className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.telegram_partner_on ? "translate-x-5 bg-night" : "bg-moon"}`}
+              />
+            </button>
+          </div>
+        </section>
+        <section className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]" aria-labelledby="ziwei-h">
+          <h2 id="ziwei-h" className="m-0 text-base font-semibold">Zi Wei Dou Shu</h2>
+          <p className="m-0 text-sm text-muted">
+            Shows the Chart tab: people enter their birth details, see their chart (accounts) and a free monthly
+            reading (everyone). Needs the ZIWEI_DATA_KEY secret on astro-api; without it the tab stays hidden.
+            Turning this off hides the tab; saved charts stay, and people can still delete theirs.
+          </p>
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <span id="ziwei-switch" className="text-sm">Show the Chart tab</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.ziwei_enabled}
+              aria-labelledby="ziwei-switch"
+              onClick={() => set("ziwei_enabled", !draft.ziwei_enabled)}
+              className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.ziwei_enabled ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.ziwei_enabled ? "translate-x-5 bg-night" : "bg-moon"}`}
               />
             </button>
           </div>

@@ -9,6 +9,7 @@ import { zhApp7 } from "./app-7.ts";
 import { zhApp8 } from "./app-8.ts";
 import { zhApp9 } from "./app-9.ts";
 import { zhApp10 } from "./app-10.ts";
+import { zhApp11 } from "./app-11.ts";
 
 /** The app in Simplified Chinese. Drafted for the owner's review; a test checks every key is here. */
-export const zhApp = { ...zhApp1, ...zhApp2, ...zhApp3, ...zhApp4, ...zhApp5, ...zhApp6, ...zhApp7, ...zhApp8, ...zhApp9, ...zhApp10 } as Record<keyof typeof app, string>;
+export const zhApp = { ...zhApp1, ...zhApp2, ...zhApp3, ...zhApp4, ...zhApp5, ...zhApp6, ...zhApp7, ...zhApp8, ...zhApp9, ...zhApp10, ...zhApp11 } as Record<keyof typeof app, string>;

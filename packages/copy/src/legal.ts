@@ -96,6 +96,7 @@ const privacy = page([
   "### 1. What we collect",
   "- **Account details:** your email address, name or nickname, and password (stored only as a one-way hash), when you create an account. We use them to run your account, sign you in and email you about it.",
   "- **Your settings:** your time zone (so your daily draw and seasonal spreads follow your own day), your language, and, if you add it, your birthday as a month and day only (for the birthday spread).",
+  "- **Zi Wei Dou Shu birth details,** if you save a chart: your date and time of birth, the city you were born in, the \"calculate as\" choice and the chart worked out from them. They're encrypted with a key only the app holds, our staff can't open them, and you can delete them on the Chart page. If you only read your month without an account, your details stay on your device and aren't sent to us.",
   "- **Authenticator settings,** when you turn on two-step sign-in, to protect your account.",
   "- **Your draws, notes and check-ins,** including draws you log from your own deck and seasonal spreads, to show your readings, journal and patterns.",
   "- **Your questions, the cards drawn and the readings,** when you buy a paid reading or a challenge, to write, check and deliver it.",

@@ -1047,3 +1047,34 @@ The database update (migration 0028: a `partner_subject` on draws and the `start
 **After the merge**, when Metadosi's side is deployed: **Portal → Settings → Telegram readings → Allow Telegram readings**, then Save and enter your authenticator code. Turning it off stops new readings straight away, with no code needed.
 
 **What Astro keeps:** a random id per person per bot (never a Telegram id, name or phone) and their free readings, deleted after 30 days. Metadosi's "Delete my sign-up" also deletes them here. The Portal dashboard counts these draws with guest draws.
+
+
+
+## 40. Zi Wei Dou Shu, Part B (the Chart tab)
+
+> **Why:** A new **Chart** tab for people who'd rather not read tarot. Anyone enters their date, time and place of birth and gets a free **monthly reading** worked out on their own phone (nothing is sent for guests). With an account, the chart is saved and shows all twelve palaces. Birth details are encrypted with a new secret key that only astro-api has; the portal can't read them. Everything stays hidden until you switch it on.
+
+**Before "merge" (about 5 minutes, all in the browser):**
+
+1. In your password manager, generate a value of **exactly 64 characters, numbers only** and save it as "Astro · Zi Wei data key". Use a new value, not the AI key's. Treat it like `BETTER_AUTH_SECRET`: if it's lost or changed, saved charts can't be opened and people have to enter their birth details again.
+2. **dash.cloudflare.com → Workers & Pages → astro-api → Settings → Variables and Secrets → Add**: type **Secret**, name `ZIWEI_DATA_KEY`, value the 64 digits. **Deploy**.
+
+(Merging first is safe too: without the key the Chart tab simply stays hidden.)
+
+**After the merge (about 10 minutes):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments. The database update (migration 0029: one new table, `ziwei_profile`) runs by itself in astro-api's build (§20).
+2. **Portal → Site settings → Zi Wei Dou Shu**: turn **Show the Chart tab** on. **Save changes**. The tab appears within a minute.
+
+Turning it off hides the tab again. Saved charts stay, and people can still delete theirs.
+
+**Check afterwards:**
+
+1. **Signed out, on a phone:** the tabs read **Today · Chart · Ask · Journal · Account**. **Chart**: enter 16 Aug 1992, 14:30, Singapore, Female. Under the time it says **Corrected to solar time for Singapore: 13:21, the 未 Wei (13:00–15:00) hour.** **Show my month**: in Dec 2026 it reads **Your month: Career**, with Focus, Help and Watch, and **Worked out on this device**. (Optional: in Chrome, **⋮ → More tools → Developer tools → Network** shows no request carrying the birth details.)
+2. **I don't know my birth time** explains why there's no chart and points to tarot instead.
+3. **Signed in → Chart:** the same details → **Build my chart**: the square of twelve palaces, Life palace in 丑 with 天相, markers for **Decade**, **Year** and **Month**. Tap a palace for its meaning. **EN / 中文** switches only the chart's words.
+4. **Change birth details** works for a day after the first save; after that it says when you can next change them (30 days). **Delete my chart** removes the details and chart; the 30-day limit still holds.
+5. **Account → Download my data**: the file has a `ziwei` part with your birth details and chart.
+6. **Desktop:** the side menu no longer lists Patterns (it's in **Journal**, at the top); the chart sits on the left with the palace in words on the right.
+
+**Workers Free:** charts are worked out in the browser, never by a Worker. Saving checks the chart's shape and encrypts it (well under 1 ms CPU). The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). The Chart screen's code is about 226 KB compressed and loads only when someone opens the tab.

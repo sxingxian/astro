@@ -23,6 +23,8 @@ export interface SessionData {
   maintenance: { on: boolean; title: string; body: string };
   preview: boolean;
   config: { turnstileMode: "on" | "off"; turnstileSiteKey: string };
+  /** Optional parts the owner switched on (missing from an older API: treat as off). */
+  features?: { ziwei: boolean };
 }
 
 export type { T };

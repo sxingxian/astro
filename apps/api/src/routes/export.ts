@@ -1,10 +1,11 @@
 import { exportPage } from "@astro/app-core/export";
 import { addCount } from "@astro/app-core/trust";
+import { openProfile, readProfileRow } from "@astro/app-core/ziwei";
 import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
 
-const query = z.object({ part: z.enum(["account", "readings", "paid"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
+const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
 
 /** "Download my data" (Plan 5 Part 2): the app fetches pages and builds the file itself; nothing is stored here. */
 export function exportRoutes(app: App) {
@@ -17,6 +18,14 @@ export function exportRoutes(app: App) {
       if (!w) return fail(c, 401, "signed_out");
       const q = query.safeParse(c.req.query());
       if (!q.success) return fail(c, 400, "invalid_input");
+      if (q.data.part === "ziwei") {
+        // Zi Wei birth details and chart, in plain JSON: one row, or none.
+        const row = await readProfileRow(c.get("db")(), w.uid);
+        const key = c.get("env").ziweiKey;
+        const profile = row?.sealed && key ? await openProfile(key, w.uid, row.sealed) : null;
+        c.header("cache-control", "no-store");
+        return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
+      }
       const page = await exportPage(c.get("db")(), w.uid, q.data.part, q.data.cursor ?? null, q.data.private === "1");
       c.header("cache-control", "no-store");
       return c.json(page);

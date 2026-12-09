@@ -86,18 +86,21 @@ type Wording = { app: Record<string, string>; meanings: Record<string, string> }
  * The maintenance state and the newest published app and card-meaning wording in both languages: what a fresh
  * isolate's first page needs, in one query instead of five.
  */
-export async function readSiteStateWith(db: AnyDb): Promise<{ maintenance: MaintenanceState; en: Wording; zh: Wording }> {
+export async function readSiteStateWith(db: AnyDb): Promise<{ maintenance: MaintenanceState; ziwei: boolean; en: Wording; zh: Wording }> {
   const newest = (kind: string, locale: string) => sql`(select snapshot from text_version where kind = ${kind} and locale = ${locale} order by id desc limit 1)`;
-  const [row] = rowsOf<{ flag: unknown; app: unknown; meanings: unknown; app_zh: unknown; meanings_zh: unknown }>(
+  const [row] = rowsOf<{ flag: unknown; ziwei: unknown; app: unknown; meanings: unknown; app_zh: unknown; meanings_zh: unknown }>(
     await db.execute(sql`
       select (select value from app_setting where key = 'maintenance_mode') as flag,
+             (select value from app_setting where key = 'ziwei_enabled') as ziwei,
              ${newest("app", "en")} as app, ${newest("meanings", "en")} as meanings,
              ${newest("app", "zh")} as app_zh, ${newest("meanings", "zh")} as meanings_zh`)
   );
   const app = parsed(row?.app);
-  const flag = typeof row?.flag === "string" ? JSON.parse(row.flag) : row?.flag;
+  const json = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
+  const flag = json(row?.flag);
   return {
     maintenance: { on: flag === true, title: app["app.maintenance.title"] ?? NOT_PAUSED.title, body: app["app.maintenance.body"] ?? NOT_PAUSED.body },
+    ziwei: json(row?.ziwei) === true,
     en: { app, meanings: parsed(row?.meanings) },
     zh: { app: parsed(row?.app_zh), meanings: parsed(row?.meanings_zh) }
   };

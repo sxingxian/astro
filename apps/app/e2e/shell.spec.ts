@@ -40,7 +40,9 @@ test.describe("app layout", () => {
     await page.goto("/today");
     const menu = page.getByRole("navigation", { name: "Main menu" });
     await expect(menu).toBeVisible();
-    for (const name of ["Today", "Ask", "Journal", "Patterns", "Account"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+    // Patterns now lives inside Journal (Zi Wei Part B); Chart shows only when Zi Wei is switched on.
+    for (const name of ["Today", "Ask", "Journal", "Account"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Patterns" })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "App" })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 

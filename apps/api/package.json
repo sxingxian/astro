@@ -23,6 +23,7 @@
     "@astro/draw": "workspace:*",
     "@astro/numbers": "workspace:*",
     "@astro/server": "workspace:*",
+    "@astro/ziwei": "workspace:*",
     "@neondatabase/serverless": "^1.2.1",
     "better-auth": "^1.7.28",
     "hono": "^4.13.14",
