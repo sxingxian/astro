@@ -1,0 +1,82 @@
+import type { GuidanceView } from "@astro/app-core/draw/guidance";
+import { oracleName } from "@astro/cards";
+import { Sheet } from "@/components/Sheet";
+import { guidancePath } from "@/lib/draw/client";
+import { useState } from "react";
+import type { Oracle } from "../oracle";
+import type { T } from "../session";
+
+/** The label above a guidance card: its role, or just "Guidance card" before a reader has set one. */
+export const guidanceLabel = (g: Pick<GuidanceView, "role">, t: T) => t(g.role === "theme" ? "app.guidance.label_theme" : g.role === "advice" ? "app.guidance.label_advice" : "app.guidance.label_unset");
+
+/**
+ * A reading's guidance card (spec 2026-12-09 §6.3, boards G3 and G4): a slim row with the small dark face, its role,
+ * its name and the role line; the full message opens in a sheet. A card from the person's own oracle deck shows their
+ * own words as text. An Advice card still to draw shows a button to draw it.
+ */
+export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false }: { guidance: GuidanceView; sessionId: string; oracle: Oracle | null; t: T; band?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const frame = `flex gap-4 border border-moon/10 border-t-2 border-t-gold/60 bg-ink p-4 ${band ? "rounded-b-2xl lg:items-center lg:px-6" : "rounded-b-2xl"}`;
+  const label = <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{guidanceLabel(g, t)}</span>;
+
+  if (g.source === "own_deck" && g.typed) {
+    return (
+      <section aria-label={t("app.guidance.title")} data-testid="guidance" className={frame}>
+        <div aria-hidden="true" className="h-[92px] w-[58px] flex-none rounded-lg border border-dashed border-gold/60 bg-[#0B1020]" />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {label}
+          <p className="m-0 text-[17px] font-semibold [overflow-wrap:anywhere]">{g.typed.cardName}</p>
+          <p className="m-0 text-xs text-muted [overflow-wrap:anywhere]">{g.typed.deckName ? `${t("app.guidance.own_deck")} · ${g.typed.deckName}` : t("app.guidance.own_deck")}</p>
+          {g.typed.message ? <p className="m-0 text-sm leading-relaxed text-haze [overflow-wrap:anywhere]">{g.typed.message}</p> : null}
+        </div>
+      </section>
+    );
+  }
+
+  if (!g.picked || !g.card) {
+    return (
+      <section aria-label={t("app.guidance.title")} data-testid="guidance" className={frame}>
+        <div aria-hidden="true" className="oracle-back h-[92px] w-[58px] flex-none" />
+        <div className="flex min-w-0 flex-col gap-2">
+          {label}
+          <p className="m-0 text-[15px] leading-relaxed text-haze">{t("app.guidance.undrawn")}</p>
+          <a href={guidancePath(sessionId)} className="btn-primary self-start">{t("app.guidance.draw_now")}</a>
+        </div>
+      </section>
+    );
+  }
+
+  const id = g.card.id;
+  const m = oracle?.meaning(id) ?? null;
+  const line = m ? (g.role === "theme" ? m.asTheme : g.role === "advice" ? m.asAdvice : m.message) : null;
+  return (
+    <section aria-label={t("app.guidance.title")} data-testid="guidance" className={frame}>
+      {oracle ? <oracle.Face id={id} size="sm" locale={t.locale} className="!h-[92px] !w-[58px] !p-1 [&_.oracle-name]:hidden" /> : <div aria-hidden="true" className="oracle-back h-[92px] w-[58px] flex-none" />}
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {label}
+        <p className="m-0 text-[17px] font-semibold">{oracleName(id, t.locale)}</p>
+        {line ? <p className="m-0 text-sm leading-relaxed text-haze">{line}</p> : null}
+        {m ? (
+          <button type="button" onClick={() => setOpen(true)} className="flex min-h-9 items-center self-start border-0 bg-transparent p-0 text-sm text-accent">
+            {t("app.guidance.read_full")}
+          </button>
+        ) : null}
+      </div>
+      {m && oracle ? (
+        <Sheet id="guidance-full" title={oracleName(id, t.locale)} open={open} onClose={() => setOpen(false)}>
+          <div className="flex gap-4">
+            <oracle.Face id={id} size="sm" locale={t.locale} />
+            <div className="flex flex-col gap-2">
+              {label}
+              <div className="flex flex-wrap gap-1.5">
+                {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
+              </div>
+            </div>
+          </div>
+          <p className="m-0 leading-relaxed">{m.message}</p>
+          {line && line !== m.message ? <p className="m-0 leading-relaxed text-haze">{line}</p> : null}
+        </Sheet>
+      ) : null}
+    </section>
+  );
+}

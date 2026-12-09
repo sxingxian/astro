@@ -1,5 +1,5 @@
 import { dueCheckInsQuery, dueCheckInsShape } from "@astro/app-core/check-ins";
-import { deckOfferedSql, drawDeckQuery, drawDeckShape, isOffered } from "@astro/app-core/deck-choice";
+import { deckOfferedSql, drawChoiceQuery, drawDeckShape, isOffered } from "@astro/app-core/deck-choice";
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
@@ -104,7 +104,7 @@ export function readRoutes(app: App) {
       readerStatusQuery(db, w.uid),
       unfinishedPaidQuery(db, w.uid),
       seasonsQuery(db, w.uid, w.tz, now),
-      drawDeckQuery(db, w.uid)
+      drawChoiceQuery(db, w.uid)
     ] as const);
     return c.json({
       signedIn: true,
@@ -116,7 +116,9 @@ export function readRoutes(app: App) {
       paid: paid[0] ?? null,
       ...seasonsShape(seasons, w.tz, now),
       // The deck the person's next draw is shuffled from (today's readings keep their own).
-      deck: drawDeckShape(deck)
+      deck: drawDeckShape(deck),
+      // The guidance card choice on Today: shown only while the owner offers it (spec 2026-12-09 §6.1).
+      guidance: { offered: isOffered(deck[0]?.guidanceOffered), choice: deck[0]?.guidanceRole ?? "advice" }
     });
   });
 

@@ -6,7 +6,7 @@ import { FanPicker } from "./FanPicker";
 import { PickerLayout } from "./PickerLayout";
 import { useLocale, useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
-import { pickCards, type StartState } from "@/lib/draw/client";
+import { guidanceDue, guidancePath, pickCards, type StartState } from "@/lib/draw/client";
 import { postJson } from "@/lib/client";
 import { kindOf, positionName, positionsOf, seasonName } from "@/lib/season";
 import { go } from "@/lib/go";
@@ -24,7 +24,11 @@ export function DrawSeason({ seasonKey }: { seasonKey: string }) {
 
   const start = useCallback(async () => {
     const res = await postJson<StartState & { sessionId?: string; error?: string }>("/api/season/start", { key: seasonKey });
-    if (res.ok) return res.data.status === "complete" ? go(`/season/${res.data.sessionId}`, { replace: true }) : setState(res.data);
+    if (res.ok) {
+      if (res.data.status === "complete") return go(`/season/${res.data.sessionId}`, { replace: true });
+      if (guidanceDue(res.data, "theme")) return go(guidancePath(res.data.sessionId), { replace: true });
+      return setState(res.data);
+    }
     if (res.status === 401) return go("/sign-up", { replace: true });
     if (res.status === 409 && res.data.sessionId) return go(`/season/${res.data.sessionId}`, { replace: true });
     setError(t(res.status === 409 ? "app.season.closed" : "app.draw.shuffle_failed"));
@@ -42,6 +46,7 @@ export function DrawSeason({ seasonKey }: { seasonKey: string }) {
     const ok = await pickCards(state.sessionId, "single", selected);
     setBusy(false);
     if (!ok) return setError(t("app.draw.failed"));
+    if (guidanceDue(state, "advice")) return go(guidancePath(state.sessionId), { replace: true });
     go(`/season/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
   }
 

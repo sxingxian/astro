@@ -3,7 +3,7 @@ import { accept, claim, deskLists, deskRequest, pass, release } from "@astro/app
 import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/reader/draw";
 import { DECKS } from "@astro/cards";
 import { deskEarnings } from "@astro/app-core/paid/reader/earnings";
-import { deskProfile, monthTotal, saveProfile, setLanguages, setSwitches } from "@astro/app-core/paid/reader/profile";
+import { deskProfile, monthTotal, saveProfile, setLanguages, setReadsOracle, setSwitches } from "@astro/app-core/paid/reader/profile";
 import { readerStatus } from "@astro/app-core/readers";
 import { deskReviews, reportReview } from "@astro/app-core/reviews";
 import { schema } from "@astro/db";
@@ -97,6 +97,14 @@ export function deskRoutes(app: App) {
     "/desk/languages",
     change(z.object({ languages: z.array(z.enum(["en", "zh"])).min(1).max(2) }), async (c, w, body) => {
       await setLanguages(c.get("db")(), w.uid, body.languages, now(c));
+      return ok(c);
+    })
+  );
+
+  app.put(
+    "/desk/oracle",
+    change(z.object({ on: z.boolean() }), async (c, w, body) => {
+      await setReadsOracle(c.get("db")(), w.uid, body.on, now(c));
       return ok(c);
     })
   );

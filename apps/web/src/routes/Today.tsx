@@ -16,6 +16,9 @@ import { seasonAbout, seasonName } from "@/lib/season";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle, type T } from "../session";
 import { formatDate, weekdayOf } from "@astro/copy/dates";
+import type { GuidanceChoice as GuidanceChoiceId } from "@astro/cards";
+import { useState } from "react";
+import { GuidanceChoice } from "../guidance/GuidanceChoice";
 
 interface TodayData {
   signedIn: boolean;
@@ -30,6 +33,8 @@ interface TodayData {
   addBirthday: boolean;
   /** The deck the person's next draw is shuffled from: Astro's for guests and while Astro Marseille isn't offered. */
   deck?: DrawDeckId;
+  /** The guidance card choice (spec 2026-12-09 §6.1): offered while the owner's switch is on. */
+  guidance?: { offered: boolean; choice: GuidanceChoiceId };
 }
 
 /** A seasonal spread open today (mockup S1): above the daily draw until the season closes. */
@@ -103,6 +108,7 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
 
 export default function TodayPage() {
   const { t, user } = useSession();
+  const [guidanceNow, setGuidanceNow] = useState<GuidanceChoiceId | null>(null);
   useTitle(t("app.today.meta"));
   // Guests send their time zone, so a season opens on their own day.
   const { data, error } = useData<TodayData>(user ? "/api/today" : `/api/today?tz=${encodeURIComponent(localTimeZone())}`);
@@ -111,6 +117,10 @@ export default function TodayPage() {
   const { one, three, recent } = data;
   // Today's card keeps the deck it was drawn from; the next draw's deck shows only before it starts.
   const deck = todayDeck(one, data.deck);
+  const guidance = guidanceNow ?? data.guidance?.choice ?? "advice";
+  const guidanceOn = Boolean(user && data.guidance?.offered);
+  // "+ a guidance card" on the draws that will get one: only before they start, while a role is chosen.
+  const plus = (today: StartResult | null) => (guidanceOn && guidance !== "none" && !today ? ` ${t("app.guidance.today_plus")}` : "");
   const due = data.due.map((d) => ({ ...d, completedAt: new Date(d.completedAt) }));
   const zone = user?.timeZone ?? null;
   const footer = (
@@ -174,13 +184,15 @@ export default function TodayPage() {
               </div>
             ) : null}
 
+            {guidanceOn ? <GuidanceChoice t={t} initial={guidance} onChange={setGuidanceNow} /> : null}
+
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">
-              <SpreadCard t={t} count={1} title={t("app.today.one_title")} sub={t(deck === "astro_marseille" ? "app.deck.am.today_one_sub" : "app.today.one_sub")} today={one} start={{ href: "/draw/one", label: t("app.today.one_button") }} />
+              <SpreadCard t={t} count={1} title={t("app.today.one_title")} sub={t(deck === "astro_marseille" ? "app.deck.am.today_one_sub" : "app.today.one_sub") + plus(one)} today={one} start={{ href: "/draw/one", label: t("app.today.one_button") }} />
               <SpreadCard
                 t={t}
                 count={3}
                 title={t("app.today.three_title")}
-                sub={t("app.today.three_sub")}
+                sub={t("app.today.three_sub") + plus(three)}
                 today={three}
                 start={{ href: "/draw/three", label: t("app.today.three_button") }}
                 locked={user ? undefined : { href: "/sign-up", label: t("app.today.three_locked") }}

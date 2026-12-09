@@ -21,6 +21,8 @@ import { useMeaning } from "../meaning";
 import { useSession, useTitle, type T } from "../session";
 import { GlassBar } from "../shell/GlassBar";
 import { formatDate } from "@astro/copy/dates";
+import { GuidanceBlock } from "../guidance/GuidanceBlock";
+import { useOracle } from "../oracle";
 
 // Ported from apps/app/app/reading/[id]/page.tsx; data from GET /api/reading/:id.
 // Liquid glass reading (owner, 6 Dec): boards L2 (reveal), L3 (one card), L4 (Three pairs, phones), L5 (desktop).
@@ -107,6 +109,9 @@ export default function ReadingPage() {
   const marseilleDeck = data ? isMarseille(data.reading.deck) : false;
   const marseille = useMarseille(marseilleDeck);
   const meaningOf = useMeaning(data?.reading.deck);
+  // A drawn Astro Oracle guidance card waits for its face and meaning (their own files) before the page shows.
+  const g = data?.reading.guidance ?? null;
+  const oracle = useOracle(Boolean(g && g.source === "sealed" && g.picked));
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading, note } = data;
@@ -123,6 +128,10 @@ export default function ReadingPage() {
     return <Loading />;
   }
   if (marseilleDeck && !marseille) return <Loading />;
+  if (g && g.source === "sealed" && g.picked && !oracle) return <Loading />;
+  // The guidance card sits before the tarot's meaning as the Theme, after it as the Advice (spec 2026-12-09 §6.3).
+  const guidanceBlock = (role: "theme" | "advice", band = false) =>
+    g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={reading.sessionId} oracle={oracle} t={tr} band={band} /> : null;
   // Astro Marseille's cards show its line art, Marseille numeral and French title over Astro's name (boards B3, B4).
   const face = (cardId: string) => deckFace(tr, reading.deck, cardId, marseille?.art);
 
@@ -245,11 +254,13 @@ export default function ReadingPage() {
             </div>
             <h1 className="m-0 font-display text-[clamp(1.75rem,7.5vw,3rem)] font-semibold leading-none">{t.title}</h1>
           </header>
+          {guidanceBlock("theme")}
           <section aria-labelledby="meaning" className="flex flex-col gap-4">
             <h2 id="meaning" className="eyebrow max-lg:sr-only">{tr("app.reading.meaning")}</h2>
             <p data-testid="meaning-summary" className="m-0 text-[17px] leading-relaxed lg:font-display lg:text-2xl lg:leading-snug">{t.side.summary}</p>
             {t.side.body.map((p, i) => <p key={i} className="m-0 leading-relaxed text-haze">{p}</p>)}
           </section>
+          {guidanceBlock("advice")}
           {footer}
         </article>
         {phoneBar}
@@ -322,6 +333,7 @@ export default function ReadingPage() {
           })}
         </div>
 
+        {guidanceBlock("theme", true)}
         <div className="flex flex-col lg:grid lg:grid-cols-3 lg:items-start lg:border-t lg:border-moon/10">
           {pairs.map(({ pos, i, m, c, text }) => (
             <section key={pos} id={`pair-${pos}`} role="tabpanel" aria-labelledby={`h-${pos}`} className={`flex flex-col gap-3 lg:-mt-px lg:gap-4 lg:px-7 lg:pb-6 lg:pt-7 ${pos === chosen ? "pair-now" : "max-lg:hidden lg:border lg:border-transparent"}`}>
@@ -344,6 +356,7 @@ export default function ReadingPage() {
             </section>
           ))}
         </div>
+        {guidanceBlock("advice", true)}
         <DeckTag deck={reading.deck} />
         {footer}
       </article>
