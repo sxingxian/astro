@@ -2,6 +2,7 @@ import { inPalaceEnD } from "./in-palace/en-d";
 import { inPalaceEnC } from "./in-palace/en-c";
 import { inPalaceEnB } from "./in-palace/en-b";
 import { inPalaceEnA } from "./in-palace/en-a";
+import { timingEn } from "./timing-en";
 import type { ZiweiLibrary } from "./types";
 
 /** The Zi Wei library in English, batch 1. Original writing for Astro (see STYLE.md). */
@@ -221,6 +222,7 @@ export const ziweiEn: ZiweiLibrary = {
   ],
 
   inPalace: [...inPalaceEnA, ...inPalaceEnB, ...inPalaceEnC, ...inPalaceEnD],
+  timing: timingEn,
 
   labels: {
     brightness: { miao: "Peak", wang: "Strong", de: "Good", li: "Fair", ping: "Even", bu: "Weak", xian: "Dim" },
