@@ -30,6 +30,14 @@ describe("CPU budget check", () => {
     expect(r.status).toBe(0);
   });
 
+  // Numbers Stage 0 gate: working out one person's day, or one date's list, stays under Workers Free's 10 ms.
+  it("works out Numbers within the live 10 ms budget", () => {
+    const r = run("--budget", "10", "--runs", "15", "--entry", "test/fixtures/spin-worker.ts", "/api/numbers-person", "/api/numbers-date");
+    expect(r.stdout, r.stdout + r.stderr).toMatch(/ok\s+\/api\/numbers-person \(with pass\)/);
+    expect(r.stdout, r.stdout + r.stderr).toMatch(/ok\s+\/api\/numbers-date \(with pass\)/);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+  });
+
   it("passes for the data Worker's routes at the default budget", () => {
     const r = run();
     expect(r.stdout).toMatch(/ok\s+\/api\/today \(with pass\)/);
