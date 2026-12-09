@@ -1,6 +1,6 @@
 # Guidance card: an oracle card beside the tarot (9 Dec 2026)
 
-Status: draft for the owner's review. Mockups: canvas page "Guidance card (9 Dec)" (https://claude.ai/artifact/GQRjRz2Wfa5v2KxNL8YnH8), boards G1–G13, in the Orbit and
+Status: draft for the owner's review. Mockups: canvas page "Guidance card (9 Dec)" (https://claude.ai/artifact/GQRjRz2Wfa5v2KxNL8YnH8), boards G1–G14, in the Orbit and
 liquid glass look. Nothing is built until the owner approves this and the calls in §12.
 
 ## 1. Owner decisions (5 and 9 Dec)
@@ -15,6 +15,8 @@ liquid glass look. Nothing is built until the owner approves this and the calls 
 6. Astro's oracle deck has **52 cards**.
 7. **Real readers choose whether they read oracle cards** (9 Dec). A person who picks a real reader can add a guidance
    card only when that reader reads oracle cards. **"Any reader" means no guidance card.**
+8. **In a real-reader reading, the reader decides** whether the guidance card is the Theme or the Advice (9 Dec). The
+   person only chooses whether to include it.
 
 ## 2. Intent
 
@@ -143,8 +145,10 @@ the tarot (keys `oracle.<card>.<field>`). They are reviewed in the Card library 
 
 ### 6.4 Paid readings (boards G5, G6)
 
-- Ask: a new row under the spread, **Add a guidance card**, with the Theme / Advice choice (off by default the first
-  time, then remembered). It doesn't change the price (§12, call 2). When the row can be used depends on who reads:
+- Ask: a new row under the spread, **Add a guidance card** (off by default the first time, then remembered). It
+  doesn't change the price (§12, call 2). For an AI reading it has the Theme / Advice choice. For a real reader it has
+  no role choice, only the line "Your reader decides whether it's the theme or the advice." When the row can be used
+  depends on who reads:
   - **AI reading:** always offered.
   - **A chosen real reader who reads oracle cards:** offered. Their card in "Which reader?" carries a small tag,
     **Reads oracle cards** (board G5).
@@ -163,15 +167,24 @@ the tarot (keys `oracle.<card>.<field>`). They are reviewed in the Card library 
   guidance card. They get no new requests with one.
 - **AI reading, person picks:** the guidance fan comes first or last in the pick, as in §6.2. The reading is written
   once the tarot cards and the guidance card are both picked.
-- **Real reader, person picks:** as above; the reader sees the guidance card with the tarot cards.
+- **Real reader, person picks:** the person picks the tarot cards as today, then draws the guidance card last. Since the
+  reader sets its role later, the order never depends on the role.
 - **Real reader, reader picks (G6):** after payment, the person lands on "Draw your guidance card" (one fan, one turn).
   The request goes to readers once it's drawn. The reader picks the tarot cards as today; the guidance card is already
-  on their Desk with its role.
+  on their Desk.
+- **The reader sets the role (G14):** on Desk → the request, the guidance card sits beside the tarot cards with
+  **Read it as: Theme · Advice**, unset at first. The reader may change it while writing. **Send** stays disabled until
+  it's chosen, with the line "Choose whether the guidance card is the theme or the advice." The role is saved with the
+  reply and audit-logged with it. It can't change once the reading is delivered (the one follow-up answer doesn't
+  change it).
+- **What the person sees:** until delivery, their request shows the guidance card with "Your reader will read this as
+  the theme or the advice." Once delivered, it shows the role the reader chose, placed as in §6.3 (before the tarot
+  for Theme, after it for Advice).
 - **Unpicked:** today an unpicked paid reading gets its cards at random after 7 days. The guidance card follows the
   same rule, except for reader-picked requests, where Astro draws it at random after **24 hours**, so readers aren't
   kept waiting. The person is told it was drawn for them.
-- **Readers' replies:** the Desk shows the guidance card and role beside the cards; the AI screening (where on) gets it
-  too, so a reply that ignores or contradicts it can be flagged.
+- **Readers' replies:** the AI screening (where on) gets the guidance card and the role the reader chose, so a reply
+  that ignores it, reads it in the other role or contradicts it can be flagged.
 - **Challenge this reading:** gets the guidance card like the original.
 - **Refunds, deadlines, limits:** unchanged.
 
@@ -229,7 +242,8 @@ three fields as §6.5. Private to the reader like the rest of the log; included 
   - `session_id` uuid unique, references `draw_session` on delete cascade.
   - `paid_reading_id` uuid unique, references `paid_reading` on delete cascade.
   - Exactly one of the two links is set.
-  - `role` text check in (`theme`, `advice`).
+  - `role` text check in (`theme`, `advice`). Null only on a real-reader paid reading not yet delivered, while the
+    reader hasn't chosen; delivery requires it.
   - `source` text check in (`sealed`, `own_deck`).
   - Sealed draws: `order` text[] (52), `salt`, `fingerprint` char(32), and `pick` smallint (null until drawn).
   - Typed cards: `deck_name` (≤60), `card_name` (1–60), `message` (≤280).
@@ -265,6 +279,8 @@ three fields as §6.5. Private to the reader like the rest of the log; included 
   checkout and again when the payment is confirmed. If the reader turned it off in between, the person is refunded at
   once and told why; nothing else changes silently. "Any reader" requests never carry one. Routing, the open queue,
   claims and assignment all filter on `reads_oracle` on the server, not in the browser.
+- Only the reading's assigned reader can set the role of a real-reader guidance card, only before delivery, and only
+  to `theme` or `advice`. The person's request can't carry a role for a real-reader reading; one sent is refused.
 - A paid guidance card can only be drawn by the reading's owner, and only while that reading is paid and waiting for
   it. Readers can see it but never draw it.
 - Workers Free: one extra 52-card shuffle and one SHA-256 per draw that has a guidance card, inside the same database
@@ -285,7 +301,8 @@ Tests:
 - Database: one guidance card per reading; exactly one link; a forged pick or role is refused; delete cascades.
 - API: start with each role; a guest gets none; switch off; paid flows; a reader can't draw it; the 24-hour draw;
   checkout refuses a guidance card with "any reader" or a tarot-only reader; the queue, claims and assignment skip
-  tarot-only readers; a reader turning the setting off between checkout and payment.
+  tarot-only readers; a reader turning the setting off between checkout and payment; a reader reply refused
+  without a role; the role locked after delivery; another reader or the person can't set it.
 - Browser: Theme and Advice on one card and Three pairs; leave before the Advice card and come back; own log with a
   typed card; verify both seals; Chinese.
 
@@ -305,3 +322,4 @@ Tests:
 11. **"Any reader" gives no guidance card at all**, rather than routing the request only to oracle readers. This is
     simpler and keeps "any reader" the fastest choice. Alternative: allow it and limit the open queue to oracle readers.
 12. **The reader setting needs no approval** and starts off for every reader.
+13. **The reader's role choice is final at delivery** and isn't shown to the person until then.
