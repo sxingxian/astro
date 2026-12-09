@@ -68,7 +68,7 @@ describe("engine against the independent placement", () => {
       if (d.length) bad.push(`${date} ${hour} ${calcAs}: ${d.join(", ")}`);
     }
     expect(bad).toEqual([]);
-  }, 60_000);
+  });
 });
 
 describe("chart rules", () => {
