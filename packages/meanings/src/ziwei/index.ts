@@ -1,9 +1,9 @@
 import { AUX_STARS, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace } from "@astro/ziwei";
 import { ziweiEn } from "./en";
-import type { AuxStarText, MainStarText, MutagenText, PalaceText, ZiweiLibrary } from "./types";
+import type { AuxStarText, MainStarText, MutagenText, PalaceText, StarInPalaceText, ZiweiLibrary } from "./types";
 import { ziweiZh } from "./zh";
 
-export type { AuxStarText, Labels, MainStarText, MutagenText, PalaceText, ZiweiLibrary } from "./types";
+export type { AuxStarText, Labels, MainStarText, MutagenText, PalaceText, StarInPalaceText, ZiweiLibrary } from "./types";
 
 /**
  * Astro's Zi Wei library (spec 2026-12-09-ziwei-design §12): a separate entry (`@astro/meanings/ziwei`), loaded only
@@ -43,6 +43,7 @@ export const ZIWEI_FIELDS: readonly ZiweiField[] = [
     { key: k("mutagen", m, "name"), label: `${m}: name`, max: 30 },
     { key: k("mutagen", m, "about"), label: `${m}: about`, max: 500 }
   ]),
+  ...ziweiEn.inPalace.map((e) => ({ key: k("in", `${e.star}_${e.palace}`, "text"), label: `${e.star} in ${e.palace}`, max: 700 })),
   ...BRIGHTNESS.map((b) => ({ key: k("label", `brightness_${b}`, "text"), label: `brightness ${b}`, max: 20 })),
   ...BUREAUS.map((b) => ({ key: k("label", `bureau_${b}`, "text"), label: `bureau ${b}`, max: 30 }))
 ];
@@ -68,6 +69,7 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
     })),
     auxStars: lib.auxStars.map((s) => ({ ...s, name: o("star", s.star, "name") ?? s.name, about: o("star", s.star, "about") ?? s.about })),
     mutagens: lib.mutagens.map((m) => ({ ...m, name: o("mutagen", m.mutagen, "name") ?? m.name, about: o("mutagen", m.mutagen, "about") ?? m.about })),
+    inPalace: lib.inPalace.map((e) => ({ ...e, text: o("in", `${e.star}_${e.palace}`, "text") ?? e.text })),
     labels: {
       brightness: Object.fromEntries(BRIGHTNESS.map((b) => [b, o("label", `brightness_${b}`, "text") ?? lib.labels.brightness[b]])) as ZiweiLibrary["labels"]["brightness"],
       bureau: Object.fromEntries(BUREAUS.map((b) => [b, o("label", `bureau_${b}`, "text") ?? lib.labels.bureau[b]])) as ZiweiLibrary["labels"]["bureau"]
@@ -80,3 +82,5 @@ export const palaceText = (lib: ZiweiLibrary, p: Palace): PalaceText => lib.pala
 export const mainStarText = (lib: ZiweiLibrary, s: MainStar): MainStarText => lib.mainStars.find((x) => x.star === s)!;
 export const auxStarText = (lib: ZiweiLibrary, s: AuxStar): AuxStarText => lib.auxStars.find((x) => x.star === s)!;
 export const mutagenText = (lib: ZiweiLibrary, m: Mutagen): MutagenText => lib.mutagens.find((x) => x.mutagen === m)!;
+/** A main star's meaning in a palace, or undefined while its batch isn't written yet. */
+export const starInPalaceText = (lib: ZiweiLibrary, s: MainStar, p: Palace): StarInPalaceText | undefined => lib.inPalace.find((x) => x.star === s && x.palace === p);

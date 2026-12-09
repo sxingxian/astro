@@ -2,8 +2,8 @@ import type { Brightness, Bureau, MainStar, AuxStar, Mutagen, Palace } from "@as
 
 /**
  * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
- * Batch 1: palaces, stars, transformations and labels. Star-in-palace meanings and the monthly and daily lines
- * come in later batches. Overrides use the keys "ziwei.<kind>.<key>.<field>".
+ * Batch 1: palaces, stars, transformations and labels. Batch 2: star-in-palace meanings. The monthly and daily
+ * lines come in batch 3. Overrides use the keys "ziwei.<kind>.<key>.<field>".
  */
 
 export interface PalaceText {
@@ -45,6 +45,15 @@ export interface MutagenText {
   about: string;
 }
 
+/** One main star in one palace (batch 2: 14 × 12 = 168): what it says there, written to the person, 35–70 words. */
+export interface StarInPalaceText {
+  star: MainStar;
+  palace: Palace;
+  text: string;
+}
+
+export const ip = (star: MainStar, palace: Palace, text: string): StarInPalaceText => ({ star, palace, text });
+
 export interface Labels {
   brightness: Record<Brightness, string>;
   bureau: Record<Bureau, string>;
@@ -55,5 +64,7 @@ export interface ZiweiLibrary {
   mainStars: readonly MainStarText[];
   auxStars: readonly AuxStarText[];
   mutagens: readonly MutagenText[];
+  /** Star-in-palace meanings written so far (batch 2 arrives star by star; a star is either complete or absent). */
+  inPalace: readonly StarInPalaceText[];
   labels: Labels;
 }

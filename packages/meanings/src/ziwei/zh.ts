@@ -1,3 +1,4 @@
+import { inPalaceZhA } from "./in-palace/zh-a";
 import type { ZiweiLibrary } from "./types";
 
 /** 紫微资料库（简体中文），第一批。为 Astro 原创撰写，与英文版字段一一对应。 */
@@ -215,6 +216,8 @@ export const ziweiZh: ZiweiLibrary = {
     { mutagen: "ke", name: "化科", about: "化科标示名声与好的作为能帮助你之处：声誉、学识与及时的帮助。它所在的宫位，是你最能展现好的一面的地方。" },
     { mutagen: "ji", name: "化忌", about: "化忌标示心力集中之处：牵挂、执着，以及需要时间才能学会的功课。它不是坏运气。它所在的宫位，是最需要用心与耐心的地方。" }
   ],
+
+  inPalace: [...inPalaceZhA],
 
   labels: {
     brightness: { miao: "庙", wang: "旺", de: "得", li: "利", ping: "平", bu: "不", xian: "陷" },

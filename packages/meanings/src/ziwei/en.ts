@@ -1,3 +1,4 @@
+import { inPalaceEnA } from "./in-palace/en-a";
 import type { ZiweiLibrary } from "./types";
 
 /** The Zi Wei library in English, batch 1. Original writing for Astro (see STYLE.md). */
@@ -215,6 +216,8 @@ export const ziweiEn: ZiweiLibrary = {
     { mutagen: "ke", name: "Recognition", about: "化科 marks where your name and good conduct help you: reputation, learning and timely help. The palace holding it is where you're seen at your best." },
     { mutagen: "ji", name: "Friction", about: "化忌 marks where effort concentrates: concern, attachment and the lessons that take time. It isn't bad luck. The palace holding it is where care and patience matter most." }
   ],
+
+  inPalace: [...inPalaceEnA],
 
   labels: {
     brightness: { miao: "Peak", wang: "Strong", de: "Good", li: "Fair", ping: "Even", bu: "Weak", xian: "Dim" },
