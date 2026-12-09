@@ -1,6 +1,6 @@
 # Guidance card: an oracle card beside the tarot (9 Dec 2026)
 
-Status: draft for the owner's review. Mockups: canvas page "Guidance card (9 Dec)" (https://claude.ai/artifact/GQRjRz2Wfa5v2KxNL8YnH8), boards G1–G12, in the Orbit and
+Status: draft for the owner's review. Mockups: canvas page "Guidance card (9 Dec)" (https://claude.ai/artifact/GQRjRz2Wfa5v2KxNL8YnH8), boards G1–G13, in the Orbit and
 liquid glass look. Nothing is built until the owner approves this and the calls in §12.
 
 ## 1. Owner decisions (5 and 9 Dec)
@@ -13,6 +13,8 @@ liquid glass look. Nothing is built until the owner approves this and the calls 
    themselves**, even when a real reader picks the tarot cards.
 5. **Both decks:** Astro's own oracle deck, and people's own physical oracle decks for logged draws.
 6. Astro's oracle deck has **52 cards**.
+7. **Real readers choose whether they read oracle cards** (9 Dec). A person who picks a real reader can add a guidance
+   card only when that reader reads oracle cards. **"Any reader" means no guidance card.**
 
 ## 2. Intent
 
@@ -142,7 +144,23 @@ the tarot (keys `oracle.<card>.<field>`). They are reviewed in the Card library 
 ### 6.4 Paid readings (boards G5, G6)
 
 - Ask: a new row under the spread, **Add a guidance card**, with the Theme / Advice choice (off by default the first
-  time, then remembered). It doesn't change the price (§12, call 2).
+  time, then remembered). It doesn't change the price (§12, call 2). When the row can be used depends on who reads:
+  - **AI reading:** always offered.
+  - **A chosen real reader who reads oracle cards:** offered. Their card in "Which reader?" carries a small tag,
+    **Reads oracle cards** (board G5).
+  - **A chosen real reader who doesn't:** the row is replaced by one line: "{name} reads tarot only. Choose a reader
+    tagged Reads oracle cards to add a guidance card."
+  - **Any reader:** no guidance card. The row is replaced by one line: "Any reader reads tarot only. To add a guidance
+    card, choose a reader who reads oracle cards." Switching back to a specific oracle reader brings back the person's
+    last choice.
+  - The server checks the same rule at checkout and again when the payment is confirmed (§10).
+- **Routing a request that has a guidance card:** it can only reach readers who read oracle cards.
+  - The chosen reader is offered it as today.
+  - If they don't take it in time, it falls back to the open queue, but only readers who read oracle cards see it there.
+  - Owner and admin can assign it only to readers who read oracle cards; others are greyed out with the reason.
+  - If no oracle reader takes it, the existing deadline and automatic refund apply.
+- **A reader who turns the setting off** keeps every request already offered to, claimed by or held for them, with its
+  guidance card. They get no new requests with one.
 - **AI reading, person picks:** the guidance fan comes first or last in the pick, as in §6.2. The reading is written
   once the tarot cards and the guidance card are both picked.
 - **Real reader, person picks:** as above; the reader sees the guidance card with the tarot cards.
@@ -169,7 +187,17 @@ The Log a draw form gets a **Guidance card** row with three choices:
 
 A paid AI reading of the log reads the guidance card. A typed card means only what the person wrote (§7).
 
-### 6.6 Readers' outside-readings log
+### 6.6 Readers: "I read oracle cards" (board G13)
+
+- Desk → Profile gets a switch, **I read oracle cards**, below the languages. It's off for every reader to begin
+  with. Like the languages, it saves on each tap with no approval, since it changes no public text. It's audit-logged
+  as a reader setting.
+- Its note: "People can add a guidance card from Astro Oracle when they choose you. You read it with their tarot
+  cards; its message is shown on your Desk."
+- On: the reader's card in Ask shows **Reads oracle cards**, and they can be offered guidance-card requests.
+- The portal's Readers page shows the setting (read only). Only the reader changes it.
+
+### 6.7 Readers' outside-readings log
 
 An optional **Oracle card** block on Record a reading: Theme or Advice, deck, card and the reader's own words, the same
 three fields as §6.5. Private to the reader like the rest of the log; included in its CSV export.
@@ -195,6 +223,7 @@ three fields as §6.5. Private to the reader like the rest of the log; included 
 - `user.guidance_role` text not null default `advice`, check in (`theme`, `advice`, `none`).
 - `user.paid_guidance` text not null default `none`, the remembered Ask choice, same values.
 - `user.oracle_deck_name` text, 60 characters at most (the own oracle deck last typed).
+- `reader_profile.reads_oracle` boolean not null default `false`.
 - New table **`guidance_card`**:
   - `id` uuid primary key.
   - `session_id` uuid unique, references `draw_session` on delete cascade.
@@ -221,6 +250,8 @@ three fields as §6.5. Private to the reader like the rest of the log; included 
 - **Card library → Astro Oracle:** the 52 meanings in English and 中文, owner only, as §5.2.
 - **Text:** every new line (role names, the explainer sheet, fan headings, Ask row, log row, Patterns block, share
   line) is editable under App → Guidance card, in English and 中文.
+- **Readers:** a read-only "Reads oracle cards" column; Assign lists only oracle readers for a request that has a
+  guidance card.
 - **Dashboard:** one count, "Readings with a guidance card", with no person recorded.
 
 ## 10. Security and speed
@@ -230,6 +261,10 @@ three fields as §6.5. Private to the reader like the rest of the log; included 
 - Typed text goes through the existing text rules: length limits, hidden and direction characters refused, rendered as
   text and never HTML, and the contact filter on anything a reader may see. In AI prompts it is quoted data under a
   fixed line, never instructions.
+- A real-reader request carries a guidance card only when its chosen reader has `reads_oracle` on, checked at
+  checkout and again when the payment is confirmed. If the reader turned it off in between, the person is refunded at
+  once and told why; nothing else changes silently. "Any reader" requests never carry one. Routing, the open queue,
+  claims and assignment all filter on `reads_oracle` on the server, not in the browser.
 - A paid guidance card can only be drawn by the reading's owner, and only while that reading is paid and waiting for
   it. Readers can see it but never draw it.
 - Workers Free: one extra 52-card shuffle and one SHA-256 per draw that has a guidance card, inside the same database
@@ -248,7 +283,9 @@ Tests:
 - Unit: role order (Theme before tarot, Advice after); positions; typed-card validation; prompt lines for each role and
   source; checker wording.
 - Database: one guidance card per reading; exactly one link; a forged pick or role is refused; delete cascades.
-- API: start with each role; a guest gets none; switch off; paid flows; a reader can't draw it; the 24-hour draw.
+- API: start with each role; a guest gets none; switch off; paid flows; a reader can't draw it; the 24-hour draw;
+  checkout refuses a guidance card with "any reader" or a tarot-only reader; the queue, claims and assignment skip
+  tarot-only readers; a reader turning the setting off between checkout and payment.
 - Browser: Theme and Advice on one card and Three pairs; leave before the Advice card and come back; own log with a
   typed card; verify both seals; Chinese.
 
@@ -265,3 +302,6 @@ Tests:
 8. **Advice cards never expire:** a reading whose Advice card wasn't drawn still shows "Draw your guidance card" later.
 9. **The switch starts off** and is turned on once the owner has reviewed the meanings and art.
 10. **Check-ins stay about the tarot cards.** The guidance card isn't part of the 7-day "did it fit?" question.
+11. **"Any reader" gives no guidance card at all**, rather than routing the request only to oracle readers. This is
+    simpler and keeps "any reader" the fastest choice. Alternative: allow it and limit the open queue to oracle readers.
+12. **The reader setting needs no approval** and starts off for every reader.
