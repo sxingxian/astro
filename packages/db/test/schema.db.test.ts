@@ -22,7 +22,7 @@ describe("schema", () => {
     const rows = await sql<{ table_name: string }[]>`select table_name from information_schema.tables where table_schema = 'public'`;
     const names = rows.map((r) => r.table_name).sort();
     expect(names).toEqual(
-      ["account", "ai_role_slot", "ai_service", "ai_spend", "app_setting", "audit_log", "check_in", "daily_count", "daily_pass", "draw_deck", "draw_session", "guest_day_cap", "guidance_card", "guideline_acceptance", "invite", "mail_outbox", "numbers_profile", "paid_reading", "price", "rate_limit", "reader_earning", "reader_log_entry", "reader_payout", "reader_profile", "reader_review", "reader_role", "reading_challenge", "reading_note", "role_offer", "session", "staff_role", "stripe_event", "sweep_lease", "text_override", "text_preview", "text_version", "two_factor", "user", "verification", "ziwei_entry", "ziwei_profile"].sort()
+      ["account", "ai_role_slot", "ai_service", "ai_spend", "app_setting", "audit_log", "check_in", "daily_count", "daily_pass", "draw_deck", "draw_session", "guest_day_cap", "guidance_card", "guideline_acceptance", "invite", "mail_outbox", "numbers_profile", "paid_reading", "price", "rate_limit", "reader_earning", "reader_log_entry", "reader_payout", "reader_profile", "reader_review", "reader_role", "reading_challenge", "reading_note", "role_offer", "session", "staff_role", "stripe_event", "sweep_lease", "text_override", "text_preview", "text_version", "two_factor", "user", "verification", "ziwei_entry", "ziwei_profile", "number_day"].sort()
     );
   });
 

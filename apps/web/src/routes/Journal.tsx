@@ -91,6 +91,8 @@ export default function JournalPage() {
         {FILTERS.filter((f) => f.key !== "ziwei" || features?.ziwei).map((f) => (
           <a key={f.key} href={f.key === "all" ? "/journal" : `/journal?filter=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className="chip">{t(f.label)}</a>
         ))}
+        {/* Numbers keeps its own history (the days opened with a Daily pass): the chip opens it. */}
+        {features?.numbers ? <a href="/numbers/history" className="chip">{t("app.tabs.numbers")}</a> : null}
       </nav>
       {waiting.length ? (
         <section aria-labelledby="waiting-h" className="flex flex-col gap-2.5">
