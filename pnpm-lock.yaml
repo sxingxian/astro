@@ -592,6 +592,9 @@ importers:
       '@astro/cards':
         specifier: workspace:*
         version: link:../cards
+      '@astro/ziwei':
+        specifier: workspace:*
+        version: link:../ziwei
     devDependencies:
       '@astro/config':
         specifier: workspace:*
