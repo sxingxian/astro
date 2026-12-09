@@ -20,6 +20,8 @@ import { Failed, Loading, useData } from "../data";
 import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle } from "../session";
 import { clearAskDraft } from "../ask-draft";
+import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { useOracle } from "../oracle";
 
 const POLL_MS = 2_000;
 /** A real reader takes hours, not seconds: their progress is asked for less often. */
@@ -211,6 +213,20 @@ function CardRow({ cards, deck }: { cards: Card[]; deck?: CardDeck }) {
   );
 }
 
+/**
+ * A paid reading's guidance card (spec 2026-12-09 §6.3, §6.4): a Theme card sits before the tarot cards and any
+ * other after them. Before a real reader delivers, its role isn't shown, only who decides it.
+ */
+function PaidGuidance({ view, at }: { view: PaidView; at: "before" | "after" }) {
+  const { t } = useSession();
+  const g = view.guidance;
+  const oracle = useOracle(Boolean(g?.card));
+  if (!g || (g.role === "theme" ? "before" : "after") !== at) return null;
+  const waiting = view.kind === "reader" && !view.reply;
+  const note = g.drawnForYou ? t("app.guidance.paid_drawn_for_you") : waiting ? t("app.guidance.paid_reader_decides") : null;
+  return <GuidanceBlock guidance={g} sessionId="" drawHref={`/ask/${encodeURIComponent(view.id)}/pick`} oracle={oracle} t={t} note={note} />;
+}
+
 /** The Share button for a delivered paid reading: its question and first paragraph are off until ticked. */
 function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
   const { t, user } = useSession();
@@ -221,7 +237,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
       day={view.reading.localDay}
       hasQuestion
       hasLines={Boolean(text)}
-      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, guidance: shareGuidance(view.guidance, t), copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
     />
   );
 }
@@ -241,7 +257,9 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
       <p className="m-0 flex items-center gap-2.5 self-start rounded-xl border border-ok/35 bg-ok/10 px-3 py-2.5 text-sm">
         {t("app.paid.checked_badge")} <a href="#how">{t("app.paid.how_link")}</a>
       </p>
+      <PaidGuidance view={view} at="before" />
       <CardRow cards={cards} deck={view.reading?.deck} />
+      <PaidGuidance view={view} at="after" />
       <PaidShare view={view} text={view.draft?.paragraphs[0] ?? null} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={t("app.paid.meta")} className="flex flex-col gap-4">
@@ -436,6 +454,7 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight">“{view.question}”</h1>
       </div>
       <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading) })} steps={steps} />
+      <PaidGuidance view={view} at="after" />
       {view.deadlineAt ? (
         <p className="m-0 text-sm leading-relaxed text-haze">
           {t("app.paid.expected", { when: when(view.deadlineAt, zone, t.locale) })}
@@ -475,7 +494,9 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
       </div>
+      <PaidGuidance view={view} at="before" />
       <CardRow cards={cards} deck={view.reading?.deck} />
+      <PaidGuidance view={view} at="after" />
       <PaidShare view={view} text={view.reply?.paragraphs[0] ?? null} />
       {view.pickedBy === "reader" ? (
         <p className="m-0 self-start rounded-xl border border-accent/25 bg-accent/5 px-3 py-2.5 text-sm text-haze">
@@ -635,7 +656,7 @@ function Refunded({ view }: { view: PaidView }) {
       <h1 className="m-0 font-display text-[34px] font-medium leading-tight lg:text-5xl">{released ? t("app.paid.released_title") : done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <section className="panel flex flex-col gap-4 p-5 lg:p-6">
-          <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{released ? t(reason === "no_reader" ? "app.paid.released_no_reader" : reason === "cancelled" ? "app.paid.released_cancelled" : "app.paid.released_text") : t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
+          <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{released ? t(reason === "no_reader" ? "app.paid.released_no_reader" : reason === "cancelled" ? "app.paid.released_cancelled" : reason === "oracle_off" ? "app.paid.released_oracle_off" : "app.paid.released_text") : t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
           <blockquote className="m-0 rounded-[14px] bg-night px-4 py-3.5 font-display text-xl leading-snug">{view.question ? `“${view.question}”` : t("app.paid.general")}</blockquote>
           <div className="actions">
             <a className="btn-primary" href="/ask">

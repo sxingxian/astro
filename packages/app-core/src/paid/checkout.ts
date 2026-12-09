@@ -11,6 +11,9 @@ import { aiReady, badRefunds, BREAKER_AT, servicesReady } from "./services";
 import { challengeView, type ChallengeView } from "./challenge";
 import { reviewView, type ReviewView } from "../reviews";
 import { handOff, noNotify, type Notify } from "./reader/desk";
+import { checkoutGuidance, guidanceDrawnSql, guidanceTag, guidanceTagSql, paidGuidance, sealPaidGuidance } from "./guidance";
+import { guidanceView, type GuidanceView } from "../draw/guidance";
+import type { GuidanceRole } from "@astro/cards";
 import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import { reverseEarning } from "./reader/earnings";
 import type { Send, StripeFor } from "./types";
@@ -100,6 +103,8 @@ export interface CheckoutInput {
   ownDrawId?: string;
   /** Where leaving Stripe without paying returns to (an app path); the Ask tab when not given. */
   backTo?: string;
+  /** A guidance card (spec 2026-12-09 §6.4): AI readings give its role; a chosen oracle reader's give none (they set it). */
+  guidance?: { role: GuidanceRole | null } | null;
 }
 
 /**
@@ -124,6 +129,9 @@ export async function startCheckout(
   if (options.state !== "open") return { refused: options.state };
   // Checked again here: the reader may have stopped taking requests since the Ask screen loaded.
   if (chosen && (chosen === input.userId || !(await readerAvailable(db, chosen)))) return { refused: "reader_unavailable" };
+  // An own-deck draw brings its own guidance card, logged with it.
+  if (ownDraw && input.guidance) throw new HttpError(422, "guidance_role");
+  const guidance = ownDraw ? undefined : await checkoutGuidance(db, { userId: input.userId, kind, readerId: chosen, guidance: input.guidance });
   const stripe = deps.stripeFor?.(options.mode);
   if (!stripe) return { refused: "paused" };
   const amount = options.prices[input.spread];
@@ -140,12 +148,13 @@ export async function startCheckout(
       kind: schema.paidReading.kind,
       pickedBy: schema.paidReading.pickedBy,
       chosen: schema.paidReading.chosenReaderId,
-      draw: schema.paidReading.drawSessionId
+      draw: schema.paidReading.drawSessionId,
+      guidance: guidanceTagSql
     })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.userId, input.userId), eq(schema.paidReading.status, "awaiting_payment"), gte(schema.paidReading.createdAt, new Date(now.getTime() - OPEN_MS))));
   for (const o of open) {
-    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode && o.kind === kind && o.pickedBy === pickedBy && o.chosen === chosen && o.draw === ownDraw) {
+    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode && o.kind === kind && o.pickedBy === pickedBy && o.chosen === chosen && o.draw === ownDraw && o.guidance === guidanceTag(guidance)) {
       const reused = await reuse(stripe, o.sessionId);
       if (reused) return { url: reused };
     }
@@ -176,6 +185,8 @@ export async function startCheckout(
     .values({ userId: input.userId, kind, pickedBy, chosenReaderId: chosen, drawSessionId: ownDraw, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), locale: input.locale ?? "en", held: true, createdAt: now, progressAt: now })
     .returning({ id: schema.paidReading.id });
   const id = row!.id;
+  // Sealed before payment, like the tarot's decks are once paid: the shuffle is fixed before anyone can see it.
+  if (guidance !== undefined) await sealPaidGuidance(db, id, guidance);
   const session = await createCheckoutSession(
     stripe,
     {
@@ -223,7 +234,7 @@ export interface PaidSession {
  * `picking` and saves its sealed decks. Acts only on a reading still waiting for payment (or one Astro closed), so
  * Stripe's retries and late events never repeat it. A mismatched amount is refunded at once.
  */
-export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode, notify: Notify = noNotify): Promise<"picking" | "routed" | "writing" | "already" | "mismatch" | "missing"> {
+export async function markPaid(db: AnyDb, send: Send, readingId: string, session: PaidSession, now: Date, mode: StripeMode, notify: Notify = noNotify): Promise<"picking" | "routed" | "writing" | "already" | "mismatch" | "refused" | "missing"> {
   if (!UUID.test(readingId)) return "missing";
   const [r] = await db
     .select({
@@ -238,7 +249,10 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
       drawSessionId: schema.paidReading.drawSessionId,
       // The person's deck and the Astro Marseille switch, read with the reading (no extra round trip).
       userDeck: sql<string | null>`(select deck from "user" where id = ${schema.paidReading.userId})`,
-      deckOffered: deckOfferedSql
+      deckOffered: deckOfferedSql,
+      guidance: guidanceTagSql,
+      // A real reader's guidance card needs its chosen reader to still read oracle cards (spec §10).
+      readsOracle: sql<boolean>`coalesce((select reads_oracle from reader_profile where user_id = "paid_reading"."chosen_reader_id"), false)`
     })
     .from(schema.paidReading)
     .where(eq(schema.paidReading.id, readingId));
@@ -246,17 +260,29 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
   if (!r || r.sessionId !== session.id || r.mode !== mode) return "missing";
   if (r.status !== "awaiting_payment" && r.status !== "expired") return "already";
   const pi = session.payment_intent ?? null;
-  if (session.amount_total !== r.amountMinor || session.currency?.toLowerCase() !== r.currency) {
+  const refuse = async (reason: "amount_mismatch" | "oracle_off") => {
     const moved = await db
       .update(schema.paidReading)
-      .set({ status: "refunding", refundReason: "amount_mismatch", paymentIntent: pi, paidAt: now, progressAt: now })
+      .set({ status: "refunding", refundReason: reason, paymentIntent: pi, paidAt: now, progressAt: now })
       .where(and(eq(schema.paidReading.id, readingId), inArray(schema.paidReading.status, ["awaiting_payment", "expired"])))
       .returning({ id: schema.paidReading.id });
-    if (moved.length) {
-      console.error("astro-api: paid amount mismatch", readingId);
-      await send({ readingId, step: "refund", tries: 0 });
-    }
+    if (moved.length) await send({ readingId, step: "refund", tries: 0 });
+    return moved.length > 0;
+  };
+  if (session.amount_total !== r.amountMinor || session.currency?.toLowerCase() !== r.currency) {
+    if (await refuse("amount_mismatch")) console.error("astro-api: paid amount mismatch", readingId);
     return "mismatch";
+  }
+  // The chosen reader stopped reading oracle cards after checkout: refunded at once and told why (never changed silently).
+  if (r.guidance === "reader" && r.readsOracle !== true) return (await refuse("oracle_off")) ? "refused" : "already";
+  // The reader picks the tarot but there's a guidance card: the person draws it first, then the request goes to readers.
+  if (r.kind === "reader" && r.pickedBy === "reader" && r.guidance) {
+    const moved = await db
+      .update(schema.paidReading)
+      .set({ status: "picking", paidAt: now, progressAt: now, paymentIntent: pi })
+      .where(and(eq(schema.paidReading.id, readingId), inArray(schema.paidReading.status, ["awaiting_payment", "expired"])))
+      .returning({ id: schema.paidReading.id });
+    return moved.length ? "picking" : "already";
   }
   // The reader picks the cards: no sealed decks yet (the reader draws them), the request goes straight to readers.
   if (r.kind === "reader" && r.pickedBy === "reader") return (await handOff(db, notify, readingId, "awaiting_payment", now, { paymentIntent: pi })) ? "routed" : "already";
@@ -378,6 +404,11 @@ export interface PaidView {
   challenge: ChallengeView | null;
   /** Delivered reader readings: the person's review of the reader (Plan 5 Part 3). */
   review: ReviewView | null;
+  /**
+   * The guidance card (spec 2026-12-09 §6.4), if the reading has one. Its shuffle shows only once drawn; a real
+   * reader's role shows only once the reading is delivered.
+   */
+  guidance: GuidanceView | null;
 }
 
 export async function getPaidReading(db: AnyDb, userId: string, id: string, now = new Date()): Promise<PaidView | null> {
@@ -397,6 +428,8 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
       )[0]
     : undefined;
   const delivered = isReader && r.reply !== null && r.status !== "refunding" && r.status !== "refunded";
+  const g = guidanceView(await paidGuidance(db, r.id));
+  const guidance = g && isReader && !delivered ? { ...g, role: null } : g;
   // While a follow-up answer is being checked the person just sees their follow-up waiting.
   const status = isReader && delivered && r.status === "checking" ? "follow_up" : r.status;
   return {
@@ -425,7 +458,8 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
     reply: delivered ? (r.reply as Draft) : null,
     followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null,
     challenge: await challengeView(db, r, now),
-    review: delivered ? await reviewView(db, userId, r.id, now) : null
+    review: delivered ? await reviewView(db, userId, r.id, now) : null,
+    guidance
   };
 }
 
@@ -441,7 +475,7 @@ export async function paidDraw(db: AnyDb, userId: string, id: string): Promise<{
   return r ?? null;
 }
 
-/** Once the person has picked every card: an AI reading starts writing, a reader reading goes to its reader. */
+/** Once the person has picked every card (and the guidance card, if any): an AI reading starts writing, a reader reading goes to its reader. */
 export async function cardsPicked(db: AnyDb, send: Send, notify: Notify, readingId: string, now: Date): Promise<boolean> {
   return (await startWriting(db, send, readingId, now)) || handOff(db, notify, readingId, "picking", now);
 }
@@ -454,7 +488,7 @@ export async function startWriting(db: AnyDb, send: Send, readingId: string, now
   const moved = await db
     .update(schema.paidReading)
     .set({ status: "writing", step: "write", tries: 0, pickedAt: now, progressAt: now })
-    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking"), eq(schema.paidReading.kind, "ai")))
+    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking"), eq(schema.paidReading.kind, "ai"), guidanceDrawnSql('"paid_reading"."id"')))
     .returning({ id: schema.paidReading.id });
   if (!moved.length) return false;
   await send({ readingId, step: "write", tries: 0 });

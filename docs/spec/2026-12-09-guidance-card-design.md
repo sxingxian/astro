@@ -342,3 +342,26 @@ Where the build is simpler than, or differs from, the plan above:
 - Typed cards (the person's own oracle deck) are allowed with the switch off, as §9 says; the Astro Oracle choice on
   Log a draw shows only while it's on, and the server refuses one when it's off.
 
+## 14. As built (Part B, 9 Dec 2026)
+
+- **Sealed at checkout:** a paid reading's guidance card is shuffled and sealed when the checkout opens (linked to the
+  paid reading), not at payment, so the reader-picked case needs no draw. An open checkout is reused only with the same
+  guidance choice.
+- **Refund reason:** a reader who stops reading oracle cards between checkout and payment gives a new refund reason,
+  `oracle_off` (migration 0027), so the person is told exactly why. The card is only held, so nothing is taken.
+- **Remembered choice:** saved at checkout. AI readings remember the role; a reader reading with the card on keeps the
+  last role (or Advice). "Any reader" and tarot-only readers leave it unchanged, so switching back restores it.
+- **"Drawn for you":** `guidance_card.auto_picked` marks a card Astro drew at random (24 hours for reader-picked
+  requests, 7 days otherwise); the request page says so under the card.
+- **Before delivery** the person's request shows the card with its keywords and "Your reader will read this as the
+  theme or the advice."; the role appears only once delivered.
+- **Desk:** the role is saved on each tap and can change while the reader holds the request (also while picking the
+  tarot); it is locked once the reply goes to checking or is delivered. No separate audit entry (the app writes none
+  for readers' replies either). Readers may add a seventh paragraph when there's a guidance card.
+- **Admin assignment** refuses a tarot-only reader on the server (`tarot_only`) and greys them out in the list.
+- **Desk lists** mark requests with a guidance card ("+ a guidance card"); the open queue hides them from readers who
+  don't read oracle cards.
+- **CPU budget:** the shuffle is the same as the free draw's case (measured there); no separate paid case, since
+  checkout needs Stripe.
+- **Not yet:** Journal's gold chip and the data export cover guidance cards on free draws and logs only; a paid
+  reading's card shows on its own page. (Showing it in Journal needs the same "role only after delivery" rule there.)

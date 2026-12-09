@@ -1,7 +1,8 @@
-import { and, asc, eq, gte, inArray, isNull, lt, lte, schema, sql, type AnyDb, type SQL } from "@astro/db";
+import { and, asc, eq, gte, inArray, isNull, lt, lte, or, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import { pick } from "../draw/service";
 import { challengeSweep } from "./challenge";
 import { cardsPicked } from "./checkout";
+import { autoPickPaidGuidance } from "./guidance";
 import { readerSweep, type ReaderSweepResult } from "./reader/sweep";
 import type { PipelineDeps } from "./pipeline";
 import { noNotify, type Notify } from "./reader/desk";
@@ -48,7 +49,9 @@ export async function sweep(
 
   let autoPicked = 0;
   if (left > 0) {
-    const unpicked = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.status, "picking"), lt(pr.paidAt, at(7 * 24 * 60 * MIN)))).orderBy(asc(pr.paidAt)).limit(left);
+    // A reader-picked request waits only for its guidance card, so Astro draws that after 24 hours (spec 2026-12-09 §6.4).
+    const due = or(lt(pr.paidAt, at(7 * 24 * 60 * MIN)), and(eq(pr.kind, "reader"), eq(pr.pickedBy, "reader"), lt(pr.paidAt, at(24 * 60 * MIN))));
+    const unpicked = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.status, "picking"), due)).orderBy(asc(pr.paidAt)).limit(left);
     for (const r of unpicked) if (await autoPick(db, send, r.id, now, notify)) autoPicked += 1;
     left -= unpicked.length;
   }
@@ -66,13 +69,15 @@ function randomUnpicked(size: number, taken: Set<number>): number {
   return free[r[0]! % free.length]!;
 }
 
-/** Picks the remaining cards at random for a reading left unpicked, then starts writing. */
+/** Picks the remaining cards (and the guidance card) at random for a reading left unpicked, then starts writing. */
 export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Date, notify: Notify = noNotify): Promise<boolean> {
   const [r] = await db
     .select({ userId: schema.paidReading.userId, sessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone, spread: schema.paidReading.spread })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking")));
-  if (!r?.sessionId) return false;
+  if (!r) return false;
+  await autoPickPaidGuidance(db, readingId, now);
+  if (!r.sessionId) return cardsPicked(db, send, notify, readingId, now);
   const decks = await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.sessionId));
   const actor = { kind: "user" as const, userId: r.userId, timeZone: r.timeZone };
   const want = r.spread === "one" ? 1 : 3;

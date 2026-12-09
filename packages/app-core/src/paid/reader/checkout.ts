@@ -16,6 +16,8 @@ export interface ReaderCard {
   languages: string[];
   /** From 3 reviews (Plan 5 Part 3); null before that ("New reader"). */
   rating: { average: number; count: number } | null;
+  /** Reads oracle cards: can take a request with a guidance card (spec 2026-12-09 §6.4). */
+  readsOracle: boolean;
 }
 
 export interface ReaderOptions {
@@ -39,11 +41,11 @@ const AVAILABLE = sql`p.approved_at is not null and p.display_name is not null a
   and exists (select 1 from "user" u where u.id = p.user_id and u.disabled_at is null)`;
 
 export async function availableReaders(db: AnyDb, exceptUserId: string): Promise<ReaderCard[]> {
-  const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[]; languages: string[] }>(
-    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus, p.languages from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
+  const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[]; languages: string[]; reads_oracle: boolean }>(
+    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus, p.languages, p.reads_oracle from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
   );
   const rated = await ratings(db, rows.map((r) => r.user_id));
-  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [], languages: r.languages ?? ["en"], rating: rated.get(r.user_id) ?? null }));
+  return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [], languages: r.languages ?? ["en"], rating: rated.get(r.user_id) ?? null, readsOracle: r.reads_oracle === true }));
 }
 
 export async function readerAvailable(db: AnyDb, readerId: string): Promise<boolean> {

@@ -195,7 +195,9 @@ export const guidanceCard = pgTable(
     cardName: text("card_name"),
     message: text("message"),
     createdAt: ts("created_at").notNull().defaultNow(),
-    pickedAt: ts("picked_at")
+    pickedAt: ts("picked_at"),
+    /** Drawn by Astro at random because the person left it (a paid reading's 7-day or, reader-picked, 24-hour rule). */
+    autoPicked: boolean("auto_picked").notNull().default(false)
   },
   (t) => [
     check("guidance_card_link_check", sql`(${t.sessionId} is null) <> (${t.paidReadingId} is null)`),
@@ -522,7 +524,7 @@ export const textPreview = pgTable(
 
 export const PAID_STATUSES = ["awaiting_payment", "expired", "picking", "writing", "ready", "refunding", "refunded", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"] as const;
 export const PAID_STEPS = ["write", "check_1", "check_2", "revise", "screen_1", "screen_2"] as const;
-export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual", "no_reader", "cancelled"] as const;
+export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual", "no_reader", "cancelled", "oracle_off"] as const;
 /** What a reader says they focus on (profile tags). */
 export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 export const CURRENCIES = ["sgd", "usd"] as const;

@@ -33,6 +33,8 @@ export interface OrderRow {
   readerId: string | null;
   /** An AI reading of a draw the person logged from their own deck. */
   ownDeck: boolean;
+  /** A real reader's reading with a guidance card: only readers who read oracle cards can take it. */
+  guidance: boolean;
 }
 
 export type Failure = { at: string; step: string; company: string; failure: string; error: string };
@@ -71,7 +73,8 @@ const columns = {
   refundedAt: p.refundedAt,
   readerName: sql<string | null>`(select coalesce(rp.display_name, ru.email) from "user" ru left join reader_profile rp on rp.user_id = ru.id where ru.id = ${p.readerId})`,
   readerId: p.readerId,
-  ownDeck: sql<boolean>`exists (select 1 from draw_session d where d.id = ${p.drawSessionId} and d.source = 'own_deck')`
+  ownDeck: sql<boolean>`exists (select 1 from draw_session d where d.id = ${p.drawSessionId} and d.source = 'own_deck')`,
+  guidance: sql<boolean>`exists (select 1 from guidance_card g where g.paid_reading_id = "paid_reading"."id")`
 };
 
 function allow(staff: Staff, action: "orders.view" | "orders.refund") {

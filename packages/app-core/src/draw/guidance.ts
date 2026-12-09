@@ -23,6 +23,7 @@ export interface GuidanceJson {
   card_name: string | null;
   message: string | null;
   picked_at: string | null;
+  auto_picked?: boolean;
 }
 
 /** What the reading's owner sees of its guidance card. The shuffle is revealed only once the card is picked. */
@@ -39,6 +40,8 @@ export interface GuidanceView {
   typed: { deckName: string | null; cardName: string; message: string | null } | null;
   /** Sealed, once picked: what "Check this shuffle" needs (every oracle card is upright). */
   reveal: { order: string[]; salt: string } | null;
+  /** A paid reading's card Astro drew at random because the person left it. */
+  drawnForYou?: boolean;
 }
 
 export function guidanceView(g: GuidanceJson | null | undefined): GuidanceView | null {
@@ -56,7 +59,8 @@ export function guidanceView(g: GuidanceJson | null | undefined): GuidanceView |
     picked,
     card: picked ? { id: order[g.pick!]!, position: g.pick! } : null,
     typed: null,
-    reveal: picked && g.salt ? { order, salt: g.salt } : null
+    reveal: picked && g.salt ? { order, salt: g.salt } : null,
+    ...(g.auto_picked ? { drawnForYou: true } : {})
   };
 }
 

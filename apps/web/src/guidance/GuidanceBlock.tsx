@@ -22,7 +22,7 @@ export const guidanceLabel = (g: Pick<GuidanceView, "role">, t: T) => t(g.role =
  * its name and the role line; the full message opens in a sheet. A card from the person's own oracle deck shows their
  * own words as text. An Advice card still to draw shows a button to draw it.
  */
-export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false }: { guidance: GuidanceView; sessionId: string; oracle: Oracle | null; t: T; band?: boolean }) {
+export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false, drawHref, note }: { guidance: GuidanceView; sessionId: string; oracle: Oracle | null; t: T; band?: boolean; /** A paid reading's draw page, instead of the daily draw's. */ drawHref?: string; /** One line under the card (a paid reading's: who sets the role, or that Astro drew it). */ note?: string | null }) {
   const [open, setOpen] = useState(false);
   const frame = `flex gap-4 border border-moon/10 border-t-2 border-t-gold/60 bg-ink p-4 ${band ? "rounded-b-2xl lg:items-center lg:px-6" : "rounded-b-2xl"}`;
   const label = <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{guidanceLabel(g, t)}</span>;
@@ -48,7 +48,7 @@ export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false 
         <div className="flex min-w-0 flex-col gap-2">
           {label}
           <p className="m-0 text-[15px] leading-relaxed text-haze">{t("app.guidance.undrawn")}</p>
-          <a href={guidancePath(sessionId)} className="btn-primary self-start">{t("app.guidance.draw_now")}</a>
+          <a href={drawHref ?? guidancePath(sessionId)} className="btn-primary self-start">{t("app.guidance.draw_now")}</a>
         </div>
       </section>
     );
@@ -56,7 +56,8 @@ export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false 
 
   const id = g.card.id;
   const m = oracle?.meaning(id) ?? null;
-  const line = m ? (g.role === "theme" ? m.asTheme : g.role === "advice" ? m.asAdvice : m.message) : null;
+  // Before a real reader sets its role, only the keywords: the full message is one tap away.
+  const line = m ? (g.role === "theme" ? m.asTheme : g.role === "advice" ? m.asAdvice : m.keywords.join(" · ")) : null;
   return (
     <section aria-label={t("app.guidance.title")} data-testid="guidance" className={frame}>
       {oracle ? <oracle.Face id={id} size="sm" locale={t.locale} className="!h-[92px] !w-[58px] !p-1 [&_.oracle-name]:hidden" /> : <div aria-hidden="true" className="oracle-back h-[92px] w-[58px] flex-none" />}
@@ -64,6 +65,7 @@ export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false 
         {label}
         <p className="m-0 text-[17px] font-semibold">{oracleName(id, t.locale)}</p>
         {line ? <p className="m-0 text-sm leading-relaxed text-haze">{line}</p> : null}
+        {note ? <p className="m-0 text-xs leading-relaxed text-muted">{note}</p> : null}
         {m ? (
           <button type="button" onClick={() => setOpen(true)} className="flex min-h-9 items-center self-start border-0 bg-transparent p-0 text-sm text-accent">
             {t("app.guidance.read_full")}

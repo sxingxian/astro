@@ -106,4 +106,16 @@ describe("assigning a reader reading", () => {
     expect(after).toMatchObject({ status: "follow_up", reader_id: luna });
     expect(new Date(after.hold_until!).getTime()).toBe(NOW.getTime() + 24 * H);
   });
+
+  it("gives a reading with a guidance card only to a reader who reads oracle cards (spec 2026-12-09 §6.4)", async () => {
+    const tarot = await reader("Tarot");
+    const oracle = await reader("Oracle");
+    await root.$client`update reader_profile set reads_oracle = true where user_id = ${oracle}`;
+    const id = await reading("queued");
+    const order = Array.from({ length: 52 }, (_, i) => `oracle-${i}`);
+    await root.$client`insert into guidance_card (paid_reading_id, role, source, "order", salt, fingerprint, pick, picked_at) values (${id}, null, 'sealed', ${order}, ${"s".repeat(32)}, ${"f".repeat(32)}, 0, now())`;
+    expect(await code(assignReading(db, deps, admin, id, tarot, NOW))).toBe("422 tarot_only");
+    await assignReading(db, deps, admin, id, oracle, NOW);
+    expect((await row(id)).reader_id).toBe(oracle);
+  });
 });

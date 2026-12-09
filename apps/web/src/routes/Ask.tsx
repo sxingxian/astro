@@ -8,9 +8,13 @@ import { useSearchParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { ASK_DRAFT as DRAFT } from "../ask-draft";
+import { AskGuidance } from "../guidance/AskGuidance";
+import type { GuidanceChoice, GuidanceRole } from "@astro/cards";
 
-type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | null;
-type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader" };
+type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | "guidance" | null;
+/** The guidance card choice: null until the person touches it, then the remembered choice no longer applies. */
+type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; guidanceOn: boolean | null; guidanceRole: GuidanceRole | null };
+type WithGuidance = { guidance?: { offered: boolean; remembered: GuidanceChoice } };
 const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 
 /**
@@ -26,10 +30,12 @@ const readDraft = (cancelled: boolean): Draft => {
       spread: d?.spread === "one" ? "one" : "three",
       kind: d?.kind === "reader" ? "reader" : "ai",
       readerId: typeof d?.readerId === "string" && d.readerId.length <= 64 ? d.readerId : null,
-      pickedBy: d?.pickedBy === "reader" ? "reader" : "person"
+      pickedBy: d?.pickedBy === "reader" ? "reader" : "person",
+      guidanceOn: typeof d?.guidanceOn === "boolean" ? d.guidanceOn : null,
+      guidanceRole: d?.guidanceRole === "theme" || d?.guidanceRole === "advice" ? d.guidanceRole : null
     };
   } catch {
-    return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person" };
+    return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person", guidanceOn: null, guidanceRole: null };
   }
 };
 const saveDraft = (d: Draft, sent = false) => {
@@ -93,8 +99,8 @@ function AskForm() {
   const { t, user } = useSession();
   const [sp] = useSearchParams();
   const cancelled = sp.get("cancelled") === "1";
-  const ai = useData<AskOptions>("/api/ask/options");
-  const readers = useData<ReaderOptions>("/api/ask/options?kind=reader");
+  const ai = useData<AskOptions & WithGuidance>("/api/ask/options");
+  const readers = useData<ReaderOptions & WithGuidance>("/api/ask/options?kind=reader");
   const [draft, setDraft] = useState(() => readDraft(cancelled));
   const [reviewsOf, setReviewsOf] = useState<{ id: string; displayName: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,7 +115,7 @@ function AskForm() {
   const chosen = isReader && draft.readerId && reader.readers.some((r) => r.id === draft.readerId) ? draft.readerId : null;
 
   // Paused, limit and support replace the pay button; a failed attempt shows a message above it, so it can be retried.
-  const soft = refused === "verify" || refused === "failed" || refused === "reader_unavailable";
+  const soft = refused === "verify" || refused === "failed" || refused === "reader_unavailable" || refused === "guidance";
   const state: Refused = soft ? null : (refused ?? (data.state === "open" ? null : data.state));
   const price = data.prices[draft.spread];
   const priceText = price === null ? "" : formatMoney(price, data.currency);
@@ -117,11 +123,20 @@ function AskForm() {
   const canPay = !busy && !state && question.length > 0 && price !== null;
   const hours = reader ? String(reader.deadlineHours) : "48";
 
+  // The guidance card (board G5): AI readings always; a chosen reader only if they read oracle cards; never "any reader".
+  const gOffer = ai.data.guidance;
+  const chosenReader = chosen && reader ? reader.readers.find((r) => r.id === chosen) : undefined;
+  const gOn = draft.guidanceOn ?? (gOffer?.remembered ?? "none") !== "none";
+  const gRole: GuidanceRole = draft.guidanceRole ?? (gOffer?.remembered === "theme" ? "theme" : "advice");
+  const gMode = !gOffer?.offered ? null : !isReader ? "ai" : !chosenReader ? "none_any" : !chosenReader.readsOracle ? "none_reader" : draft.pickedBy === "reader" ? "reader_first" : "reader_last";
+  const withGuidance = gOn && (gMode === "ai" || gMode === "reader_first" || gMode === "reader_last");
+  const guidanceBody = withGuidance ? { guidance: { role: isReader ? null : gRole } } : {};
+
   async function pay() {
     if (!canPay) return;
     if (!user?.emailVerified) return setRefused("verify");
     setBusy(true);
-    const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy: draft.pickedBy } : { question, spread: draft.spread };
+    const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy: draft.pickedBy, ...guidanceBody } : { question, spread: draft.spread, ...guidanceBody };
     const res = await postJson<{ url: string }>("/api/ask", body);
     const url = res.ok ? checkoutUrl(res.data.url) : null;
     if (url) {
@@ -131,7 +146,7 @@ function AskForm() {
     setBusy(false);
     const code = (res.data as { error?: string }).error;
     if (code === "reader_unavailable") setDraft((d) => ({ ...d, readerId: null }));
-    setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" ? code : code === "email_not_verified" ? "verify" : "failed");
+    setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" ? code : code === "email_not_verified" ? "verify" : code?.startsWith("guidance_") ? "guidance" : "failed");
   }
 
   const spreadButton = (s: "one" | "three") => {
@@ -162,7 +177,7 @@ function AskForm() {
       ) : null}
       {soft ? (
         <p role="alert" className="m-0 text-sm text-error">
-          {refused === "verify" ? t("app.ask.verify_email") : refused === "reader_unavailable" ? t("app.ask.reader_unavailable") : t("app.common.went_wrong")}
+          {refused === "verify" ? t("app.ask.verify_email") : refused === "reader_unavailable" ? t("app.ask.reader_unavailable") : refused === "guidance" ? t("app.guidance.ask_refused") : t("app.common.went_wrong")}
         </p>
       ) : null}
       <button type="button" className="btn-primary" disabled={!canPay} onClick={() => void pay()} aria-busy={busy || undefined}>
@@ -236,6 +251,7 @@ function AskForm() {
                     text={r.bio}
                     focus={r.focus}
                     languages={r.languages}
+                    oracle={Boolean(gOffer?.offered) && r.readsOracle}
                   />
                   {r.rating ? (
                     <button type="button" className="min-h-11 self-start px-1 text-sm text-accent underline-offset-4 hover:underline" onClick={() => setReviewsOf(r)}>
@@ -272,6 +288,17 @@ function AskForm() {
             </div>
             <span className="text-xs text-muted">{t("app.ask.currency_note")}</span>
           </div>
+          {gMode ? (
+            <AskGuidance
+              t={t}
+              mode={gMode}
+              readerName={chosenReader?.displayName ?? ""}
+              on={gOn}
+              role={gRole}
+              onToggle={(on) => setDraft((d) => ({ ...d, guidanceOn: on, guidanceRole: gRole }))}
+              onRole={(r) => setDraft((d) => ({ ...d, guidanceOn: true, guidanceRole: r }))}
+            />
+          ) : null}
           {isReader ? (
             <p className="m-0 flex gap-2.5 rounded-xl border border-accent/15 bg-ink px-3.5 py-3 text-xs leading-relaxed text-haze">
               <Clock />
@@ -288,6 +315,7 @@ function AskForm() {
             {[
               [t("app.ask.summary_by"), isReader ? (reader.readers.find((r) => r.id === chosen)?.displayName ?? t("app.ask.summary_by_reader")) : t("app.ask.summary_by_ai")],
               [t("app.ask.summary_spread"), t(draft.spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
+              ...(gMode ? [[t("app.guidance.title"), !withGuidance ? t("app.guidance.none") : isReader ? t("app.guidance.ask_summary_reader") : t(gRole === "theme" ? "app.guidance.theme" : "app.guidance.advice")]] : []),
               [t("app.ask.summary_time"), isReader ? t("app.ask.summary_reader_time", { hours }) : t("app.ask.summary_time_value")],
               [t("app.ask.summary_price"), priceText]
             ].map(([k, v]) => (
@@ -324,7 +352,7 @@ export function Choice({ name, on, onSelect, title, aside, disabled, compact, ch
 // Each language named in itself, as on the language switch.
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", zh: "中文" };
 
-function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [] }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[] }) {
+function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [], oracle = false }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[]; oracle?: boolean }) {
   const { t } = useSession();
   return (
     <button
@@ -337,7 +365,10 @@ function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages 
         {mark}
       </span>
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="font-semibold">{name}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">{name}</span>
+          {oracle ? <span className="rounded-full border border-gold/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-gold">{t("app.guidance.ask_oracle_tag")}</span> : null}
+        </span>
         {rating ? <span className="text-xs text-accent">{rating}</span> : null}
         {text ? <span className="text-[13px] leading-relaxed text-haze">{text}</span> : null}
         {languages.length ? <span className="text-xs text-haze">{t("app.ask.reads_in", { languages: languages.map((l) => LANGUAGE_NAMES[l] ?? l).join(" · ") })}</span> : null}

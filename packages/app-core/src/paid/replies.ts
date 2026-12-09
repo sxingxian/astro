@@ -28,7 +28,7 @@ export function parseDraft(text: string, spread: "one" | "three"): Draft | { dec
   if (!j || typeof j !== "object") return null;
   if (j.declined === "unsafe_question") return { declined: "unsafe_question" };
   const { paragraphs, closing } = j;
-  if (!Array.isArray(paragraphs) || paragraphs.length < 1 || paragraphs.length > 6) return null;
+  if (!Array.isArray(paragraphs) || paragraphs.length < 1 || paragraphs.length > 7) return null;
   if (!paragraphs.every((p) => str(p, 1_200)) || !str(closing, 300)) return null;
   const total = (paragraphs as string[]).reduce((n, p) => n + p.length, 0) + closing.length;
   return total <= LIMIT[spread] ? { paragraphs: paragraphs as string[], closing } : null;
