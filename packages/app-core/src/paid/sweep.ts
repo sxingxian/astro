@@ -76,15 +76,15 @@ function randomUnpicked(size: number, taken: Set<number>): number {
 /** Picks the remaining cards (and the guidance card) at random for a reading left unpicked, then starts writing. */
 export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Date, notify: Notify = noNotify): Promise<boolean> {
   const [r] = await db
-    .select({ userId: schema.paidReading.userId, sessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone, spread: schema.paidReading.spread })
+    .select({ userId: schema.paidReading.userId, partner: schema.paidReading.partnerSubject, sessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone, spread: schema.paidReading.spread })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking")));
-  // A partner's order never waits for picks (its cards were drawn in its own reading); only app readings get here.
-  if (!r?.userId) return false;
+  if (!r) return false;
   await autoPickPaidGuidance(db, readingId, now);
   if (!r.sessionId) return cardsPicked(db, send, notify, readingId, now);
   const decks = await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.sessionId));
-  const actor = { kind: "user" as const, userId: r.userId, timeZone: r.timeZone };
+  // A partner person's paid reading is picked as them (its draw is theirs, not an account's).
+  const actor = r.userId ? { kind: "user" as const, userId: r.userId, timeZone: r.timeZone } : { kind: "partner" as const, subject: r.partner!, timeZone: r.timeZone };
   const want = r.spread === "one" ? 1 : 3;
   for (const stage of r.spread === "one" ? (["single"] as const) : (["majors", "minors"] as const)) {
     const d = decks.find((x) => x.stage === stage);

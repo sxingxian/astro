@@ -1154,7 +1154,15 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 
 **Workers Free:** one person's full day is about 3 ms of CPU (the existing CPU check); the pass check is one small indexed query. Nothing is stored per day yet: history comes in Part B2.
 
-## 44. Landing v4: three ways to read, and a page for each
+## 44. Telegram readings through Metadosi (paid reading from the start)
+
+> **Why:** the paid Telegram reading now starts with the person's question: they type it in the bot, pick 1 or 3 cards (each with its own price in Metadosi), pay with Stars, and then pick their cards from a new deck Astro shuffles for that reading, as a paid reading does in the app. It replaces §42's "AI insight" on a free reading. Design: docs/spec/2026-12-10-telegram-insight-design.md.
+
+Nothing to set up: the database update (migration 0033, which lets a Telegram person's reading be a paid draw) runs with the deploy. Merge in either order with Metadosi's matching change.
+
+**What changes for you:** a Telegram paid reading waits in **Portal → Orders** as *picking* until the person picks; if they never do, Astro picks for them after 7 days, as for app readings. A paid reading doesn't use up the person's free reading of the day.
+
+## 45. Landing v4: three ways to read, and a page for each
 
 > **Why:** The landing page now covers all three ways to read: tarot, guidance cards and Zi Wei Dou Shu. The opening keeps its centred look; its single card back became three (a guidance card, the tarot card back and a small Zi Wei chart), each opening its section. As you scroll, the three ways turn from one into the next. Each way also has its own page for search engines: `/tarot/`, `/guidance-cards/` and `/zi-wei-dou-shu/`, in English and under `/zh/`. That makes 8 pages in the sitemap, each with its own title, description, share image and questions. No page scrolls sideways on a phone. Design: docs/spec/2026-12-10-home-v4-design.md.
 
