@@ -2,8 +2,8 @@ import type { Brightness, Bureau, MainStar, AuxStar, Mutagen, Palace } from "@as
 
 /**
  * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
- * Batch 1: palaces, stars, transformations and labels. Batch 2: star-in-palace meanings. The monthly and daily
- * lines come in batch 3. Overrides use the keys "ziwei.<kind>.<key>.<field>".
+ * Batch 1: palaces, stars, transformations and labels. Batch 2: star-in-palace meanings. Batch 3: the lines the
+ * monthly and daily readings are built from. Overrides use the keys "ziwei.<kind>.<key>.<field>".
  */
 
 export interface PalaceText {
@@ -54,6 +54,18 @@ export interface StarInPalaceText {
 
 export const ip = (star: MainStar, palace: Palace, text: string): StarInPalaceText => ({ star, palace, text });
 
+/** Batch 3: the lines the monthly and daily readings are built from. */
+export interface TimingTexts {
+  /** Each transformation landing in each palace: 20–45 words. Used for Help (化禄) and Watch / Go easy (化忌), and later for decade and year screens. */
+  mutagenInPalace: Record<Mutagen, Record<Palace, string>>;
+  /** Monthly reading, Focus: the month running through a palace. 12–40 words. */
+  monthFocus: Record<Palace, string>;
+  /** Daily insight, Lean on: the day running through a palace. 10–35 words. */
+  dayLeanOn: Record<Palace, string>;
+  /** An empty palace borrows the opposite palace's stars. Placeholders: {stars}, {palace}. */
+  borrows: string;
+}
+
 export interface Labels {
   brightness: Record<Brightness, string>;
   bureau: Record<Bureau, string>;
@@ -66,5 +78,6 @@ export interface ZiweiLibrary {
   mutagens: readonly MutagenText[];
   /** All 168 star-in-palace meanings (14 main stars × 12 palaces). */
   inPalace: readonly StarInPalaceText[];
+  timing: TimingTexts;
   labels: Labels;
 }

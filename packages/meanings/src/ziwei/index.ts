@@ -3,7 +3,8 @@ import { ziweiEn } from "./en";
 import type { AuxStarText, MainStarText, MutagenText, PalaceText, StarInPalaceText, ZiweiLibrary } from "./types";
 import { ziweiZh } from "./zh";
 
-export type { AuxStarText, Labels, MainStarText, MutagenText, PalaceText, StarInPalaceText, ZiweiLibrary } from "./types";
+export type { AuxStarText, Labels, MainStarText, MutagenText, PalaceText, StarInPalaceText, TimingTexts, ZiweiLibrary } from "./types";
+export { dailyReading, monthlyReading, palaceStarsLine, type ReadingLine, type TimingReading } from "./compose";
 
 /**
  * Astro's Zi Wei library (spec 2026-12-09-ziwei-design §12): a separate entry (`@astro/meanings/ziwei`), loaded only
@@ -44,6 +45,10 @@ export const ZIWEI_FIELDS: readonly ZiweiField[] = [
     { key: k("mutagen", m, "about"), label: `${m}: about`, max: 500 }
   ]),
   ...ziweiEn.inPalace.map((e) => ({ key: k("in", `${e.star}_${e.palace}`, "text"), label: `${e.star} in ${e.palace}`, max: 700 })),
+  ...MUTAGENS.flatMap((m) => PALACES.map((p) => ({ key: k("mut", `${m}_${p}`, "text"), label: `${m} in ${p}`, max: 500 }))),
+  ...PALACES.map((p) => ({ key: k("month", p, "text"), label: `month in ${p}: focus`, max: 400 })),
+  ...PALACES.map((p) => ({ key: k("day", p, "text"), label: `day in ${p}: lean on`, max: 300 })),
+  { key: k("label", "borrows", "text"), label: "empty palace (keep {stars} and {palace})", max: 200 },
   ...BRIGHTNESS.map((b) => ({ key: k("label", `brightness_${b}`, "text"), label: `brightness ${b}`, max: 20 })),
   ...BUREAUS.map((b) => ({ key: k("label", `bureau_${b}`, "text"), label: `bureau ${b}`, max: 30 }))
 ];
@@ -70,6 +75,15 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
     auxStars: lib.auxStars.map((s) => ({ ...s, name: o("star", s.star, "name") ?? s.name, about: o("star", s.star, "about") ?? s.about })),
     mutagens: lib.mutagens.map((m) => ({ ...m, name: o("mutagen", m.mutagen, "name") ?? m.name, about: o("mutagen", m.mutagen, "about") ?? m.about })),
     inPalace: lib.inPalace.map((e) => ({ ...e, text: o("in", `${e.star}_${e.palace}`, "text") ?? e.text })),
+    timing: {
+      mutagenInPalace: Object.fromEntries(
+        MUTAGENS.map((m) => [m, Object.fromEntries(PALACES.map((p) => [p, o("mut", `${m}_${p}`, "text") ?? lib.timing.mutagenInPalace[m][p]]))])
+      ) as ZiweiLibrary["timing"]["mutagenInPalace"],
+      monthFocus: Object.fromEntries(PALACES.map((p) => [p, o("month", p, "text") ?? lib.timing.monthFocus[p]])) as ZiweiLibrary["timing"]["monthFocus"],
+      dayLeanOn: Object.fromEntries(PALACES.map((p) => [p, o("day", p, "text") ?? lib.timing.dayLeanOn[p]])) as ZiweiLibrary["timing"]["dayLeanOn"],
+      // An edit that drops a placeholder is ignored, so the line never shows "{stars}" or loses the star names.
+      borrows: ((t) => (t !== undefined && t.includes("{stars}") && t.includes("{palace}") ? t : lib.timing.borrows))(o("label", "borrows", "text"))
+    },
     labels: {
       brightness: Object.fromEntries(BRIGHTNESS.map((b) => [b, o("label", `brightness_${b}`, "text") ?? lib.labels.brightness[b]])) as ZiweiLibrary["labels"]["brightness"],
       bureau: Object.fromEntries(BUREAUS.map((b) => [b, o("label", `bureau_${b}`, "text") ?? lib.labels.bureau[b]])) as ZiweiLibrary["labels"]["bureau"]

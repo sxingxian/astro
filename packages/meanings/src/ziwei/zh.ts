@@ -2,6 +2,7 @@ import { inPalaceZhD } from "./in-palace/zh-d";
 import { inPalaceZhC } from "./in-palace/zh-c";
 import { inPalaceZhB } from "./in-palace/zh-b";
 import { inPalaceZhA } from "./in-palace/zh-a";
+import { timingZh } from "./timing-zh";
 import type { ZiweiLibrary } from "./types";
 
 /** 紫微资料库（简体中文），第一批。为 Astro 原创撰写，与英文版字段一一对应。 */
@@ -221,6 +222,7 @@ export const ziweiZh: ZiweiLibrary = {
   ],
 
   inPalace: [...inPalaceZhA, ...inPalaceZhB, ...inPalaceZhC, ...inPalaceZhD],
+  timing: timingZh,
 
   labels: {
     brightness: { miao: "庙", wang: "旺", de: "得", li: "利", ping: "平", bu: "不", xian: "陷" },
