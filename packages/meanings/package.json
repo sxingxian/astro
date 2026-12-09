@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./zh": "./src/zh/index.ts",
     "./marseille": "./src/marseille/index.ts",
-    "./marseille/zh": "./src/marseille/zh/index.ts"
+    "./marseille/zh": "./src/marseille/zh/index.ts",
+    "./oracle": "./src/oracle/index.ts",
+    "./oracle/zh": "./src/oracle/zh/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
