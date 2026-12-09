@@ -6,6 +6,8 @@ import { drawnCards } from "../cards";
 import type { DrawnForPrompt } from "../prompts";
 import type { Draft } from "../replies";
 import { readerAvailable } from "./checkout";
+import { guidanceDrawnSql, oracleReaderOkSql, paidGuidance } from "../guidance";
+import type { GuidanceRole } from "@astro/cards";
 
 /** How desk changes tell people: send an email, with links into the app. */
 export interface Notify {
@@ -43,6 +45,7 @@ export async function routeRequest(db: AnyDb, notify: Notify, readingId: string,
       update paid_reading r set status = 'offered', offer_until = ${new Date(now.getTime() + hours * H).toISOString()}::timestamptz, progress_at = ${now.toISOString()}::timestamptz
       from "user" u, "user" ru
       where r.id = ${readingId}::uuid and r.status = 'queued' and r.reader_id is null and u.id = r.user_id and ru.id = r.chosen_reader_id
+        and ${oracleReaderOkSql("r.id", sql`r.chosen_reader_id`)}
       returning ru.email, ru.locale, ${FIRST_NAME} as first_name, r.spread`)
   );
   const m = moved[0];
@@ -60,7 +63,8 @@ export async function handOff(db: AnyDb, notify: Notify, readingId: string, from
   const { reader_deadline_hours: hours } = await getSettings(db, ["reader_deadline_hours"] as const);
   const deadlineAt = new Date(now.getTime() + hours * H);
   const set = paid ? { status: "queued" as const, paidAt: now, paymentIntent: paid.paymentIntent, deadlineAt, progressAt: now } : { status: "queued" as const, pickedAt: now, deadlineAt, progressAt: now };
-  const states = from === "awaiting_payment" ? sql`${pr.status} in ('awaiting_payment', 'expired')` : sql`${pr.status} = 'picking'`;
+  // From picking, only once the guidance card (if any) is drawn too.
+  const states = from === "awaiting_payment" ? sql`${pr.status} in ('awaiting_payment', 'expired')` : sql`${pr.status} = 'picking' and ${guidanceDrawnSql('"paid_reading"."id"')}`;
   const moved = await db.update(pr).set(set).where(and(eq(pr.id, readingId), eq(pr.kind, "reader"), states)).returning({ id: pr.id });
   if (!moved.length) return false;
   await routeRequest(db, notify, readingId, now);
@@ -102,7 +106,7 @@ export async function accept(db: AnyDb, readerId: string, readingId: string, now
 export async function claim(db: AnyDb, readerId: string, readingId: string, now: Date): Promise<void> {
   await activeReader(db, readerId);
   try {
-    await take(db, readerId, readingId, now, sql`status = 'queued'`);
+    await take(db, readerId, readingId, now, sql`status = 'queued' and ${oracleReaderOkSql('"paid_reading"."id"', sql`${readerId}`)}`);
   } catch (e) {
     if (!(e instanceof HttpError && e.code === "taken")) throw e;
     const { reader_hold_hours: hours } = await getSettings(db, ["reader_hold_hours"] as const);
@@ -111,7 +115,7 @@ export async function claim(db: AnyDb, readerId: string, readingId: string, now:
         update paid_reading set reader_id = ${readerId}, hold_warned_at = null, progress_at = ${now.toISOString()}::timestamptz,
           hold_until = least(${new Date(now.getTime() + hours * H).toISOString()}::timestamptz, hold_until)
         where id = ${readingId}::uuid and kind = 'reader' and status = 'follow_up' and reader_id is null and user_id <> ${readerId}
-          and hold_until > ${now.toISOString()}::timestamptz
+          and hold_until > ${now.toISOString()}::timestamptz and ${oracleReaderOkSql('"paid_reading"."id"', sql`${readerId}`)}
         returning id`)
     );
     if (!done.length) throw e;
@@ -152,6 +156,8 @@ export interface QueueItem {
   dueAt: string | null;
   /** A follow-up its reader missed, open to any reader. */
   followUp: boolean;
+  /** Comes with a guidance card (oracle readers only). */
+  guidance: boolean;
 }
 export interface OfferedItem extends QueueItem {
   question: string;
@@ -184,9 +190,10 @@ type Row = {
   hold_until?: string | null;
   follow_up_question?: string | null;
   flagged?: boolean;
+  guidance?: boolean;
 };
 const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
-const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, pickedBy: r.picked_by, dueAt: iso(r.follow_up ? r.hold_until : r.deadline_at), followUp: Boolean(r.follow_up) });
+const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, pickedBy: r.picked_by, dueAt: iso(r.follow_up ? r.hold_until : r.deadline_at), followUp: Boolean(r.follow_up), guidance: Boolean(r.guidance) });
 
 /**
  * A reader's desk: requests offered to them, the open queue (first name, spread and due time only: no question
@@ -195,15 +202,16 @@ const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread
 export async function deskLists(db: AnyDb, readerId: string, now: Date): Promise<DeskLists> {
   await activeReader(db, readerId);
   const [offered, queue, mine] = await Promise.all([
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, false as follow_up, r.question, r.offer_until
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, false as follow_up, r.question, r.offer_until, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.status = 'offered' and r.chosen_reader_id = ${readerId} order by r.offer_until limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.hold_until
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.hold_until, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.reader_id is null and r.user_id <> ${readerId}
         and (r.status = 'queued' or (r.status = 'follow_up' and r.hold_until > ${now.toISOString()}::timestamptz))
+        and ${oracleReaderOkSql("r.id", sql`${readerId}`)}
       order by coalesce(r.hold_until, r.deadline_at) nulls last limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question, coalesce(r.check_notes->>'kind' = 'flagged', false) as flagged
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question, coalesce(r.check_notes->>'kind' = 'flagged', false) as flagged, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.reader_id = ${readerId} and r.status in ('claimed', 'reader_picking', 'checking', 'follow_up') order by r.deadline_at nulls last limit 50`)
   ]);
@@ -254,6 +262,11 @@ export interface DeskRequest {
   /** The delivered reply, when answering the follow-up. */
   reply: Draft | null;
   followUp: { question: string; draft: string | null } | null;
+  /**
+   * The guidance card the person drew (spec 2026-12-09 §6.4, G14): the card once drawn, and the role this reader chose
+   * (null until they choose; Send waits for it). Readers see it, never draw it.
+   */
+  guidance: { cardId: string | null; role: GuidanceRole | null } | null;
 }
 
 const SIZES: Record<"one" | "three", { stage: string; size: number; picks: number[] }[]> = {
@@ -300,6 +313,7 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
         or (r.status = 'offered' and r.chosen_reader_id = ${readerId}))`)
   );
   if (!r) throw new HttpError(404, "not_found");
+  const g = await paidGuidance(db, r.id);
   const [profile] = await db.select({ locked: schema.readerProfile.checkLocked, checkDefault: schema.readerProfile.checkDefault }).from(schema.readerProfile).where(eq(schema.readerProfile.userId, readerId));
   const decks = r.draw_session_id
     ? await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.draw_session_id))
@@ -326,6 +340,7 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
     locked: profile?.locked !== false,
     checkDefault: profile?.checkDefault !== false,
     reply: r.reply,
-    followUp: r.follow_up_question ? { question: r.follow_up_question, draft: r.follow_up_draft } : null
+    followUp: r.follow_up_question ? { question: r.follow_up_question, draft: r.follow_up_draft } : null,
+    guidance: g ? { cardId: g.pick !== null && g.order ? g.order[g.pick]! : null, role: g.role } : null
   };
 }

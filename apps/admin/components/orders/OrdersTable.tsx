@@ -27,6 +27,8 @@ export interface OrderView {
   readerId: string | null;
   /** An AI reading of a draw logged from the person's own deck. */
   ownDeck?: boolean;
+  /** Has a guidance card: only readers who read oracle cards can take it. */
+  guidance?: boolean;
   /** Each failed AI try: when, which step, which company and why. */
   failures?: { at: string; step: string; company: string; failure: string; error: string }[];
   held?: boolean;
@@ -36,17 +38,17 @@ export interface OrderView {
 const REFUNDABLE = new Set(["picking", "writing", "ready", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"]);
 /** Reader readings staff can give to a reader (or move to another). */
 const ASSIGNABLE = new Set(["offered", "queued", "claimed", "reader_picking", "follow_up"]);
-const REASON: Record<string, string> = { checks_failed: "Didn't pass checks", no_service: "No AI service", unsafe_question: "Unsafe question", stuck: "Stuck", amount_mismatch: "Amount mismatch", manual: "By staff", no_reader: "No reader in time", cancelled: "Cancelled while waiting" };
+const REASON: Record<string, string> = { checks_failed: "Didn't pass checks", no_service: "No AI service", unsafe_question: "Unsafe question", stuck: "Stuck", amount_mismatch: "Amount mismatch", manual: "By staff", no_reader: "No reader in time", cancelled: "Cancelled while waiting", oracle_off: "Reader stopped reading oracle cards" };
 const STEP: Record<string, string> = { write: "Writing", revise: "Rewriting", check_1: "First check", check_2: "Second check" };
 const FAILURE: Record<string, string> = { timeout: "No answer in time", server: "Busy or down", quota: "Out of credit or today's allowance", auth: "Key or plan refused", unusable: "Reply not usable", other: "Failed" };
-const ASSIGN_ERRORS: Record<string, string> = { not_a_reader: "That reader can't take requests now (role, guidelines or profile).", not_assignable: "This reading can't be assigned now.", forbidden: "Your role can't assign readings." };
+const ASSIGN_ERRORS: Record<string, string> = { not_a_reader: "That reader can't take requests now (role, guidelines or profile).", not_assignable: "This reading can't be assigned now.", tarot_only: "This reading has a guidance card. Choose a reader who reads oracle cards.", forbidden: "Your role can't assign readings." };
 const ERRORS: Record<string, string> = {
   not_refundable: "This order can't be refunded now. It may already be refunding.",
   queue_not_connected: "Refunds aren't connected yet. Add the astro-readings queue to astro-admin (Deployment guide §22).",
   forbidden: "Your role doesn't allow refunds."
 };
 
-export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssign = false, readers = [] }: { orders: OrderView[]; statusLabels: Record<string, string>; canRefund: boolean; canAssign?: boolean; readers?: { id: string; name: string }[] }) {
+export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssign = false, readers = [] }: { orders: OrderView[]; statusLabels: Record<string, string>; canRefund: boolean; canAssign?: boolean; readers?: { id: string; name: string; readsOracle?: boolean }[] }) {
   const [orders, setOrders] = useState(initial);
   const [assigning, setAssigning] = useState<string | null>(null);
   const [pick, setPick] = useState("");
@@ -133,7 +135,10 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
               <label htmlFor="assign-reader">Reader</label>
               <select id="assign-reader" className="input" required value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">Choose a reader</option>
-                {readers.filter((r) => r.id !== current.readerId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {readers.filter((r) => r.id !== current.readerId).map((r) => {
+                  const tarotOnly = Boolean(current.guidance) && !r.readsOracle;
+                  return <option key={r.id} value={r.id} disabled={tarotOnly}>{tarotOnly ? `${r.name} (reads tarot only)` : r.name}</option>;
+                })}
               </select>
             </div>
             <FormError message={assignError} />

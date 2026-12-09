@@ -1,0 +1,3 @@
+ALTER TABLE "paid_reading" DROP CONSTRAINT "paid_reading_refund_reason_check";--> statement-breakpoint
+ALTER TABLE "guidance_card" ADD COLUMN "auto_picked" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "paid_reading" ADD CONSTRAINT "paid_reading_refund_reason_check" CHECK ("paid_reading"."refund_reason" is null or "paid_reading"."refund_reason" in ('checks_failed', 'no_service', 'unsafe_question', 'stuck', 'amount_mismatch', 'manual', 'no_reader', 'cancelled', 'oracle_off'));

@@ -3,6 +3,8 @@ import { createMailer } from "@astro/app-core/mail";
 import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
 import { confirmChallenge, requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
+import { askGuidance, pickPaidGuidance, themeFirst } from "@astro/app-core/paid/guidance";
+import { GUIDANCE_ROLES } from "@astro/cards";
 import { deleteReview, postReview, readerReviews } from "@astro/app-core/reviews";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
@@ -39,6 +41,8 @@ export const sendOf = (env: Env): Send => async (m, opts) => {
   if (env.paid) await env.paid.readings.send(m, opts);
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) });
 
 const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
@@ -48,7 +52,9 @@ const askBody = z.object({
   spread: z.enum(["one", "three"]),
   kind: z.enum(["ai", "reader"]).default("ai"),
   readerId: z.string().min(1).max(64).nullish(),
-  pickedBy: z.enum(["person", "reader"]).default("person")
+  pickedBy: z.enum(["person", "reader"]).default("person"),
+  // A guidance card: AI readings give the role; a chosen oracle reader's reading gives null (the reader sets it).
+  guidance: z.object({ role: z.enum(GUIDANCE_ROLES).nullable() }).nullish()
 });
 
 /** Paid questions: the Ask screen's options, and starting a checkout. */
@@ -58,7 +64,8 @@ export function askRoutes(app: App) {
     if (!w) return fail(c, 401, "signed_out");
     const env = c.get("env");
     const args = [c.get("db")(), w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, env)] as const;
-    return c.json(c.req.query("kind") === "reader" ? await readerOptions(...args, isStaff) : await askOptions(...args));
+    const [options, guidance] = await Promise.all([c.req.query("kind") === "reader" ? readerOptions(...args, isStaff) : askOptions(...args), askGuidance(args[0], w.uid)]);
+    return c.json({ ...options, guidance });
   });
 
   app.get("/ask/:id", async (c) => {
@@ -92,6 +99,8 @@ export function askRoutes(app: App) {
       const r = await paidDraw(db, user.uid, id);
       if (!r) return fail(c, 404, "not_found");
       if (!r.drawSessionId || r.status === "awaiting_payment" || r.status === "expired") return fail(c, 409, "not_picking");
+      // A Theme guidance card is drawn before the tarot.
+      if (await themeFirst(db, id)) return fail(c, 409, "wrong_stage");
       const now = new Date(c.get("now")());
       try {
         const out = await pick(db, { kind: "user", userId: user.uid, timeZone: r.timeZone }, r.drawSessionId, body.stage, body.positions, now);
@@ -100,6 +109,21 @@ export function askRoutes(app: App) {
       } catch (e) {
         return failure(c, e);
       }
+    })
+  );
+
+  // The paid reading's guidance card: drawn by its owner only, once, while it's waiting for it.
+  app.post(
+    "/ask/:id/guidance",
+    mutation(z.object({ position: z.number().int().min(0).max(51) }), async (c, { user, body }) => {
+      const db = c.get("db")();
+      const id = c.req.param("id") ?? "";
+      if (!UUID.test(id)) return fail(c, 404, "not_found");
+      const now = new Date(c.get("now")());
+      const out = await pickPaidGuidance(db, user.uid, id, body.position, now);
+      if (out.ready) await cardsPicked(db, sendOf(c.get("env")), notifyOf(c, c.get("env")), id, now);
+      await nudge(c, c.get("env"));
+      return c.json({ card: out.card });
     })
   );
 
@@ -191,7 +215,7 @@ export function askRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy }
+        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy, guidance: body.guidance ?? null }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

@@ -18,7 +18,7 @@ describe("parseDraft", () => {
   it("returns null for prose, empty paragraphs, too many paragraphs or text over the spread's limit", () => {
     expect(parseDraft("Here is your reading: the Star…", "one")).toBeNull();
     expect(parseDraft(JSON.stringify({ paragraphs: [], closing: "x" }), "one")).toBeNull();
-    expect(parseDraft(JSON.stringify({ paragraphs: Array(7).fill("p"), closing: "x" }), "three")).toBeNull();
+    expect(parseDraft(JSON.stringify({ paragraphs: Array(8).fill("p"), closing: "x" }), "three")).toBeNull();
     expect(parseDraft(JSON.stringify({ paragraphs: ["x".repeat(1201)], closing: "x" }), "three")).toBeNull();
     expect(parseDraft(JSON.stringify({ paragraphs: ["x".repeat(1000), "x".repeat(1000)], closing: "x" }), "one")).toBeNull();
     expect(parseDraft(JSON.stringify({ paragraphs: ["x".repeat(1000), "x".repeat(1000)], closing: "x" }), "three")).toEqual({ paragraphs: ["x".repeat(1000), "x".repeat(1000)], closing: "x" });
