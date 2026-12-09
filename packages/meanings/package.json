@@ -7,7 +7,10 @@
     ".": "./src/index.ts",
     "./zh": "./src/zh/index.ts",
     "./marseille": "./src/marseille/index.ts",
-    "./marseille/zh": "./src/marseille/zh/index.ts"
+    "./marseille/zh": "./src/marseille/zh/index.ts",
+    "./oracle": "./src/oracle/index.ts",
+    "./oracle/zh": "./src/oracle/zh/index.ts",
+    "./ziwei": "./src/ziwei/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
@@ -15,7 +18,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@astro/cards": "workspace:*"
+    "@astro/cards": "workspace:*",
+    "@astro/ziwei": "workspace:*"
   },
   "devDependencies": {
     "@astro/config": "workspace:*",

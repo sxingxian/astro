@@ -1,4 +1,5 @@
 import { drawnNames, spreadLabel } from "../cards";
+import { oracleName } from "@astro/cards";
 import { useSearchParams } from "react-router";
 import type { JournalFilter, JournalItem } from "@astro/app-core/journal";
 import { Failed, Loading, useData } from "../data";
@@ -93,6 +94,11 @@ export default function JournalPage() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.own?.aiCount || it.season?.aiCount ? `${t("app.journal.ai_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{spreadLabel(it, t)}{it.private ? t("app.journal.private_suffix") : ""}{deckOf(it) ? ` · ${t(deckOf(it)!)}` : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question || t("app.paid.general") : it.own?.question ?? drawnNames(it, t)}</span>
+                  {it.guidance && (it.guidance.card || it.guidance.typed) ? (
+                    <span data-testid="guidance-chip" className="self-start rounded-full border border-gold/45 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-gold">
+                      {t("app.guidance.chip", { role: t(it.guidance.role === "theme" ? "app.guidance.theme" : "app.guidance.advice"), name: it.guidance.card ? oracleName(it.guidance.card, t.locale) : it.guidance.typed! })}
+                    </span>
+                  ) : null}
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}
                 </div>
                 {it.paid ? <Badge kind={badgeOf(it.paid.status)} t={t} /> : null}

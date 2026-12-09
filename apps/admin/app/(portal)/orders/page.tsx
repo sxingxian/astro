@@ -24,7 +24,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const cursor = one(q.cursor);
   const { items, nextCursor } = await listOrders(getDb(), staff, { status, email, cursor });
   // Readers who can take a request now: role, approved profile (the database rechecks guidelines on assign).
-  const readers = can(staff.role, "orders.assign") ? (await listReaders(getDb(), staff)).filter((r) => r.approved).map((r) => ({ id: r.userId, name: r.displayName ?? r.email })) : [];
+  const readers = can(staff.role, "orders.assign") ? (await listReaders(getDb(), staff)).filter((r) => r.approved).map((r) => ({ id: r.userId, name: r.displayName ?? r.email, readsOracle: r.readsOracle })) : [];
   const next = new URLSearchParams({ ...(status ? { status } : {}), ...(email ? { email } : {}), ...(nextCursor ? { cursor: nextCursor } : {}) });
   return (
     <>

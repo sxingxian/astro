@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, schema, type AnyDb, type SQL } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
 import { createCheckoutSession, createRefund, expireCheckoutSession, getSetting, retrieveCheckoutSession, StripeError } from "@astro/server";
-import { drawnCards, isOwnDeck } from "./cards";
+import { drawnCards, drawnGuidance, isOwnDeck } from "./cards";
 import type { PipelineDeps } from "./pipeline";
 import { challengePrompt, challengeRevisePrompt, checker1Prompt, checker2Prompt } from "./prompts";
 import { parseCheck, parseDraft, type Draft } from "./replies";
@@ -310,19 +310,19 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
   const role = ROLE_OF[step];
   // A challenge is written in its reading's language.
   const lang = r.lang === "zh" ? "zh" : "en";
-  const cards = await drawnCards(db, r.drawSessionId, r.spread, lang);
+  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread, lang), drawnGuidance(db, id, r.drawSessionId, lang)]);
   const original = r.original as Draft;
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
   const ownDeck = role === "writer" && (await isOwnDeck(db, r.drawSessionId));
   const prompt =
     step === "write"
-      ? challengePrompt(r.question, cards, original, ownDeck, lang)
+      ? challengePrompt(r.question, cards, original, ownDeck, lang, guidance)
       : step === "revise"
-        ? challengeRevisePrompt(r.question, cards, original, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang)
+        ? challengeRevisePrompt(r.question, cards, original, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang, guidance)
         : step === "check_1"
-          ? checker1Prompt(cards, draft!, original, lang)
-          : checker2Prompt(cards, draft!, original, lang);
+          ? checker1Prompt(cards, draft!, original, lang, guidance)
+          : checker2Prompt(cards, draft!, original, lang, guidance);
 
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);

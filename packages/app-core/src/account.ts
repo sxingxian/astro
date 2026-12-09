@@ -1,8 +1,8 @@
-import { isDrawDeck, type DrawDeckId } from "@astro/cards";
+import { GUIDANCE_CHOICES, isDrawDeck, type DrawDeckId, type GuidanceChoice } from "@astro/cards";
 import { and, eq, isNull, lt, ne, or, schema, type AnyDb } from "@astro/db";
 import { isBirthday, isTimeZone } from "@astro/draw";
 import { HttpError } from "@astro/server";
-import { deckOfferedSql } from "./deck-choice";
+import { deckOfferedSql, guidanceOfferedSql } from "./deck-choice";
 
 const WEEK = 7 * 86_400_000;
 
@@ -60,4 +60,11 @@ export async function setDeck(db: AnyDb, userId: string, deck: DrawDeckId): Prom
   if (!isDrawDeck(deck)) throw new RangeError("not a draw deck");
   const updated = await db.update(schema.user).set({ deck }).where(and(eq(schema.user.id, userId), deckOfferedSql)).returning({ id: schema.user.id });
   if (!updated.length) throw new HttpError(409, "deck_off");
+}
+
+/** The guidance card role chosen on Today (Theme, Advice or None), used from the next draw. Only while it's offered. */
+export async function setGuidanceRole(db: AnyDb, userId: string, choice: GuidanceChoice): Promise<void> {
+  if (!GUIDANCE_CHOICES.includes(choice)) throw new RangeError("not a guidance choice");
+  const updated = await db.update(schema.user).set({ guidanceRole: choice }).where(and(eq(schema.user.id, userId), guidanceOfferedSql)).returning({ id: schema.user.id });
+  if (!updated.length) throw new HttpError(409, "guidance_off");
 }

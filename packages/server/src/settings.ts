@@ -42,6 +42,8 @@ export const SETTINGS = {
   season_birthday: { schema: z.boolean(), default: true, action: "settings.edit" },
   // Astro Marseille (Part B): lets people choose it for their sealed draws. Off: everyone draws the Astro deck.
   astro_marseille: { schema: z.boolean(), default: false, action: "settings.edit" },
+  // Guidance card (9 Dec): offers the Theme / Advice / None choice and the Ask row. Off: no new guidance cards.
+  guidance_cards: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Telegram readings through Metadosi's bots (9 Dec). Off: the partner's calls are refused; "forget me" still works.
   telegram_partner_on: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Business details shown in the legal pages. Legal pages can't be published while any is empty.

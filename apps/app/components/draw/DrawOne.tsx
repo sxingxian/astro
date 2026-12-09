@@ -7,7 +7,7 @@ import { useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
 import { FanPicker } from "./FanPicker";
 import { PickerLayout } from "./PickerLayout";
-import { pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
+import { guidanceDue, guidancePath, pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "@/lib/go";
 
 /** Board L1's dial under the fan: where the chosen card sits in the deck (the fan says it in words too). */
@@ -47,7 +47,12 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
     if (out.kind === "deleted") return go("/today", { replace: true });
     if (out.kind === "needs-check") return setNeedsCheck(true);
     if (out.kind === "error") return setError(t(out.message));
-    if (out.kind === "ready") { setNeedsCheck(false); setState(out.state); }
+    if (out.kind === "ready") {
+      // A Theme guidance card is drawn first (spec 2026-12-09 §6.2).
+      if (guidanceDue(out.state, "theme")) return go(guidancePath(out.state.sessionId), { replace: true });
+      setNeedsCheck(false);
+      setState(out.state);
+    }
   }, []);
 
   useEffect(() => { if (!paid) void start(); }, [start, paid]);
@@ -63,6 +68,8 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
       if (!paid) {
         try { sessionStorage.setItem("astro-reveal", JSON.stringify({ id: state.sessionId, n: selected[0]! + 1 })); } catch { /* private mode: no reveal */ }
       }
+      // An Advice guidance card is drawn once the tarot is turned.
+      if (!paid && guidanceDue(state, "advice")) return go(guidancePath(state.sessionId), { replace: true });
       return go(paid ? (paid.doneUrl ?? `/ask/${paid.readingId}`) : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
     }
     setBusy(false);

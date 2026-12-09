@@ -1,4 +1,4 @@
-import { cardName } from "@astro/cards";
+import { cardName, oracleName } from "@astro/cards";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { CardFace } from "@astro/ui";
@@ -118,6 +118,26 @@ export default function PatternsPage() {
         </p>
       </Panel>
       </div>
+
+      {p.guidance?.readings ? (
+        <section aria-labelledby="gp-h" data-testid="patterns-guidance" className="panel flex flex-col gap-3 p-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="gp-h" className="m-0 text-base font-semibold">{t("app.guidance.patterns_title")}</h2>
+            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{p.guidance.readings === 1 ? t("app.guidance.patterns_one") : t("app.guidance.patterns_count", { count: String(p.guidance.readings) })}</span>
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {p.guidance.top.map((g) => (
+              <li key={g.cardId} className="flex items-center gap-3">
+                <span aria-hidden="true" className="oracle-back block h-10 w-[26px] flex-none rounded-[5px]" />
+                <span className="flex flex-1 flex-col gap-1.5">
+                  <span className="flex justify-between text-[15px]"><span>{oracleName(g.cardId, t.locale)}</span><span className="font-mono text-[11px] text-haze">{`${g.count}×`}</span></span>
+                  <span aria-hidden="true" className="block h-1.5 rounded-full bg-nebula"><span className="block h-1.5 rounded-full bg-accent" style={{ width: `${Math.round((100 * g.count) / Math.max(1, p.guidance.top[0]?.count ?? 1))}%` }} /></span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {p.medievalFeathers ? <p className="m-0 text-xs leading-relaxed text-muted">{t(p.medievalFeathers === 1 ? "app.deck.patterns_one" : "app.deck.patterns", { n: String(p.medievalFeathers) })}</p> : null}
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.patterns.footer")}</p>

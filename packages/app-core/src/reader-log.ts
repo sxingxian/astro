@@ -1,8 +1,9 @@
-import { DECKS, deckCards, getCard, inDeck } from "@astro/cards";
+import { DECKS, deckCards, getCard, GUIDANCE_ROLES, inDeck } from "@astro/cards";
 import { formatDate } from "@astro/copy/dates";
 import { rowsOf, sql, type AnyDb } from "@astro/db";
 import { HttpError, noContact } from "@astro/server";
 import { z } from "zod";
+import { typedGuidance, type TypedGuidance } from "./guidance-input";
 import { readerStatus } from "./readers";
 
 // Any card some deck has; which deck is checked against the entry's own deck below.
@@ -31,7 +32,13 @@ export const LogInput = z
     consent: z.literal(true),
     spread: z.enum(["one", "three_any", "three_pairs"]),
     deck: z.enum(DECKS).default("astro"),
-    cards: LogCards
+    cards: LogCards,
+    // An oracle card from the reader's own deck, in their words (guidance card, spec 2026-12-09 §6.7).
+    guidance: z
+      .object({ role: z.enum(GUIDANCE_ROLES), deckName: z.string().max(200).optional(), cardName: z.string().max(200), message: z.string().max(600).optional() })
+      .nullable()
+      .optional()
+      .transform((g) => (g ? typedGuidance(g) : null))
   })
   .superRefine((v, ctx) => {
     const p = v.cards.positions;
@@ -62,14 +69,16 @@ export interface Entry {
   spread: "one" | "three_any" | "three_pairs";
   deck: (typeof DECKS)[number];
   cards: LogCards;
+  /** An oracle card from the reader's own deck, in their words. */
+  guidance: TypedGuidance | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-type Row = { id: string; read_on: string; place: Entry["place"]; name: string; question: string | null; notes: string | null; consent: boolean; spread: Entry["spread"]; deck: Entry["deck"]; cards: LogCards | string; created_at: string; updated_at: string };
+type Row = { id: string; read_on: string; place: Entry["place"]; name: string; question: string | null; notes: string | null; consent: boolean; spread: Entry["spread"]; deck: Entry["deck"]; cards: LogCards | string; guidance: TypedGuidance | string | null; created_at: string; updated_at: string };
 // Neon's HTTPS client returns a raw query's jsonb as text; postgres.js returns it parsed.
-const toEntry = (r: Row): Entry => ({ id: r.id, readOn: String(r.read_on).slice(0, 10), place: r.place, name: r.name, question: r.question, notes: r.notes, consent: r.consent, spread: r.spread, deck: r.deck, cards: typeof r.cards === "string" ? (JSON.parse(r.cards) as LogCards) : r.cards, createdAt: new Date(r.created_at), updatedAt: new Date(r.updated_at) });
-const COLUMNS = sql`id, to_char(read_on, 'YYYY-MM-DD') as read_on, place, name, question, notes, consent, spread, deck, cards, created_at, updated_at`;
+const toEntry = (r: Row): Entry => ({ id: r.id, readOn: String(r.read_on).slice(0, 10), place: r.place, name: r.name, question: r.question, notes: r.notes, consent: r.consent, spread: r.spread, deck: r.deck, cards: typeof r.cards === "string" ? (JSON.parse(r.cards) as LogCards) : r.cards, guidance: typeof r.guidance === "string" ? (JSON.parse(r.guidance) as TypedGuidance) : (r.guidance ?? null), createdAt: new Date(r.created_at), updatedAt: new Date(r.updated_at) });
+const COLUMNS = sql`id, to_char(read_on, 'YYYY-MM-DD') as read_on, place, name, question, notes, consent, spread, deck, cards, guidance, created_at, updated_at`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Presets the log forms to the physical deck last logged with: a CTE body run with the save, after CTE "e" saved a row. */
@@ -115,7 +124,7 @@ export async function saveEntry(db: AnyDb, readerId: string, input: unknown, id?
     const [row] = rowsOf<{ id: string }>(await db.execute(sql`
       with e as (
         update reader_log_entry set read_on = ${v.readOn}, place = ${v.place}, name = ${v.name}, question = ${v.question}, notes = ${v.notes},
-          consent = ${v.consent}, spread = ${v.spread}, deck = ${v.deck}, cards = ${JSON.stringify(v.cards)}::jsonb, updated_at = now()
+          consent = ${v.consent}, spread = ${v.spread}, deck = ${v.deck}, cards = ${JSON.stringify(v.cards)}::jsonb, guidance = ${v.guidance ? JSON.stringify(v.guidance) : null}::jsonb, updated_at = now()
         where id = ${id}::uuid and reader_id = ${readerId} returning id
       ), u as (${rememberDeck(readerId, v.deck)})
       select id from e`));
@@ -124,8 +133,8 @@ export async function saveEntry(db: AnyDb, readerId: string, input: unknown, id?
   }
   const [row] = rowsOf<{ id: string }>(await db.execute(sql`
     with e as (
-      insert into reader_log_entry (reader_id, read_on, place, name, question, notes, consent, spread, deck, cards)
-      values (${readerId}, ${v.readOn}, ${v.place}, ${v.name}, ${v.question}, ${v.notes}, ${v.consent}, ${v.spread}, ${v.deck}, ${JSON.stringify(v.cards)}::jsonb) returning id
+      insert into reader_log_entry (reader_id, read_on, place, name, question, notes, consent, spread, deck, cards, guidance)
+      values (${readerId}, ${v.readOn}, ${v.place}, ${v.name}, ${v.question}, ${v.notes}, ${v.consent}, ${v.spread}, ${v.deck}, ${JSON.stringify(v.cards)}::jsonb, ${v.guidance ? JSON.stringify(v.guidance) : null}::jsonb) returning id
     ), u as (${rememberDeck(readerId, v.deck)})
     select id from e`));
   return row!.id;
@@ -156,11 +165,13 @@ const pick = (c: { id: string; reversed: boolean }) => `${getCard(c.id).name}${c
 export async function exportCsv(db: AnyDb, readerId: string): Promise<{ csv: string; rows: number }> {
   await mustBeReader(db, readerId);
   const rows = rowsOf<Row>(await db.execute(sql`select ${COLUMNS} from reader_log_entry where reader_id = ${readerId} order by read_on desc, created_at desc`)).map(toEntry);
-  const lines = [["Date", "Where", "Name", "Question", "Spread", "Deck", "Cards", "Accompanying cards", "Notes", "Consent"]];
+  const lines = [["Date", "Where", "Name", "Question", "Spread", "Deck", "Cards", "Accompanying cards", "Oracle card", "Notes", "Consent"]];
   for (const e of rows) {
     const cards = e.cards.positions.map((p) => `${p.label}: ${pick(p.card)}${p.clarifier ? ` + ${pick(p.clarifier)}` : ""}`).join("; ");
     const extras = e.cards.extras.map((x) => `${pick(x.card)}${x.attachedTo === null ? "" : ` (with ${e.cards.positions[x.attachedTo]?.label ?? ""})`}`).join("; ");
-    lines.push([formatDate(e.readOn), PLACE[e.place], e.name, e.question ?? "", SPREAD[e.spread], DECK[e.deck], cards, extras, e.notes ?? "", e.consent ? "Yes" : "No"]);
+    const g = e.guidance;
+    const oracle = g ? `${g.role === "theme" ? "Theme" : "Advice"}: ${g.cardName}${g.deckName ? ` (${g.deckName})` : ""}${g.message ? `: ${g.message}` : ""}` : "";
+    lines.push([formatDate(e.readOn), PLACE[e.place], e.name, e.question ?? "", SPREAD[e.spread], DECK[e.deck], cards, extras, oracle, e.notes ?? "", e.consent ? "Yes" : "No"]);
   }
   return { csv: lines.map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n", rows: rows.length };
 }

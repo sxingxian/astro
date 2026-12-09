@@ -11,6 +11,8 @@ import { api } from "../api";
 import { Failed, Loading, useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
+import { oracleName, type GuidanceRole } from "@astro/cards";
+import { useOracle } from "../oracle";
 import { spreadOf, timeLeft } from "./Desk";
 
 type T = ReturnType<typeof useSession>["t"];
@@ -50,6 +52,7 @@ export default function DeskWritePage() {
         </span>
         <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">“{view.question}”</h1>
       </div>
+      {view.guidance && (view.status === "offered" || view.status === "reader_picking") ? <DeskGuidance view={view} /> : null}
       {view.status === "offered" ? <Offered view={view} onDone={reload} /> : null}
       {view.status === "reader_picking" ? <Draw view={view} onDone={reload} /> : null}
       {view.status === "claimed" ? <Write view={view} onSent={reload} /> : null}
@@ -265,6 +268,60 @@ function CheckBox({ view, check, setCheck, t }: { view: DeskRequest; check: bool
 }
 
 /** Writing the reply (R5): a paragraph per position, the closing line, autosaved; then sent, checked or not. */
+/**
+ * The person's guidance card on the Desk (board G14): the card they drew with Astro's message, and "Read it as:
+ * Theme · Advice". The role is saved on each tap; only the reader holding the request can set it, until it's sent.
+ */
+function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: GuidanceRole | null; onRole?: (r: GuidanceRole) => void }) {
+  const { t } = useSession();
+  const g = view.guidance!;
+  const oracle = useOracle(Boolean(g.cardId));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const m = g.cardId && oracle ? oracle.meaning(g.cardId) : null;
+  async function choose(r: GuidanceRole) {
+    if (!onRole || busy || r === role) return;
+    setBusy(true);
+    setFailed(false);
+    const res = await postJson(`/api/desk/${encodeURIComponent(view.id)}/guidance`, { role: r }, {}, "PUT");
+    setBusy(false);
+    if (res.ok) onRole(r);
+    else setFailed(true);
+  }
+  const note = role === "theme" ? t("app.guidance.desk_role_theme", { name: view.firstName }) : role === "advice" ? t("app.guidance.desk_role_advice", { name: view.firstName }) : t("app.guidance.desk_role_unset", { name: view.firstName });
+  return (
+    <section aria-labelledby="desk-g-h" data-testid="desk-guidance" className="panel flex flex-col gap-3 border-t-2 border-t-gold/60 p-4">
+      <h2 id="desk-g-h" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t(role === "theme" ? "app.guidance.label_theme" : role === "advice" ? "app.guidance.label_advice" : "app.guidance.label_unset")}</h2>
+      {g.cardId ? (
+        <div className="flex gap-3.5">
+          {oracle ? <oracle.Face id={g.cardId} size="sm" locale={t.locale} className="!h-[92px] !w-[58px] !p-1 [&_.oracle-name]:hidden" /> : <span aria-hidden="true" className="oracle-back block h-[92px] w-[58px] flex-none" />}
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="m-0 text-[17px] font-semibold">{oracleName(g.cardId, t.locale)}</p>
+            <p className="m-0 text-xs text-muted">{t("app.guidance.desk_drawn_by", { name: view.firstName })}</p>
+            {m ? <p className="m-0 text-[13px] leading-relaxed text-haze">{m.message}</p> : null}
+          </div>
+        </div>
+      ) : (
+        <p className="m-0 text-sm text-haze">{t("app.guidance.desk_not_drawn", { name: view.firstName })}</p>
+      )}
+      {onRole ? (
+        <>
+          <span id="desk-g-role" className="text-sm font-medium text-haze">{t("app.guidance.desk_read_as")}</span>
+          <div role="radiogroup" aria-labelledby="desk-g-role" className="glass grid grid-cols-2 gap-0.5 rounded-full p-[3px]">
+            {(["theme", "advice"] as const).map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={r === role} disabled={busy} onClick={() => void choose(r)} className={`min-h-10 rounded-full border-0 text-sm font-medium text-moon ${r === role ? "glass-lens" : "bg-transparent"}`}>
+                {t(`app.guidance.${r}`)}
+              </button>
+            ))}
+          </div>
+          <p className="m-0 text-[13px] leading-relaxed text-haze" aria-live="polite">{note}</p>
+          {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.guidance.save_failed")}</p> : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const { t } = useSession();
   const three = view.spread === "three";
@@ -273,6 +330,8 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const [check, setCheck] = useState(view.checkDefault);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ code: string; box?: string } | null>(null);
+  const [role, setRole] = useState<GuidanceRole | null>(view.guidance?.role ?? null);
+  const needsRole = Boolean(view.guidance) && !role;
   const saved = useAutosave(`/api/desk/${encodeURIComponent(view.id)}/draft`, draft, !busy);
   const max = three ? 4_000 : 2_000;
   const used = draft.paragraphs.reduce((n, p) => n + p.length, 0) + draft.closing.length;
@@ -297,7 +356,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
         </span>
         <Notes view={view} t={t} />
         {draft.paragraphs.map((p, i) => {
-          const label = three ? t(POSITIONS[i]!) : t("app.desk.paragraph", { n: String(i + 1) });
+          const label = three && i < 3 ? t(POSITIONS[i]!) : t("app.desk.paragraph", { n: String(i + 1) });
           const pair = pairs[i];
           return (
             <div key={i} className="flex flex-col gap-1.5">
@@ -309,7 +368,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
             </div>
           );
         })}
-        {!three && draft.paragraphs.length < 6 ? (
+        {(view.guidance ? draft.paragraphs.length < 7 : !three && draft.paragraphs.length < 6) ? (
           <button type="button" className="btn-ghost self-start" onClick={() => setDraft((d) => ({ ...d, paragraphs: [...d.paragraphs, ""] }))}>
             {t("app.desk.add_paragraph")}
           </button>
@@ -324,16 +383,20 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
         <CheckBox view={view} check={check} setCheck={setCheck} t={t} />
         {problem ? (
           <p id="contact-note" role="alert" className="m-0 text-sm text-error">
-            {problem.code === "contact_details" ? t("app.desk.contact_in") : problem.code === "not_held" ? t("app.desk.not_held") : t("app.common.went_wrong")}
+            {problem.code === "contact_details" ? t("app.desk.contact_in") : problem.code === "not_held" ? t("app.desk.not_held") : problem.code === "guidance_role" ? t("app.guidance.desk_choose") : t("app.common.went_wrong")}
           </p>
         ) : null}
-        <button type="submit" className="btn-primary" disabled={busy || !complete} aria-busy={busy || undefined}>
+        {needsRole ? <p className="m-0 text-sm text-haze">{t("app.guidance.desk_choose")}</p> : null}
+        <button type="submit" className="btn-primary" disabled={busy || !complete || needsRole} aria-busy={busy || undefined}>
           {t("app.desk.send")}
         </button>
         <Release view={view} />
       </form>
       {/* The cards come first on a phone, so the reader sees them before writing. */}
-      <div className="order-first flex flex-col gap-4 lg:sticky lg:top-6 lg:order-none">{view.cards.length ? <Cards cards={view.cards} t={t} /> : null}</div>
+      <div className="order-first flex flex-col gap-4 lg:sticky lg:top-6 lg:order-none">
+        {view.cards.length ? <Cards cards={view.cards} t={t} /> : null}
+        {view.guidance ? <DeskGuidance view={view} role={role} onRole={(r) => (setRole(r), setProblem(null))} /> : null}
+      </div>
     </div>
   );
 }
@@ -386,6 +449,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           </section>
         ) : null}
         {view.cards.length ? <Cards cards={view.cards} t={t} /> : null}
+        {view.guidance ? <DeskGuidance view={view} role={view.guidance.role} /> : null}
       </div>
     </div>
   );

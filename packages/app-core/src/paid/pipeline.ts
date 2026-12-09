@@ -2,7 +2,7 @@ import { emailWording } from "../copy";
 import { captureReading } from "./capture";
 import { and, eq, schema, sql, type AnyDb } from "@astro/db";
 import { readerFlaggedEmail, readingReadyEmail, type Mail, type WorkersAi } from "@astro/server";
-import { drawnCards, isOwnDeck } from "./cards";
+import { drawnCards, drawnGuidance, isOwnDeck } from "./cards";
 import { runChallengeStep } from "./challenge";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
 import { deliver, deliverAnswer } from "./reader/reply";
@@ -62,18 +62,18 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   }
   const role = ROLE_OF[msg.step];
   const lang = r.lang === "zh" ? "zh" : "en";
-  const cards = await drawnCards(db, r.drawSessionId, r.spread, lang);
+  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread, lang), drawnGuidance(db, r.id, r.drawSessionId, lang)]);
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
   const ownDeck = (msg.step === "write" || msg.step === "revise") && (await isOwnDeck(db, r.drawSessionId));
   const prompt =
     msg.step === "write"
-      ? writerPrompt(r.question, cards, ownDeck, lang)
+      ? writerPrompt(r.question, cards, ownDeck, lang, guidance)
       : msg.step === "revise"
-        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang)
+        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang, guidance)
         : msg.step === "check_1"
-          ? checker1Prompt(cards, draft!, undefined, lang)
-          : checker2Prompt(cards, draft!, undefined, lang);
+          ? checker1Prompt(cards, draft!, undefined, lang, guidance)
+          : checker2Prompt(cards, draft!, undefined, lang, guidance);
 
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
@@ -175,9 +175,9 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
     await db.update(pr).set({ services }).where(at);
   }
   const role = ROLE_OF[msg.step];
-  const cards = await drawnCards(db, r.drawSessionId, r.spread);
+  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread), drawnGuidance(db, r.id, r.drawSessionId)]);
   const svc = await serviceRow(db, services[role].id);
-  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined)) : ({ ok: false, failure: "other", error: "missing service" } as const);
+  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined, guidance)) : ({ ok: false, failure: "other", error: "missing service" } as const);
   const check = out.ok ? parseCheck(out.text) : null;
   if (!check) {
     if (svc) await coolDown(db, svc.id, failedTry(out), now);

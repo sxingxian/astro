@@ -1,13 +1,16 @@
-import { cardName, getCard, isMarseille, mfHasTitle, mfTitleKey, type CardDeck } from "@astro/cards";
+import { cardName, getCard, isMarseille, mfHasTitle, mfTitleKey, oracleCard, oracleName, type CardDeck } from "@astro/cards";
 import { catalogue, defaultFor } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
-import { eq, schema, type AnyDb } from "@astro/db";
+import { eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { SEASON_POSITIONS, seasonOf, type SeasonKind } from "@astro/draw";
 import { applyOverrides, pairText } from "@astro/meanings";
 import { marseilleMeaningIn } from "@astro/meanings/marseille/zh";
+import { applyOracleOverrides } from "@astro/meanings/oracle";
+import { oracleMeaningIn } from "@astro/meanings/oracle/zh";
 import { meaningIn } from "@astro/meanings/zh";
 import { liveSnapshot } from "../copy";
-import type { DrawnForPrompt } from "./prompts";
+import type { GuidanceJson } from "../draw/guidance";
+import type { DrawnForPrompt, GuidanceForPrompt } from "./prompts";
 
 /** A meaning's short summary ends with a full stop before the longer text follows it. */
 const sentence = (s: string, locale: "en" | "zh") =>
@@ -109,4 +112,22 @@ export async function isOwnDeck(db: AnyDb, sessionId: string | null): Promise<bo
   if (!sessionId) return false;
   const [row] = await db.select({ kind: schema.drawSession.kind }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId));
   return row?.kind === "own";
+}
+
+/**
+ * A paid reading's guidance card for the prompts: the paid reading's own (AI readings and real readers), or the one
+ * logged with an own-deck draw. Null when there is none, it isn't drawn yet, or a reader hasn't set its role.
+ */
+export async function drawnGuidance(db: AnyDb, readingId: string, sessionId: string | null, locale: "en" | "zh" = "en"): Promise<GuidanceForPrompt | null> {
+  const rows = rowsOf<{ g: GuidanceJson | string }>(
+    await db.execute(sql`select to_json(g) as g from guidance_card g where g.paid_reading_id = ${readingId}::uuid or (${sessionId}::uuid is not null and g.session_id = ${sessionId}::uuid) limit 1`)
+  );
+  const raw = rows[0]?.g;
+  const g: GuidanceJson | null = typeof raw === "string" ? (JSON.parse(raw) as GuidanceJson) : (raw ?? null);
+  if (!g?.role) return null;
+  if (g.source === "own_deck") return { role: g.role, typed: { deckName: g.deck_name, cardName: g.card_name ?? "", message: g.message } };
+  if (g.pick === null || !g.order) return null;
+  const id = g.order[g.pick]!;
+  const m = applyOracleOverrides(oracleMeaningIn(id, locale), await liveSnapshot(db, "meanings", false, locale));
+  return { role: g.role, name: oracleName(id, locale), ...(locale === "zh" ? { alias: oracleCard(id).name } : {}), meaning: `${m.message} ${g.role === "theme" ? m.asTheme : m.asAdvice}` };
 }

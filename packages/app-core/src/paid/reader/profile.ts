@@ -11,6 +11,8 @@ export interface DeskProfile {
   focus: string[];
   /** The languages they read in; saved at once (no approval: it is a choice from a list, not free text). */
   languages: string[];
+  /** "I read oracle cards" (guidance card): saved at once, like the languages. */
+  readsOracle: boolean;
   approved: boolean;
   /** A change waiting for the owner's approval, if any. */
   pending: { displayName: string | null; bio: string | null; focus: string[] | null } | null;
@@ -37,6 +39,7 @@ export async function deskProfile(db: AnyDb, readerId: string): Promise<{ profil
       bio: p.bio ?? "",
       focus: p.focus ?? [],
       languages: p.languages ?? ["en"],
+      readsOracle: p.readsOracle,
       approved: p.approvedAt !== null,
       pending: pending ? { displayName: p.pendingDisplayName, bio: p.pendingBio, focus: p.pendingFocus } : null
     },
@@ -67,6 +70,16 @@ export async function setLanguages(db: AnyDb, readerId: string, languages: reado
   const chosen = (["en", "zh"] as const).filter((l) => languages.includes(l));
   if (!chosen.length) throw new HttpError(400, "invalid_input", { fields: ["languages"] });
   const saved = await db.update(schema.readerProfile).set({ languages: chosen, updatedAt: now }).where(eq(schema.readerProfile.userId, readerId)).returning({ id: schema.readerProfile.userId });
+  if (!saved.length) throw new HttpError(409, "no_profile");
+}
+
+/**
+ * "I read oracle cards" (spec 2026-12-09 §6.6): only these readers are offered requests with a guidance card. Saved
+ * at once, like the languages; requests the reader already has keep their card.
+ */
+export async function setReadsOracle(db: AnyDb, readerId: string, on: boolean, now: Date): Promise<void> {
+  await reader(db, readerId);
+  const saved = await db.update(schema.readerProfile).set({ readsOracle: on, updatedAt: now }).where(eq(schema.readerProfile.userId, readerId)).returning({ id: schema.readerProfile.userId });
   if (!saved.length) throw new HttpError(409, "no_profile");
 }
 

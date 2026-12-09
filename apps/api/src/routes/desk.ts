@@ -1,9 +1,9 @@
-import { answerFollowUp, sendReply, saveDraft } from "@astro/app-core/paid/reader/reply";
+import { answerFollowUp, sendReply, saveDraft, setGuidanceRole } from "@astro/app-core/paid/reader/reply";
 import { accept, claim, deskLists, deskRequest, pass, release } from "@astro/app-core/paid/reader/desk";
 import { readerPickSealed, readerRecordOwnDeck } from "@astro/app-core/paid/reader/draw";
-import { DECKS } from "@astro/cards";
+import { DECKS, GUIDANCE_ROLES } from "@astro/cards";
 import { deskEarnings } from "@astro/app-core/paid/reader/earnings";
-import { deskProfile, monthTotal, saveProfile, setLanguages, setSwitches } from "@astro/app-core/paid/reader/profile";
+import { deskProfile, monthTotal, saveProfile, setLanguages, setReadsOracle, setSwitches } from "@astro/app-core/paid/reader/profile";
 import { readerStatus } from "@astro/app-core/readers";
 import { deskReviews, reportReview } from "@astro/app-core/reviews";
 import { schema } from "@astro/db";
@@ -39,7 +39,7 @@ const change = <S extends z.ZodType>(schema: S, fn: (c: C, w: Who, body: z.infer
   });
 
 const empty = z.object({});
-const reply = z.object({ paragraphs: z.array(z.string().max(1_200)).min(1).max(6), closing: z.string().max(300) });
+const reply = z.object({ paragraphs: z.array(z.string().max(1_200)).min(1).max(7), closing: z.string().max(300) });
 const id = (c: C) => c.req.param("id") ?? "";
 const ok = (c: C) => c.json({ ok: true });
 
@@ -102,6 +102,14 @@ export function deskRoutes(app: App) {
   );
 
   app.put(
+    "/desk/oracle",
+    change(z.object({ on: z.boolean() }), async (c, w, body) => {
+      await setReadsOracle(c.get("db")(), w.uid, body.on, now(c));
+      return ok(c);
+    })
+  );
+
+  app.put(
     "/desk/switches",
     change(z.object({ takingRequests: z.boolean(), checkDefault: z.boolean() }), async (c, w, body) => {
       await setSwitches(c.get("db")(), w.uid, body, now(c));
@@ -134,6 +142,15 @@ export function deskRoutes(app: App) {
     "/desk/:id/own-deck",
     change(z.object({ deck: z.enum(DECKS).default("astro"), positions: z.array(z.object({ card: z.string().min(1).max(40), reversed: z.boolean() })).min(1).max(6) }), async (c, w, body) => {
       await readerRecordOwnDeck(c.get("db")(), w.uid, id(c), { positions: body.positions }, now(c), body.deck);
+      return ok(c);
+    })
+  );
+
+  // G14: the reader reads the person's guidance card as the theme or the advice (until it's sent).
+  app.put(
+    "/desk/:id/guidance",
+    change(z.object({ role: z.enum(GUIDANCE_ROLES) }), async (c, w, body) => {
+      await setGuidanceRole(c.get("db")(), w.uid, id(c), body.role, now(c));
       return ok(c);
     })
   );

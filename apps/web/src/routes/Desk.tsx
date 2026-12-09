@@ -173,7 +173,7 @@ function Lists({ lists }: { lists: DeskLists }) {
     refreshData();
   }
   const item = "panel flex flex-col gap-2.5 p-4";
-  const title = (q: QueueItem) => `${q.firstName} · ${q.followUp ? t("app.desk.follow_up_item") : spreadOf(t, q.spread)}`;
+  const title = (q: QueueItem) => `${q.firstName} · ${q.followUp ? t("app.desk.follow_up_item") : spreadOf(t, q.spread)}${q.guidance && !q.followUp ? ` ${t("app.guidance.today_plus")}` : ""}`;
   return (
     <>
       {note ? (

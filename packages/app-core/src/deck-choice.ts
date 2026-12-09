@@ -30,3 +30,33 @@ export async function drawDeckFor(db: AnyDb, userId: string | null): Promise<Dra
   if (!userId) return "astro";
   return drawDeckShape(await drawDeckQuery(db, userId));
 }
+
+/** The owner's guidance card switch, read inside another query like `deckOfferedSql`. */
+export const guidanceOfferedSql = sql<boolean>`coalesce((select value #>> '{}' = 'true' from app_setting where key = 'guidance_cards'), ${sql.raw(String(SETTINGS.guidance_cards.default))})`;
+
+export interface DrawChoice {
+  deck: DrawDeckId;
+  /** The guidance card to seal with the next draw: the person's role while the switch is on, else none. */
+  guidance: "theme" | "advice" | null;
+}
+
+/** The query behind `drawChoiceFor`: deck, guidance role and both switches, in one round trip. */
+export function drawChoiceQuery(db: AnyDb, userId: string) {
+  return db
+    .select({ deck: schema.user.deck, offered: deckOfferedSql, guidanceRole: schema.user.guidanceRole, guidanceOffered: guidanceOfferedSql })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .limit(1);
+}
+
+export function drawChoiceShape(rows: { deck: string | null; offered: unknown; guidanceRole: string | null; guidanceOffered: unknown }[]): DrawChoice {
+  const r = rows[0];
+  const role = r && isOffered(r.guidanceOffered) && (r.guidanceRole === "theme" || r.guidanceRole === "advice") ? r.guidanceRole : null;
+  return { deck: drawDeckShape(rows), guidance: role };
+}
+
+/** What a person's next sealed draw uses: deck and guidance card. Guests: Astro's deck, no guidance card. One query. */
+export async function drawChoiceFor(db: AnyDb, userId: string | null): Promise<DrawChoice> {
+  if (!userId) return { deck: "astro", guidance: null };
+  return drawChoiceShape(await drawChoiceQuery(db, userId));
+}

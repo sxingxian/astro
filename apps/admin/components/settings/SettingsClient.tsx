@@ -18,6 +18,7 @@ export interface SiteSettings {
   season_new_year: boolean;
   season_birthday: boolean;
   astro_marseille: boolean;
+  guidance_cards: boolean;
   telegram_partner_on: boolean;
 }
 
@@ -43,6 +44,7 @@ interface Draft {
   season_new_year: boolean;
   season_birthday: boolean;
   astro_marseille: boolean;
+  guidance_cards: boolean;
   telegram_partner_on: boolean;
 }
 
@@ -58,6 +60,7 @@ const LABELS: Record<string, string> = {
   season_new_year: "New Year's Eve",
   season_birthday: "Birthday",
   astro_marseille: "Astro Marseille",
+  guidance_cards: "Guidance cards",
   telegram_partner_on: "Telegram readings",
 };
 
@@ -73,6 +76,7 @@ const toDraft = (s: SiteSettings): Draft => ({
   season_new_year: s.season_new_year,
   season_birthday: s.season_birthday,
   astro_marseille: s.astro_marseille,
+  guidance_cards: s.guidance_cards,
   telegram_partner_on: s.telegram_partner_on,
 });
 
@@ -97,10 +101,11 @@ const fromDraft = (d: Draft) => ({
   season_new_year: d.season_new_year,
   season_birthday: d.season_birthday,
   astro_marseille: d.astro_marseille,
+  guidance_cards: d.guidance_cards,
   telegram_partner_on: d.telegram_partner_on,
 });
 
-export function SettingsClient({ initial, nextOpen, marseillePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode }) {
+export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode; oraclePreview?: ReactNode }) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const [busy, setBusy] = useState(false);
@@ -389,6 +394,31 @@ export function SettingsClient({ initial, nextOpen, marseillePreview }: { initia
           </div>
           {marseillePreview}
         </section>
+        <section className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]" aria-labelledby="guidance-h">
+          <h2 id="guidance-h" className="m-0 text-base font-semibold">Guidance cards</h2>
+          <p className="m-0 text-sm text-muted">
+            One Astro Oracle card beside the tarot. People with an account choose Theme, Advice or None on Today.
+            Turning this off stops new guidance cards from the next draw; readings already started keep theirs, and
+            people can still note a card from their own oracle deck on a log. Check the meanings in Card library →
+            Astro Oracle before turning it on.
+          </p>
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <span id="guidance-switch" className="text-sm">Offer guidance cards</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.guidance_cards}
+              aria-labelledby="guidance-switch"
+              onClick={() => set("guidance_cards", !draft.guidance_cards)}
+              className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.guidance_cards ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.guidance_cards ? "translate-x-5 bg-night" : "bg-moon"}`}
+              />
+            </button>
+          </div>
+          {oraclePreview}
+        </section>
         <section
           className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]"
           aria-labelledby="telegram-h"
@@ -428,7 +458,7 @@ export function SettingsClient({ initial, nextOpen, marseillePreview }: { initia
             ? "Pause the app for everyone? Enter the code from your authenticator app to continue."
             : "Allow readings in Metadosi's Telegram bots? Enter the code from your authenticator app to continue."
         }
-        confirmLabel="Pause the app"
+        confirmLabel={draft.maintenance_mode && !saved.maintenance_mode ? "Pause the app" : "Allow Telegram readings"}
         onConfirm={send}
         onCancel={() => setAsking(false)}
       />

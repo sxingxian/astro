@@ -1,5 +1,5 @@
 {
-  "id": "6c5fd735-6af9-468e-8986-fad40ea18dad",
+  "id": "de70918e-fc4a-4dac-9791-e487adb983b1",
   "prevId": "dc4fe68e-74bf-48bd-862c-2b3bd34e741d",
   "version": "7",
   "dialect": "postgresql",
@@ -736,12 +736,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "partner_subject": {
-          "name": "partner_subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "spread": {
           "name": "spread",
           "type": "text",
@@ -900,50 +894,6 @@
           "method": "btree",
           "with": {}
         },
-        "draw_session_partner_day_uq": {
-          "name": "draw_session_partner_day_uq",
-          "columns": [
-            {
-              "expression": "partner_subject",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "spread",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "local_day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"draw_session\".\"partner_subject\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "draw_session_partner_created_idx": {
-          "name": "draw_session_partner_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"draw_session\".\"partner_subject\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "draw_session_user_completed_idx": {
           "name": "draw_session_user_completed_idx",
           "columns": [
@@ -1033,11 +983,7 @@
         },
         "draw_session_actor_check": {
           "name": "draw_session_actor_check",
-          "value": "num_nonnulls(\"draw_session\".\"user_id\", \"draw_session\".\"guest_hash\", \"draw_session\".\"partner_subject\") = 1"
-        },
-        "draw_session_partner_check": {
-          "name": "draw_session_partner_check",
-          "value": "\"draw_session\".\"partner_subject\" is null or (\"draw_session\".\"partner_subject\" ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and \"draw_session\".\"kind\" = 'daily')"
+          "value": "(\"draw_session\".\"user_id\" is null) <> (\"draw_session\".\"guest_hash\" is null)"
         },
         "draw_session_kind_check": {
           "name": "draw_session_kind_check",
@@ -1100,6 +1046,176 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.guidance_card": {
+      "name": "guidance_card",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_reading_id": {
+          "name": "paid_reading_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order": {
+          "name": "order",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "salt": {
+          "name": "salt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "char(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pick": {
+          "name": "pick",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deck_name": {
+          "name": "deck_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "card_name": {
+          "name": "card_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "picked_at": {
+          "name": "picked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "guidance_card_session_id_draw_session_id_fk": {
+          "name": "guidance_card_session_id_draw_session_id_fk",
+          "tableFrom": "guidance_card",
+          "tableTo": "draw_session",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "guidance_card_paid_reading_id_paid_reading_id_fk": {
+          "name": "guidance_card_paid_reading_id_paid_reading_id_fk",
+          "tableFrom": "guidance_card",
+          "tableTo": "paid_reading",
+          "columnsFrom": [
+            "paid_reading_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "guidance_card_session_id_unique": {
+          "name": "guidance_card_session_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "session_id"
+          ]
+        },
+        "guidance_card_paid_reading_id_unique": {
+          "name": "guidance_card_paid_reading_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "paid_reading_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "guidance_card_link_check": {
+          "name": "guidance_card_link_check",
+          "value": "(\"guidance_card\".\"session_id\" is null) <> (\"guidance_card\".\"paid_reading_id\" is null)"
+        },
+        "guidance_card_role_check": {
+          "name": "guidance_card_role_check",
+          "value": "\"guidance_card\".\"role\" is null or \"guidance_card\".\"role\" in ('theme', 'advice')"
+        },
+        "guidance_card_role_set_check": {
+          "name": "guidance_card_role_set_check",
+          "value": "\"guidance_card\".\"role\" is not null or \"guidance_card\".\"paid_reading_id\" is not null"
+        },
+        "guidance_card_source_check": {
+          "name": "guidance_card_source_check",
+          "value": "\"guidance_card\".\"source\" in ('sealed', 'own_deck')"
+        },
+        "guidance_card_sealed_check": {
+          "name": "guidance_card_sealed_check",
+          "value": "\"guidance_card\".\"source\" <> 'sealed' or (cardinality(\"guidance_card\".\"order\") = 52 and \"guidance_card\".\"salt\" is not null and \"guidance_card\".\"fingerprint\" is not null and \"guidance_card\".\"deck_name\" is null and \"guidance_card\".\"card_name\" is null and \"guidance_card\".\"message\" is null and (\"guidance_card\".\"pick\" is null or \"guidance_card\".\"pick\" between 0 and 51))"
+        },
+        "guidance_card_typed_check": {
+          "name": "guidance_card_typed_check",
+          "value": "\"guidance_card\".\"source\" <> 'own_deck' or (\"guidance_card\".\"order\" is null and \"guidance_card\".\"salt\" is null and \"guidance_card\".\"fingerprint\" is null and \"guidance_card\".\"pick\" is null and \"guidance_card\".\"paid_reading_id\" is null and char_length(\"guidance_card\".\"card_name\") between 1 and 60 and (\"guidance_card\".\"deck_name\" is null or char_length(\"guidance_card\".\"deck_name\") between 1 and 60) and (\"guidance_card\".\"message\" is null or char_length(\"guidance_card\".\"message\") between 1 and 280))"
+        },
+        "guidance_card_picked_check": {
+          "name": "guidance_card_picked_check",
+          "value": "(\"guidance_card\".\"pick\" is null) = (\"guidance_card\".\"picked_at\" is null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.guideline_acceptance": {
@@ -2232,6 +2348,12 @@
           "notNull": true,
           "default": "'astro'"
         },
+        "guidance": {
+          "name": "guidance",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2289,6 +2411,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "reader_log_entry_guidance_check": {
+          "name": "reader_log_entry_guidance_check",
+          "value": "\"reader_log_entry\".\"guidance\" is null or (jsonb_typeof(\"reader_log_entry\".\"guidance\") = 'object' and octet_length(\"reader_log_entry\".\"guidance\"::text) <= 2000)"
+        },
         "reader_log_entry_deck_check": {
           "name": "reader_log_entry_deck_check",
           "value": "\"reader_log_entry\".\"deck\" in ('astro', 'medieval_feathers')"
@@ -2535,6 +2661,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{en}'::text[]"
+        },
+        "reads_oracle": {
+          "name": "reads_oracle",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -3958,6 +4091,26 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'astro'"
+        },
+        "guidance_role": {
+          "name": "guidance_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'advice'"
+        },
+        "paid_guidance": {
+          "name": "paid_guidance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "oracle_deck_name": {
+          "name": "oracle_deck_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3977,6 +4130,18 @@
         "user_deck_check": {
           "name": "user_deck_check",
           "value": "\"user\".\"deck\" in ('astro', 'astro_marseille')"
+        },
+        "user_guidance_role_check": {
+          "name": "user_guidance_role_check",
+          "value": "\"user\".\"guidance_role\" in ('theme', 'advice', 'none')"
+        },
+        "user_paid_guidance_check": {
+          "name": "user_paid_guidance_check",
+          "value": "\"user\".\"paid_guidance\" in ('theme', 'advice', 'none')"
+        },
+        "user_oracle_deck_name_check": {
+          "name": "user_oracle_deck_name_check",
+          "value": "\"user\".\"oracle_deck_name\" is null or char_length(\"user\".\"oracle_deck_name\") between 1 and 60"
         },
         "user_locale_check": {
           "name": "user_locale_check",

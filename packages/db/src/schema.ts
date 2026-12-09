@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, char, check, customType, date, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, char, check, customType, date, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -31,8 +31,14 @@ export const user = pgTable("user", {
   /** The physical deck they last logged a draw with, preset on the log forms (Medieval Feathers, Part A). */
   logDeck: text("log_deck", { enum: ["astro", "medieval_feathers"] }).notNull().default("astro"),
   /** The deck Astro's own sealed draws use (Astro Marseille); guests always draw "astro". */
-  deck: text("deck", { enum: ["astro", "astro_marseille"] }).notNull().default("astro")
-}, (t) => [check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
+  deck: text("deck", { enum: ["astro", "astro_marseille"] }).notNull().default("astro"),
+  /** The guidance card role chosen on Today (guidance card, 9 Dec): kept for the next draw. */
+  guidanceRole: text("guidance_role", { enum: ["theme", "advice", "none"] }).notNull().default("advice"),
+  /** The Ask page's remembered guidance choice: a role for AI readings, "none" when it's off. */
+  paidGuidance: text("paid_guidance", { enum: ["theme", "advice", "none"] }).notNull().default("none"),
+  /** The name of the person's own oracle deck, last typed on Log a draw (60 characters at most). */
+  oracleDeckName: text("oracle_deck_name")
+}, (t) => [check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
   "session",
@@ -174,6 +180,48 @@ export const drawDeck = pgTable(
     picks: integer("picks").array().notNull().default(sql`'{}'::integer[]`)
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.stage] }), check("draw_deck_stage_check", sql`${t.stage} in ('single', 'majors', 'minors')`)]
+);
+
+/**
+ * A reading's guidance card (spec 2026-12-09): one Astro Oracle card, sealed and picked like the tarot, or typed from
+ * the person's own oracle deck. Linked to its draw, or (Part B) to a paid reading whose draw may not exist yet.
+ * `role` is null only on a real reader's paid reading not yet delivered; the reader sets it.
+ */
+export const guidanceCard = pgTable(
+  "guidance_card",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id").unique().references(() => drawSession.id, { onDelete: "cascade" }),
+    paidReadingId: uuid("paid_reading_id").unique().references((): AnyPgColumn => paidReading.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["theme", "advice"] }),
+    source: text("source", { enum: ["sealed", "own_deck"] }).notNull(),
+    order: text("order").array(),
+    salt: text("salt"),
+    fingerprint: char("fingerprint", { length: 32 }),
+    pick: smallint("pick"),
+    deckName: text("deck_name"),
+    cardName: text("card_name"),
+    message: text("message"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    pickedAt: ts("picked_at"),
+    /** Drawn by Astro at random because the person left it (a paid reading's 7-day or, reader-picked, 24-hour rule). */
+    autoPicked: boolean("auto_picked").notNull().default(false)
+  },
+  (t) => [
+    check("guidance_card_link_check", sql`(${t.sessionId} is null) <> (${t.paidReadingId} is null)`),
+    check("guidance_card_role_check", sql`${t.role} is null or ${t.role} in ('theme', 'advice')`),
+    check("guidance_card_role_set_check", sql`${t.role} is not null or ${t.paidReadingId} is not null`),
+    check("guidance_card_source_check", sql`${t.source} in ('sealed', 'own_deck')`),
+    check(
+      "guidance_card_sealed_check",
+      sql`${t.source} <> 'sealed' or (cardinality(${t.order}) = 52 and ${t.salt} is not null and ${t.fingerprint} is not null and ${t.deckName} is null and ${t.cardName} is null and ${t.message} is null and (${t.pick} is null or ${t.pick} between 0 and 51))`
+    ),
+    check(
+      "guidance_card_typed_check",
+      sql`${t.source} <> 'own_deck' or (${t.order} is null and ${t.salt} is null and ${t.fingerprint} is null and ${t.pick} is null and ${t.paidReadingId} is null and char_length(${t.cardName}) between 1 and 60 and (${t.deckName} is null or char_length(${t.deckName}) between 1 and 60) and (${t.message} is null or char_length(${t.message}) between 1 and 280))`
+    ),
+    check("guidance_card_picked_check", sql`(${t.pick} is null) = (${t.pickedAt} is null)`)
+  ]
 );
 
 export const readingNote = pgTable(
@@ -324,10 +372,13 @@ export const readerLogEntry = pgTable(
     spread: text("spread", { enum: ["one", "three_any", "three_pairs"] }).notNull(),
     cards: jsonb("cards").notNull(),
     deck: text("deck", { enum: ["astro", "medieval_feathers"] }).notNull().default("astro"),
+    /** An oracle card from the reader's own deck, in their words: { role, deck?, card, words? } (guidance card). */
+    guidance: jsonb("guidance"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [
+    check("reader_log_entry_guidance_check", sql`${t.guidance} is null or (jsonb_typeof(${t.guidance}) = 'object' and octet_length(${t.guidance}::text) <= 2000)`),
     check("reader_log_entry_deck_check", sql`${t.deck} in ('astro', 'medieval_feathers')`),
     check("reader_log_entry_place_check", sql`${t.place} in ('in_person', 'online', 'event')`),
     check("reader_log_entry_spread_check", sql`${t.spread} in ('one', 'three_any', 'three_pairs')`),
@@ -481,7 +532,7 @@ export const textPreview = pgTable(
 
 export const PAID_STATUSES = ["awaiting_payment", "expired", "picking", "writing", "ready", "refunding", "refunded", "offered", "queued", "claimed", "reader_picking", "checking", "follow_up", "answered"] as const;
 export const PAID_STEPS = ["write", "check_1", "check_2", "revise", "screen_1", "screen_2"] as const;
-export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual", "no_reader", "cancelled"] as const;
+export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question", "stuck", "amount_mismatch", "manual", "no_reader", "cancelled", "oracle_off"] as const;
 /** What a reader says they focus on (profile tags). */
 export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 export const CURRENCIES = ["sgd", "usd"] as const;
@@ -655,6 +706,8 @@ export const readerProfile = pgTable(
     digestAt: ts("digest_at"),
     /** The languages they read in, shown on their Ask card (Plan 5 Part 4a). */
     languages: text("languages").array().notNull().default(sql`'{en}'::text[]`),
+    /** "I read oracle cards" (guidance card): only these readers get requests with a guidance card. */
+    readsOracle: boolean("reads_oracle").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [

@@ -1,3 +1,4 @@
+import { GUIDANCE_ROLES, type GuidanceRole } from "@astro/cards";
 import { emailWording } from "../../copy";
 import { and, eq, gt, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { followUpAnsweredEmail, getSettings, HttpError, noContact, readerFollowUpEmail, readerReadyEmail } from "@astro/server";
@@ -17,7 +18,7 @@ export class ContactDetailsError extends HttpError {
   }
 }
 
-/** A reader's reply within the same limits as an AI reading's (Part 2a): 1–6 paragraphs, a closing question. */
+/** A reader's reply within the same limits as an AI reading's (Part 2a): 1–7 paragraphs, a closing question. */
 function validReply(reply: unknown, spread: "one" | "three"): Draft {
   const parsed = parseDraft(JSON.stringify(reply ?? null), spread);
   if (!parsed || "declined" in parsed) throw new HttpError(422, "bad_reply");
@@ -42,12 +43,12 @@ async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: D
   return r.spread;
 }
 
-/** Work in progress: up to 6 paragraphs and a closing, any of them still empty, within the same length limits. */
+/** Work in progress: up to 7 paragraphs (one more for a guidance card) and a closing, any of them still empty, within the same length limits. */
 function validDraft(draft: unknown, spread: "one" | "three"): Draft {
   const d = draft as { paragraphs?: unknown; closing?: unknown } | null;
   const paragraphs = Array.isArray(d?.paragraphs) ? d.paragraphs : null;
   const closing = typeof d?.closing === "string" ? d.closing : null;
-  if (!paragraphs || paragraphs.length < 1 || paragraphs.length > 6 || closing === null || closing.length > 300) throw new HttpError(422, "bad_reply");
+  if (!paragraphs || paragraphs.length < 1 || paragraphs.length > 7 || closing === null || closing.length > 300) throw new HttpError(422, "bad_reply");
   if (!paragraphs.every((p): p is string => typeof p === "string" && p.length <= 1_200)) throw new HttpError(422, "bad_reply");
   if (paragraphs.reduce((n, p) => n + p.length, 0) + closing.length > (spread === "one" ? 2_000 : 4_000)) throw new HttpError(422, "bad_reply");
   return { paragraphs, closing };
@@ -81,6 +82,8 @@ export async function sendReply(deps: { db: AnyDb; send: Send; notify: Notify },
   if (!noContact(reply.closing)) throw new ContactDetailsError("closing");
   const [profile] = await db.select({ locked: schema.readerProfile.checkLocked }).from(schema.readerProfile).where(eq(schema.readerProfile.userId, readerId));
   const check = input.check || profile?.locked !== false;
+  // A guidance card's role is the reader's to choose before sending (G14).
+  if (rowsOf(await db.execute(sql`select 1 from guidance_card where paid_reading_id = ${readingId}::uuid and role is null`)).length) throw new HttpError(422, "guidance_role");
 
   const pr = schema.paidReading;
   const held = and(eq(pr.id, readingId), eq(pr.readerId, readerId), eq(pr.status, "claimed"), gt(pr.holdUntil, now));
@@ -213,4 +216,23 @@ export async function deliverAnswer(
   const [person] = rowsOf<{ email: string; locale: string }>(await deps.db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
   if (person) await deps.notify.mail(followUpAnsweredEmail(person.email, `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(deps.db, person.locale))).catch(() => console.error("astro-api: answer email not sent", readingId));
   return true;
+}
+
+/**
+ * The reader sets whether the guidance card is the theme or the advice (G14). Only the reader holding the request,
+ * while they hold it and before it's sent: once delivered (or while being checked) it can't change.
+ */
+export async function setGuidanceRole(db: AnyDb, readerId: string, readingId: string, role: GuidanceRole, now: Date): Promise<void> {
+  await activeReader(db, readerId);
+  if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
+  if (!GUIDANCE_ROLES.includes(role)) throw new HttpError(422, "guidance_role");
+  const done = rowsOf(
+    await db.execute(sql`
+      update guidance_card g set role = ${role}
+      from paid_reading r
+      where g.paid_reading_id = r.id and r.id = ${readingId}::uuid and r.kind = 'reader' and r.reader_id = ${readerId}
+        and r.status in ('claimed', 'reader_picking') and r.hold_until > ${now.toISOString()}::timestamptz
+      returning g.id`)
+  );
+  if (!done.length) throw new HttpError(409, "not_held");
 }

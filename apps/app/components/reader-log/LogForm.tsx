@@ -12,6 +12,7 @@ import { postJson } from "@/lib/client";
 import { deckCardName, deckFace } from "@/lib/deck";
 import { go } from "@/lib/go";
 import { earliest } from "@/lib/date-field";
+import { typedCardBody, typedCardOk, TypedCardFields, type TypedCard } from "../guidance/GuidanceFields";
 
 type Pick = CardPick | null;
 interface Position { label: string; card: Pick; clarifier: Pick }
@@ -29,6 +30,8 @@ export interface LogFormValue {
   deck?: DeckId;
   positions: Position[];
   extras: Extra[];
+  /** An oracle card from the reader's own deck, in their words (guidance card, spec 2026-12-09 §6.7). */
+  guidance?: TypedCard | null;
 }
 type Target = { kind: "card" | "clarifier" | "extra"; index: number };
 
@@ -108,6 +111,7 @@ export function LogForm({ initial, today, lastDeck }: { initial: LogFormValue; t
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (v.positions.some((p) => !p.card || (pairs && !p.clarifier)) || v.extras.some((x) => !x.card) || !v.consent) return setError(t("app.log.invalid"));
+    if (v.guidance && !typedCardOk(v.guidance)) return setError(t("app.guidance.log_bad"));
     setBusy(true);
     setError(null);
     const body = {
@@ -119,12 +123,13 @@ export function LogForm({ initial, today, lastDeck }: { initial: LogFormValue; t
       consent: v.consent,
       spread: v.spread,
       deck,
-      cards: { positions: v.positions.map((p) => ({ label: p.label, card: p.card, ...(pairs ? { clarifier: p.clarifier } : {}) })), extras: v.extras }
+      cards: { positions: v.positions.map((p) => ({ label: p.label, card: p.card, ...(pairs ? { clarifier: p.clarifier } : {}) })), extras: v.extras },
+      guidance: v.guidance ? typedCardBody(v.guidance) : null
     };
     const res = v.id ? await postJson(`/api/reader/log/${v.id}`, body, {}, "PUT") : await postJson("/api/reader/log", body);
     setBusy(false);
     if (res.ok) return go("/desk/log", { replace: true });
-    setError(t(res.status === 400 ? "app.log.invalid" : "app.common.went_wrong"));
+    setError(t(res.status === 422 ? "app.guidance.log_bad" : res.status === 400 ? "app.log.invalid" : "app.common.went_wrong"));
   }
 
   async function remove() {
@@ -211,6 +216,21 @@ export function LogForm({ initial, today, lastDeck }: { initial: LogFormValue; t
             {t("app.log.add_extra")}
           </button>
         ) : null}
+      </fieldset>
+
+      <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-testid="log-oracle">
+        <legend className="mb-1 p-0 text-sm font-medium text-haze">{t("app.guidance.reader_label")}</legend>
+        {v.guidance ? (
+          <>
+            <TypedCardFields value={v.guidance} onChange={(guidance) => set({ guidance })} idPrefix="log-g" />
+            <button type="button" onClick={() => set({ guidance: null })} className="flex min-h-11 items-center self-start text-sm text-muted">{t("app.guidance.reader_remove")}</button>
+          </>
+        ) : (
+          <button type="button" onClick={() => set({ guidance: { role: "advice", deckName: "", cardName: "", message: "" } })} className="flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-accent">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            {t("app.guidance.reader_add")}
+          </button>
+        )}
       </fieldset>
 
       <div className="field">

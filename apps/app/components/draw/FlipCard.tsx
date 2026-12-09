@@ -17,7 +17,7 @@ type Phase = "back" | "lifting" | "flipped" | "landed";
  * 6 Dec). `sparks` throws a small burst of sparks as this card turns (one card per reading). Reduced motion gets a short
  * crossfade instead (globals.css), and no sparks.
  */
-export function FlipCard({ children, width, height, delay = 0, sparks = false, landed = false }: { children: ReactNode; width: number; height: number; delay?: number; sparks?: boolean; landed?: boolean }) {
+export function FlipCard({ children, width, height, delay = 0, sparks = false, landed = false, oracle = false }: { children: ReactNode; width: number; height: number; delay?: number; sparks?: boolean; landed?: boolean; oracle?: boolean }) {
   // `landed`: already turned (the full-screen reveal showed it), so it starts face up with no animation.
   const [phase, setPhase] = useState<Phase>(landed ? "landed" : "back");
   const [instant, setInstant] = useState(landed);
@@ -44,7 +44,7 @@ export function FlipCard({ children, width, height, delay = 0, sparks = false, l
   return (
     <div className={cls} style={{ width, height }}>
       <div className="flip-inner">
-        <div className="flip-side flip-back" aria-hidden="true"><CardBack /></div>
+        <div className="flip-side flip-back" aria-hidden="true">{oracle ? <div className="oracle-back size-full" /> : <CardBack />}</div>
         <div className="flip-side flip-face">{children}</div>
       </div>
       {sparks && turned && !instant ? <FlipSparks width={width} height={height} /> : null}

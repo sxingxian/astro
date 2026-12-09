@@ -14,6 +14,8 @@ export interface ShareInput {
   lines: string[];
   /** A sealed shuffle that can be checked. False for own-deck draws, so the fair-shuffle line never shows. */
   verified: boolean;
+  /** The reading's guidance card, as one gold line under the cards ("Advice · Patience"), or none. */
+  guidance?: string | null;
   host: string;
   copy: { invite: string; fair: string };
 }
@@ -38,6 +40,7 @@ const ACCENT = "#8CB2FF";
 const MOON = "#E6ECF5";
 const HAZE = "#A9B4C8";
 const SOFT = "#D9E0EA";
+const GOLD = "#E9B44C"; // the guidance card line: gold belongs to the cards
 
 // Chinese text uses the phone's own Chinese fonts (no download); Latin letters keep Astro's fonts (Geist).
 const CJK = `"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif`;
@@ -167,6 +170,7 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
       textBlock(fitText(labelText, INNER, 1, labelFont, measure), labelFont, 33, 44, ACCENT),
       textBlock(question ? fitText(`“${question}”`, INNER, 4, qFont, measure) : [], qFont, 60, 72, MOON),
       one ? cardsBlock(input, 420, 694, 0, measure) : cardsBlock(input, 136, 226, 30, measure),
+      textBlock(input.guidance ? fitText(input.guidance.toUpperCase(), INNER, 1, sans(33, 600), measure) : [], sans(33, 600), 33, 44, GOLD),
       textBlock(lines.flatMap((l) => fitText(l, INNER, one ? 3 : 2, lineFont, measure)), lineFont, 42, 54, SOFT)
     ];
     // Footer, from the bottom up: host, invite, then the fair-shuffle line for sealed draws only.
@@ -214,11 +218,12 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
   const qLines = question ? fitText(`“${question}”`, INNER, 3, qFont, measure) : [];
   const lLines = lines.flatMap((l) => fitText(l, INNER, one ? 2 : 1, lineFont, measure));
   // One card grows into whatever room the text leaves.
-  const textH = (qLines.length ? qLines.length * 56 + 32 : 0) + (lLines.length ? lLines.length * 40 + 32 : 0);
+  const textH = (qLines.length ? qLines.length * 56 + 32 : 0) + (lLines.length ? lLines.length * 40 + 32 : 0) + (input.guidance ? 54 : 0);
   const cardH = Math.max(260, Math.min(520, footTop - 32 - top - textH));
   const blocks: Block[] = [
     textBlock(qLines, qFont, 46, 56, MOON),
     one ? cardsBlock(input, Math.round(cardH * 0.6), cardH, 0, measure) : cardsBlock(input, 124, 208, 20, measure),
+    textBlock(input.guidance ? fitText(input.guidance.toUpperCase(), INNER, 1, sans(22, 600), measure) : [], sans(22, 600), 22, 30, GOLD),
     textBlock(lLines, lineFont, 30, 40, SOFT)
   ];
   items.push(...stack(blocks, 32, top, footTop - 32));

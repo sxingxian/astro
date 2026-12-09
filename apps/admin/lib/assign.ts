@@ -35,6 +35,12 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
   const [before] = rowsOf<{ reader_id: string | null; user_id: string }>(await db.execute(sql`select reader_id, user_id from paid_reading where id = ${readingId}::uuid and kind = 'reader'`));
   if (!before) throw new HttpError(404, "not_found");
   if (before.user_id === readerId) throw new HttpError(422, "not_a_reader");
+  // A reading with a guidance card only goes to a reader who reads oracle cards (spec 2026-12-09 §6.4).
+  const [oracle] = rowsOf<{ ok: boolean }>(
+    await db.execute(sql`select not exists (select 1 from guidance_card g where g.paid_reading_id = ${readingId}::uuid)
+      or coalesce((select reads_oracle from reader_profile where user_id = ${readerId}), false) as ok`)
+  );
+  if (!oracle?.ok) throw new HttpError(422, "tarot_only");
 
   const { reader_hold_hours: hours } = await getSettings(db, ["reader_hold_hours"] as const);
   const hold = new Date(now.getTime() + hours * H).toISOString();

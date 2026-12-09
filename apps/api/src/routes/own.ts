@@ -1,4 +1,5 @@
 import { NOTE_MAX } from "@astro/app-core/journal";
+import { GuidanceInput } from "@astro/app-core/guidance-input";
 import { DECKS } from "@astro/cards";
 import { deleteOwnDraw, logOwnDraw, ownDraw } from "@astro/app-core/own";
 import { askOptions, startCheckout } from "@astro/app-core/paid/checkout";
@@ -13,7 +14,8 @@ const logBody = z.object({
   deck: z.enum(DECKS).default("astro"),
   positions: z.array(z.object({ card: z.string().max(40), reversed: z.boolean() })).min(1).max(12), // the exact count is checked with the cards, as bad_cards
   question: z.string().max(400).optional(),
-  note: z.string().max(NOTE_MAX + 200).optional()
+  note: z.string().max(NOTE_MAX + 200).optional(),
+  guidance: GuidanceInput.optional()
 });
 
 /** Draws people log from their own physical deck (Plan 5 Part 1). */
@@ -22,7 +24,7 @@ export function ownRoutes(app: App) {
     "/own",
     mutation(logBody, async (c, { user, body }) => {
       try {
-        return c.json(await logOwnDraw(c.get("db")(), user.uid, user.tz, { spread: body.spread, deck: body.deck, cards: { positions: body.positions }, question: body.question, note: body.note }, new Date(c.get("now")())));
+        return c.json(await logOwnDraw(c.get("db")(), user.uid, user.tz, { spread: body.spread, deck: body.deck, cards: { positions: body.positions }, question: body.question, note: body.note, guidance: body.guidance }, new Date(c.get("now")())));
       } catch (e) {
         return failure(c, e);
       }

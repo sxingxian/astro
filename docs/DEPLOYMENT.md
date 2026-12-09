@@ -982,7 +982,56 @@ Paid challenges (§26) still charge at checkout, as before.
 
 **Workers Free:** opening **Log a draw** makes one extra request (`/api/own/options`, the same work as the saved draw's AI box already does). Nothing else changes.
 
-## 36. Telegram readings through Metadosi (step 1: free readings)
+## 37. Guidance cards, Part A (an Astro Oracle card beside the tarot)
+
+> **Why:** People with an account can add one **guidance card** from **Astro Oracle**, Astro's own 52-card oracle deck, to their daily card, Three pairs and seasonal spreads. They choose **Theme** (drawn first), **Advice** (drawn last) or **None** on Today. A logged draw can carry an Astro Oracle card or a card from the person's own oracle deck, typed in their own words. Readers can switch on **I read oracle cards** on their Desk (used by paid readings in Part B). Everything stays hidden until you switch it on.
+
+**Nothing to do before "merge".** No new secrets or Workers. The database update (migration 0026) runs by itself in astro-api's build (§20).
+
+**After the merge (about 20 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Card library → Astro Oracle** (the deck switch above the list): read the 52 cards by set (Suns, Moons, Stars, Orbits), in English and 中文. Each card has its keywords, its message, a line for when it's the theme and a line for when it's the advice. Keywords must stay exactly three, separated by commas (or 、). Edit and **Publish** anything you like.
+3. **Portal → Site settings → Guidance cards**: turn **Offer guidance cards** on. A preview of four cards shows. **Save changes**.
+
+Turning the switch off stops new guidance cards from the next draw. Readings already started keep theirs, and a card from someone's own oracle deck can still be noted on a log.
+
+**Check afterwards (in the app, signed in):**
+
+1. **Today** shows **Guidance card** with **Theme · Advice · None** above the draws. "What's this?" opens the explainer. Your choice is kept when you reload.
+2. Choose **Theme**, then **Draw today's card**: the guidance card's fan of 52 comes first, then today's card. The reading shows **Theme · Guidance card** above the meaning; **Read the full message** opens it.
+3. On another day (or with **Three pairs**), choose **Advice**: the guidance card comes after the tarot and shows below the meaning. If you leave before drawing it, the reading says **Your guidance card is waiting.**
+4. **Verify** on that reading shows a second seal, **Guidance card · Astro Oracle · 52 cards**.
+5. **Journal** shows a small gold chip on the entry; **Patterns** shows **Guidance cards** once you have one.
+6. **Log a draw**: the **Guidance card** row offers **None · Astro Oracle · My oracle deck**. With **My oracle deck**, type a card name (and optionally its deck and message): the saved draw shows your words exactly.
+7. As a reader: **Desk → Profile → I read oracle cards** saves on each tap. The portal's **Readers** page shows **Reads oracle cards** for that reader.
+
+**Workers Free:** no new Worker requests. A draw with a guidance card shuffles 52 more cards inside the same database call (measured 1.1 ms median CPU locally, the same as a draw without one). The oracle faces and meanings are small static files (about 15 KB compressed in all) that load only on readings that have a guidance card.
+
+
+## 38. Guidance cards, Part B (on paid readings)
+
+> **Why:** With **Offer guidance cards** on (§37), Ask gets an **Add a guidance card** row at no extra cost. AI readings choose **Theme** or **Advice** and the AI reads the card with the tarot. A real reader reading can have one only when the person chooses a reader who reads oracle cards; that reader decides Theme or Advice on their Desk before sending. "Any reader" and tarot-only readers read tarot only.
+
+**Nothing to do before "merge".** No new secrets, settings or Workers. The database update (migration 0027: one column on guidance cards and one new refund reason) runs by itself in astro-api's build (§20). Merge Part A (§37) first.
+
+**After the merge (about 15 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. Nothing else to switch on: the §37 switch covers paid readings too. To keep guidance cards off paid readings, leave it off.
+3. Ask each reader who reads oracle cards to turn on **Desk → Profile → I read oracle cards**. The portal's **Readers** page shows who has.
+
+**Check afterwards (in the app, signed in; use test mode in Stripe if you like):**
+
+1. **Ask → AI reading:** under the spread, **Add a guidance card** is off the first time. Turn it on and choose **Advice · drawn last**. Pay, pick your cards: the guidance card's fan comes after the tarot, and the reading shows **Advice · Guidance card** after the cards. Next time Ask remembers the choice.
+2. **Ask → A real reader:** **Any reader** and readers without the tag say they read tarot only. A reader tagged **Reads oracle cards** lets you add it, with no Theme/Advice choice. With **My reader picks**, after paying you land on **Draw your guidance card**; the request goes to the reader only once it's turned (or Astro draws it for you after 24 hours and says so).
+3. **As that reader, Desk → the request:** the card sits beside the tarot with **Read it as: Theme · Advice**. **Send reading** stays off until you choose. After delivery the person sees the role you chose; it can't change.
+4. **Portal → Orders → Assign** on a reading with a guidance card: readers who don't read oracle cards are greyed out ("reads tarot only").
+
+If a reader turns **I read oracle cards** off between someone's checkout and their payment, that payment is let go at once (shown in Orders as **Reader stopped reading oracle cards**) and the person is told why. Requests a reader already holds or was offered stay with them.
+
+**Workers Free:** no new Worker requests. Checkout with a guidance card does one 52-card shuffle (well under 1 ms CPU); the AI steps read one more small row. Queue messages per reading are unchanged.
+## 39. Telegram readings through Metadosi (step 1: free readings)
 
 > **Why:** you want people to get Astro readings in Metadosi's Telegram bots. Metadosi shows the chat; Astro still shuffles, reveals and holds the meanings. This step adds Astro's side only: a private entrypoint, `TarotPartner`, that Metadosi's Worker reaches through a Cloudflare service binding. It has no address on the internet. Design: docs/spec/2026-12-09-telegram-partner-design.md.
 
@@ -993,7 +1042,7 @@ Paid challenges (§26) still charge at checkout, as before.
 1. Make a key: run `openssl rand -hex 32` on your computer, or use any password manager's 64-character hex generator. Keep it for step 2 of Metadosi's guide too.
 2. **Workers & Pages → astro-api → Settings → Variables and Secrets → Add → Secret**: name `PARTNER_METADOSI_KEY`, value the key. Without it every Telegram call is refused.
 
-The database update (migration 0026: a `partner_subject` on draws and the `start_partner_draw` function) runs by itself in astro-api's build (§20). The new rate limit `PARTNER_CALLS` (600 calls a minute) comes with the deploy.
+The database update (migration 0028: a `partner_subject` on draws and the `start_partner_draw` function) runs by itself in astro-api's build (§20). The new rate limit `PARTNER_CALLS` (600 calls a minute) comes with the deploy.
 
 **After the merge**, when Metadosi's side is deployed: **Portal → Settings → Telegram readings → Allow Telegram readings**, then Save and enter your authenticator code. Turning it off stops new readings straight away, with no code needed.
 
