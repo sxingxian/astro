@@ -11,7 +11,10 @@ export interface OrderRow {
   id: string;
   email: string;
   kind: "ai" | "reader";
-  spread: "one" | "three";
+  spread: "one" | "three" | null;
+  /** tarot, or a Zi Wei reading (Part C2) with its scope instead of a spread. */
+  service: "tarot" | "ziwei";
+  ziweiScope: "decade" | "year" | "question" | null;
   /** xtr: Telegram Stars, a partner's order (spec 2026-12-10). */
   currency: "sgd" | "usd" | "xtr";
   amountMinor: number;
@@ -60,6 +63,8 @@ const columns = {
   email: sql<string>`coalesce(${schema.user.email}, 'Telegram (Metadosi)')`,
   kind: p.kind,
   spread: p.spread,
+  service: p.service,
+  ziweiScope: p.ziweiScope,
   currency: p.currency,
   amountMinor: p.amountMinor,
   stripeMode: p.stripeMode,

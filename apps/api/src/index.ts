@@ -147,6 +147,7 @@ export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fet
     now: () => new Date(),
     masterKey: paid.aiMasterKey,
     gatewayUrl: paid.gatewayUrl,
+    ziweiKey: env.ziweiKey,
     ai: raw.AI,
     send: async (m, opts) => void (await paid.readings.send(m, opts)),
     sendMany: async (ms) => void (await paid.readings.sendBatch(ms.map((body) => ({ body })))),

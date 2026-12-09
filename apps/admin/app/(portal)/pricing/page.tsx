@@ -17,14 +17,14 @@ export default async function PricingPage() {
   // Two lookups: the price rows, and every setting this page shows in one query.
   const [prices, s] = await Promise.all([
     listPrices(db),
-    getSettings(db, ["ai_reading_on_sale", "ai_per_person_per_day", "own_ai_per_person_per_day", "stripe_mode", "challenge_mode", "reader_reading_on_sale", "reader_per_person_per_day", "reader_accept_hours", "reader_hold_hours", "reader_deadline_hours", "follow_up_days", "reader_share_percent"] as const)
+    getSettings(db, ["ai_reading_on_sale", "ziwei_ai_on_sale", "ai_per_person_per_day", "own_ai_per_person_per_day", "stripe_mode", "challenge_mode", "reader_reading_on_sale", "reader_per_person_per_day", "reader_accept_hours", "reader_hold_hours", "reader_deadline_hours", "follow_up_days", "reader_share_percent"] as const)
   ]);
-  const { ai_reading_on_sale: onSale, ai_per_person_per_day: limit, own_ai_per_person_per_day: ownLimit, stripe_mode: mode, challenge_mode: challengeMode, ...readerSettings } = s;
+  const { ai_reading_on_sale: onSale, ziwei_ai_on_sale: ziweiOnSale, ai_per_person_per_day: limit, own_ai_per_person_per_day: ownLimit, stripe_mode: mode, challenge_mode: challengeMode, ...readerSettings } = s;
   const env = getEnv();
   return (
     <>
       <PageHeader title="Pricing" lede="What a paid reading costs, in Singapore dollars for Singapore and US dollars everywhere else. Each saved price is synced to Stripe before it's used." />
-      <PricingClient prices={prices.map((p) => ({ ...p, updatedAt: p.updatedAt?.toISOString() ?? null }))} onSale={onSale} limit={limit} ownLimit={ownLimit} mode={mode} connected={{ test: Boolean(pricesStripe(env, "test")), live: Boolean(pricesStripe(env, "live")) }} readerSettings={readerSettings} challengeMode={challengeMode} />
+      <PricingClient prices={prices.map((p) => ({ ...p, updatedAt: p.updatedAt?.toISOString() ?? null }))} onSale={onSale} limit={limit} ownLimit={ownLimit} mode={mode} connected={{ test: Boolean(pricesStripe(env, "test")), live: Boolean(pricesStripe(env, "live")) }} readerSettings={readerSettings} challengeMode={challengeMode} ziweiOnSale={ziweiOnSale} />
     </>
   );
 }

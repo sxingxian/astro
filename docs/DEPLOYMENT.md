@@ -1175,3 +1175,27 @@ Nothing to set up: the database update (migration 0033, which lets a Telegram pe
 3. If Numbers is switched on, its tab shows the same pass as active.
 
 **Workers Free:** reading the pass takes about 2 ms CPU; the day's lines about 1 ms. The daily insight itself is worked out in the browser.
+
+
+## 46. Zi Wei Dou Shu, Part C2 (AI readings of the chart)
+
+> **Why:** People with a saved chart can buy an AI reading of **their current ten-year period**, **this year**, or **a question**. It's written from the chart and timing only (never birth details) and checked by two other AI services, like tarot readings. The card is held at checkout and charged only once the reading passes; otherwise it's let go. Readings appear on the Chart page under **Your Zi Wei readings** and open at their own address; the "ready" email links there. "Challenge this reading" isn't offered on Zi Wei readings. Real Zi Wei readers come in Part D.
+
+**Nothing to do before "merge".** No new secrets or Workers: it uses the AI services you already set up and the `ZIWEI_DATA_KEY` from §40. The database update (migration 0034: Zi Wei readings in `paid_reading`, and their prices) runs by itself in astro-api's build (§20).
+
+**After the merge (about 10 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Pricing**, with **Test prices** selected: in **Zi Wei AI readings**, enter prices for **Decade**, **This year** and **A question** in SGD and USD, then **Save and sync to Stripe** (asks for your code). Repeat with **Live prices** when ready.
+3. In the same section, turn on **Zi Wei readings on sale** and **Save**.
+
+Zi Wei readings count toward the same **paid questions per person per day** limit as tarot AI readings, and the AI spending cap covers them too.
+
+**Check afterwards (signed in, with a saved chart; in test mode, as staff, with a Stripe test card):**
+
+1. **Chart:** below the monthly reading, **Your Zi Wei readings** with **Get a reading**.
+2. **Get a reading:** choose **Decade** (it names your ten-year period, e.g. "ages 33–42, through Children"), **This year**, or **A question**. The price shows; **Continue to payment** → pay with `4242 4242 4242 4242`.
+3. You land on the reading: **Reading your chart**, then within a minute or two the reading, with "Written by …; checked by … and …". The email "Your reading is ready" links to it.
+4. **Portal → Orders:** the order shows as **Zi Wei · decade** (or this year / a question). As for tarot readings, staff never see the question or the reading.
+
+**Workers Free:** the Zi Wei Ask screen and the list take about 1.5 ms CPU each. Each writing or checking step opens the sealed chart and builds its prompt in a few ms, less than a tarot reading's steps.

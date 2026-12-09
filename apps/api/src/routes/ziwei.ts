@@ -1,5 +1,7 @@
 import { clearProfile, nextChangeAt, openProfile, profileProblems, readProfileRow, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
+import { confirmFromStripe } from "@astro/app-core/paid/checkout";
 import { activePass, confirmPasses, passView, startPassCheckout } from "@astro/app-core/paid/pass";
+import { getZiweiReading, listZiweiReadings, startZiweiCheckout, timingSchema, ZIWEI_SCOPES, ziweiOptions } from "@astro/app-core/paid/ziwei";
 import { localDay } from "@astro/draw";
 import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
 import { getSetting } from "@astro/server";
@@ -7,7 +9,7 @@ import type { ZiweiChart } from "@astro/ziwei";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
 import { fail, failure, mutation } from "../mutate";
-import { countryOf, stripeOf } from "./ask";
+import { countryOf, notifyOf, nudge, sendOf, stripeOf } from "./ask";
 
 const today = (c: C) => new Date(c.get("now")()).toISOString().slice(0, 10);
 
@@ -109,6 +111,66 @@ export function ziweiRoutes(app: App) {
       return out.outcome === "paused" ? fail(c, 409, "paused") : c.json(out);
     })
   );
+
+  /** Zi Wei AI readings (Part C2): prices and whether one can be bought now. */
+  app.get("/ziwei/ask", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      return c.json(await ziweiOptions(c.get("db")(), w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, c.get("env"))));
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  app.post(
+    "/ziwei/checkout",
+    mutation(z.object({ scope: z.enum(ZIWEI_SCOPES), question: z.string().trim().max(280).default(""), timing: timingSchema }), async (c, { user, body }) => {
+      if (!user.emailVerified) return fail(c, 403, "email_not_verified");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const env = c.get("env");
+      const result = await startZiweiCheckout(
+        { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()), ziweiKey: env.ziweiKey! },
+        { userId: user.uid, email: user.email, scope: body.scope, question: body.question, timing: body.timing, country: countryOf(c), tz: user.tz, locale: user.locale }
+      );
+      return "url" in result ? c.json(result) : fail(c, 409, result.refused);
+    })
+  );
+
+  app.get("/ziwei/readings", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      return c.json({ readings: await listZiweiReadings(c.get("db")(), w.uid) });
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  app.get("/ziwei/reading/:id", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const db = c.get("db")();
+      const env = c.get("env");
+      const id = c.req.param("id");
+      let view = await getZiweiReading(db, w.uid, id, env.ziweiKey);
+      if (!view) return fail(c, 404, "not_found");
+      const stripeFor = stripeOf(c, env);
+      // Back from Stripe before its webhook: settle the payment now (as tarot readings do).
+      if (view.status === "awaiting_payment" && stripeFor) {
+        await confirmFromStripe({ db, stripeFor, send: sendOf(env), notify: notifyOf(c, env), now: new Date(c.get("now")()) }, id);
+        view = (await getZiweiReading(db, w.uid, id, env.ziweiKey)) ?? view;
+      }
+      if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
+      return c.json(view);
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
 
   app.delete(
     "/ziwei/me",

@@ -239,6 +239,13 @@
       "when": 1796842094605,
       "tag": "0033_partner_paid_draw",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796844661042,
+      "tag": "0034_ziwei_ai",
+      "breakpoints": true
     }
   ]
 }
