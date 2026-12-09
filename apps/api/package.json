@@ -25,7 +25,7 @@
     "@astro/meanings": "workspace:*",
     "@astro/server": "workspace:*",
     "@astro/ziwei": "workspace:*",
-    "@neondatabase/serverless": "^1.2.1",
+    "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.28",
     "hono": "^4.13.14",
     "qrcode": "^1.5.4",
