@@ -2,6 +2,9 @@ import { AUDIT_ACTIONS, type AuditFilter, type AuditRow } from "@astro/server";
 import { AUDIT_GROUPS, type AuditGroup } from "./audit-groups";
 import { money } from "./money";
 
+const PRODUCT: Record<string, string> = { ai_reading: "AI reading", reader_reading: "Reader reading", challenge: "Challenge", daily_pass: "Daily pass", ziwei_ai: "Zi Wei AI reading" };
+const VARIANT: Record<string, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question" };
+
 export { AUDIT_GROUPS, type AuditGroup };
 
 export const SETTING_LABEL: Record<string, string> = {
@@ -117,13 +120,17 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
     case "user.reset_2fa":
       return { what: "Reset 2-step sign-in", details: String(s.email) };
     case "pricing.change":
-      return { what: "Changed a price", details: `${s.product === "reader_reading" ? "Reader reading" : "AI reading"} · ${s.spread === "three" ? "Three pairs" : "One card"}${s.mode ? ` · ${s.mode === "live" ? "Live" : "Test"}` : ""} · ${s.from ? money(String(s.currency), Number(s.from)) : "not set"} → ${money(String(s.currency), Number(s.to))}` };
+      return { what: "Changed a price", details: `${PRODUCT[String(s.product)] ?? "AI reading"} · ${VARIANT[String(s.spread)] ?? s.spread}${s.mode ? ` · ${s.mode === "live" ? "Live" : "Test"}` : ""} · ${s.from ? money(String(s.currency), Number(s.from)) : "not set"} → ${money(String(s.currency), Number(s.to))}` };
     case "order.refund":
       return { what: "Refunded an order", details: `${money(String(s.currency), Number(s.amount))} · ${s.reason}` };
     case "order.assign":
       return { what: "Assigned a reading to a reader", details: `Reading ${String(s.readingId).slice(0, 8)}` };
     case "reader.approve":
       return { what: s.decision === "approve" ? "Approved a reader profile" : "Declined a reader profile change", details: "" };
+    case "reader.ziwei_approve":
+      return { what: "Approved a reader for Zi Wei Dou Shu", details: "" };
+    case "reader.ziwei_remove":
+      return { what: "Removed a reader's Zi Wei Dou Shu approval", details: "" };
     case "reader.lock":
       return { what: s.locked ? "Required checks for a reader" : "Let a reader choose checks", details: "" };
     case "payout.mark":

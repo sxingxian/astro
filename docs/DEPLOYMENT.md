@@ -1213,3 +1213,20 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 2. With a Daily pass: **Chart → Save to Journal** under the daily insight, then **Journal**: **Today: …** opens with Lean on, Help and Go easy.
 3. **Journal → Zi Wei** shows only Zi Wei items; **One card**, **Three pairs** and the other filters show none.
 4. **Account → Download my data**: the file's `ziweiJournal` lists the saved entries.
+
+## 48. Zi Wei Dou Shu, Part D1 (approving Zi Wei readers)
+
+> **Why:** Readers can now ask to read Zi Wei Dou Shu with a new switch on their Desk profile, **I read Zi Wei Dou Shu**. It shows **Waiting for approval** until you or an admin approve it in the portal. Nobody gets Zi Wei requests yet: those arrive with Part D2. Turning the switch off removes the approval.
+
+**Nothing to do before or after "merge"** beyond waiting for **astro-api** and **astro-admin** to show **Success**. The database update (migration 0036: three new columns on `reader_profile`) runs by itself in astro-api's build (§20).
+
+**After it's live, in the portal:**
+
+1. **Portal → Text → Legal → Reader guidelines** now has a new default section, **4. Zi Wei Dou Shu readings** (later sections move down one number). If you've edited the guidelines before, your saved version doesn't change: copy the new section in yourself. When you **Publish**, every reader is asked to accept the guidelines again before they can take requests.
+
+**Check afterwards:**
+
+1. As a reader with Zi Wei switched on (**Settings → Zi Wei Dou Shu** on), open **Desk → Profile**: **I read Zi Wei Dou Shu** is at the bottom. Turn it on: it says **Waiting for approval**.
+2. In the portal, **Readers**: that reader shows **Zi Wei: waiting for approval** and an **Approve Zi Wei** button (owner and admins). Press it: the chip changes to **Reads Zi Wei**.
+3. **Audit log**: **Approved a reader for Zi Wei Dou Shu** is listed. **Remove Zi Wei** logs **Removed a reader's Zi Wei Dou Shu approval**.
+4. Back on the Desk profile (reload): it says **Approved**.

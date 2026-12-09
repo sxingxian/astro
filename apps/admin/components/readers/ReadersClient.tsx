@@ -9,7 +9,7 @@ const FOCUS: Record<string, string> = { love: "Love and relationships", career: 
 const ERRORS: Record<string, string> = { nothing_pending: "Nothing is waiting for approval now.", forbidden: "Only the owner can do this.", not_found: "That reader has no profile yet." };
 
 /** Readers: profiles to approve (owner), checks locked or not, and what each holds now. */
-export function ReadersClient({ readers: initial, canApprove }: { readers: ReaderRow[]; canApprove: boolean }) {
+export function ReadersClient({ readers: initial, canApprove, canZiwei = false }: { readers: ReaderRow[]; canApprove: boolean; canZiwei?: boolean }) {
   const [readers, setReaders] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,6 +36,15 @@ export function ReadersClient({ readers: initial, canApprove }: { readers: Reade
     update(r.userId, (x) => ({ ...x, checkLocked: !x.checkLocked }));
   }
 
+  async function ziwei(r: ReaderRow, approve: boolean) {
+    setBusy(r.userId);
+    setError(null);
+    const res = await postJson("/api/readers/ziwei", { readerId: r.userId, approve });
+    setBusy(null);
+    if (!res.ok) return setError(ERRORS[res.data.error ?? ""] ?? "Something went wrong. Try again.");
+    update(r.userId, (x) => ({ ...x, ziwei: approve ? "approved" : "waiting" }));
+  }
+
   const profile = (name: string | null, bio: string, focus: string[]) => (
     <span className="flex flex-col gap-1">
       <span className="font-semibold">{name ?? <span className="text-muted">No name yet</span>}</span>
@@ -58,6 +67,7 @@ export function ReadersClient({ readers: initial, canApprove }: { readers: Reade
               <span className={`rounded-full border px-2.5 py-0.5 ${r.approved ? "border-[#7CC4A4]/50 text-[#7CC4A4]" : "border-accent/40 text-accent"}`}>{r.approved ? "Approved" : "Not approved"}</span>
               <span className="rounded-full border border-accent/20 px-2.5 py-0.5 text-haze">{r.takingRequests ? "Taking requests" : "Not taking requests"}</span>
               {r.readsOracle ? <span className="rounded-full border border-gold/45 px-2.5 py-0.5 text-gold">Reads oracle cards</span> : null}
+              {r.ziwei === "approved" ? <span className="rounded-full border border-[#7CC4A4]/50 px-2.5 py-0.5 text-[#7CC4A4]">Reads Zi Wei</span> : r.ziwei === "waiting" ? <span className="rounded-full border border-accent/40 px-2.5 py-0.5 text-accent">Zi Wei: waiting for approval</span> : null}
               <span className="rounded-full border border-accent/20 px-2.5 py-0.5 text-haze">Holding {r.holding} · Delivered {r.delivered}</span>
             </div>
           </div>
@@ -70,6 +80,16 @@ export function ReadersClient({ readers: initial, canApprove }: { readers: Reade
                   <button type="button" className="btn btn-primary" disabled={busy === r.userId} onClick={() => void decide(r, "approve")}>Approve</button>
                   <button type="button" className="btn" disabled={busy === r.userId} onClick={() => void decide(r, "send_back")}>Send back</button>
                 </span>
+              ) : null}
+            </div>
+          ) : null}
+          {r.ziwei !== "no" ? (
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 border-t border-accent/10 pt-3">
+              <span className="text-sm">{r.ziwei === "approved" ? "Approved to read Zi Wei Dou Shu: Zi Wei requests can reach them." : "Asks to read Zi Wei Dou Shu. Approve only readers you trust with birth details and chart work."}</span>
+              {canZiwei ? (
+                <button type="button" className={r.ziwei === "approved" ? "btn" : "btn btn-primary"} disabled={busy === r.userId} onClick={() => void ziwei(r, r.ziwei !== "approved")}>
+                  {r.ziwei === "approved" ? "Remove Zi Wei" : "Approve Zi Wei"}
+                </button>
               ) : null}
             </div>
           ) : null}

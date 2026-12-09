@@ -37,6 +37,8 @@ export const AUDIT_ACTIONS = {
   "order.refund": ["readingId", "amount", "currency", "reason"],
   "reader.approve": ["readerId", "decision"],
   "reader.lock": ["readerId", "locked"],
+  "reader.ziwei_approve": ["readerId"],
+  "reader.ziwei_remove": ["readerId"],
   "order.assign": ["readingId", "readerId"],
   "payout.mark": ["readerId", "month", "currency", "total"],
   "review.remove_comment": ["readerId", "stars"],

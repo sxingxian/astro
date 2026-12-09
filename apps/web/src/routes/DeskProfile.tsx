@@ -17,7 +17,7 @@ export default function DeskProfilePage() {
 }
 
 function ProfileForm({ data }: { data: DeskData }) {
-  const { t } = useSession();
+  const { t, features } = useSession();
   const p = data.profile;
   const [name, setName] = useState(p?.pending?.displayName ?? p?.displayName ?? "");
   const [bio, setBio] = useState(p?.pending?.bio ?? p?.bio ?? "");
@@ -72,6 +72,7 @@ function ProfileForm({ data }: { data: DeskData }) {
       </form>
       {p ? <Languages initial={p.languages} /> : null}
       {p ? <ReadsOracle initial={p.readsOracle ?? false} /> : null}
+      {p && features?.ziwei ? <ReadsZiwei initial={p.readsZiwei ? (p.ziweiApproved ? "approved" : "waiting") : "off"} /> : null}
     </div>
   );
 }
@@ -122,6 +123,37 @@ function Languages({ initial }: { initial: string[] }) {
  * "I read oracle cards" (guidance card, spec 2026-12-09 §6.6, board G13): saved on each tap, like the languages. Only
  * readers with it on are offered requests that carry a guidance card.
  */
+/** "I read Zi Wei Dou Shu": turning it on asks for approval; turning it off removes it (Zi Wei Part D). */
+function ReadsZiwei({ initial }: { initial: "off" | "waiting" | "approved" }) {
+  const { t } = useSession();
+  const [state, setState] = useState(initial);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const on = state !== "off";
+  async function toggle() {
+    setBusy(true);
+    setFailed(false);
+    const res = await postJson("/api/desk/ziwei", { on: !on }, {}, "PUT");
+    setBusy(false);
+    if (!res.ok) return setFailed(true);
+    setState(on ? "off" : "waiting");
+  }
+  return (
+    <section aria-labelledby="ziwei-h" data-testid="reads-ziwei" className="panel flex flex-col gap-3 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="ziwei-h" className="m-0 text-base font-semibold">{t("app.ziwei_reader.desk_title")}</h2>
+        <button type="button" role="switch" aria-checked={on} aria-labelledby="ziwei-h" disabled={busy} onClick={() => void toggle()} className={`relative h-8 w-[52px] flex-none rounded-full border-0 ${on ? "bg-accent" : "bg-nebula"}`}>
+          <span aria-hidden="true" className={`absolute top-[3px] size-[26px] rounded-full bg-moon shadow transition-[left] duration-200 ${on ? "left-[23px]" : "left-[3px]"}`} />
+        </button>
+      </div>
+      <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ziwei_reader.desk_note")}</p>
+      {state !== "off" ? <p role="status" className={`m-0 text-sm ${state === "approved" ? "text-ok" : "text-accent"}`}>{t(state === "approved" ? "app.ziwei_reader.desk_approved" : "app.ziwei_reader.desk_waiting")}</p> : null}
+      <p className="m-0 text-xs text-muted">{t("app.ziwei_reader.desk_off")}</p>
+      {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.common.went_wrong")}</p> : null}
+    </section>
+  );
+}
+
 function ReadsOracle({ initial }: { initial: boolean }) {
   const { t } = useSession();
   const [on, setOn] = useState(initial);
