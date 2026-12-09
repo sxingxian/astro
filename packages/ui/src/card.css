@@ -14,4 +14,19 @@
 .card-figure { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; }
 .card-reversed { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-gold); }
 .card-face::after { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(233, 180, 76, 0.55); border-radius: 8px; pointer-events: none; }
+
+/* Astro Oracle (guidance cards): dark faces, so an oracle card is never mistaken for a light tarot face. */
+.oracle-face {
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  text-align: center; background: #0B1020; border: 1px solid var(--astro-gold); border-radius: 12px; color: var(--astro-moon);
+}
+.oracle-face::after { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(233, 180, 76, 0.4); border-radius: 8px; pointer-events: none; }
+.oracle-face[data-size="xs"] { justify-content: center; border-radius: 5px; }
+.oracle-face[data-size="xs"]::after { inset: 2px; border-radius: 3px; }
+.oracle-sign { color: var(--astro-gold); }
+.oracle-name { font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.2; overflow-wrap: anywhere; }
+.oracle-back {
+  box-sizing: border-box; border: 1px solid var(--astro-gold); border-radius: 12px;
+  background: #0B1020 center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 66 104'%3E%3Crect x='4' y='4' width='58' height='96' rx='4' fill='none' stroke='%23E9B44C' stroke-opacity='.3' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='33' cy='52' r='17' fill='none' stroke='%238CB2FF' stroke-opacity='.45' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='33' cy='52' r='4' fill='%23E9B44C'/%3E%3Ccircle cx='33' cy='30' r='2.2' fill='none' stroke='%23E9B44C' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M51 50a4 4 0 1 1 -2 -4a3 3 0 0 0 2 4z' fill='none' stroke='%23E9B44C' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M33 71l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z' fill='none' stroke='%23E9B44C' vector-effect='non-scaling-stroke'/%3E%3Cellipse cx='15' cy='52' rx='3' ry='1.6' fill='none' stroke='%23E9B44C' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
 }
