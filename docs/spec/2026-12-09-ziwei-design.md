@@ -1,6 +1,6 @@
 # Zi Wei Dou Shu (紫微斗数): a chart service beside tarot and oracle
 
-Status: owner decisions and calls settled (9 Dec 2026, 13:28); this spec is for the owner's review. Nothing is built until the owner approves it. Mockups: canvas "Zi Wei Dou Shu (9 Dec)", boards Z1–Z8, in the Orbit look: https://claude.ai/artifact/2ppJoMKFdUNNNnUhzVpPEk. Plan in the Astro project: `claude/zi-wei-dou-shu-plan.md`.
+Status: approved by the owner (9 Dec 2026, 15:37: "Ok build it"). Stage 0 is PR #115. Mockups: canvas "Zi Wei Dou Shu (9 Dec)", boards Z1–Z8, in the Orbit look: https://claude.ai/artifact/2ppJoMKFdUNNNnUhzVpPEk. Plan in the Astro project: `claude/zi-wei-dou-shu-plan.md`.
 
 ## 1. Intent
 
@@ -11,7 +11,7 @@ Reference: Dougles Chan's guide (https://dougleschan.com/zi-wei-dou-shu/), used 
 ## 2. Owner decisions (9 Dec)
 
 - **Free:** the full 12-palace chart, for signed-in accounts only. A **free monthly reading** (流月) for everyone, guests included.
-- **Paid:** the **daily insight** (流日), sold as a **14-day pass or a 30-day pass** (one payment, no renewal). AI readings and real-reader readings of the **ten-year period** (大限), **the year** (流年) or **a question**.
+- **Paid:** the **daily insight** (流日), sold as a **14-day pass or a 30-day pass** (one payment, no renewal). Since 9 Dec 14:48 this is the one **Daily pass** that also unlocks Numbers (see the Numbers plan); a pass holder without a chart sees "Build your chart to use it here". The Zi Wei and Numbers profiles stay separate. AI readings and real-reader readings of the **ten-year period** (大限), **the year** (流年) or **a question**.
 - **Its own Chart tab.** Tabs become Today · Chart · Ask · Journal · Account; Patterns moves inside Journal.
 - **"Calculate as: male / female (traditional method)"**: required, editable, never shown on the chart or share images.
 - **AI and real readers from day one.** The reader list is filtered to readers **approved for Zi Wei** by the owner or an admin.
@@ -45,11 +45,11 @@ Schools differ on four points. Astro uses one setting for each and says so in th
 | Rule | Astro's choice | iztro setting |
 | --- | --- | --- |
 | When the year changes | Lunar New Year (正月初一) | `yearDivide: 'normal'`, `horoscopeDivide: 'normal'` |
-| Births 23:00–24:00 | The next day's 子 hour | `dayDivide: 'forward'` |
+| Births 23:00–24:00 | The next day's 子 hour (month and day both move) | cast as 00:00–01:00 of the next day (Stage 0 found iztro's `dayDivide: 'forward'` keeps the old lunar month when the next day starts a new one) |
 | Born in a leap month | Days 1–15 count as the month it repeats; day 16 onward counts as the next month | `fixLeap: true` |
 | Clock time or sun time | Sun time, from the birth city | (Astro, before iztro) |
 
-- **Sun time:** the clock time is converted with the birth city's IANA time zone **as it was on that date** (Singapore was UTC+7:30 until 31 Dec 1981; Malaysia and others changed too; some places had summer time), then to local mean time by longitude, then by the equation of time for that date. The two-hour period (时辰) comes from the result. Example: 16 Aug 1992, 14:30 in Singapore → 13:22 sun time → 未 hour.
+- **Sun time:** the clock time is converted with the birth city's IANA time zone **as it was on that date** (Singapore was UTC+7:30 until 31 Dec 1981; Malaysia and others changed too; some places had summer time), then to local mean time by longitude, then by the equation of time for that date. The two-hour period (时辰) comes from the result. Example: 16 Aug 1992, 14:30 in Singapore → 13:21 sun time → 未 hour.
 - **"Two-hour period" input** (no exact time): the person picks the period directly; no correction.
 - **Locking:** the rules are site settings. They can be changed only by the owner with step-up 2FA, and only while no chart has ever been saved. After that the portal shows them read-only.
 - **Engine version:** each saved chart records the engine version. An iztro upgrade must pass the golden tests (§14) unchanged; a release that changes any golden chart is not taken.
@@ -57,7 +57,7 @@ Schools differ on four points. Astro uses one setting for each and says so in th
 ## 5. Screens
 
 ### 5.1 Chart tab (Z1, Z2, Z4)
-- **First visit (Z1):** date of birth (solar or lunar; lunar shows a "leap month" tick when that year has one), time (exact, or two-hour period), "I don't know my birth time", city (searchable list, §7.3), Calculate as, the privacy note, **Build my chart**. The sun-time line updates as the person types ("Corrected to solar time for Singapore: 13:22, the 未 Wei hour").
+- **First visit (Z1):** date of birth (solar or lunar; lunar shows a "leap month" tick when that year has one), time (exact, or two-hour period), "I don't know my birth time", city (searchable list, §7.3), Calculate as, the privacy note, **Build my chart**. The sun-time line updates as the person types ("Corrected to solar time for Singapore: 13:21, the 未 Wei hour").
 - **Unknown hour:** no chart. A short note explains why (the hour decides the Life palace) and points to tarot and oracle readings.
 - **Your chart (Z2, accounts):** the classic 4×4 square, palaces in their fixed branch positions, the centre showing Life and Body palaces, the five-element bureau, year stem-branch and hour. Each palace shows its name (English or 中文 by app language, the other small), main stars with brightness, auxiliary stars that carry a transformation, the stem-branch, and a marker for the current **Decade**, **Year** and **Month**. Empty palaces say "Empty · borrows …" (the opposite palace's main stars). The Life palace has a gold edge; the selected palace a blue one (blue for actions, gold for the "card").
 - **Palace detail:** tap a palace for its stars in words, brightness, transformations and its meaning from the Zi Wei library; plus the timing line when a marker sits there. Buttons: **This month · free** and **Get a reading**. Footer: "A chart shows tendencies and timing, not a fixed fate. Astro never reads lifespan, illness or other people's charts."
