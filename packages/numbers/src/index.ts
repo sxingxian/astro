@@ -184,6 +184,19 @@ export async function personalNumbers(args: {
   };
 }
 
+/**
+ * The free view on its own: the number of the day and its Personal Day, without working out the lists (no key, no
+ * jitter, a fraction of the CPU). Always equal to `personalFree(await personalNumbers(...))` for the same inputs.
+ */
+export function personalFreeNumbers(args: { profile: NumbersProfile; today: string; weights?: PersonalWeights }): PersonalFree {
+  const weights = args.weights ?? DEFAULT_PERSONAL_WEIGHTS;
+  const birth = checkProfile(args.profile);
+  const day = checkDay(args.today, "today");
+  if (formatYmd(birth) > formatYmd(day)) throw new RangeError("birth is after today");
+  const { core, digits, anchors } = personalScores(args.profile, birth, day, weights);
+  return { version: ALGO_VERSION, date: formatYmd(day), numberOfTheDay: numberOfTheDay(digits, anchors), personalDay: core.personalDay };
+}
+
 /** The free view, cut from a full result so free and pass never disagree. Contains nothing else. */
 export function personalFree(r: PersonalResult): PersonalFree {
   return { version: r.version, date: r.date, numberOfTheDay: r.numberOfTheDay, personalDay: r.core.personalDay };

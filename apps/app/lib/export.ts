@@ -1,10 +1,10 @@
 /** "Download my data" (Plan 5 Part 2): joins the API's pages into one JSON file, in the browser. */
-export type ExportPart = "account" | "readings" | "paid" | "ziwei";
+export type ExportPart = "account" | "readings" | "paid" | "ziwei" | "numbers";
 type Page = { rows: unknown[]; next: string | null };
 export type FetchPage = (part: ExportPart, cursor: string | null, includePrivate: boolean) => Promise<Page>;
 
 const ABOUT =
-  "Your Astro data: your account, your free and own-deck readings (with cards, notes and check-ins) and your paid readings (with any review you wrote of a reader) and, if you saved one, your Zi Wei birth details and chart. Dates are your local day; finishedAt is in UTC.";
+  "Your Astro data: your account, your free and own-deck readings (with cards, notes and check-ins) and your paid readings (with any review you wrote of a reader) and, if you saved them, your Zi Wei birth details and chart and your Numbers details. Dates are your local day; finishedAt is in UTC.";
 
 async function allRows(fetchPage: FetchPage, part: ExportPart, includePrivate: boolean, onPage?: (total: number) => void): Promise<unknown[]> {
   const rows: unknown[] = [];
@@ -24,7 +24,8 @@ export async function buildExport(fetchPage: FetchPage, includePrivate: boolean,
   const readings = await allRows(fetchPage, "readings", includePrivate, onProgress);
   const paid = await allRows(fetchPage, "paid", includePrivate);
   const [ziwei] = await allRows(fetchPage, "ziwei", includePrivate);
-  const file = { about: ABOUT, exportedAt: now.toISOString(), account: account ?? null, readings, paid, ziwei: ziwei ?? null };
+  const [numbers] = await allRows(fetchPage, "numbers", includePrivate);
+  const file = { about: ABOUT, exportedAt: now.toISOString(), account: account ?? null, readings, paid, ziwei: ziwei ?? null, numbers: numbers ?? null };
   return new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
 }
 

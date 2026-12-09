@@ -21,6 +21,7 @@ export interface SiteSettings {
   guidance_cards: boolean;
   telegram_partner_on: boolean;
   ziwei_enabled: boolean;
+  numbers_enabled: boolean;
 }
 
 type SeasonSwitch = "season_lny" | "season_mid_autumn" | "season_new_year" | "season_birthday";
@@ -48,6 +49,7 @@ interface Draft {
   guidance_cards: boolean;
   telegram_partner_on: boolean;
   ziwei_enabled: boolean;
+  numbers_enabled: boolean;
 }
 
 const LABELS: Record<string, string> = {
@@ -65,6 +67,7 @@ const LABELS: Record<string, string> = {
   guidance_cards: "Guidance cards",
   telegram_partner_on: "Telegram readings",
   ziwei_enabled: "Zi Wei Dou Shu",
+  numbers_enabled: "Numbers",
 };
 
 const toDraft = (s: SiteSettings): Draft => ({
@@ -82,6 +85,7 @@ const toDraft = (s: SiteSettings): Draft => ({
   guidance_cards: s.guidance_cards,
   telegram_partner_on: s.telegram_partner_on,
   ziwei_enabled: s.ziwei_enabled,
+  numbers_enabled: s.numbers_enabled,
 });
 
 // Text that isn't a number stays text, so the server rejects it by name instead of it silently becoming 0.
@@ -108,6 +112,7 @@ const fromDraft = (d: Draft) => ({
   guidance_cards: d.guidance_cards,
   telegram_partner_on: d.telegram_partner_on,
   ziwei_enabled: d.ziwei_enabled,
+  numbers_enabled: d.numbers_enabled,
 });
 
 export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode; oraclePreview?: ReactNode }) {
@@ -474,6 +479,30 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
             >
               <span
                 className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.ziwei_enabled ? "translate-x-5 bg-night" : "bg-moon"}`}
+              />
+            </button>
+          </div>
+        </section>
+        <section className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]" aria-labelledby="numbers-h">
+          <h2 id="numbers-h" className="m-0 text-base font-semibold">Numbers</h2>
+          <p className="m-0 text-sm text-muted">
+            Shows the Numbers tab: signed-in people enter their date of birth and see a free number of the day
+            (numerology and feng shui). Every number has the same chance in any draw; the app says so on every Numbers
+            screen. Needs the NUMBERS_DATA_KEY and NUMBERS_SEED_KEY secrets on astro-api; without them the tab stays
+            hidden. Turning this off hides the tab; saved details stay, and people can still turn theirs off.
+          </p>
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <span id="numbers-switch" className="text-sm">Show the Numbers tab</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.numbers_enabled}
+              aria-labelledby="numbers-switch"
+              onClick={() => set("numbers_enabled", !draft.numbers_enabled)}
+              className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.numbers_enabled ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.numbers_enabled ? "translate-x-5 bg-night" : "bg-moon"}`}
               />
             </button>
           </div>

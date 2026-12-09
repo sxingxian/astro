@@ -92,8 +92,8 @@ describe("Zi Wei chart", () => {
     const noKey: Record<string, string> = { ...env };
     delete noKey.ZIWEI_DATA_KEY;
     expect((await call("GET", "/api/ziwei/me", p.cookie, undefined, noKey)).status).toBe(503);
-    expect((await json(await call("GET", "/api/session", p.cookie))).features).toEqual({ ziwei: true });
-    expect((await json(await call("GET", "/api/session", p.cookie, undefined, noKey))).features).toEqual({ ziwei: false });
+    expect((await json(await call("GET", "/api/session", p.cookie))).features).toEqual({ ziwei: true, numbers: false });
+    expect((await json(await call("GET", "/api/session", p.cookie, undefined, noKey))).features).toEqual({ ziwei: false, numbers: false });
     await setOn(false);
     try {
       expect((await call("GET", "/api/ziwei/me", p.cookie)).status).toBe(404);

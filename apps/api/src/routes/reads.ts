@@ -32,6 +32,18 @@ export async function maintenance(c: C): Promise<MaintenanceState> {
 let ziweiDb: Parameters<typeof getSetting>[0] | null = null;
 const isZiweiOn = makeMaintenanceCheck<boolean>(() => getSetting(ziweiDb!, "ziwei_enabled"), false);
 
+// Whether Numbers is switched on (the Numbers tab), the same way.
+let numbersDb: Parameters<typeof getSetting>[0] | null = null;
+const isNumbersOn = makeMaintenanceCheck<boolean>(() => getSetting(numbersDb!, "numbers_enabled"), false);
+
+/** The Numbers tab shows only when the owner switched Numbers on and both its keys are set. */
+async function numbersOn(c: C): Promise<boolean> {
+  const env = c.get("env");
+  if (!env.numbersKey || !env.numbersSeed) return false;
+  numbersDb = c.get("db")();
+  return isNumbersOn(env.MAINTENANCE_CACHE_SECONDS, 1500);
+}
+
 /** The Chart tab shows only when the owner switched Zi Wei on and the data key is set. */
 async function ziweiOn(c: C): Promise<boolean> {
   if (!c.get("env").ziweiKey) return false;
@@ -51,7 +63,7 @@ const previewOf = (c: C) => {
 async function primeSiteState(c: C): Promise<void> {
   if (previewOf(c)) return; // a preview reads its drafts anyway
   const fresh = (["en", "zh"] as const).every((l) => liveFresh("app", l) && liveFresh("meanings", l));
-  if (fresh && isPaused.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS) && isZiweiOn.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS)) return;
+  if (fresh && isPaused.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS) && isZiweiOn.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS) && isNumbersOn.fresh(c.get("env").MAINTENANCE_CACHE_SECONDS)) return;
   try {
     const s = await withTimeout(readSiteStateWith(c.get("db")()), READ_TIMEOUT_MS);
     for (const l of ["en", "zh"] as const) {
@@ -60,6 +72,7 @@ async function primeSiteState(c: C): Promise<void> {
     }
     isPaused.remember(s.maintenance);
     isZiweiOn.remember(s.ziwei);
+    isNumbersOn.remember(s.numbers);
   } catch (e) {
     // Each read below then tries on its own, with its own fallback.
     console.error("site state unavailable", e instanceof Error ? e.name : "error");
@@ -81,7 +94,7 @@ export function readRoutes(app: App) {
     // A preview shows its drafts in their own language, whatever the viewer's is.
     const locale = previewing ?? localeOf(c, w);
     const preview = previewing !== null;
-    const [app, meanings, paused, ziwei] = await Promise.all([wordingFor(c, "app", locale), wordingFor(c, "meanings", locale), maintenance(c), ziweiOn(c)]);
+    const [app, meanings, paused, ziwei, numbers] = await Promise.all([wordingFor(c, "app", locale), wordingFor(c, "meanings", locale), maintenance(c), ziweiOn(c), numbersOn(c)]);
     // The pause notice in the person's language (the flag and English notice are shared by every request).
     const notice = locale === "en" ? paused : { ...paused, title: app["app.maintenance.title"] ?? defaultFor(catalogue["app.maintenance.title"], locale, zh), body: app["app.maintenance.body"] ?? defaultFor(catalogue["app.maintenance.body"], locale, zh) };
     return c.json({
@@ -92,8 +105,8 @@ export function readRoutes(app: App) {
       preview,
       // Public settings the pages need (they are static files and can't read the Worker's vars).
       config: { turnstileMode: c.get("env").TURNSTILE_MODE, turnstileSiteKey: c.get("env").PUBLIC_TURNSTILE_SITE_KEY },
-      // Zi Wei Dou Shu's Chart tab (switched on in the portal).
-      features: { ziwei }
+      // Zi Wei Dou Shu's Chart tab and the Numbers tab (each switched on in the portal).
+      features: { ziwei, numbers }
     });
   });
 

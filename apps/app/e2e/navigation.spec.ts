@@ -17,7 +17,15 @@ test("tapping the tabs opens each screen in place, with the tabs on screen the w
   await mark(page);
 
   const tabs = page.getByRole("navigation", { name: "App" });
-  for (const [name, heading, url] of [["Journal", "Journal", /\/journal$/], ["Account", "Account", /\/account$/], ["Ask", "What would you like to ask?", /\/ask$/], ["Today", null, /\/today$/]] as const) {
+  // Account is the round button at the top right on phones, not a tab (Numbers spec §2).
+  const account = page.getByRole("banner").getByRole("link", { name: "Account", exact: true });
+  await account.click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+  await expect(tabs).toBeVisible();
+  await expect(account).toHaveAttribute("aria-current", "page");
+
+  for (const [name, heading, url] of [["Journal", "Journal", /\/journal$/], ["Ask", "What would you like to ask?", /\/ask$/], ["Today", null, /\/today$/]] as const) {
     await tabs.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(url);
     await expect(tabs).toBeVisible();

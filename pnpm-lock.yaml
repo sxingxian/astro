@@ -384,6 +384,9 @@ importers:
       '@astro/meanings':
         specifier: workspace:*
         version: link:../../packages/meanings
+      '@astro/numbers':
+        specifier: workspace:*
+        version: link:../../packages/numbers
       '@astro/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -463,6 +466,9 @@ importers:
       '@astro/meanings':
         specifier: workspace:*
         version: link:../meanings
+      '@astro/numbers':
+        specifier: workspace:*
+        version: link:../numbers
       '@astro/server':
         specifier: workspace:*
         version: link:../server

@@ -24,7 +24,7 @@ export interface SessionData {
   preview: boolean;
   config: { turnstileMode: "on" | "off"; turnstileSiteKey: string };
   /** Optional parts the owner switched on (missing from an older API: treat as off). */
-  features?: { ziwei: boolean };
+  features?: { ziwei: boolean; numbers?: boolean };
 }
 
 export type { T };
