@@ -13,3 +13,7 @@
 
 /index.html
   Cache-Control: no-cache
+
+# Card pictures for the Telegram bot (scripts/render-cards.mjs). Re-rendered rarely, so a day's cache.
+/cards/*
+  Cache-Control: public, max-age=86400

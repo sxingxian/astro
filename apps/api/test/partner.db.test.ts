@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { deckCards, DRAW_DECKS } from "@astro/cards";
 import { resetAndMigrate } from "@astro/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { handlePartnerCall, sign, type Envelope, type Method, type PartnerResult } from "../src/partner";
+import { cardImage, handlePartnerCall, sign, type Envelope, type Method, type PartnerResult } from "../src/partner";
 import { admin, closeAll, dbUrl, http } from "./helpers";
 
 const KEY = "a".repeat(64);
 const clock = Date.now();
 let limited = false;
-const deps = () => ({ db: http, key: KEY, now: () => clock, limit: async () => !limited });
+const deps = () => ({ db: http, key: KEY, now: () => clock, limit: async () => !limited, appUrl: "https://app.example/" });
 
 async function envelope(method: Method, args: Record<string, unknown>, opts: { key?: string; ts?: number } = {}): Promise<Envelope> {
   const base = { method, args, ts: opts.ts ?? clock, nonce: randomUUID().replace(/-/g, "") };
@@ -17,7 +20,7 @@ const call = async <T>(method: Method, args: Record<string, unknown>) => (await 
 const on = (v: boolean) => admin`insert into app_setting (key, value) values ('telegram_partner_on', ${v}::text::jsonb) on conflict (key) do update set value = excluded.value`;
 
 type Start = { sessionId: string; spread: string; decks: { stage: string; size: number; fingerprint: string; picks: number[] }[] };
-type Reading = { status: string; cards: { cardId: string; meaning: string }[]; reveal: { order: string[]; salt: string }[] | null };
+type Reading = { status: string; cards: { cardId: string; meaning: string; orientation: string; image: string | null }[]; reveal: { order: string[]; salt: string }[] | null };
 
 beforeAll(async () => {
   await resetAndMigrate(dbUrl);
@@ -76,6 +79,8 @@ describe("partner readings", () => {
     expect(after.data.status).toBe("complete");
     expect(after.data.cards).toHaveLength(1);
     expect(after.data.cards[0]!.meaning.length).toBeGreaterThan(20);
+    const c = after.data.cards[0]!;
+    expect(c.image).toBe(`https://app.example/cards/astro/${c.cardId}${c.orientation === "reversed" ? "-r" : ""}.jpg`);
     expect(after.data.reveal![0]!.order).toHaveLength(78);
 
     const limit = await call("startDraw", { person, spread: "one", timeZone: "Asia/Singapore", deck: "astro" });
@@ -127,5 +132,14 @@ describe("partner readings", () => {
   it("the database refuses a partner row that is also a member or a guest, or a malformed id", async () => {
     await expect(admin`insert into draw_session (guest_hash, partner_subject, spread, local_day, time_zone) values ('g', ${`metadosi:${randomUUID()}`}, 'one', '2026-12-09', 'UTC')`).rejects.toThrow(/draw_session_actor_check/);
     await expect(admin`insert into draw_session (partner_subject, spread, local_day, time_zone) values ('metadosi:12345', 'one', '2026-12-09', 'UTC')`).rejects.toThrow(/draw_session_partner_check/);
+  });
+});
+
+describe("card pictures", () => {
+  it("has a picture for every card of every draw deck, both ways up", () => {
+    const dir = fileURLToPath(new URL("../../web/public/", import.meta.url));
+    const missing = DRAW_DECKS.flatMap((deck) => deckCards(deck).flatMap((c) => [false, true].map((r) => cardImage("https://x", deck, c.id, r).replace("https://x/", ""))))
+      .filter((f) => !existsSync(dir + f));
+    expect(missing).toEqual([]);
   });
 });

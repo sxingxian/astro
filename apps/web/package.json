@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "render:cards": "node scripts/render-cards.mjs"
   },
   "dependencies": {
     "@astro/cards": "workspace:*",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@astro/app-core": "workspace:*",
     "@astro/config": "workspace:*",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
