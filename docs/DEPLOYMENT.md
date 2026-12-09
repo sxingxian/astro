@@ -981,3 +981,20 @@ Paid challenges (§26) still charge at checkout, as before.
 3. Log another draw with AI chosen, then leave Stripe without paying: you land back on the saved draw, which still offers **Ask AI to read these cards**.
 
 **Workers Free:** opening **Log a draw** makes one extra request (`/api/own/options`, the same work as the saved draw's AI box already does). Nothing else changes.
+
+## 36. Telegram readings through Metadosi (step 1: free readings)
+
+> **Why:** you want people to get Astro readings in Metadosi's Telegram bots. Metadosi shows the chat; Astro still shuffles, reveals and holds the meanings. This step adds Astro's side only: a private entrypoint, `TarotPartner`, that Metadosi's Worker reaches through a Cloudflare service binding. It has no address on the internet. Design: docs/spec/2026-12-09-telegram-partner-design.md.
+
+**Nothing changes for anyone until you turn it on.** **Telegram readings** is off by default.
+
+**Before "merge":**
+
+1. Make a key: run `openssl rand -hex 32` on your computer, or use any password manager's 64-character hex generator. Keep it for step 2 of Metadosi's guide too.
+2. **Workers & Pages → astro-api → Settings → Variables and Secrets → Add → Secret**: name `PARTNER_METADOSI_KEY`, value the key. Without it every Telegram call is refused.
+
+The database update (migration 0026: a `partner_subject` on draws and the `start_partner_draw` function) runs by itself in astro-api's build (§20). The new rate limit `PARTNER_CALLS` (600 calls a minute) comes with the deploy.
+
+**After the merge**, when Metadosi's side is deployed: **Portal → Settings → Telegram readings → Allow Telegram readings**, then Save and enter your authenticator code. Turning it off stops new readings straight away, with no code needed.
+
+**What Astro keeps:** a random id per person per bot (never a Telegram id, name or phone) and their free readings, deleted after 30 days. Metadosi's "Delete my sign-up" also deletes them here. The Portal dashboard counts these draws with guest draws.

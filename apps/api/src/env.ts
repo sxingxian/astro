@@ -24,6 +24,10 @@ export interface RawEnv extends Record<string, unknown> {
   READINGS?: Queue<QueueMessage>;
   /** Workers AI (wrangler "ai" binding): services of that type run through it, with no key. */
   AI?: WorkersAi;
+  /** Metadosi's key for signed tarot calls (64 hex characters, a secret on both Workers). Unset: every call is refused. */
+  PARTNER_METADOSI_KEY?: string;
+  /** Partner calls per minute (rate limit binding). */
+  PARTNER_CALLS?: RateLimit;
 }
 
 /** Paid readings' settings. Present only when every one is set; otherwise the Ask screen says "paused". */

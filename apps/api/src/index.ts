@@ -195,4 +195,6 @@ export async function handleQueue(batch: MessageBatch<QueueMessage>, deps: Queue
   }
 }
 
+export { TarotPartner } from "./partner";
+
 export default { fetch: handle, queue } satisfies ExportedHandler<RawEnv, QueueMessage>;
