@@ -61,6 +61,7 @@ export const email = {
   "email.ready.spread_one": { group: "Reading ready", label: "Spread name: one card", where: "First paragraph", default: "One card", max: S },
   "email.ready.spread_three": { group: "Reading ready", label: "Spread name: three pairs", where: "First paragraph", default: "Three pairs", max: S },
   "email.ready.spread_season": { group: "Reading ready", label: "Spread name: seasonal spread", where: "First paragraph", default: "seasonal spread", max: S },
+  "email.ready.spread_ziwei": { group: "Reading ready", label: "Spread name: Zi Wei Dou Shu", where: "First paragraph", default: "Zi Wei Dou Shu", max: S },
 
   "email.released.subject": { group: "Card not charged", label: "Subject", where: "Customer's inbox", default: "Your Astro reading: you weren't charged", max: M },
   "email.released.title": { group: "Card not charged", label: "Heading", where: "Top of the email", default: "You weren't charged", max: M },

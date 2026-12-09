@@ -131,7 +131,7 @@ describe("savePrices", () => {
 
   it("lists every product, spread and currency, unset ones included", async () => {
     const all = await listPrices(db);
-    expect(all).toHaveLength(32);
+    expect(all).toHaveLength(44);
     expect(all.filter((p) => p.product === "daily_pass").map((p) => p.spread)).toEqual(["d14", "d14", "d30", "d30", "d14", "d14", "d30", "d30"]);
     expect(all.find((p) => p.product === "reader_reading" && p.spread === "one" && p.currency === "sgd" && p.mode === "live")?.amountMinor).toBeNull();
   });

@@ -66,7 +66,7 @@ export function aiServiceDeletedEmail(to: string, details: { service: string; by
 }
 
 /** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
-export function readingReadyEmail(to: string, spread: "one" | "three" | "season", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
+export function readingReadyEmail(to: string, spread: "one" | "three" | "season" | "ziwei", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ready.title");
   const lines = [t("email.ready.line1", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }), t("email.ready.line2")];
   return { to, subject: t("email.ready.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.ready.button"), url }) };

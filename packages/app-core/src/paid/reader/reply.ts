@@ -40,7 +40,7 @@ async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: D
     .where(and(eq(pr.id, readingId), eq(pr.kind, "reader"), eq(pr.readerId, readerId)));
   if (!r) throw new HttpError(404, "not_found");
   if (r.status !== status || !r.holdUntil || r.holdUntil <= now) throw new HttpError(409, "not_held");
-  return r.spread;
+  return r.spread ?? "one"; // reader readings are always tarot
 }
 
 /** Work in progress: up to 7 paragraphs (one more for a guidance card) and a closing, any of them still empty, within the same length limits. */
@@ -139,7 +139,7 @@ export async function deliver(
   const [person] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
   if (person)
     await deps.notify
-      .mail(readerReadyEmail(person.email, r.spread, new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(db, person.locale)))
+      .mail(readerReadyEmail(person.email, r.spread ?? "one", new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(db, person.locale)))
       .catch(() => console.error("astro-api: reader-ready email not sent", readingId));
   return true;
 }

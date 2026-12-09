@@ -538,11 +538,11 @@ export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", 
 export const CURRENCIES = ["sgd", "usd"] as const;
 /** What a paid reading can be paid in: the app's currencies, and Telegram Stars (xtr) for a partner's order only. */
 export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
-export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass"] as const;
-/** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days). */
-export const PRICE_SPREADS = ["one", "three", "d14", "d30"] as const;
+export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass", "ziwei_ai"] as const;
+/** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days), or a Zi Wei reading's scope. */
+export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question"] as const;
 /** The options each product is sold in. */
-export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"] } as const;
+export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question"] } as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -560,7 +560,14 @@ export const paidReading = pgTable(
     /** The person who paid in the app. Null for a partner's order (partnerSubject), which has no Astro account. */
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["ai", "reader"] }).notNull().default("ai"),
-    spread: text("spread", { enum: ["one", "three"] }).notNull(),
+    /** A tarot reading's spread; null for a Zi Wei reading, which reads a chart instead of cards. */
+    spread: text("spread", { enum: ["one", "three"] }),
+    /** tarot (cards) or ziwei (a Zi Wei Dou Shu chart, Part C2). */
+    service: text("service", { enum: ["tarot", "ziwei"] }).notNull().default("tarot"),
+    /** A Zi Wei reading reads the current decade, this year, or a question. */
+    ziweiScope: text("ziwei_scope", { enum: ["decade", "year", "question"] }),
+    /** The chart and timing it was bought with, sealed under ZIWEI_DATA_KEY (reading id bound in). Never birth details. */
+    ziweiSealed: bytea("ziwei_sealed"),
     question: text("question").notNull(),
     currency: text("currency", { enum: PAID_CURRENCIES }).notNull(),
     amountMinor: integer("amount_minor").notNull(),
@@ -640,7 +647,15 @@ export const paidReading = pgTable(
     check("paid_reading_xtr_check", sql`${t.currency} <> 'xtr' or ${t.partnerSubject} is not null`),
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
     check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
-    check("paid_reading_spread_check", sql`${t.spread} in ('one', 'three')`),
+    check("paid_reading_spread_check", sql`${t.spread} is null or ${t.spread} in ('one', 'three')`),
+    // A tarot reading has a spread; a Zi Wei reading has a scope and its sealed chart instead, and no cards (Part C2:
+    // AI only for now; real readers come in Part D).
+    check(
+      "paid_reading_service_check",
+      sql`${t.service} in ('tarot', 'ziwei') and (${t.service} = 'tarot') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} = 'tarot' or (${t.drawSessionId} is null and ${t.kind} = 'ai'))`
+    ),
+    check("paid_reading_ziwei_scope_check", sql`${t.ziweiScope} is null or ${t.ziweiScope} in ('decade', 'year', 'question')`),
+    check("paid_reading_ziwei_sealed_check", sql`${t.ziweiSealed} is null or octet_length(${t.ziweiSealed}) between 29 and 32768`),
     check("paid_reading_currency_check", inList(t.currency, PAID_CURRENCIES)),
     check("paid_reading_locale_check", sql`${t.locale} in ('en', 'zh')`),
     check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),

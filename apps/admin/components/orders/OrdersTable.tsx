@@ -8,10 +8,16 @@ import { LocalTime } from "../audit/LocalTime";
 import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
+/** What was bought: a tarot spread, or a Zi Wei reading and its scope. */
+const what = (o: { spread: "one" | "three" | null; service: "tarot" | "ziwei"; ziweiScope: "decade" | "year" | "question" | null }) =>
+  o.service === "ziwei" ? `Zi Wei · ${o.ziweiScope === "decade" ? "decade" : o.ziweiScope === "year" ? "this year" : "a question"}` : o.spread === "three" ? "Three pairs" : "One card";
+
 export interface OrderView {
   id: string;
   email: string;
-  spread: "one" | "three";
+  spread: "one" | "three" | null;
+  service: "tarot" | "ziwei";
+  ziweiScope: "decade" | "year" | "question" | null;
   currency: string;
   amountMinor: number;
   stripeMode: "test" | "live";
@@ -94,7 +100,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
               <tr key={o.id}>
                 <td data-label="Ordered" className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
                 <td data-label="Account">{o.email}</td>
-                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : o.ownDeck ? "AI · own deck · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
+                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : o.ownDeck ? "AI · own deck · " : ""}{what(o)}</td>
                 <td data-label="Reader">
                   {o.kind === "reader" ? (o.readerName ?? <span className="text-muted">Not taken</span>) : <span className="text-muted">AI</span>}
                 </td>
@@ -130,7 +136,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
       <Modal open={current !== undefined} title={current?.readerId ? "Reassign a reader" : "Assign a reader"} onClose={() => { setAssigning(null); setAssignError(null); }}>
         {current ? (
           <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void assign(current); }}>
-            <p className="m-0 text-sm text-haze leading-relaxed">{current.email} · {current.spread === "three" ? "Three pairs" : "One card"}{current.readerName ? ` · now with ${current.readerName}` : ""}</p>
+            <p className="m-0 text-sm text-haze leading-relaxed">{current.email} · {what(current)}{current.readerName ? ` · now with ${current.readerName}` : ""}</p>
             <div className="field">
               <label htmlFor="assign-reader">Reader</label>
               <select id="assign-reader" className="input" required value={pick} onChange={(e) => setPick(e.target.value)}>

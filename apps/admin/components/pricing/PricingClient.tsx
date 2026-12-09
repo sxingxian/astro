@@ -7,8 +7,8 @@ import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
 export interface PriceView {
-  product: "ai_reading" | "reader_reading" | "challenge" | "daily_pass";
-  spread: "one" | "three" | "d14" | "d30";
+  product: "ai_reading" | "reader_reading" | "challenge" | "daily_pass" | "ziwei_ai";
+  spread: "one" | "three" | "d14" | "d30" | "decade" | "year" | "question";
   currency: "sgd" | "usd";
   mode: Mode;
   amountMinor: number | null;
@@ -19,7 +19,7 @@ export interface PriceView {
 }
 
 type Mode = "test" | "live";
-const SPREAD = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days" } as const;
+const SPREAD = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question" } as const;
 const MODE = { test: "Test", live: "Live" } as const;
 const CURRENCY = { sgd: "SGD · Singapore", usd: "USD · everywhere else" } as const;
 const key = (p: Pick<PriceView, "product" | "spread" | "currency" | "mode">) => `${p.mode}/${p.product}/${p.spread}/${p.currency}`;
@@ -59,7 +59,7 @@ const CHALLENGE_MODES: { value: ChallengeMode; label: string; hint: string }[] =
   { value: "paid", label: "Paid", hint: "Once per AI reading, for the price below." }
 ];
 
-export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings, challengeMode: initialChallenge }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings; challengeMode: ChallengeMode }) {
+export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings, challengeMode: initialChallenge, ziweiOnSale: initialZiweiOnSale }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings; challengeMode: ChallengeMode; ziweiOnSale: boolean }) {
   const [prices, setPrices] = useState(initial);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<Mode>(initialMode);
@@ -67,6 +67,10 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const reader = prices.filter((p) => p.product === "reader_reading" && p.mode === view);
   const challengeRows = prices.filter((p) => p.product === "challenge" && p.mode === view);
   const passRows = prices.filter((p) => p.product === "daily_pass" && p.mode === view);
+  const ziweiRows = prices.filter((p) => p.product === "ziwei_ai" && p.mode === view);
+  const [ziweiOnSale, setZiweiOnSale] = useState(initialZiweiOnSale);
+  const [ziweiSaved, setZiweiSaved] = useState(initialZiweiOnSale);
+  const ziweiSellable = prices.filter((p) => p.product === "ziwei_ai" && p.mode === mode).some((p) => p.stripePriceId);
   const [challenge, setChallenge] = useState<ChallengeMode>(initialChallenge);
   const [savedChallenge, setSavedChallenge] = useState<ChallengeMode>(initialChallenge);
   const stripeConnected = connected[view];
@@ -76,7 +80,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const [readerSaved, setReaderSaved] = useState({ onSale: readerSettings.reader_reading_on_sale, rs });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | "challenge" | null>(null);
+  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | "challenge" | "ziwei" | null>(null);
   const other: Mode = mode === "test" ? "live" : "test";
   const [onSale, setOnSale] = useState(initialOnSale);
   const [limit, setLimit] = useState(String(initialLimit));
@@ -89,7 +93,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     return dirty ? [{ product: p.product, spread: p.spread, currency: p.currency, mode: p.mode, amountMinor: amount }] : [];
   });
   const [priceTab, setPriceTab] = useState<PriceView["product"]>("ai_reading");
-  const changes = changesFor({ ai_reading: ai, challenge: challengeRows, reader_reading: reader, daily_pass: passRows }[priceTab]);
+  const changes = changesFor({ ai_reading: ai, challenge: challengeRows, reader_reading: reader, daily_pass: passRows, ziwei_ai: ziweiRows }[priceTab]);
   const invalidIn = (rows: PriceView[]) => rows.some((p) => (draft[key(p)] ?? "") !== "" && toMinor(draft[key(p)] ?? "") === null);
   const sellingChanged = onSale !== saved.onSale || limit !== saved.limit || ownLimit !== saved.ownLimit;
 
@@ -109,6 +113,15 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     setAsking(null);
     setSavedChallenge(challenge);
     setNotice("Saved. Readings that already have a challenge keep it.");
+    return null;
+  }
+
+  async function saveZiwei(code: string): Promise<string | null> {
+    const res = await postJson("/api/settings", { values: { ziwei_ai_on_sale: ziweiOnSale }, code });
+    if (!res.ok) return res.data.error ?? "server_error";
+    setAsking(null);
+    setZiweiSaved(ziweiOnSale);
+    setNotice(ziweiOnSale ? "Saved. Zi Wei readings are on sale." : "Saved. Zi Wei readings stopped selling; readings already paid are still written.");
     return null;
   }
 
@@ -156,11 +169,11 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     <>
       <div className="overflow-x-auto">
         <table className="data-table stack sm:min-w-[620px]">
-          <thead><tr><th scope="col">{product === "daily_pass" ? "Length" : "Spread"}</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
+          <thead><tr><th scope="col">{product === "daily_pass" ? "Length" : product === "ziwei_ai" ? "Reading" : "Spread"}</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
           <tbody>
             {rows.map((p) => (
               <tr key={key(p)}>
-                <td data-label={product === "daily_pass" ? "Length" : "Spread"}>{SPREAD[p.spread]}</td>
+                <td data-label={product === "daily_pass" ? "Length" : product === "ziwei_ai" ? "Reading" : "Spread"}>{SPREAD[p.spread]}</td>
                 <td data-label="Currency" className="text-haze">{CURRENCY[p.currency]}</td>
                 <td data-label="Price">
                   <label className="sr-only" htmlFor={key(p)}>{`${SPREAD[p.spread]} price in ${p.currency.toUpperCase()}`}</label>
@@ -313,6 +326,30 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
         </div>
         {priceTable(passRows, "daily_pass")}
       </section>
+      <section className="panel flex flex-col gap-4 p-5" aria-labelledby="ziwei-h">
+        <div className="flex flex-col gap-1">
+          <h2 id="ziwei-h" className="m-0 text-base font-semibold">Zi Wei AI readings · {MODE[view]} prices</h2>
+          <p className="m-0 text-sm text-haze">The current decade, this year, or a question, read from the person&apos;s saved chart, written and checked like tarot AI readings (card held, charged on delivery). They count toward the same daily limit. Needs Zi Wei switched on in Site settings.</p>
+        </div>
+        {priceTable(ziweiRows, "ziwei_ai")}
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-sm">Zi Wei readings on sale{ziweiSellable ? "" : ` (set the ${MODE[mode]} Zi Wei prices first)`}</span>
+          <button type="button" role="switch" aria-checked={ziweiOnSale} aria-label="Zi Wei readings on sale" disabled={!ziweiOnSale && !ziweiSellable} onClick={() => setZiweiOnSale((v) => !v)} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${ziweiOnSale ? "border-accent bg-accent" : "border-accent/40 bg-transparent"}`}>
+            <span className={`absolute left-0.5 top-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${ziweiOnSale ? "translate-x-5 bg-night" : "bg-moon"}`} />
+          </button>
+        </div>
+        <div>
+          <button type="button" className="btn btn-primary" disabled={ziweiOnSale === ziweiSaved} onClick={() => setAsking("ziwei")}>Save</button>
+        </div>
+      </section>
+      <StepUpDialog
+        open={asking === "ziwei"}
+        description={<>{ziweiOnSale ? "Put Zi Wei AI readings on sale now?" : "Stop selling Zi Wei AI readings? Readings already paid are still written."}</>}
+        confirmLabel="Save"
+        onConfirm={saveZiwei}
+        onCancel={() => setAsking(null)}
+        messages={ERRORS}
+      />
       <StepUpDialog
         open={asking === "challenge"}
         description={<>Set Challenge this reading to {CHALLENGE_MODES.find((m) => m.value === challenge)?.label}? It applies to readings without a challenge yet.</>}
@@ -341,7 +378,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
       />
       <StepUpDialog
         open={asking === "prices"}
-        description={<>Save {changes.length} {MODE[view]} {{ ai_reading: "", reader_reading: "reader ", challenge: "challenge ", daily_pass: "Daily pass " }[priceTab]}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
+        description={<>Save {changes.length} {MODE[view]} {{ ai_reading: "", reader_reading: "reader ", challenge: "challenge ", daily_pass: "Daily pass ", ziwei_ai: "Zi Wei " }[priceTab]}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
         confirmLabel="Save and sync"
         onConfirm={savePrices}
         onCancel={() => setAsking(null)}
