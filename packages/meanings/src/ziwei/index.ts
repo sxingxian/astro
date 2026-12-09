@@ -80,7 +80,6 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
         MUTAGENS.map((m) => [m, Object.fromEntries(PALACES.map((p) => [p, o("mut", `${m}_${p}`, "text") ?? lib.timing.mutagenInPalace[m][p]]))])
       ) as ZiweiLibrary["timing"]["mutagenInPalace"],
       monthFocus: Object.fromEntries(PALACES.map((p) => [p, o("month", p, "text") ?? lib.timing.monthFocus[p]])) as ZiweiLibrary["timing"]["monthFocus"],
-      dayLeanOn: Object.fromEntries(PALACES.map((p) => [p, o("day", p, "text") ?? lib.timing.dayLeanOn[p]])) as ZiweiLibrary["timing"]["dayLeanOn"],
       // An edit that drops a placeholder is ignored, so the line never shows "{stars}" or loses the star names.
       borrows: ((t) => (t !== undefined && t.includes("{stars}") && t.includes("{palace}") ? t : lib.timing.borrows))(o("label", "borrows", "text"))
     },

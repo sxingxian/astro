@@ -538,11 +538,11 @@ export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", 
 export const CURRENCIES = ["sgd", "usd"] as const;
 /** What a paid reading can be paid in: the app's currencies, and Telegram Stars (xtr) for a partner's order only. */
 export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
-export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass"] as const;
-/** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days). */
-export const PRICE_SPREADS = ["one", "three", "d14", "d30"] as const;
+export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass", "ziwei_ai", "ziwei_reader"] as const;
+/** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days), or a Zi Wei reading's scope. */
+export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question"] as const;
 /** The options each product is sold in. */
-export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"] } as const;
+export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question"], ziwei_reader: ["decade", "year", "question"] } as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -560,7 +560,19 @@ export const paidReading = pgTable(
     /** The person who paid in the app. Null for a partner's order (partnerSubject), which has no Astro account. */
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["ai", "reader"] }).notNull().default("ai"),
-    spread: text("spread", { enum: ["one", "three"] }).notNull(),
+    /** A tarot reading's spread; null for a Zi Wei reading, which reads a chart instead of cards. */
+    spread: text("spread", { enum: ["one", "three"] }),
+    /** tarot (cards) or ziwei (a Zi Wei Dou Shu chart, Part C2). */
+    service: text("service", { enum: ["tarot", "ziwei"] }).notNull().default("tarot"),
+    /** A Zi Wei reading reads the current decade, this year, or a question. */
+    ziweiScope: text("ziwei_scope", { enum: ["decade", "year", "question"] }),
+    /** The chart and timing it was bought with, sealed under ZIWEI_DATA_KEY (reading id bound in). Never birth details. */
+    ziweiSealed: bytea("ziwei_sealed"),
+    /**
+     * A Zi Wei reader reading only (Part D2): the birth details the chart was cast from, sealed under ZIWEI_DATA_KEY,
+     * for the reader holding it. Wiped when the request closes (delivered and the follow-up window over, answered, or refunded).
+     */
+    ziweiBirth: bytea("ziwei_birth"),
     question: text("question").notNull(),
     currency: text("currency", { enum: PAID_CURRENCIES }).notNull(),
     amountMinor: integer("amount_minor").notNull(),
@@ -640,7 +652,16 @@ export const paidReading = pgTable(
     check("paid_reading_xtr_check", sql`${t.currency} <> 'xtr' or ${t.partnerSubject} is not null`),
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
     check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
-    check("paid_reading_spread_check", sql`${t.spread} in ('one', 'three')`),
+    check("paid_reading_spread_check", sql`${t.spread} is null or ${t.spread} in ('one', 'three')`),
+    // A tarot reading has a spread; a Zi Wei reading has a scope and its sealed chart instead, and no cards (Part C2:
+    // AI only for now; real readers come in Part D).
+    check(
+      "paid_reading_service_check",
+      sql`${t.service} in ('tarot', 'ziwei') and (${t.service} = 'tarot') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} = 'tarot' or (${t.drawSessionId} is null and ${t.pickedBy} = 'person'))`
+    ),
+    check("paid_reading_ziwei_scope_check", sql`${t.ziweiScope} is null or ${t.ziweiScope} in ('decade', 'year', 'question')`),
+    check("paid_reading_ziwei_birth_check", sql`${t.ziweiBirth} is null or (${t.service} = 'ziwei' and ${t.kind} = 'reader' and octet_length(${t.ziweiBirth}) between 29 and 2048)`),
+    check("paid_reading_ziwei_sealed_check", sql`${t.ziweiSealed} is null or octet_length(${t.ziweiSealed}) between 29 and 32768`),
     check("paid_reading_currency_check", inList(t.currency, PAID_CURRENCIES)),
     check("paid_reading_locale_check", sql`${t.locale} in ('en', 'zh')`),
     check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),
@@ -655,7 +676,9 @@ export const paidReading = pgTable(
     index("paid_reading_kind_status_idx").on(t.kind, t.status, t.createdAt),
     index("paid_reading_user_created_idx").on(t.userId, t.createdAt.desc()),
     index("paid_reading_status_progress_idx").on(t.status, t.progressAt),
-    index("paid_reading_partner_idx").on(t.partnerSubject, t.createdAt).where(sql`${t.partnerSubject} is not null`)
+    index("paid_reading_partner_idx").on(t.partnerSubject, t.createdAt).where(sql`${t.partnerSubject} is not null`),
+    // The sweep's look for Zi Wei birth details to wipe: only the few readings still holding them.
+    index("paid_reading_ziwei_birth_idx").on(t.status).where(sql`${t.ziweiBirth} is not null`)
   ]
 );
 
@@ -728,6 +751,10 @@ export const readerProfile = pgTable(
     languages: text("languages").array().notNull().default(sql`'{en}'::text[]`),
     /** "I read oracle cards" (guidance card): only these readers get requests with a guidance card. */
     readsOracle: boolean("reads_oracle").notNull().default(false),
+    /** "Reads Zi Wei Dou Shu": the reader asks; only an approval (owner or admin) lets Zi Wei requests reach them. */
+    readsZiwei: boolean("reads_ziwei").notNull().default(false),
+    ziweiApprovedAt: ts("ziwei_approved_at"),
+    ziweiApprovedBy: text("ziwei_approved_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: ts("updated_at").notNull().defaultNow()
   },
   (t) => [
@@ -735,7 +762,8 @@ export const readerProfile = pgTable(
     check("reader_profile_bio_check", sql`${t.bio} is null or char_length(${t.bio}) <= 300`),
     check("reader_profile_pending_name_check", sql`${t.pendingDisplayName} is null or char_length(${t.pendingDisplayName}) between 2 and 40`),
     check("reader_profile_pending_bio_check", sql`${t.pendingBio} is null or char_length(${t.pendingBio}) <= 300`),
-    check("reader_profile_languages_check", sql`cardinality(${t.languages}) between 1 and 2 and ${t.languages} <@ array['en', 'zh']::text[]`)
+    check("reader_profile_languages_check", sql`cardinality(${t.languages}) between 1 and 2 and ${t.languages} <@ array['en', 'zh']::text[]`),
+    check("reader_profile_ziwei_check", sql`${t.ziweiApprovedAt} is null or ${t.readsZiwei}`)
   ]
 );
 
@@ -955,5 +983,33 @@ export const dailyPass = pgTable(
     check("daily_pass_dates_check", sql`(${t.startsOn} is null) = (${t.endsOn} is null) and (${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn})`),
     index("daily_pass_user_ends_idx").on(t.userId, t.endsOn),
     index("daily_pass_payment_intent_idx").on(t.paymentIntent)
+  ]
+);
+
+/**
+ * Zi Wei entries in the Journal (Part C3): the free monthly reading (saved once per lunar month) and daily insights the
+ * person chose to save. Keys only (palaces and stars); the words come from the library when the entry is shown.
+ */
+export const ziweiEntry = pgTable(
+  "ziwei_entry",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["month", "day"] }).notNull(),
+    /** The lunar month ("2026-11", a leap month "2023-02L") or the day ("2026-12-10"). One entry per period. */
+    period: text("period").notNull(),
+    /** Where it sits in the Journal: the lunar month's first day, or the day itself. */
+    localDay: date("local_day", { mode: "string" }).notNull(),
+    data: jsonb("data").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("ziwei_entry_kind_check", sql`${t.kind} in ('month', 'day')`),
+    check("ziwei_entry_period_check", sql`(${t.kind} = 'month' and ${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])L?$') or (${t.kind} = 'day' and ${t.period} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')`),
+    check("ziwei_entry_data_check", sql`octet_length(${t.data}::text) <= 1000`),
+    uniqueIndex("ziwei_entry_period_uq").on(t.userId, t.kind, t.period),
+    index("ziwei_entry_user_created_idx").on(t.userId, t.createdAt)
   ]
 );

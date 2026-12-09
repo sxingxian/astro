@@ -118,4 +118,20 @@ describe("assigning a reader reading", () => {
     await assignReading(db, deps, admin, id, oracle, NOW);
     expect((await row(id)).reader_id).toBe(oracle);
   });
+
+  it("gives a Zi Wei reading only to a reader approved for Zi Wei, and emails its number, never the name (Part D2)", async () => {
+    const plain = await reader("Plain");
+    const zw = await reader("Wen");
+    await root.$client`update reader_profile set reads_ziwei = true, ziwei_approved_at = now() where user_id = ${zw}`;
+    const [r] = await root.$client<{ id: string }[]>`insert into paid_reading (user_id, kind, service, ziwei_scope, ziwei_sealed, spread, question, currency, amount_minor, status, stripe_mode, time_zone, local_day, picked_by, deadline_at)
+      values ('u1', 'reader', 'ziwei', 'decade', ${new Uint8Array(40)}, null, '', 'sgd', 6800, 'queued', 'live', 'Asia/Singapore', '2026-11-30', 'person', ${new Date(NOW.getTime() + 72 * H).toISOString()}) returning id`;
+    const id = r!.id;
+    expect(await code(assignReading(db, deps, admin, id, plain, NOW))).toBe("422 not_ziwei");
+    await assignReading(db, deps, admin, id, zw, NOW);
+    expect(await row(id)).toMatchObject({ status: "claimed", reader_id: zw });
+    const m = mail.at(-1)!;
+    expect(m.text).toContain(`ZW-${id.replace(/-/g, "").slice(0, 4).toUpperCase()}`);
+    expect(m.text).toContain("Zi Wei Dou Shu");
+    expect(m.text).not.toContain("Mei");
+  });
 });

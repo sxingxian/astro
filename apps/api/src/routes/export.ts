@@ -3,11 +3,12 @@ import { exportPage } from "@astro/app-core/export";
 import { addCount } from "@astro/app-core/trust";
 import { openProfile as openNumbers, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
 import { openProfile, readProfileRow } from "@astro/app-core/ziwei";
+import { entriesForExport } from "@astro/app-core/ziwei-journal";
 import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
 
-const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "numbers", "passes"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
+const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "ziwei_journal", "numbers", "passes"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
 
 /** "Download my data" (Plan 5 Part 2): the app fetches pages and builds the file itself; nothing is stored here. */
 export function exportRoutes(app: App) {
@@ -20,6 +21,10 @@ export function exportRoutes(app: App) {
       if (!w) return fail(c, 401, "signed_out");
       const q = query.safeParse(c.req.query());
       if (!q.success) return fail(c, 400, "invalid_input");
+      if (q.data.part === "ziwei_journal") {
+        c.header("cache-control", "no-store");
+        return c.json({ rows: await entriesForExport(c.get("db")(), w.uid), next: null });
+      }
       if (q.data.part === "ziwei") {
         // Zi Wei birth details and chart, in plain JSON: one row, or none.
         const row = await readProfileRow(c.get("db")(), w.uid);

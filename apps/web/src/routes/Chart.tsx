@@ -8,6 +8,7 @@ import { useSession, useTitle } from "../session";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
+import { DailyInsight } from "../ziwei/DailyInsight";
 import { MonthReading } from "../ziwei/MonthReading";
 
 // Zi Wei Dou Shu, Part B (spec 2026-12-09 §5.1–5.2, boards Z1–Z4). This screen's chunk carries the engine; charts are
@@ -79,6 +80,49 @@ function GuestChart() {
   );
 }
 
+interface ReadingRow {
+  id: string;
+  status: string;
+  scope: "decade" | "year" | "question";
+  question: string;
+  localDay: string;
+}
+
+/** Paid Zi Wei readings (Part C2): "Get a reading", and the person's readings so far. */
+function ZiweiReadings() {
+  const { t } = useSession();
+  const { data } = useData<{ readings: ReadingRow[] }>("/api/ziwei/readings");
+  const { data: ask } = useData<{ state: string }>("/api/ziwei/ask");
+  // Shown once readings are on sale (or the person has some); the button waits for the sale.
+  const selling = ask?.state === "open" || ask?.state === "limit";
+  if (!selling && !data?.readings.length) return null;
+  const status = (s: string) =>
+    t(s === "ready" || s === "follow_up" || s === "answered" ? "app.chart.status_ready" : s === "writing" ? "app.chart.status_writing" : s === "refunding" || s === "refunded" ? "app.chart.status_refunded" : "app.chart.status_reader");
+  return (
+    <section aria-labelledby="zw-readings" className="flex max-w-[560px] flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="zw-readings" className="m-0 text-[19px] font-semibold">{t("app.chart.readings_title")}</h2>
+        {selling ? <a href="/chart/ask" className="btn-primary min-h-11 px-5">{t("app.chart.get_reading")}</a> : null}
+      </div>
+      {data?.readings.length ? (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {data.readings.map((r) => (
+            <li key={r.id}>
+              <a href={`/chart/reading/${r.id}`} className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-nebula bg-ink px-4 py-2.5 text-moon no-underline">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[15px]">{t(`app.chart.ask_name_${r.scope}`)}</span>
+                  <span className="truncate text-xs text-haze">{formatDate(r.localDay, "UTC", t.locale)}{r.question ? ` · ${r.question}` : ""}</span>
+                </span>
+                <span className="flex-none text-xs text-haze">{status(r.status)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 function AccountChart() {
   const { t, user } = useSession();
   const { data, error: loadError } = useData<Me>("/api/ziwei/me");
@@ -136,7 +180,9 @@ function AccountChart() {
     <div data-page className="flex flex-col gap-6">
       <Header title={t("app.chart.title")} />
       <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} />
-      {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} /></div> : null}
+      {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
+      {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
+      <ZiweiReadings />
       <Footer />
       <div className="flex max-w-[560px] flex-col gap-3 border-t border-nebula pt-5">
         <div className="flex flex-wrap gap-2">

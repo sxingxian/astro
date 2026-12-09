@@ -1,7 +1,8 @@
 import { getCard, type CardDeck } from "@astro/cards";
 import { and, desc, eq, inArray, isNotNull, lt, or, schema, sql, type AnyDb } from "@astro/db";
+import type { ZiweiJournalItem } from "./ziwei-journal";
 
-export type JournalFilter = "all" | "one" | "three" | "paid" | "own";
+export type JournalFilter = "all" | "one" | "three" | "paid" | "own" | "ziwei";
 
 export class JournalError extends Error {
   constructor(readonly code: "not_found" | "too_long") {
@@ -37,8 +38,12 @@ export interface JournalItem {
 
 export const NOTE_MAX = 2000;
 
+export type { ZiweiJournalItem } from "./ziwei-journal";
+/** A Journal list item: a tarot reading, or a Zi Wei entry or reading (Part C3). */
+export type JournalEntry = JournalItem | ZiweiJournalItem;
+
 const encodeCursor = (at: Date, id: string) => Buffer.from(`${at.toISOString()}|${id}`).toString("base64url");
-function decodeCursor(cursor?: string): { at: Date; id: string } | null {
+export function decodeCursor(cursor?: string): { at: Date; id: string } | null {
   if (!cursor || cursor.length > 200) return null;
   const [iso, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
   const at = new Date(iso ?? "");
@@ -48,7 +53,7 @@ function decodeCursor(cursor?: string): { at: Date; id: string } | null {
 type ListDeck = { order: string[]; orientations: string[]; picks: number[] | null };
 
 /** The query behind `listReadings` (each reading with its first-stage deck, in one round trip), for batching. */
-export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", cursor, limit = 20 }: { filter?: JournalFilter; cursor?: string; limit?: number }) {
+export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", cursor, limit = 20 }: { filter?: Exclude<JournalFilter, "ziwei"> | "none"; cursor?: string; limit?: number }) {
   const s = schema.drawSession;
   const after = decodeCursor(cursor);
   return db
@@ -85,6 +90,8 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
         isNotNull(s.completedAt),
         filter === "all"
           ? undefined
+          : filter === "none"
+            ? sql`false`
           : filter === "own"
             ? eq(s.kind, "own")
             : filter === "paid"
@@ -115,8 +122,20 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
   return { items, nextCursor: rows.length > limit && last?.completedAt ? encodeCursor(new Date(last.completedAt), last.id) : null };
 }
 
+/**
+ * The Journal page with Zi Wei items woven in by time (Part C3). Each source fetched up to `limit + 1` after the same
+ * cursor, so the merged page and its next cursor are exact.
+ */
+export function mergeJournal(drawRows: ListRow[], ziwei: (ZiweiJournalItem & { at: Date })[], limit = 20): { items: JournalEntry[]; nextCursor: string | null } {
+  const draws = listReadingsShape(drawRows, drawRows.length).items.map((item, i) => ({ at: drawRows[i]!.completedAt ?? new Date(0), item: item as JournalEntry }));
+  const all = [...draws, ...ziwei.map(({ at, ...item }) => ({ at, item: item as JournalEntry }))].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.item.id < b.item.id ? 1 : a.item.id > b.item.id ? -1 : 0));
+  const page = all.slice(0, limit);
+  const last = page.at(-1);
+  return { items: page.map((x) => x.item), nextCursor: all.length > limit && last ? encodeCursor(last.at, last.item.id) : null };
+}
+
 /** Completed readings for the journal, newest first, 20 at a time. One query. */
-export async function listReadings(db: AnyDb, userId: string, opts: { filter?: JournalFilter; cursor?: string; limit?: number }): Promise<{ items: JournalItem[]; nextCursor: string | null }> {
+export async function listReadings(db: AnyDb, userId: string, opts: { filter?: Exclude<JournalFilter, "ziwei">; cursor?: string; limit?: number }): Promise<{ items: JournalItem[]; nextCursor: string | null }> {
   return listReadingsShape(await listReadingsQuery(db, userId, opts), opts.limit ?? 20);
 }
 
@@ -194,7 +213,8 @@ export function unfinishedPaidQuery(db: AnyDb, userId: string) {
   return db
     .select({ id: p.id, status: p.status, question: p.question, spread: p.spread, kind: p.kind })
     .from(p)
-    .where(and(eq(p.userId, userId), inArray(p.status, ["picking", "writing", ...WITH_READER])))
+    // Tarot only: a Zi Wei reading being written shows on the Chart page, not as Today's unfinished tarot reading.
+    .where(and(eq(p.userId, userId), eq(p.service, "tarot"), inArray(p.status, ["picking", "writing", ...WITH_READER])))
     .orderBy(p.createdAt)
     .limit(1);
 }

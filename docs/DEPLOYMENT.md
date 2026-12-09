@@ -1162,7 +1162,98 @@ Nothing to set up: the database update (migration 0033, which lets a Telegram pe
 
 **What changes for you:** a Telegram paid reading waits in **Portal → Orders** as *picking* until the person picks; if they never do, Astro picks for them after 7 days, as for app readings. A paid reading doesn't use up the person's free reading of the day.
 
-## 45. Landing v4: three ways to read, and a page for each
+## 45. Zi Wei Dou Shu, Part C1 (the daily insight)
+
+> **Why:** People with a saved chart get the **daily insight** on the Chart page: today's palace and the next five days' palaces for everyone, and with a **Daily pass**, **Lean on**, **Help** and **Go easy** for today. It's the same Daily pass Numbers sells (§43): same prices, and one pass opens both. On Chart it's offered whenever Zi Wei is on, even with Numbers off; after paying, Stripe brings the person back to Chart.
+
+**Nothing to do before or after "merge"** beyond waiting for **astro-api** to show **Success**: no database change. The pass needs its prices set in **Portal → Pricing → Daily pass** (§43, step 2); until then Chart shows the five days without an offer.
+
+**Check afterwards (signed in, with a saved chart; in test mode, as staff, with a Stripe test card):**
+
+1. **Chart:** under the chart, **Daily insight · 流日** shows **Today: …**, five day boxes, then **Choose a pass** with 14 days / 30 days and the price.
+2. **Continue to payment** → pay with `4242 4242 4242 4242` → back on **Chart**, **Lean on**, **Help** and **Go easy** show, with **Daily pass · 14 days left** (or 30).
+3. If Numbers is switched on, its tab shows the same pass as active.
+
+**Workers Free:** reading the pass takes about 2 ms CPU; the day's lines about 1 ms. The daily insight itself is worked out in the browser.
+
+
+## 46. Zi Wei Dou Shu, Part C2 (AI readings of the chart)
+
+> **Why:** People with a saved chart can buy an AI reading of **their current ten-year period**, **this year**, or **a question**. It's written from the chart and timing only (never birth details) and checked by two other AI services, like tarot readings. The card is held at checkout and charged only once the reading passes; otherwise it's let go. Readings appear on the Chart page under **Your Zi Wei readings** and open at their own address; the "ready" email links there. "Challenge this reading" isn't offered on Zi Wei readings. Real Zi Wei readers come in Part D.
+
+**Nothing to do before "merge".** No new secrets or Workers: it uses the AI services you already set up and the `ZIWEI_DATA_KEY` from §40. The database update (migration 0034: Zi Wei readings in `paid_reading`, and their prices) runs by itself in astro-api's build (§20).
+
+**After the merge (about 10 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Pricing**, with **Test prices** selected: in **Zi Wei AI readings**, enter prices for **Decade**, **This year** and **A question** in SGD and USD, then **Save and sync to Stripe** (asks for your code). Repeat with **Live prices** when ready.
+3. In the same section, turn on **Zi Wei readings on sale** and **Save**.
+
+Zi Wei readings count toward the same **paid questions per person per day** limit as tarot AI readings, and the AI spending cap covers them too.
+
+**Check afterwards (signed in, with a saved chart; in test mode, as staff, with a Stripe test card):**
+
+1. **Chart:** below the monthly reading, **Your Zi Wei readings** with **Get a reading**.
+2. **Get a reading:** choose **Decade** (it names your ten-year period, e.g. "ages 33–42, through Children"), **This year**, or **A question**. The price shows; **Continue to payment** → pay with `4242 4242 4242 4242`.
+3. You land on the reading: **Reading your chart**, then within a minute or two the reading, with "Written by …; checked by … and …". The email "Your reading is ready" links to it.
+4. **Portal → Orders:** the order shows as **Zi Wei · decade** (or this year / a question). As for tarot readings, staff never see the question or the reading.
+
+**Workers Free:** the Zi Wei Ask screen and the list take about 1.5 ms CPU each. Each writing or checking step opens the sealed chart and builds its prompt in a few ms, less than a tarot reading's steps.
+
+
+## 47. Zi Wei Dou Shu, Part C3 (Zi Wei in the Journal)
+
+> **Why:** The Journal now holds Zi Wei too, marked **紫微** and mixed in by date with tarot readings. That covers this month's free reading (saved once a month when someone with a chart opens the Chart tab), any daily insight they save with **Save to Journal** (Daily pass holders, today only), and their paid Zi Wei readings. A **Zi Wei** filter shows only those. Patterns doesn't count them.
+
+**Nothing to do before or after "merge"** beyond waiting for **astro-api** to show **Success**. The database update (migration 0035: the `ziwei_entry` table) runs by itself in astro-api's build (§20). Entries keep only palace and star names; the words come from the Zi Wei library when they're shown. A saved day's Lean on line stays readable after the pass ends, because it was paid for.
+
+**Check afterwards (signed in, with a saved chart):**
+
+1. Open **Chart**, then **Journal**: **Your month: …** is there with a 紫微 chip, once per lunar month, however often you open Chart.
+2. With a Daily pass: **Chart → Save to Journal** under the daily insight, then **Journal**: **Today: …** opens with Lean on, Help and Go easy.
+3. **Journal → Zi Wei** shows only Zi Wei items; **One card**, **Three pairs** and the other filters show none.
+4. **Account → Download my data**: the file's `ziweiJournal` lists the saved entries.
+
+## 48. Zi Wei Dou Shu, Part D1 (approving Zi Wei readers)
+
+> **Why:** Readers can now ask to read Zi Wei Dou Shu with a new switch on their Desk profile, **I read Zi Wei Dou Shu**. It shows **Waiting for approval** until you or an admin approve it in the portal. Nobody gets Zi Wei requests yet: those arrive with Part D2. Turning the switch off removes the approval.
+
+**Nothing to do before or after "merge"** beyond waiting for **astro-api** and **astro-admin** to show **Success**. The database update (migration 0036: three new columns on `reader_profile`) runs by itself in astro-api's build (§20).
+
+**After it's live, in the portal:**
+
+1. **Portal → Text → Legal → Reader guidelines** now has a new default section, **4. Zi Wei Dou Shu readings** (later sections move down one number). If you've edited the guidelines before, your saved version doesn't change: copy the new section in yourself. When you **Publish**, every reader is asked to accept the guidelines again before they can take requests.
+
+**Check afterwards:**
+
+1. As a reader with Zi Wei switched on (**Settings → Zi Wei Dou Shu** on), open **Desk → Profile**: **I read Zi Wei Dou Shu** is at the bottom. Turn it on: it says **Waiting for approval**.
+2. In the portal, **Readers**: that reader shows **Zi Wei: waiting for approval** and an **Approve Zi Wei** button (owner and admins). Press it: the chip changes to **Reads Zi Wei**.
+3. **Audit log**: **Approved a reader for Zi Wei Dou Shu** is listed. **Remove Zi Wei** logs **Removed a reader's Zi Wei Dou Shu approval**.
+4. Back on the Desk profile (reload): it says **Approved**.
+
+## 49. Zi Wei Dou Shu, Part D2 (Zi Wei readings by real readers)
+
+> **Why:** People can now choose **A real reader** for a Zi Wei reading (decade, this year or a question): **Any Zi Wei reader**, or a named reader approved for Zi Wei (§48). The request reaches only approved Zi Wei readers. On the Desk it shows a number such as **ZW-4F2A**, never the person's name, along with the chart. While the reader holds it, the Desk also shows the birth details (date, time, place, solar time, Calculate as) with **Copy details**. Those details are deleted from the request once it closes: the follow-up window ends, the follow-up is answered, or it's refunded. Zi Wei requests have their own deadline (72 hours to start with). Replies are checked by AI against the chart when the reader asks for it (or always, for a locked reader). The person gets the reply, one follow-up and a review, as with tarot readers.
+
+**Nothing to do before "merge"**. The database update (migration 0037: the `ziwei_birth` column, a small index, and the new `ziwei_reader` prices) runs by itself in astro-api's build (§20). Wait for **astro-api** and **astro-admin** to show **Success**.
+
+**After it's live, in the portal (owner):**
+
+1. **Pricing → Zi Wei by a real reader**: fill in the Decade, This year and A question prices (SGD and USD, Test and Live) → **Save and sync to Stripe** (your code). Each row should say **Synced**.
+2. Same section: **Hours until a Zi Wei reading is due** is 72; change it if you like (24 to 168). It's also the time a reader has to answer the follow-up.
+3. Turn on **Zi Wei reader readings on sale** → **Save** (your code). They show as paused until at least one reader approved for Zi Wei is taking requests.
+4. **Text → Legal → Privacy notice**: the default's Zi Wei bullet now says what a reader sees and when it's deleted. If you've edited the notice before, copy that sentence in, then **Publish**.
+
+**Check afterwards (Test mode, staff account with a saved chart; a reader approved for Zi Wei and taking requests):**
+
+1. **Chart → Get a reading** (or `/chart/ask`): **Who reads it?** shows **A real reader · Within 72 hours**. Choose it: **Any Zi Wei reader** and the approved readers are listed, with the note that your reader sees your birth details but never your name. Pay with a test card.
+2. As the reader, **Desk**: the request shows as **ZW-xxxx · 紫微 · Decade reading** in the open queue (or as an offer, if you named them). A reader who isn't approved for Zi Wei doesn't see it.
+3. Claim it: the request shows the chart and **Birth details for your own checks**. Write a reply and **Send reading**.
+4. As the person, the reading page shows **Read by …**, the follow-up box and **How was this reading?**. Ask a follow-up and answer it from the Desk.
+5. Within 5 minutes of the answer, the birth details are gone from the request (optional check in Neon's SQL Editor, in the browser: `select ziwei_birth is null from paid_reading where id = '…'` shows `true`).
+6. **Portal → Orders**: the reading shows as **Zi Wei · decade**. **Assign** lists readers not approved for Zi Wei as unavailable.
+
+## 50. Landing v4: three ways to read, and a page for each
 
 > **Why:** The landing page now covers all three ways to read: tarot, guidance cards and Zi Wei Dou Shu. The opening keeps its centred look; its single card back became three (a guidance card, the tarot card back and a small Zi Wei chart), each opening its section. As you scroll, the three ways turn from one into the next. Each way also has its own page for search engines: `/tarot/`, `/guidance-cards/` and `/zi-wei-dou-shu/`, in English and under `/zh/`. That makes 8 pages in the sitemap, each with its own title, description, share image and questions. No page scrolls sideways on a phone. Design: docs/spec/2026-12-10-home-v4-design.md.
 

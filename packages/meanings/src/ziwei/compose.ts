@@ -76,6 +76,6 @@ function reading(lib: ZiweiLibrary, chart: ZiweiChart, layer: TimingLayer, focus
 export const monthlyReading = (lib: ZiweiLibrary, chart: ZiweiChart, timing: Pick<Timing, "month">, locale: "en" | "zh"): TimingReading =>
   reading(lib, chart, timing.month, lib.timing.monthFocus, locale);
 
-/** The daily insight (Daily pass) for the day in `timing`. */
-export const dailyReading = (lib: ZiweiLibrary, chart: ZiweiChart, timing: Pick<Timing, "day">, locale: "en" | "zh"): TimingReading =>
-  reading(lib, chart, timing.day, lib.timing.dayLeanOn, locale);
+/** The daily insight (Daily pass) for the day in `timing`. `leanOn` comes from the server (`@astro/meanings/ziwei-day`). */
+export const dailyReading = (lib: ZiweiLibrary, chart: ZiweiChart, timing: Pick<Timing, "day">, locale: "en" | "zh", leanOn: Record<Palace, string>): TimingReading =>
+  reading(lib, chart, timing.day, leanOn, locale);

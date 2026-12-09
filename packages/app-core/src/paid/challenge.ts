@@ -41,7 +41,7 @@ function retryAt(c: Row | undefined): Date | null {
 
 const challengeRow = async (db: AnyDb, readingId: string) => (await db.select().from(schema.readingChallenge).where(eq(schema.readingChallenge.paidReadingId, readingId)))[0];
 
-type ReadingRef = { id: string; userId: string; kind: "ai" | "reader"; status: string; spread: "one" | "three"; currency: "sgd" | "usd" };
+type ReadingRef = { id: string; userId: string; kind: "ai" | "reader"; status: string; spread: "one" | "three" | null; currency: "sgd" | "usd" };
 
 /** The challenge price for a reading: its spread and currency, in the current Stripe mode (test mode: staff only). */
 async function challengePrice(db: AnyDb, r: ReadingRef): Promise<{ amount: number; priceId: string; mode: StripeMode } | null> {
@@ -51,7 +51,7 @@ async function challengePrice(db: AnyDb, r: ReadingRef): Promise<{ amount: numbe
   const [row] = await db
     .select({ amount: p.amountMinor, priceId: p.stripePriceId })
     .from(p)
-    .where(and(eq(p.product, "challenge"), eq(p.spread, r.spread), eq(p.currency, r.currency), eq(p.mode, mode), isNotNull(p.stripePriceId)));
+    .where(and(eq(p.product, "challenge"), eq(p.spread, r.spread ?? "one"), eq(p.currency, r.currency), eq(p.mode, mode), isNotNull(p.stripePriceId)));
   return row && row.amount !== null && row.priceId ? { amount: row.amount, priceId: row.priceId, mode } : null;
 }
 
@@ -60,7 +60,8 @@ const isOpen = (c: Row | undefined) => !c || c.status === "expired" || c.status 
 
 /** The challenge part of a reading's view: only for ready AI readings. */
 export async function challengeView(db: AnyDb, reading: ReadingRef, now: Date): Promise<ChallengeView | null> {
-  if (reading.kind !== "ai" || reading.status !== "ready") return null;
+  // Tarot AI readings only: a Zi Wei reading (no spread) has no challenge at launch (spec §9).
+  if (reading.kind !== "ai" || reading.status !== "ready" || reading.spread === null) return null;
   const [c, mode] = await Promise.all([challengeRow(db, reading.id), getSetting(db, "challenge_mode")]);
   const retry = retryAt(c);
   const open = isOpen(c);
@@ -96,7 +97,7 @@ export async function requestChallenge(deps: ChallengeDeps, userId: string, read
     .select({ id: pr.id, userId: schema.user.id, kind: pr.kind, status: pr.status, spread: pr.spread, currency: sql<"sgd" | "usd">`${pr.currency}`, email: schema.user.email })
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.userId))
-    .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "ai"), eq(pr.status, "ready")));
+    .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "ai"), eq(pr.status, "ready"), eq(pr.service, "tarot")));
   if (!r) return { outcome: "missing" };
   const [mode, c] = await Promise.all([getSetting(db, "challenge_mode"), challengeRow(db, readingId)]);
   if (mode === "off") return { outcome: "off" };
@@ -311,7 +312,7 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
   const role = ROLE_OF[step];
   // A challenge is written in its reading's language.
   const lang = r.lang === "zh" ? "zh" : "en";
-  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread, lang), drawnGuidance(db, id, r.drawSessionId, lang)]);
+  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread ?? "one", lang), drawnGuidance(db, id, r.drawSessionId, lang)]);
   const original = r.original as Draft;
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
@@ -327,7 +328,7 @@ export async function runChallengeStep(deps: PipelineDeps, msg: StepMessage): Pr
 
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
-  const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.spread) : parseCheck(out.text)) : null;
+  const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.spread ?? "one") : parseCheck(out.text)) : null;
   if (!parsed) {
     const f = failedTry(out);
     if (svc) await coolDown(db, svc.id, f, now);

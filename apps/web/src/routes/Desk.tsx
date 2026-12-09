@@ -173,7 +173,10 @@ function Lists({ lists }: { lists: DeskLists }) {
     refreshData();
   }
   const item = "panel flex flex-col gap-2.5 p-4";
-  const title = (q: QueueItem) => `${q.firstName} · ${q.followUp ? t("app.desk.follow_up_item") : spreadOf(t, q.spread)}${q.guidance && !q.followUp ? ` ${t("app.guidance.today_plus")}` : ""}`;
+  const title = (q: QueueItem) =>
+    q.ziwei
+      ? `${q.ziwei.number} · ${q.followUp ? t("app.desk.follow_up_item") : `紫微 · ${t(`app.chart.ask_name_${q.ziwei.scope}`)}`}`
+      : `${q.firstName} · ${q.followUp ? t("app.desk.follow_up_item") : spreadOf(t, q.spread ?? "one")}${q.guidance && !q.followUp ? ` ${t("app.guidance.today_plus")}` : ""}`;
   return (
     <>
       {note ? (
@@ -228,7 +231,7 @@ function Lists({ lists }: { lists: DeskLists }) {
               <span className="whitespace-nowrap text-sm font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(m.holdUntil) })}</span>
             </div>
             <span className={`truncate text-sm ${m.flagged ? "text-[#E8A87C]" : "text-haze"}`}>
-              {m.flagged ? t("app.desk.flagged_item") : m.status === "reader_picking" ? t("app.desk.picking_item") : m.status === "checking" ? t("app.desk.checking_item") : m.followUpQuestion ? `“${m.followUpQuestion}”` : `“${m.question}”`}
+              {m.flagged ? t("app.desk.flagged_item") : m.status === "reader_picking" ? t("app.desk.picking_item") : m.status === "checking" ? t("app.desk.checking_item") : m.followUpQuestion ? `“${m.followUpQuestion}”` : m.question ? `“${m.question}”` : ""}
             </span>
           </a>
         ))}

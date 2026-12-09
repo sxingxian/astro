@@ -65,3 +65,11 @@ export function hourRange(hour: number): string {
   if (hour === 12) return "23:00–24:00";
   return `${formatMinutes((hour * 2 - 1) * 60)}–${formatMinutes((hour * 2 + 1) * 60)}`;
 }
+
+/** The day palaces for `count` days from `from` (YYYY-MM-DD), for the daily insight's strip. */
+export function dayStrip(chart: ZiweiChart, from: string, count: number): { date: string; branch: Timing["day"]["branch"] }[] {
+  return Array.from({ length: count }, (_, i) => {
+    const date = addDays(from, i);
+    return { date, branch: timing(chart, date).day.branch };
+  });
+}
