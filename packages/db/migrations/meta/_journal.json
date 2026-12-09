@@ -246,6 +246,13 @@
       "when": 1796844661042,
       "tag": "0034_ziwei_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796844662846,
+      "tag": "0035_ziwei_entry",
+      "breakpoints": true
     }
   ]
 }

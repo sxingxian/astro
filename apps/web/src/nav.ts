@@ -11,7 +11,7 @@ const IN_APP: readonly RegExp[] = [
   /^\/ask(\/[^/]+(\/pick)?)?$/,
   /^\/draw\/(one|three)$/,
   /^\/reading\/[^/]+(\/verify)?$/,
-  /^\/journal(\/patterns)?$/,
+  /^\/journal(\/patterns|\/ziwei\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/,
   /^\/chart(\/ask|\/reading\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/,
   /^\/numbers$/,
   /^\/own\/(new|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/ask)?)$/,

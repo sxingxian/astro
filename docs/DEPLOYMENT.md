@@ -1199,3 +1199,17 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 4. **Portal → Orders:** the order shows as **Zi Wei · decade** (or this year / a question). As for tarot readings, staff never see the question or the reading.
 
 **Workers Free:** the Zi Wei Ask screen and the list take about 1.5 ms CPU each. Each writing or checking step opens the sealed chart and builds its prompt in a few ms, less than a tarot reading's steps.
+
+
+## 47. Zi Wei Dou Shu, Part C3 (Zi Wei in the Journal)
+
+> **Why:** The Journal now holds Zi Wei too, marked **紫微** and mixed in by date with tarot readings. That covers this month's free reading (saved once a month when someone with a chart opens the Chart tab), any daily insight they save with **Save to Journal** (Daily pass holders, today only), and their paid Zi Wei readings. A **Zi Wei** filter shows only those. Patterns doesn't count them.
+
+**Nothing to do before or after "merge"** beyond waiting for **astro-api** to show **Success**. The database update (migration 0035: the `ziwei_entry` table) runs by itself in astro-api's build (§20). Entries keep only palace and star names; the words come from the Zi Wei library when they're shown. A saved day's Lean on line stays readable after the pass ends, because it was paid for.
+
+**Check afterwards (signed in, with a saved chart):**
+
+1. Open **Chart**, then **Journal**: **Your month: …** is there with a 紫微 chip, once per lunar month, however often you open Chart.
+2. With a Daily pass: **Chart → Save to Journal** under the daily insight, then **Journal**: **Today: …** opens with Lean on, Help and Go easy.
+3. **Journal → Zi Wei** shows only Zi Wei items; **One card**, **Three pairs** and the other filters show none.
+4. **Account → Download my data**: the file's `ziweiJournal` lists the saved entries.

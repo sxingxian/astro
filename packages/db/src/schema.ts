@@ -972,3 +972,31 @@ export const dailyPass = pgTable(
     index("daily_pass_payment_intent_idx").on(t.paymentIntent)
   ]
 );
+
+/**
+ * Zi Wei entries in the Journal (Part C3): the free monthly reading (saved once per lunar month) and daily insights the
+ * person chose to save. Keys only (palaces and stars); the words come from the library when the entry is shown.
+ */
+export const ziweiEntry = pgTable(
+  "ziwei_entry",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["month", "day"] }).notNull(),
+    /** The lunar month ("2026-11", a leap month "2023-02L") or the day ("2026-12-10"). One entry per period. */
+    period: text("period").notNull(),
+    /** Where it sits in the Journal: the lunar month's first day, or the day itself. */
+    localDay: date("local_day", { mode: "string" }).notNull(),
+    data: jsonb("data").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("ziwei_entry_kind_check", sql`${t.kind} in ('month', 'day')`),
+    check("ziwei_entry_period_check", sql`(${t.kind} = 'month' and ${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])L?$') or (${t.kind} = 'day' and ${t.period} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')`),
+    check("ziwei_entry_data_check", sql`octet_length(${t.data}::text) <= 1000`),
+    uniqueIndex("ziwei_entry_period_uq").on(t.userId, t.kind, t.period),
+    index("ziwei_entry_user_created_idx").on(t.userId, t.createdAt)
+  ]
+);

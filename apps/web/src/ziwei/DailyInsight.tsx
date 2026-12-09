@@ -40,6 +40,7 @@ export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: 
   const [length, setLength] = useState<Length>("d30");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   const offer = pass && pass.state === "open" ? { currency: pass.currency, prices: { d14: pass.prices[14], d30: pass.prices[30] } } : null;
   if (!pass || (!pass.active && !offer && !back)) return null;
@@ -96,7 +97,20 @@ export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: 
               {r.help ? part(t("app.chart.help"), r.help.text, r.help, "lu") : null}
               {r.watch ? part(t("app.chart.go_easy"), r.watch.text, r.watch, "ji") : null}
             </div>
-            <p className="m-0 text-[13px] text-haze">{left <= 1 ? t("app.chart.pass_last") : t("app.chart.pass_left", { n: String(left) })}</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="m-0 text-[13px] text-haze">{left <= 1 ? t("app.chart.pass_last") : t("app.chart.pass_left", { n: String(left) })}</p>
+              <button
+                type="button"
+                disabled={saved}
+                onClick={() => {
+                  const land = (l: ReadingLine | null) => (l ? { star: l.star, palace: l.palace } : null);
+                  void postJson("/api/ziwei/journal", { kind: "day", period: today, localDay: today, data: { palace: r.palace, branch: r.branch, help: land(r.help), watch: land(r.watch) } }).then((res) => setSaved(res.ok));
+                }}
+                className="btn-ghost min-h-10 px-4 text-sm"
+              >
+                {t(saved ? "app.chart.saved_day" : "app.chart.save_day")}
+              </button>
+            </div>
           </>
         ) : null
       ) : back && !offer ? (

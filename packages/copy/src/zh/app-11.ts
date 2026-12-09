@@ -122,4 +122,9 @@ export const zhApp11: Partial<Record<keyof typeof app, string>> = {
   "app.chart.reading_leave": "你可以离开这个页面。解读完成后我们会发邮件通知你，它也会出现在命盘页面。",
   "app.chart.reading_how": "由 {writer} 撰写，{checker1} 和 {checker2} 核对。",
   "app.chart.reading_disclaimer": "由 AI 根据你的命盘生成，仅供参考与娱乐。命盘显示的是倾向和时机，不是早已写好的结局。",
+  "app.journal.filter_ziwei": "紫微",
+  "app.journal.ziwei_chip": "紫微",
+  "app.chart.save_day": "保存到日记",
+  "app.chart.saved_day": "已保存到日记",
+  "app.chart.entry_meta": "紫微 · 日记",
 };

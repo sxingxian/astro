@@ -1549,4 +1549,9 @@ export const app = {
   "app.chart.reading_leave": { group: "Zi Wei chart", label: "Writing: safe to leave", where: "Zi Wei reading, while written", default: "You can leave this screen. We'll email you when it's ready, and it will be on your Chart page.", max: L },
   "app.chart.reading_how": { group: "Zi Wei chart", label: "How it was checked", where: "Finished Zi Wei reading ({writer}, {checker1}, {checker2})", default: "Written by {writer}; checked by {checker1} and {checker2}.", max: M },
   "app.chart.reading_disclaimer": { group: "Zi Wei chart", label: "Disclaimer", where: "Bottom of a finished Zi Wei reading", default: "AI-generated from your chart, for reflection and entertainment. A chart shows tendencies and timing, not a fixed fate.", max: M },
+  "app.journal.filter_ziwei": { group: "Journal", label: "Filter: Zi Wei", where: "Filter chips, when Zi Wei is on", default: "Zi Wei", max: 20 },
+  "app.journal.ziwei_chip": { group: "Journal", label: "Zi Wei chip", where: "Journal list, on Zi Wei entries", default: "紫微", max: 20 },
+  "app.chart.save_day": { group: "Zi Wei chart", label: "Daily insight: save", where: "Chart tab, with a Daily pass", default: "Save to Journal", max: S },
+  "app.chart.saved_day": { group: "Zi Wei chart", label: "Daily insight: saved", where: "Chart tab, after saving", default: "Saved to Journal", max: S },
+  "app.chart.entry_meta": { group: "Zi Wei chart", label: "Journal entry: page title", where: "Browser tab", default: "Zi Wei · Journal", max: S },
 } as const satisfies Record<`app.${string}`, EntrySpec>;
