@@ -5,6 +5,7 @@ import { LinearRouter } from "hono/router/linear-router";
 import { authFor, authRoutes } from "./auth";
 import { httpDb, who, wsDb, type AppEnv, type Deps } from "./context";
 import { checkEnv, stripeForEnv, type RawEnv } from "./env";
+import { partnerTeller } from "./partner";
 import { createMailer } from "@astro/app-core/mail";
 import { runStep, type PipelineDeps } from "@astro/app-core/paid/pipeline";
 import { claimSweep, sweep, SWEEP_EVERY_S } from "@astro/app-core/paid/sweep";
@@ -152,6 +153,7 @@ export function pipelineDeps(raw: RawEnv, outFetch: typeof fetch = (...a) => fet
     mail: (m) => mailer.send(m),
     appUrl: env.APP_URL,
     stripeFor: stripeForEnv(paid, outFetch),
+    tellPartner: partnerTeller(raw.METADOSI, raw.PARTNER_METADOSI_KEY),
     sendSweep: async (delaySeconds) => void (await paid.readings.send({ kind: "sweep" }, { delaySeconds }))
   };
 }

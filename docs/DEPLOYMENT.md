@@ -1115,3 +1115,17 @@ Turning it off hides the tab again. Saved details stay, and people can still tur
 7. **Desktop:** the side menu lists **Numbers** (and still **Account**).
 
 **Workers Free:** the free view opens the details and works out only the number of the day (about 1.5 ms in the CPU check, 3 ms on a first call); nothing is stored yet. The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). Part B adds the Daily pass, the top 5 lists and their history.
+
+## 42. Telegram readings through Metadosi (step 3: paid AI insight)
+
+> **Why:** after a free reading in Metadosi's Telegram bot, a person can buy an AI insight with Telegram Stars. Metadosi takes the payment; Astro writes the insight with its usual writer and two checkers. Every order ends in a checked insight or a full refund of the Stars. Design: docs/spec/2026-12-10-telegram-insight-design.md.
+
+**Merge order:** Metadosi's matching pull request first (it adds the `AstroEvents` entrypoint), then this one. `astro-api` now has a service binding `METADOSI` to it, and Cloudflare refuses to deploy a binding to an entrypoint that doesn't exist yet.
+
+Nothing else to set up: the database update (migration 0031) runs with the deploy, and it uses the same `PARTNER_METADOSI_KEY` as §39. Insights need paid readings set up (§21 onwards); without them Metadosi shows them as unavailable.
+
+**What changes for you:**
+
+- **Portal → Orders** lists Telegram orders as "Telegram (Metadosi)", priced in ⭐. **Refund** works on them too: Astro marks the order refunded and Metadosi returns the Stars.
+- They count towards the AI safety stop and the daily AI spending cap, like any AI reading.
+- Astro never gets the person's Telegram details: only Metadosi's random id. Their question is kept like an app question; "Forget my readings" in the bot removes it and the insight, keeping only the payment record.

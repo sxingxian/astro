@@ -2,6 +2,8 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { DrawError } from "@astro/app-core/draw/errors";
 import { forgetPartnerPerson, getReading, pick, startPartnerDraw, type Actor } from "@astro/app-core/draw/service";
 import { drawnCards } from "@astro/app-core/paid/cards";
+import { forgetPartnerOrders, insightStatus, orderInsight, PARTNER_QUESTION_MAX, quoteInsight, type InsightRefusal } from "@astro/app-core/paid/partner";
+import type { Send } from "@astro/app-core/paid/types";
 import type { AnyDb } from "@astro/db";
 import { isTimeZone } from "@astro/draw";
 import { getSettings } from "@astro/server";
@@ -28,7 +30,14 @@ const Args = {
   startDraw: z.object({ person: Subject, spread: z.enum(["one", "three"]), timeZone: Zone, deck: z.enum(["astro", "astro_marseille"]) }).strict(),
   pick: z.object({ person: Subject, sessionId: z.uuid(), stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) }).strict(),
   getReading: z.object({ person: Subject, sessionId: z.uuid() }).strict(),
-  forgetPerson: z.object({ person: Subject }).strict()
+  forgetPerson: z.object({ person: Subject }).strict(),
+  // Paid AI insight (spec 2026-12-10): quote before the partner takes payment, order once paid (idempotent on the
+  // Telegram Stars charge id), then the outcome, which the partner fetches when told (insightDone) or asked.
+  quoteInsight: z.object({ person: Subject, sessionId: z.uuid(), question: z.string().max(PARTNER_QUESTION_MAX) }).strict(),
+  orderInsight: z
+    .object({ person: Subject, sessionId: z.uuid(), question: z.string().max(PARTNER_QUESTION_MAX), charge: z.string().regex(/^[\x21-\x7e]{1,255}$/), stars: z.number().int().min(1).max(100_000) })
+    .strict(),
+  insightStatus: z.object({ person: Subject, orderId: z.uuid() }).strict()
 } as const;
 export type Method = keyof typeof Args;
 
@@ -43,7 +52,7 @@ export const Envelope = z
   .strict();
 export type Envelope = z.infer<typeof Envelope>;
 
-export type PartnerError = "unauthorized" | "off" | "maintenance" | "bad_request" | "rate_limited" | DrawError["code"] | "server_error";
+export type PartnerError = "unauthorized" | "off" | "maintenance" | "bad_request" | "rate_limited" | DrawError["code"] | InsightRefusal | "server_error";
 export type PartnerResult<T = unknown> = { ok: true; data: T } | { ok: false; error: PartnerError; details?: Record<string, string | boolean> };
 
 /** What a signature covers. The arguments are signed as the partner serialised them, so nothing can be reordered. */
@@ -73,6 +82,8 @@ export interface PartnerDeps {
   limit?: (key: string) => Promise<boolean>;
   /** The app's address (APP_URL), for each card's picture under /cards (apps/web/scripts/render-cards.mjs). */
   appUrl?: string;
+  /** The paid readings queue; missing while paid readings aren't set up, and then insights aren't offered. */
+  send?: Send;
 }
 
 /** A drawn card's picture, as the app draws it: public, the same for everyone, never tied to a reading. */
@@ -94,11 +105,20 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
 
   try {
     const { maintenance_mode: paused, telegram_partner_on: on } = await getSettings(deps.db, ["maintenance_mode", "telegram_partner_on"] as const);
-    if (method === "status") return { ok: true, data: { on, paused } };
+    if (method === "status") return { ok: true, data: { on, paused, insights: !!deps.send } };
     // Forgetting works even while switched off or paused: it only deletes.
     if (method === "forgetPerson") {
       const a = args.data as z.infer<typeof Args.forgetPerson>;
-      return { ok: true, data: { deleted: await forgetPartnerPerson(deps.db, `${PARTNER}:${a.person}`) } };
+      const subject = `${PARTNER}:${a.person}`;
+      // Paid orders stay as payment records, without their question and insight (spec 2026-12-10 §5).
+      const [deleted] = await Promise.all([forgetPartnerPerson(deps.db, subject), forgetPartnerOrders(deps.db, subject)]);
+      return { ok: true, data: { deleted } };
+    }
+    // An order's outcome can always be fetched, even while switched off or paused: it may be owed a refund.
+    if (method === "insightStatus") {
+      const a = args.data as z.infer<typeof Args.insightStatus>;
+      const r = await insightStatus(deps.db, `${PARTNER}:${a.person}`, a.orderId);
+      return r ? { ok: true, data: r } : { ok: false, error: "not_found" };
     }
     if (!on) return { ok: false, error: "off" };
     if (paused) return { ok: false, error: "maintenance" };
@@ -115,6 +135,17 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
       const a = args.data as z.infer<typeof Args.pick>;
       const actor: Actor = { kind: "partner", subject: `${PARTNER}:${a.person}`, timeZone: "UTC" };
       return { ok: true, data: await pick(deps.db, actor, a.sessionId, a.stage, a.positions, now) };
+    }
+    if (method === "quoteInsight" || method === "orderInsight") {
+      if (!deps.send) return { ok: false, error: "paused" };
+      const a = args.data as z.infer<typeof Args.orderInsight>;
+      const subject = `${PARTNER}:${a.person}`;
+      if (method === "quoteInsight") {
+        const q = await quoteInsight(deps.db, subject, a.sessionId, a.question.trim(), now);
+        return q.ok ? { ok: true, data: {} } : { ok: false, error: q.refused };
+      }
+      const o = await orderInsight({ db: deps.db, send: deps.send, now }, subject, a);
+      return o.ok ? { ok: true, data: { orderId: o.orderId, status: o.status } } : { ok: false, error: o.refused };
     }
     // getReading: the reading with Astro's published meanings, and the shuffle's reveal once it's complete.
     const a = args.data as z.infer<typeof Args.getReading>;
@@ -141,19 +172,36 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
   }
 }
 
+/**
+ * Tells Metadosi that one of its orders is ready or refunded, through its `AstroEvents` entrypoint and signed the same
+ * way as its calls here (method `insightDone`). Only the order's id goes: Metadosi fetches the outcome with
+ * `insightStatus`. True once Metadosi answers ok; otherwise the sweep tells it again.
+ */
+export function partnerTeller(binding: RawEnv["METADOSI"], key: string | undefined): ((orderId: string) => Promise<boolean>) | undefined {
+  if (!binding || !key || !HEX64.test(key)) return undefined;
+  return async (orderId) => {
+    const base = { method: "insightDone", args: { orderId }, ts: Date.now(), nonce: crypto.randomUUID().replaceAll("-", "") };
+    const res = (await binding.call({ ...base, sig: await sign(key, base as Pick<Envelope, "ts" | "nonce" | "method" | "args">) })) as { ok?: unknown } | null;
+    return res?.ok === true;
+  };
+}
+
 /** The service binding's entrypoint (wrangler: the partner's `services` binding names `entrypoint: "TarotPartner"`). */
 export class TarotPartner extends WorkerEntrypoint<RawEnv> {
   async call(input: unknown): Promise<PartnerResult> {
     const env = checkEnv(this.env);
     if (!env) return { ok: false, error: "server_error" };
     const limiter = this.env.PARTNER_CALLS;
+    // Insights run on the paid readings queue, which exists only once paid readings are set up.
+    const readings = env.paid?.readings;
     return handlePartnerCall(
       {
         db: httpDb(env),
         key: this.env.PARTNER_METADOSI_KEY,
         now: Date.now,
         limit: limiter ? async (k) => (await limiter.limit({ key: k })).success : undefined,
-        appUrl: env.APP_URL
+        appUrl: env.APP_URL,
+        send: readings ? async (m, opts) => void (await readings.send(m, opts)) : undefined
       },
       input
     );

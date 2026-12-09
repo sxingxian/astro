@@ -3,6 +3,7 @@ import { pick } from "../draw/service";
 import { challengeSweep } from "./challenge";
 import { cardsPicked } from "./checkout";
 import { autoPickPaidGuidance } from "./guidance";
+import { tellPartner, untoldOrders } from "./partner";
 import { readerSweep, type ReaderSweepResult } from "./reader/sweep";
 import type { PipelineDeps } from "./pipeline";
 import { noNotify, type Notify } from "./reader/desk";
@@ -18,9 +19,9 @@ export const SWEEP_MAX = 20;
  * the cards for a reading left unpicked for 7 days.
  */
 export async function sweep(
-  deps: Pick<PipelineDeps, "db" | "send" | "sendMany" | "mail" | "appUrl">,
+  deps: Pick<PipelineDeps, "db" | "send" | "sendMany" | "mail" | "appUrl" | "tellPartner">,
   now: Date
-): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number; readers: ReaderSweepResult; challenges: number }> {
+): Promise<{ expired: number; resent: number; refunded: number; retried: number; autoPicked: number; readers: ReaderSweepResult; challenges: number; partnerTold: number }> {
   const { db, send, sendMany } = deps;
   const notify = { mail: deps.mail, appUrl: deps.appUrl };
   const at = (ms: number) => new Date(now.getTime() - ms);
@@ -55,10 +56,13 @@ export async function sweep(
     for (const r of unpicked) if (await autoPick(db, send, r.id, now, notify)) autoPicked += 1;
     left -= unpicked.length;
   }
+  // The partner missed an outcome (a deploy, a lost call): told again, a few a run.
+  let partnerTold = 0;
+  if (deps.tellPartner) for (const id of await untoldOrders(db, now, Math.min(left, 5))) if (await tellPartner(db, deps.tellPartner, id, now)) partnerTold += 1;
   const readers = await readerSweep({ db, sendMany, mail: deps.mail, appUrl: deps.appUrl }, now, left);
   // Challenges: five bulk updates and one send, whatever is due; their own cap keeps the returned rows small.
   const challenges = await challengeSweep({ db, sendMany }, now, SWEEP_MAX);
-  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked, readers, challenges };
+  return { expired: expired.length, resent: quiet.length, refunded: stuck.length, retried: lost.length, autoPicked, readers, challenges, partnerTold };
 }
 
 /** A random position not picked yet. */
@@ -75,7 +79,8 @@ export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Da
     .select({ userId: schema.paidReading.userId, sessionId: schema.paidReading.drawSessionId, timeZone: schema.paidReading.timeZone, spread: schema.paidReading.spread })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "picking")));
-  if (!r) return false;
+  // A partner's order never waits for picks (its cards were drawn in its own reading); only app readings get here.
+  if (!r?.userId) return false;
   await autoPickPaidGuidance(db, readingId, now);
   if (!r.sessionId) return cardsPicked(db, send, notify, readingId, now);
   const decks = await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.sessionId));
