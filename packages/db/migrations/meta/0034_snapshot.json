@@ -1,5 +1,5 @@
 {
-  "id": "1623389a-fd4d-46c7-9b7c-3fe16ad01dd0",
+  "id": "a8ed7d0c-2c10-443e-9b74-c15cc5a14ef5",
   "prevId": "4ec01ac4-1aa3-4bbf-867e-370495d71401",
   "version": "7",
   "dialect": "postgresql",
@@ -1686,77 +1686,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.number_day": {
-      "name": "number_day",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "local_date": {
-          "name": "local_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "algo_version": {
-          "name": "algo_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed": {
-          "name": "sealed",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "number_day_user_id_user_id_fk": {
-          "name": "number_day_user_id_user_id_fk",
-          "tableFrom": "number_day",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "number_day_user_id_local_date_pk": {
-          "name": "number_day_user_id_local_date_pk",
-          "columns": [
-            "user_id",
-            "local_date"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "number_day_sealed_check": {
-          "name": "number_day_sealed_check",
-          "value": "octet_length(\"number_day\".\"sealed\") between 29 and 65536"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.numbers_profile": {
       "name": "numbers_profile",
       "schema": "",
@@ -1861,7 +1790,26 @@
           "name": "spread",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "service": {
+          "name": "service",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tarot'"
+        },
+        "ziwei_scope": {
+          "name": "ziwei_scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ziwei_sealed": {
+          "name": "ziwei_sealed",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
         },
         "question": {
           "name": "question",
@@ -2362,7 +2310,19 @@
         },
         "paid_reading_spread_check": {
           "name": "paid_reading_spread_check",
-          "value": "\"paid_reading\".\"spread\" in ('one', 'three')"
+          "value": "\"paid_reading\".\"spread\" is null or \"paid_reading\".\"spread\" in ('one', 'three')"
+        },
+        "paid_reading_service_check": {
+          "name": "paid_reading_service_check",
+          "value": "\"paid_reading\".\"service\" in ('tarot', 'ziwei') and (\"paid_reading\".\"service\" = 'tarot') = (\"paid_reading\".\"spread\" is not null) and (\"paid_reading\".\"service\" = 'ziwei') = (\"paid_reading\".\"ziwei_scope\" is not null) and (\"paid_reading\".\"service\" = 'ziwei') = (\"paid_reading\".\"ziwei_sealed\" is not null) and (\"paid_reading\".\"service\" = 'tarot' or (\"paid_reading\".\"draw_session_id\" is null and \"paid_reading\".\"kind\" = 'ai'))"
+        },
+        "paid_reading_ziwei_scope_check": {
+          "name": "paid_reading_ziwei_scope_check",
+          "value": "\"paid_reading\".\"ziwei_scope\" is null or \"paid_reading\".\"ziwei_scope\" in ('decade', 'year', 'question')"
+        },
+        "paid_reading_ziwei_sealed_check": {
+          "name": "paid_reading_ziwei_sealed_check",
+          "value": "\"paid_reading\".\"ziwei_sealed\" is null or octet_length(\"paid_reading\".\"ziwei_sealed\") between 29 and 32768"
         },
         "paid_reading_currency_check": {
           "name": "paid_reading_currency_check",
@@ -2516,11 +2476,11 @@
         },
         "price_product_check": {
           "name": "price_product_check",
-          "value": "\"price\".\"product\" in ('ai_reading', 'reader_reading', 'challenge', 'daily_pass')"
+          "value": "\"price\".\"product\" in ('ai_reading', 'reader_reading', 'challenge', 'daily_pass', 'ziwei_ai')"
         },
         "price_spread_check": {
           "name": "price_spread_check",
-          "value": "\"price\".\"spread\" in ('one', 'three', 'd14', 'd30')"
+          "value": "\"price\".\"spread\" in ('one', 'three', 'd14', 'd30', 'decade', 'year', 'question')"
         },
         "price_currency_check": {
           "name": "price_currency_check",

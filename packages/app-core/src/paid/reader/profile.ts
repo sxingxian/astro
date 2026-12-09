@@ -13,6 +13,9 @@ export interface DeskProfile {
   languages: string[];
   /** "I read oracle cards" (guidance card): saved at once, like the languages. */
   readsOracle: boolean;
+  /** "Reads Zi Wei Dou Shu": asked for, and approved by the owner or an admin (Zi Wei Part D). */
+  readsZiwei: boolean;
+  ziweiApproved: boolean;
   approved: boolean;
   /** A change waiting for the owner's approval, if any. */
   pending: { displayName: string | null; bio: string | null; focus: string[] | null } | null;
@@ -40,6 +43,8 @@ export async function deskProfile(db: AnyDb, readerId: string): Promise<{ profil
       focus: p.focus ?? [],
       languages: p.languages ?? ["en"],
       readsOracle: p.readsOracle,
+      readsZiwei: p.readsZiwei,
+      ziweiApproved: p.ziweiApprovedAt !== null,
       approved: p.approvedAt !== null,
       pending: pending ? { displayName: p.pendingDisplayName, bio: p.pendingBio, focus: p.pendingFocus } : null
     },
@@ -80,6 +85,17 @@ export async function setLanguages(db: AnyDb, readerId: string, languages: reado
 export async function setReadsOracle(db: AnyDb, readerId: string, on: boolean, now: Date): Promise<void> {
   await reader(db, readerId);
   const saved = await db.update(schema.readerProfile).set({ readsOracle: on, updatedAt: now }).where(eq(schema.readerProfile.userId, readerId)).returning({ id: schema.readerProfile.userId });
+  if (!saved.length) throw new HttpError(409, "no_profile");
+}
+
+/**
+ * "Reads Zi Wei Dou Shu" (spec 2026-12-09 §10): turning it on asks for approval (it shows "Waiting for approval" until
+ * the owner or an admin approves); turning it off withdraws it and any approval, so it must be approved again.
+ */
+export async function setReadsZiwei(db: AnyDb, readerId: string, on: boolean, now: Date): Promise<void> {
+  await reader(db, readerId);
+  const set = on ? { readsZiwei: true, updatedAt: now } : { readsZiwei: false, ziweiApprovedAt: null, ziweiApprovedBy: null, updatedAt: now };
+  const saved = await db.update(schema.readerProfile).set(set).where(eq(schema.readerProfile.userId, readerId)).returning({ id: schema.readerProfile.userId });
   if (!saved.length) throw new HttpError(409, "no_profile");
 }
 

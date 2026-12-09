@@ -11,6 +11,8 @@ import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
 import { call, choose, coolDown, failedTry, fallback, MAX_TRIES, nextTry, serviceRow, type Role, type Services } from "./services";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
+import { openSnapshot } from "./ziwei";
+import { ziweiPrompt, ziweiScreenPrompt } from "./ziwei-prompts";
 
 export type { StepMessage } from "./types";
 
@@ -30,6 +32,8 @@ export interface PipelineDeps {
   stripeFor: StripeFor;
   /** Tells the partner (Metadosi) that one of its orders is ready or refunded; missing when no partner is linked. */
   tellPartner?: TellPartner;
+  /** ZIWEI_DATA_KEY: opens a Zi Wei reading's sealed chart. Without it Zi Wei readings can't be written (refunded). */
+  ziweiKey?: string;
 }
 
 type Checks = Partial<Record<"check_1" | "check_2", { pass: boolean; issues: string[] }>>;
@@ -47,12 +51,14 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
   const [r] = await db
-    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale, partner: schema.paidReading.partnerSubject, season: sql<string | null>`(select season from draw_session where id = ${schema.paidReading.drawSessionId})` })
+    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, service: schema.paidReading.service, scope: schema.paidReading.ziweiScope, sealed: schema.paidReading.ziweiSealed, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale, partner: schema.paidReading.partnerSubject, season: sql<string | null>`(select season from draw_session where id = ${schema.paidReading.drawSessionId})` })
     .from(schema.paidReading)
     // A partner's order has no person here (no email): its partner is told instead.
     .leftJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, msg.readingId));
-  if (!r || r.status !== "writing" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId) return;
+  if (!r || r.status !== "writing" || r.step !== msg.step || r.tries !== msg.tries) return;
+  const ziwei = r.service === "ziwei";
+  if (!ziwei && !r.drawSessionId) return;
   const now = deps.now();
   const refund = (reason: RefundReason) => requestRefund(db, deps.send, r.id, reason, now).then(() => undefined);
 
@@ -66,18 +72,28 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   }
   const role = ROLE_OF[msg.step];
   const lang = r.lang === "zh" ? "zh" : "en";
-  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread, lang), drawnGuidance(db, r.id, r.drawSessionId, lang)]);
   const draft = r.draft as Draft | null;
   const checks = (r.checks as Checks | null) ?? {};
-  const ownDeck = (msg.step === "write" || msg.step === "revise") && (await isOwnDeck(db, r.drawSessionId));
-  const prompt =
+  const issues = [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])];
+  let prompt: { system: string; user: string };
+  if (ziwei) {
+    // A Zi Wei reading is written from the chart sealed when it was bought (spec §9): never from birth details.
+    const snap = deps.ziweiKey && r.sealed ? await openSnapshot(deps.ziweiKey, r.id, r.sealed).catch(() => null) : null;
+    if (!snap || !r.scope) return refund("no_service");
+    prompt = ziweiPrompt(msg.step as "write" | "revise" | "check_1" | "check_2", snap, r.scope, r.question, lang, draft, issues);
+  } else {
+  const drawId = r.drawSessionId!;
+  const [cards, guidance] = await Promise.all([drawnCards(db, drawId, r.spread ?? "one", lang), drawnGuidance(db, r.id, drawId, lang)]);
+  const ownDeck = (msg.step === "write" || msg.step === "revise") && (await isOwnDeck(db, drawId));
+  prompt =
     msg.step === "write"
       ? writerPrompt(r.question, cards, ownDeck, lang, guidance)
       : msg.step === "revise"
-        ? revisePrompt(r.question, cards, draft!, [...(checks.check_1?.issues ?? []), ...(checks.check_2?.issues ?? [])], ownDeck, lang, guidance)
+        ? revisePrompt(r.question, cards, draft!, issues, ownDeck, lang, guidance)
         : msg.step === "check_1"
           ? checker1Prompt(cards, draft!, undefined, lang, guidance)
           : checker2Prompt(cards, draft!, undefined, lang, guidance);
+  }
 
   const svc = await serviceRow(db, services[role].id);
   const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
@@ -85,7 +101,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   // A failed call or an unusable reply counts as a try, and is recorded on the reading for Orders and refunds. The
   // next try uses a fallback from a company this reading doesn't use yet, or the same service again when the failure
   // may pass; out of tries or options, the reading is refunded.
-  const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.spread) : parseCheck(out.text)) : null;
+  const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.spread ?? "three") : parseCheck(out.text)) : null;
   if (!parsed) {
     const f = failedTry(out);
     if (svc) await coolDown(db, svc.id, f, now);
@@ -122,7 +138,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     if (r.partner) return void (await tellPartner(db, deps.tellPartner, r.id, now));
     // Delivered: now the held card is charged (the sweep tries again if Stripe doesn't answer).
     await captureReading(deps, r.id, now);
-    if (r.email) await deps.mail(readingReadyEmail(r.email, r.season ? "season" : r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
+    if (r.email) await deps.mail(readingReadyEmail(r.email, ziwei ? "ziwei" : r.season ? "season" : (r.spread ?? "one"), new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}${ziwei ? "/chart/reading/" : "/ask/"}${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
 }
 
@@ -147,6 +163,10 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
       tries: pr.tries,
       spread: pr.spread,
       question: pr.question,
+      service: pr.service,
+      scope: pr.ziweiScope,
+      sealed: pr.ziweiSealed,
+      lang: pr.locale,
       services: pr.services,
       delivered: pr.reply,
       draft: pr.replyDraft,
@@ -159,7 +179,8 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.readerId))
     .where(eq(pr.id, msg.readingId));
-  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId) return;
+  const ziwei = r?.service === "ziwei";
+  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || (!ziwei && !r.drawSessionId)) return;
   // A delivered reading with a follow-up being checked: screen the answer; otherwise the reply itself.
   const followUp = r.delivered && r.followUpQuestion ? { question: r.followUpQuestion, answer: r.followUpDraft ?? "" } : null;
   const reply = (followUp ? r.delivered : r.draft) as Draft | null;
@@ -181,9 +202,18 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
     await db.update(pr).set({ services }).where(at);
   }
   const role = ROLE_OF[msg.step];
-  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread), drawnGuidance(db, r.id, r.drawSessionId)]);
+  let prompt: { system: string; user: string };
+  if (ziwei) {
+    // A Zi Wei reply is screened against its chart (never the birth details); without the key it waits, then goes back.
+    const snap = deps.ziweiKey && r.sealed && r.scope ? await openSnapshot(deps.ziweiKey, r.id, r.sealed).catch(() => null) : null;
+    if (!snap || !r.scope) return unavailable();
+    prompt = ziweiScreenPrompt(snap, r.scope, r.question, reply, followUp ?? undefined, r.lang === "zh" ? "zh" : "en");
+  } else {
+    const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId!, r.spread ?? "one"), drawnGuidance(db, r.id, r.drawSessionId!)]);
+    prompt = screenPrompt(r.question, cards, reply, followUp ?? undefined, guidance);
+  }
   const svc = await serviceRow(db, services[role].id);
-  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined, guidance)) : ({ ok: false, failure: "other", error: "missing service" } as const);
+  const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
   const check = out.ok ? parseCheck(out.text) : null;
   if (!check) {
     if (svc) await coolDown(db, svc.id, failedTry(out), now);

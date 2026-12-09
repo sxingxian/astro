@@ -66,7 +66,7 @@ export function aiServiceDeletedEmail(to: string, details: { service: string; by
 }
 
 /** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
-export function readingReadyEmail(to: string, spread: "one" | "three" | "season", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
+export function readingReadyEmail(to: string, spread: "one" | "three" | "season" | "ziwei", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ready.title");
   const lines = [t("email.ready.line1", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }), t("email.ready.line2")];
   return { to, subject: t("email.ready.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.ready.button"), url }) };
@@ -136,14 +136,18 @@ function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<stri
 }
 
 /** Offers a reader a request. Only the person's first name and the spread; never the question or their email. */
-export const readerOfferedEmail = (to: string, firstName: string, spread: "one" | "three", hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
-  simple(t, to, "reader_offered", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase(), hours: String(hours) }, url);
+/** A spread's name inside a sentence: "one card" in lower case, but Zi Wei Dou Shu keeps its capitals. */
+const spreadInLine = (t: EmailT, spread: "one" | "three" | "ziwei") => (spread === "ziwei" ? t("email.ready.spread_ziwei") : t(`email.ready.spread_${spread}`).toLowerCase());
+
+/** `firstName`: for a Zi Wei request, its ZW- number (readers never see that person's name). */
+export const readerOfferedEmail = (to: string, firstName: string, spread: "one" | "three" | "ziwei", hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
+  simple(t, to, "reader_offered", { name: firstName, spread: spreadInLine(t, spread), hours: String(hours) }, url);
 /** Tells the person a real reader's reply is ready. Never includes the question or the reply. */
-export const readerReadyEmail = (to: string, spread: "one" | "three", day: Date, url: string, t: EmailT = defaultEmailT): Mail =>
+export const readerReadyEmail = (to: string, spread: "one" | "three" | "ziwei", day: Date, url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_ready", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }, url);
 /** A reading staff gave to this reader. First name and spread only. */
-export const readerAssignedEmail = (to: string, firstName: string, spread: "one" | "three", url: string, t: EmailT = defaultEmailT): Mail =>
-  simple(t, to, "reader_assigned", { name: firstName, spread: t(`email.ready.spread_${spread}`).toLowerCase() }, url);
+export const readerAssignedEmail = (to: string, firstName: string, spread: "one" | "three" | "ziwei", url: string, t: EmailT = defaultEmailT): Mail =>
+  simple(t, to, "reader_assigned", { name: firstName, spread: spreadInLine(t, spread) }, url);
 export const readerQueueDigestEmail = (to: string, count: number, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_digest", { count: String(count) }, url);
 export const readerHoldEndingEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_hold_ending", {}, url);
 export const readerFollowUpEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_follow_up", {}, url);

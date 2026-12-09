@@ -243,8 +243,36 @@
     {
       "idx": 34,
       "version": "7",
-      "when": 1796844750264,
-      "tag": "0034_number_day",
+      "when": 1796844661042,
+      "tag": "0034_ziwei_ai",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796844662846,
+      "tag": "0035_ziwei_entry",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796844664673,
+      "tag": "0036_ziwei_readers",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796844666140,
+      "tag": "0037_ziwei_reader_readings",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796846178853,
+      "tag": "0038_number_day",
       "breakpoints": true
     }
   ]

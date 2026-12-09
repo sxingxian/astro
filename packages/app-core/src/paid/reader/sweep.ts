@@ -23,6 +23,8 @@ export interface ReaderSweepResult {
   warned: number;
   digests: number;
   checksReturned: number;
+  /** Zi Wei requests whose birth details were wiped because they closed (Part D2). */
+  birthsWiped: number;
   used: number;
 }
 
@@ -35,12 +37,13 @@ const ref = (id: string) => `R-${id.slice(0, 8).toUpperCase()}`;
  */
 export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: number): Promise<ReaderSweepResult> {
   const { db } = deps;
-  const out: ReaderSweepResult = { offersExpired: 0, requeued: 0, noReader: 0, followUpsRequeued: 0, followUpsMissed: 0, warned: 0, digests: 0, checksReturned: 0, used: 0 };
+  const out: ReaderSweepResult = { offersExpired: 0, requeued: 0, noReader: 0, followUpsRequeued: 0, followUpsMissed: 0, warned: 0, digests: 0, checksReturned: 0, birthsWiped: 0, used: 0 };
   let left = budget;
   const at = now.toISOString();
   const take = <T>(rows: T[]) => ((left -= rows.length), (out.used += rows.length), rows);
   const run = async <T>(q: ReturnType<typeof sql>) => (left > 0 ? take(rowsOf<T>(await db.execute(q))) : []);
-  const s = await getSettings(db, ["reader_deadline_hours"] as const);
+  const s = await getSettings(db, ["reader_deadline_hours", "ziwei_reader_deadline_hours"] as const);
+  const followUpHold = (hours: number) => new Date(now.getTime() + hours * H).toISOString();
   const owner = async () => rowsOf<{ email: string; locale: string }>(await db.execute(sql`select u.email, u.locale from "user" u join staff_role s on s.user_id = u.id where s.role = 'owner' and s.revoked_at is null limit 1`))[0] ?? null;
   const words = (locale: string) => emailWording(db, locale);
   const send = (m: Mail) => deps.mail(m).catch(() => console.error("astro-api: sweep email not sent", m.subject));
@@ -76,7 +79,8 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
   // 4. A follow-up its reader missed: open to any reader until the deadline; missed again, the person gets an
   // apology and the owner is alerted to assign a reader (it stays open: hold_until null marks "alerted").
   out.followUpsRequeued = (
-    await run(sql`update paid_reading set reader_id = null, hold_until = ${new Date(now.getTime() + s.reader_deadline_hours * H).toISOString()}::timestamptz, hold_warned_at = null, misses = misses + 1, progress_at = ${at}::timestamptz
+    await run(sql`update paid_reading set reader_id = null,
+        hold_until = case when service = 'ziwei' then ${followUpHold(s.ziwei_reader_deadline_hours)}::timestamptz else ${followUpHold(s.reader_deadline_hours)}::timestamptz end, hold_warned_at = null, misses = misses + 1, progress_at = ${at}::timestamptz
       where id in (select id from paid_reading where kind = 'reader' and status = 'follow_up' and hold_until < ${at}::timestamptz and misses = 0 order by hold_until limit ${left})
         and status = 'follow_up' and misses = 0 returning id`)
   ).length;
@@ -118,6 +122,7 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
       join paid_reading r on r.kind = 'reader' and r.reader_id is null and r.user_id <> p.user_id
         and (r.status = 'queued' or (r.status = 'follow_up' and r.hold_until is not null))
         and r.progress_at > coalesce(p.digest_at, '-infinity'::timestamptz)
+        and (r.service <> 'ziwei' or (p.reads_ziwei and p.ziwei_approved_at is not null))
       where p.taking_requests and p.approved_at is not null and p.display_name is not null
         and (p.digest_at is null or p.digest_at < ${new Date(now.getTime() - H).toISOString()}::timestamptz)
         and exists (select 1 from reader_role rr where rr.user_id = p.user_id and rr.revoked_at is null)
@@ -130,5 +135,17 @@ export async function readerSweep(deps: ReaderSweepDeps, now: Date, budget: numb
     returning u.email, u.locale, due.n`);
   out.digests = digests.length;
   for (const d of digests) await send(readerQueueDigestEmail(d.email, Number(d.n), `${deps.appUrl}/desk`, await words(d.locale)));
+
+  // 7. A Zi Wei request that has closed (follow-up window over, follow-up answered, refunded, or a checkout left unpaid for a day) loses its
+  // birth details (owner decision 9 Dec: they leave the Desk when the request closes). The chart stays: it's the record.
+  out.birthsWiped = (
+    await run(sql`update paid_reading set ziwei_birth = null
+      where id in (select id from paid_reading where ziwei_birth is not null and (
+          status in ('answered', 'refunding', 'refunded')
+          or (status = 'expired' and created_at < ${new Date(now.getTime() - 24 * H).toISOString()}::timestamptz)
+          or (status = 'ready' and (follow_up_until is null or follow_up_until < ${at}::timestamptz))
+        ) limit ${left})
+      returning id`)
+  ).length;
   return out;
 }

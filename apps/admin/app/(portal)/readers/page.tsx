@@ -15,7 +15,7 @@ export default async function ReadersPage() {
   return (
     <>
       <PageHeader title="Readers" lede="Everyone with the reader role. Profile changes show to people only once the owner approves them. Questions and replies are never shown here." />
-      <ReadersClient readers={await listReaders(getDb(), staff)} canApprove={can(staff.role, "readers.approve")} />
+      <ReadersClient readers={await listReaders(getDb(), staff)} canApprove={can(staff.role, "readers.approve")} canZiwei={can(staff.role, "readers.ziwei")} />
     </>
   );
 }

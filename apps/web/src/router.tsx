@@ -26,6 +26,9 @@ const Chart = lazy(() => import("./routes/Chart"));
 const Numbers = lazy(() => import("./routes/Numbers"));
 const NumbersDate = lazy(() => import("./routes/NumbersDate"));
 const NumbersHistory = lazy(() => import("./routes/NumbersHistory"));
+const ZiweiAsk = lazy(() => import("./routes/ZiweiAsk"));
+const ZiweiReading = lazy(() => import("./routes/ZiweiReading"));
+const ZiweiEntry = lazy(() => import("./routes/ZiweiEntry"));
 const Journal = lazy(() => import("./routes/Journal"));
 const Legal = lazy(() => import("./routes/Legal"));
 const PromisePage = lazy(() => import("./routes/Promise"));
@@ -200,7 +203,10 @@ export const router = createBrowserRouter([
           { path: "/numbers", element: <Numbers />, handle: { tab: "numbers" } satisfies Screen },
           { path: "/numbers/date", element: <NumbersDate />, handle: { tab: "numbers", back: () => "/numbers", title: "app.numbers.date_title" } satisfies Screen },
           { path: "/numbers/history", element: <NumbersHistory />, handle: { tab: "numbers", back: () => "/numbers", title: "app.numbers.history_title" } satisfies Screen },
+          { path: "/chart/ask", element: <ZiweiAsk />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.ask_meta" } satisfies Screen },
+          { path: "/chart/reading/:id", element: <ZiweiReading />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.reading_meta" } satisfies Screen },
           { path: "/journal", element: <Journal />, handle: { tab: "journal" } satisfies Screen },
+          { path: "/journal/ziwei/:id", element: <ZiweiEntry />, handle: { tab: "journal", back: () => "/journal", title: "app.chart.entry_meta" } satisfies Screen },
           { path: "/journal/patterns", element: <Patterns />, handle: { tab: "patterns" } satisfies Screen },
           { path: "/own/new", element: <OwnLog />, handle: { tab: "journal", back: () => "/journal", title: "app.own.log_meta" } satisfies Screen },
           { path: "/own/:id", element: <OwnDraw />, handle: { tab: "journal", back: () => "/journal", title: "app.journal.title" } satisfies Screen },

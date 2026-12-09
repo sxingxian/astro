@@ -8,10 +8,16 @@ import { LocalTime } from "../audit/LocalTime";
 import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
+/** What was bought: a tarot spread, or a Zi Wei reading and its scope. */
+const what = (o: { spread: "one" | "three" | null; service: "tarot" | "ziwei"; ziweiScope: "decade" | "year" | "question" | null }) =>
+  o.service === "ziwei" ? `Zi Wei · ${o.ziweiScope === "decade" ? "decade" : o.ziweiScope === "year" ? "this year" : "a question"}` : o.spread === "three" ? "Three pairs" : "One card";
+
 export interface OrderView {
   id: string;
   email: string;
-  spread: "one" | "three";
+  spread: "one" | "three" | null;
+  service: "tarot" | "ziwei";
+  ziweiScope: "decade" | "year" | "question" | null;
   currency: string;
   amountMinor: number;
   stripeMode: "test" | "live";
@@ -41,14 +47,14 @@ const ASSIGNABLE = new Set(["offered", "queued", "claimed", "reader_picking", "f
 const REASON: Record<string, string> = { checks_failed: "Didn't pass checks", no_service: "No AI service", unsafe_question: "Unsafe question", stuck: "Stuck", amount_mismatch: "Amount mismatch", manual: "By staff", no_reader: "No reader in time", cancelled: "Cancelled while waiting", oracle_off: "Reader stopped reading oracle cards" };
 const STEP: Record<string, string> = { write: "Writing", revise: "Rewriting", check_1: "First check", check_2: "Second check" };
 const FAILURE: Record<string, string> = { timeout: "No answer in time", server: "Busy or down", quota: "Out of credit or today's allowance", auth: "Key or plan refused", unusable: "Reply not usable", other: "Failed" };
-const ASSIGN_ERRORS: Record<string, string> = { not_a_reader: "That reader can't take requests now (role, guidelines or profile).", not_assignable: "This reading can't be assigned now.", tarot_only: "This reading has a guidance card. Choose a reader who reads oracle cards.", forbidden: "Your role can't assign readings." };
+const ASSIGN_ERRORS: Record<string, string> = { not_a_reader: "That reader can't take requests now (role, guidelines or profile).", not_assignable: "This reading can't be assigned now.", tarot_only: "This reading has a guidance card. Choose a reader who reads oracle cards.", not_ziwei: "This is a Zi Wei reading. Choose a reader approved for Zi Wei.", forbidden: "Your role can't assign readings." };
 const ERRORS: Record<string, string> = {
   not_refundable: "This order can't be refunded now. It may already be refunding.",
   queue_not_connected: "Refunds aren't connected yet. Add the astro-readings queue to astro-admin (Deployment guide §22).",
   forbidden: "Your role doesn't allow refunds."
 };
 
-export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssign = false, readers = [] }: { orders: OrderView[]; statusLabels: Record<string, string>; canRefund: boolean; canAssign?: boolean; readers?: { id: string; name: string; readsOracle?: boolean }[] }) {
+export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssign = false, readers = [] }: { orders: OrderView[]; statusLabels: Record<string, string>; canRefund: boolean; canAssign?: boolean; readers?: { id: string; name: string; readsOracle?: boolean; readsZiwei?: boolean }[] }) {
   const [orders, setOrders] = useState(initial);
   const [assigning, setAssigning] = useState<string | null>(null);
   const [pick, setPick] = useState("");
@@ -94,7 +100,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
               <tr key={o.id}>
                 <td data-label="Ordered" className="whitespace-nowrap"><LocalTime iso={o.createdAt} /></td>
                 <td data-label="Account">{o.email}</td>
-                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : o.ownDeck ? "AI · own deck · " : ""}{o.spread === "three" ? "Three pairs" : "One card"}</td>
+                <td data-label="Reading">{o.kind === "reader" ? "Real reader · " : o.ownDeck ? "AI · own deck · " : ""}{what(o)}</td>
                 <td data-label="Reader">
                   {o.kind === "reader" ? (o.readerName ?? <span className="text-muted">Not taken</span>) : <span className="text-muted">AI</span>}
                 </td>
@@ -130,14 +136,15 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
       <Modal open={current !== undefined} title={current?.readerId ? "Reassign a reader" : "Assign a reader"} onClose={() => { setAssigning(null); setAssignError(null); }}>
         {current ? (
           <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void assign(current); }}>
-            <p className="m-0 text-sm text-haze leading-relaxed">{current.email} · {current.spread === "three" ? "Three pairs" : "One card"}{current.readerName ? ` · now with ${current.readerName}` : ""}</p>
+            <p className="m-0 text-sm text-haze leading-relaxed">{current.email} · {what(current)}{current.readerName ? ` · now with ${current.readerName}` : ""}</p>
             <div className="field">
               <label htmlFor="assign-reader">Reader</label>
               <select id="assign-reader" className="input" required value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">Choose a reader</option>
                 {readers.filter((r) => r.id !== current.readerId).map((r) => {
                   const tarotOnly = Boolean(current.guidance) && !r.readsOracle;
-                  return <option key={r.id} value={r.id} disabled={tarotOnly}>{tarotOnly ? `${r.name} (reads tarot only)` : r.name}</option>;
+                  const noZiwei = current.service === "ziwei" && !r.readsZiwei;
+                  return <option key={r.id} value={r.id} disabled={tarotOnly || noZiwei}>{noZiwei ? `${r.name} (not approved for Zi Wei)` : tarotOnly ? `${r.name} (reads tarot only)` : r.name}</option>;
                 })}
               </select>
             </div>

@@ -8,8 +8,7 @@ import { CardFace } from "@astro/ui";
 import { deckFace } from "@/lib/deck";
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
-import type { Locale } from "@astro/copy";
-import { formatDate, weekdayOf } from "@astro/copy/dates";
+import { formatDate } from "@astro/copy/dates";
 import { postJson } from "@/lib/client";
 import { go } from "@/lib/go";
 import { kindOf, positionName, positionsOf, seasonName } from "@/lib/season";
@@ -21,6 +20,8 @@ import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle } from "../session";
 import { clearAskDraft } from "../ask-draft";
 import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { FollowUp } from "../paid/FollowUp";
+import { Steps, timeOf, when, type Step } from "../paid/Steps";
 import { useOracle } from "../oracle";
 
 const POLL_MS = 2_000;
@@ -114,7 +115,6 @@ function Confirming({ view }: { view: PaidView }) {
   );
 }
 
-type Step = { key: string; title: string; note: string; state: "done" | "now" | "flag" | "later" };
 
 function Progress({ view }: { view: PaidView }) {
   const { t } = useSession();
@@ -382,39 +382,6 @@ function Challenge({ view, onChange }: { view: PaidView; onChange: (v: PaidView)
 
 /* ---------- Real reader readings (mockups R2, R3) ---------- */
 
-/** "Wed, 02 Dec 2026, 09:42" (or "2026年12月2日 星期三 09:42") in the person's time zone. */
-function when(iso: string, zone: string, locale: Locale = "en"): string {
-  const d = new Date(iso);
-  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(d);
-  if (locale === "zh") return `${formatDate(iso, zone, "zh")} ${weekdayOf(d, zone, "zh")} ${time}`;
-  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(d);
-  return `${day}, ${formatDate(iso, zone)}, ${time}`;
-}
-const timeOf = (iso: string, zone: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(iso));
-
-function Steps({ label, steps }: { label: string; steps: Step[] }) {
-  return (
-    <ol aria-label={label} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-accent/15 bg-ink/85 p-5">
-      {steps.map((st) => (
-        <li key={st.key} className={`flex items-start gap-3.5 ${st.state === "later" ? "opacity-50" : ""}`} aria-current={st.state === "now" ? "step" : undefined}>
-          <span aria-hidden="true" className={`flex size-8 flex-none items-center justify-center rounded-full ${st.state === "done" ? "bg-ok" : st.state === "now" ? "border-2 border-accent" : "border border-dashed border-muted"}`}>
-            {st.state === "done" ? (
-              <svg width="16" height="16" viewBox="0 0 24 24">
-                <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#06080F" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            ) : null}
-          </span>
-          <span className="flex flex-col gap-0.5">
-            <span className="text-[15px] font-medium">{st.title}</span>
-            {st.note ? <span className="text-xs leading-snug text-muted">{st.note}</span> : null}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** Waiting for a reader, with them, or being checked (R2). Cancel while no reader has taken it. */
 function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => void }) {
   const { t, user } = useSession();
   const zone = user?.timeZone ?? "UTC";
@@ -528,67 +495,6 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.reader_disclaimer")}</p>
     </div>
-  );
-}
-
-/** The one follow-up: ask it (within the window), wait for it, or read the answer. */
-function FollowUp({ view, name, onChange }: { view: PaidView; name: string; onChange: () => void }) {
-  const { t, user } = useSession();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<"support" | "contact" | "closed" | "failed" | null>(null);
-  const f = view.followUp;
-  if (!f) return null;
-  const box = "panel flex flex-col gap-2.5 p-4";
-  if (f.question)
-    return (
-      <section aria-labelledby="fu-h" className={box}>
-        <h2 id="fu-h" className="m-0 text-base font-semibold">
-          {t("app.paid.fu_asked")}
-        </h2>
-        <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-moon">{f.question}</p>
-        {f.answer ? (
-          <>
-            <h3 className="m-0 mt-2 text-sm font-semibold text-accent">{t("app.paid.fu_answer", { name })}</h3>
-            <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed text-[#D9E0EA]">{f.answer}</p>
-          </>
-        ) : (
-          <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.fu_waiting", { name })}</p>
-        )}
-      </section>
-    );
-  const open = view.status === "ready" && f.until !== null && new Date(f.until).getTime() > Date.now();
-  if (!open) return <p className="m-0 text-sm text-muted">{t("app.paid.fu_closed")}</p>;
-  async function send() {
-    const q = text.trim();
-    if (!q) return;
-    setBusy(true);
-    setError(null);
-    const res = await postJson(`/api/ask/${encodeURIComponent(view.id)}/follow-up`, { question: q });
-    setBusy(false);
-    if (res.ok) return onChange();
-    const code = (res.data as { error?: string }).error;
-    setError(code === "support" ? "support" : code === "contact_details" ? "contact" : code === "closed" ? "closed" : "failed");
-  }
-  return (
-    <form aria-labelledby="fu-h" className="flex flex-col gap-2.5 rounded-2xl border border-accent bg-ink p-4" onSubmit={(e) => (e.preventDefault(), void send())}>
-      <h2 id="fu-h" className="m-0 text-base font-semibold">
-        {t("app.paid.fu_title", { name })}
-      </h2>
-      <span className="text-[13px] leading-relaxed text-haze">{t("app.paid.fu_text", { date: formatDate(f.until!, user?.timeZone, t.locale) })}</span>
-      <label htmlFor="fu-q" className="sr-only">
-        {t("app.paid.fu_label")}
-      </label>
-      <textarea id="fu-q" className="input min-h-24 resize-none" rows={3} maxLength={500} placeholder={t("app.paid.fu_placeholder")} value={text} onChange={(e) => (setText(e.target.value), setError(null))} />
-      {error ? (
-        <p role="alert" className="m-0 text-sm text-error">
-          {error === "support" ? t("app.paid.fu_support") : error === "contact" ? t("app.paid.fu_contact") : error === "closed" ? t("app.paid.fu_closed") : t("app.common.went_wrong")}
-        </p>
-      ) : null}
-      <button type="submit" className="btn-primary" disabled={busy || !text.trim()} aria-busy={busy || undefined}>
-        {t("app.paid.fu_send")}
-      </button>
-    </form>
   );
 }
 

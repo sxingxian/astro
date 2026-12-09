@@ -40,9 +40,11 @@ const AVAILABLE = sql`p.approved_at is not null and p.display_name is not null a
   and exists (select 1 from reader_role rr where rr.user_id = p.user_id and rr.revoked_at is null)
   and exists (select 1 from "user" u where u.id = p.user_id and u.disabled_at is null)`;
 
-export async function availableReaders(db: AnyDb, exceptUserId: string): Promise<ReaderCard[]> {
+/** `ziwei`: only readers approved for Zi Wei Dou Shu (Part D2). */
+export async function availableReaders(db: AnyDb, exceptUserId: string, ziwei = false): Promise<ReaderCard[]> {
   const rows = rowsOf<{ user_id: string; display_name: string; bio: string | null; focus: string[]; languages: string[]; reads_oracle: boolean }>(
-    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus, p.languages, p.reads_oracle from reader_profile p where ${AVAILABLE} and p.user_id <> ${exceptUserId} order by p.display_name limit 50`)
+    await db.execute(sql`select p.user_id, p.display_name, p.bio, p.focus, p.languages, p.reads_oracle from reader_profile p
+      where ${AVAILABLE} and p.user_id <> ${exceptUserId} ${ziwei ? sql`and p.reads_ziwei and p.ziwei_approved_at is not null` : sql``} order by p.display_name limit 50`)
   );
   const rated = await ratings(db, rows.map((r) => r.user_id));
   return rows.map((r) => ({ id: r.user_id, displayName: r.display_name, bio: r.bio ?? "", focus: r.focus ?? [], languages: r.languages ?? ["en"], rating: rated.get(r.user_id) ?? null, readsOracle: r.reads_oracle === true }));

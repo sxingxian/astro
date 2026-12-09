@@ -20,9 +20,9 @@ async function heldBy(db: AnyDb, readerId: string, readingId: string): Promise<H
     .select({ userId: sql<string>`${pr.userId}`, timeZone: pr.timeZone, spread: pr.spread, status: pr.status, drawSessionId: pr.drawSessionId })
     .from(pr)
     .where(and(eq(pr.id, readingId), eq(pr.readerId, readerId), eq(pr.kind, "reader"), eq(pr.pickedBy, "reader")));
-  if (!r) throw new HttpError(404, "not_found");
+  if (!r?.spread) throw new HttpError(404, "not_found");
   if (r.status !== "reader_picking") throw new HttpError(409, "cards_set");
-  return r;
+  return { ...r, spread: r.spread };
 }
 
 /** Seals a fresh shuffle for the reading (once: a concurrent first pick reuses it). Returns the draw's id. */

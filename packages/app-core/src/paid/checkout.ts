@@ -247,6 +247,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
       kind: schema.paidReading.kind,
       pickedBy: schema.paidReading.pickedBy,
       drawSessionId: schema.paidReading.drawSessionId,
+      service: schema.paidReading.service,
       // The person's deck and the Astro Marseille switch, read with the reading (no extra round trip).
       userDeck: sql<string | null>`(select deck from "user" where id = ${schema.paidReading.userId})`,
       deckOffered: deckOfferedSql,
@@ -272,6 +273,19 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
   if (session.amount_total !== r.amountMinor || session.currency?.toLowerCase() !== r.currency) {
     if (await refuse("amount_mismatch")) console.error("astro-api: paid amount mismatch", readingId);
     return "mismatch";
+  }
+  // A Zi Wei reading has no cards to pick: a real reader's goes straight to Zi Wei readers (Part D2) …
+  if (r.service === "ziwei" && r.kind === "reader") return (await handOff(db, notify, readingId, "awaiting_payment", now, { paymentIntent: pi })) ? "routed" : "already";
+  // … and an AI one straight to writing.
+  if (r.service === "ziwei") {
+    const moved = await db
+      .update(schema.paidReading)
+      .set({ status: "writing", step: "write", tries: 0, paidAt: now, progressAt: now, paymentIntent: pi })
+      .where(and(eq(schema.paidReading.id, readingId), inArray(schema.paidReading.status, ["awaiting_payment", "expired"])))
+      .returning({ id: schema.paidReading.id });
+    if (!moved.length) return "already";
+    await send({ readingId, step: "write", tries: 0 });
+    return "writing";
   }
   // The chosen reader stopped reading oracle cards after checkout: refunded at once and told why (never changed silently).
   if (r.guidance === "reader" && r.readsOracle !== true) return (await refuse("oracle_off")) ? "refused" : "already";
@@ -300,7 +314,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
   // An AI reading uses the person's chosen deck, as their own draws do; a reader's reading stays on the Astro deck (§8.2).
   const deck = r.kind === "ai" ? drawDeckShape([{ deck: r.userDeck, offered: r.deckOffered }]) : "astro";
-  const decks = JSON.stringify(await newDecks(r.spread, rate, deck));
+  const decks = JSON.stringify(await newDecks(r.spread ?? "one", rate, deck));
   const sid = crypto.randomUUID();
   const done = rowsOf<{ session_id: string }>(
     await db.execute(sql`
@@ -416,10 +430,10 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
   const [r] = await db
     .select()
     .from(schema.paidReading)
-    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId)))
+    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId), eq(schema.paidReading.service, "tarot")))
     // The person's own reading, so never a partner's Stars order (those have no person here).
     .then((rows) => rows.flatMap((x) => (x.currency === "xtr" ? [] : [{ ...x, userId, currency: x.currency }])));
-  if (!r) return null;
+  if (!r?.spread) return null;
   const services = r.services as Record<string, { company: string }> | null;
   const reading = r.drawSessionId ? await getReading(db, { kind: "user", userId, timeZone: r.timeZone }, r.drawSessionId).catch(() => null) : null;
   const isReader = r.kind === "reader";

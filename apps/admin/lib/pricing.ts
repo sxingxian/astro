@@ -15,8 +15,8 @@ export const STRIPE_MIN = 50;
 export const STRIPE_MAX = 99_999_999;
 export const RANGE_MESSAGE = "Each price must be between 0.50 and 999,999.99 (Stripe's limits).";
 
-const PRODUCT_NAME: Record<Product, string> = { ai_reading: "Astro AI reading", reader_reading: "Astro reader reading", challenge: "Astro challenge to a reading", daily_pass: "Astro Daily pass" };
-const SPREAD_NAME: Record<Spread, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days" };
+const PRODUCT_NAME: Record<Product, string> = { ai_reading: "Astro AI reading", reader_reading: "Astro reader reading", challenge: "Astro challenge to a reading", daily_pass: "Astro Daily pass", ziwei_ai: "Astro Zi Wei reading", ziwei_reader: "Astro Zi Wei reader reading" };
+const SPREAD_NAME: Record<Spread, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question" };
 
 export interface PriceRow {
   product: Product;

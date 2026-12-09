@@ -66,7 +66,8 @@ function Cell({ p, lib, lang, selected, life, mark, onPick }: { p: ChartPalace; 
 }
 
 /** Z2 / Z4: the twelve palaces on the classic square, the centre, the legend and the selected palace in words. */
-export function ChartGrid({ chart, now }: { chart: ZiweiChart; now: Timing | null }) {
+/** `now`: the timing to mark; a Zi Wei request on the Desk has the decade and year it was asked with, no month. */
+export function ChartGrid({ chart, now }: { chart: ZiweiChart; now: (Pick<Timing, "decade" | "year"> & { month?: Timing["month"] }) | null }) {
   const { t } = useSession();
   const [lang, setLang] = useState<Lang>(t.locale === "zh" ? "zh" : "en");
   const lib = ziweiLibrary(lang);
@@ -74,7 +75,9 @@ export function ChartGrid({ chart, now }: { chart: ZiweiChart; now: Timing | nul
   const at = (b: Branch) => chart.palaces[BRANCHES.indexOf(b)]!;
   const marks: Partial<Record<Branch, string[]>> = {};
   if (now) {
-    for (const [b, key] of [[now.decade.branch, "app.chart.mark_decade"], [now.year.branch, "app.chart.mark_year"], [now.month.branch, "app.chart.mark_month"]] as const) (marks[b] ??= []).push(t(key));
+    (marks[now.decade.branch] ??= []).push(t("app.chart.mark_decade"));
+    (marks[now.year.branch] ??= []).push(t("app.chart.mark_year"));
+    if (now.month) (marks[now.month.branch] ??= []).push(t("app.chart.mark_month"));
   }
   const sel = at(pick);
   const selName = palaceText(lib, sel.palace).name;
@@ -149,7 +152,7 @@ export function ChartGrid({ chart, now }: { chart: ZiweiChart; now: Timing | nul
         ))}
         {now && sel.branch === now.decade.branch ? <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.decade_line", { from: String(now.decade.range[0]), to: String(now.decade.range[1]) })}</p> : null}
         {now && sel.branch === now.year.branch ? <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.year_line")}</p> : null}
-        {now && sel.branch === now.month.branch ? <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.month_line")}</p> : null}
+        {now?.month && sel.branch === now.month.branch ? <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.month_line")}</p> : null}
       </section>
     </div>
   );

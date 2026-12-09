@@ -3,7 +3,8 @@ import { deckOfferedSql, drawChoiceQuery, drawDeckShape, guidanceOfferedSql, isO
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
-import { listReadingsQuery, listReadingsShape, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
+import { decodeCursor, listReadingsQuery, listReadingsShape, mergeJournal, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
+import { ziweiJournalQuery, ziweiJournalShape } from "@astro/app-core/ziwei-journal";
 import { loadLegalWithDetails } from "@astro/app-core/legal-tokens";
 import { drawnByQuery, drawnByShape } from "@astro/app-core/paid/reader/checkout";
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
@@ -13,7 +14,7 @@ import { guestSeasons, seasonsQuery, seasonsShape } from "@astro/app-core/season
 import { isTimeZone } from "@astro/draw";
 import { catalogue, defaultFor, type Locale } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
-import { desc, eq, runBatch, schema } from "@astro/db";
+import { desc, eq, rowsOf, runBatch, schema } from "@astro/db";
 import { getSetting } from "@astro/server";
 import { localeOf, who, type App, type C } from "../context";
 import { fail, failure } from "../mutate";
@@ -154,12 +155,15 @@ export function readRoutes(app: App) {
     const w = await who(c);
     if (!w) return signedOut(c);
     const f = c.req.query("filter");
-    const filter = f === "one" || f === "three" || f === "paid" || f === "own" ? f : "all";
+    const filter = f === "one" || f === "three" || f === "paid" || f === "own" || f === "ziwei" ? f : "all";
     const db = c.get("db")();
     const cursor = c.req.query("cursor") ?? undefined;
-    const [list, waiting] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter, cursor }), waitingPaidQuery(db, w.uid)] as const);
+    // Zi Wei entries and readings (Part C3) join "All" and have their own filter, in the same one batch.
+    const zw = filter === "all" || filter === "ziwei";
+    const [list, waiting, ziwei] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter: filter === "ziwei" ? "none" : filter, cursor }), waitingPaidQuery(db, w.uid), ziweiJournalQuery(db, w.uid, zw ? decodeCursor(cursor) : null, zw ? 20 : -1)] as const);
+    const page = mergeJournal(list, zw ? ziweiJournalShape(rowsOf(ziwei)) : []);
     // Readings waiting for their cards are listed above the first page only.
-    return c.json({ ...listReadingsShape(list), waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question, status: r.status, kind: r.kind })) });
+    return c.json({ ...page, waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question, status: r.status, kind: r.kind })) });
   });
 
   app.get("/patterns", async (c) => {

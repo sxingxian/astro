@@ -9,6 +9,8 @@ import { activeReader, type Notify } from "./desk";
 import { recordEarning } from "./earnings";
 
 const DAY = 24 * 3_600_000;
+/** Where the person reads it: a Zi Wei reading on the Chart's reading page, a tarot one under Ask. */
+const readingPath = (service: "tarot" | "ziwei") => (service === "ziwei" ? "/chart/reading/" : "/ask/");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A reply refused for contact details, naming the box that holds them ("paragraph_2", "closing"). */
@@ -35,12 +37,13 @@ async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: D
   if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ spread: pr.spread, status: pr.status, holdUntil: pr.holdUntil })
+    .select({ spread: pr.spread, service: pr.service, status: pr.status, holdUntil: pr.holdUntil })
     .from(pr)
     .where(and(eq(pr.id, readingId), eq(pr.kind, "reader"), eq(pr.readerId, readerId)));
   if (!r) throw new HttpError(404, "not_found");
   if (r.status !== status || !r.holdUntil || r.holdUntil <= now) throw new HttpError(409, "not_held");
-  return r.spread;
+  // A Zi Wei reply has a three-card reading's room (an AI Zi Wei reading has the same limits).
+  return r.service === "ziwei" ? "three" : (r.spread ?? "one");
 }
 
 /** Work in progress: up to 7 paragraphs (one more for a guidance card) and a closing, any of them still empty, within the same length limits. */
@@ -132,14 +135,14 @@ export async function deliver(
       progressAt: now
     })
     .where(unchecked ? from.held : and(eq(pr.id, readingId), eq(pr.status, "checking"), eq(pr.step, "screen_2"), eq(pr.tries, from.screenTries)))
-    .returning({ id: pr.id, userId: pr.userId, spread: pr.spread, day: pr.localDay });
+    .returning({ id: pr.id, userId: pr.userId, spread: pr.spread, service: pr.service, day: pr.localDay });
   const r = moved[0];
   if (!r) return false;
   await recordEarning(db, readingId, now);
   const [person] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
   if (person)
     await deps.notify
-      .mail(readerReadyEmail(person.email, r.spread, new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(db, person.locale)))
+      .mail(readerReadyEmail(person.email, r.service === "ziwei" ? "ziwei" : (r.spread ?? "one"), new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}${readingPath(r.service)}${readingId}`, await emailWording(db, person.locale)))
       .catch(() => console.error("astro-api: reader-ready email not sent", readingId));
   return true;
 }
@@ -157,11 +160,12 @@ export async function askFollowUp(db: AnyDb, notify: Notify, userId: string, rea
   if (q.length < 1 || q.length > 500) throw new HttpError(422, "bad_question");
   if (screenQuestion(q) === "support") throw new HttpError(422, "support");
   if (!noContact(q)) throw new HttpError(422, "contact_details");
-  const { reader_deadline_hours: hours } = await getSettings(db, ["reader_deadline_hours"] as const);
+  const s = await getSettings(db, ["reader_deadline_hours", "ziwei_reader_deadline_hours"] as const);
   const pr = schema.paidReading;
+  const due = (hours: number) => new Date(now.getTime() + hours * 3_600_000).toISOString();
   const moved = await db
     .update(pr)
-    .set({ status: "follow_up", followUpQuestion: q, holdUntil: new Date(now.getTime() + hours * 3_600_000), holdWarnedAt: null, checkNotes: null, misses: 0, progressAt: now })
+    .set({ status: "follow_up", followUpQuestion: q, holdUntil: sql`case when ${pr.service} = 'ziwei' then ${due(s.ziwei_reader_deadline_hours)}::timestamptz else ${due(s.reader_deadline_hours)}::timestamptz end`, holdWarnedAt: null, checkNotes: null, misses: 0, progressAt: now })
     .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "reader"), eq(pr.status, "ready"), sql`${pr.followUpQuestion} is null`, gt(pr.followUpUntil, now)))
     .returning({ readerId: pr.readerId });
   if (!moved.length) {
@@ -210,11 +214,11 @@ export async function deliverAnswer(
     .update(pr)
     .set({ status: "answered", followUpAnswer: direct ? from.answer : sql`${pr.followUpDraft}`, followUpDraft: null, checkNotes: null, step: null, tries: 0, progressAt: now })
     .where(direct ? from.held : and(eq(pr.id, readingId), eq(pr.status, "checking"), eq(pr.step, "screen_2"), eq(pr.tries, from.screenTries)))
-    .returning({ userId: pr.userId });
+    .returning({ userId: pr.userId, service: pr.service });
   const r = moved[0];
   if (!r) return false;
   const [person] = rowsOf<{ email: string; locale: string }>(await deps.db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
-  if (person) await deps.notify.mail(followUpAnsweredEmail(person.email, `${deps.notify.appUrl}/ask/${readingId}`, await emailWording(deps.db, person.locale))).catch(() => console.error("astro-api: answer email not sent", readingId));
+  if (person) await deps.notify.mail(followUpAnsweredEmail(person.email, `${deps.notify.appUrl}${readingPath(r.service)}${readingId}`, await emailWording(deps.db, person.locale))).catch(() => console.error("astro-api: answer email not sent", readingId));
   return true;
 }
 

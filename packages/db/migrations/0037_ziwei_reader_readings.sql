@@ -1,0 +1,7 @@
+ALTER TABLE "paid_reading" DROP CONSTRAINT "paid_reading_service_check";--> statement-breakpoint
+ALTER TABLE "price" DROP CONSTRAINT "price_product_check";--> statement-breakpoint
+ALTER TABLE "paid_reading" ADD COLUMN "ziwei_birth" "bytea";--> statement-breakpoint
+CREATE INDEX "paid_reading_ziwei_birth_idx" ON "paid_reading" USING btree ("status") WHERE "paid_reading"."ziwei_birth" is not null;--> statement-breakpoint
+ALTER TABLE "paid_reading" ADD CONSTRAINT "paid_reading_ziwei_birth_check" CHECK ("paid_reading"."ziwei_birth" is null or ("paid_reading"."service" = 'ziwei' and "paid_reading"."kind" = 'reader' and octet_length("paid_reading"."ziwei_birth") between 29 and 2048));--> statement-breakpoint
+ALTER TABLE "paid_reading" ADD CONSTRAINT "paid_reading_service_check" CHECK ("paid_reading"."service" in ('tarot', 'ziwei') and ("paid_reading"."service" = 'tarot') = ("paid_reading"."spread" is not null) and ("paid_reading"."service" = 'ziwei') = ("paid_reading"."ziwei_scope" is not null) and ("paid_reading"."service" = 'ziwei') = ("paid_reading"."ziwei_sealed" is not null) and ("paid_reading"."service" = 'tarot' or ("paid_reading"."draw_session_id" is null and "paid_reading"."picked_by" = 'person')));--> statement-breakpoint
+ALTER TABLE "price" ADD CONSTRAINT "price_product_check" CHECK ("price"."product" in ('ai_reading', 'reader_reading', 'challenge', 'daily_pass', 'ziwei_ai', 'ziwei_reader'));
