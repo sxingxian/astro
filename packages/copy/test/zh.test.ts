@@ -26,9 +26,9 @@ describe("Chinese wording", () => {
   });
 
   it("has no stray English words", () => {
-    // Lines that use the other language on purpose: the seasons' English names, the link to the English page, and the
+    // Lines that use the other language on purpose (and the Marseille cards La Foundre and Le Consultant): the seasons' English names, the link to the English page, and the
     // Medieval Feathers titles, kept in French as printed on the cards.
-    const otherLanguage = /^(landing\.(hero\.glance_4|seasons\.[a-z]+_alt|seasons\.language_link)|app\.deck\.mf\.[a-z_]+)$/;
+    const otherLanguage = /^(landing\.(hero\.glance_4|tarot\.tick_2|page_tarot\.a3|ways\.ziwei_label|ziwei\.label|seasons\.[a-z]+_alt|seasons\.language_link)|app\.deck\.mf\.[a-z_]+)$/;
     for (const e of entries) {
       if (otherLanguage.test(e.key)) continue;
       const words = zh[e.key]!.replace(/\{[a-z_0-9]+\}/g, "").match(/[A-Za-z]{2,}/g) ?? [];

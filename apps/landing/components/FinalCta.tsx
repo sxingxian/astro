@@ -13,9 +13,11 @@ export function FinalCta({ lang = "en" }: { lang?: Locale } = {}) {
         </svg>
       </div>
       <div className="relative flex flex-col items-center gap-6">
-        <h2 id="h-final" className="h2 text-[clamp(2.75rem,7vw,5.25rem)]" data-anim="reveal">{copy("landing.final.title")}</h2>
-        <div data-anim="reveal"><a className="btn-primary" href={links.today}>{copy("landing.hero.primary")}</a></div>
-        <span className="text-[13px] text-muted">{copy("landing.hero.note")}</span>
+        <h2 id="h-final" className="h2 text-[clamp(2.75rem,7vw,5.25rem)]" data-anim="grow">{copy("landing.final.title")}</h2>
+        <div className="flex flex-wrap justify-center gap-3" data-anim="reveal">
+          <a className="btn-primary" href={links.today}>{copy("landing.hero.primary")}</a>
+          <a className="btn-ghost" href={links.chart}>{copy("landing.hero.secondary")}</a>
+        </div>
       </div>
     </section>
   );

@@ -6,10 +6,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { useRef, type ReactNode } from "react";
 import { registerEases } from "./ease";
-import { buildDeckLoop } from "./timelines/deck";
 import { buildHero } from "./timelines/hero";
-import { buildPairs } from "./timelines/pairs";
 import { buildReveals } from "./timelines/reveals";
+import { buildGuidance, buildTarot, buildWays, buildZiwei, refreshSoon } from "./timelines/scenes";
 import { buildThread } from "./timelines/thread";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -30,8 +29,9 @@ export function MotionProvider({ children }: { children: ReactNode }) {
       if (!el) return;
       const mm = gsap.matchMedia();
 
-      mm.add({ reduce: "(prefers-reduced-motion: reduce)", ok: "(prefers-reduced-motion: no-preference)" }, (ctx) => {
+      mm.add({ reduce: "(prefers-reduced-motion: reduce)", ok: "(prefers-reduced-motion: no-preference)", desktop: "(min-width: 1024px)" }, (ctx) => {
         const reduced = Boolean(ctx.conditions?.reduce);
+        const desktop = Boolean(ctx.conditions?.desktop);
         const cleanups: Array<() => void> = [];
 
         let lenis: Lenis | null = null;
@@ -71,24 +71,24 @@ export function MotionProvider({ children }: { children: ReactNode }) {
         cleanups.push(() => delete document.documentElement.dataset.motion);
 
         if (!reduced) {
-          buildPairs(el);
           buildThread(el);
+          // Three ways turns one picture into the next on desktop; phones show each step's own picture.
+          if (desktop) {
+            const waysCleanup = buildWays(el);
+            if (waysCleanup) cleanups.push(waysCleanup);
+          }
+          buildTarot(el, desktop);
+          buildGuidance(el, desktop);
+          buildZiwei(el, desktop);
+          cleanups.push(refreshSoon());
 
           const progress = el.querySelector('[data-anim="progress"]');
           if (progress) {
             gsap.fromTo(progress, { scaleX: 0 }, { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
           }
 
-          const deckSection = el.querySelector<HTMLElement>("#deck");
-          if (deckSection) {
-            const loop = buildDeckLoop(deckSection);
-            ScrollTrigger.create({
-              trigger: deckSection,
-              start: "top bottom",
-              end: "bottom top",
-              onToggle: (self) => (self.isActive ? loop.play() : loop.pause())
-            });
-          }
+          const grow = el.querySelector('[data-anim="grow"]');
+          if (grow) gsap.from(grow, { opacity: 0, scale: 0.92, ease: "none", scrollTrigger: { trigger: grow, start: "top 95%", end: "top 60%", scrub: true } });
         }
 
         return () => cleanups.forEach((fn) => fn());

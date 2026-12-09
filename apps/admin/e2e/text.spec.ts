@@ -30,15 +30,15 @@ test("the owner edits the landing heading and publishes; the landing page rebuil
   await page.goto("/admin/text");
   await expect(page.getByRole("heading", { name: "Text", exact: true })).toBeVisible();
 
-  await page.getByRole("group", { name: "I · The sky" }).getByRole("button", { name: /^Heading/ }).click();
-  await expect(page.getByText("Every day,\none card turns.").first()).toBeVisible();
+  await page.getByRole("group", { name: "Opening" }).getByRole("button", { name: /^Heading/ }).click();
+  await expect(page.getByText("A card for today.\nA chart for your life.").first()).toBeVisible();
   await page.getByLabel("Your text").fill("Each morning,\none card turns for you.");
   await expect(page.getByRole("region", { name: "How it will read" })).toContainText("one card turns for you.");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status").first()).toContainText("Draft saved");
 
   const publish = page.getByRole("region", { name: "Publish the landing page" });
-  await expect(publish).toContainText("I · The sky · Heading");
+  await expect(publish).toContainText("Opening · Heading");
   await publish.getByLabel("Note for the history (optional)").fill("Warmer morning wording");
   await publish.getByRole("button", { name: "Publish 1 change" }).click();
   await expect(publish.getByRole("status")).toContainText("Published version");
@@ -49,7 +49,7 @@ test("the owner edits the landing heading and publishes; the landing page rebuil
   const [v] = await sql<{ snapshot: Record<string, string>; note: string }[]>`select snapshot, note from text_version where kind = 'landing' order by id desc limit 1`;
   expect(v).toEqual({ snapshot: { "landing.hero.title": "Each morning,\none card turns for you." }, note: "Warmer morning wording" });
 
-  await page.getByRole("group", { name: "I · The sky" }).getByRole("button", { name: /^Note/ }).click();
+  await page.getByRole("group", { name: "Opening" }).getByRole("button", { name: /^Note/ }).click();
   await page.getByLabel("Your text").fill("Free, always");
   await page.getByRole("button", { name: "Save draft" }).click();
   await publish.getByRole("button", { name: "Publish 1 change" }).click();
@@ -61,7 +61,7 @@ test("an over-length draft shows the problem and can't be saved", async ({ page,
   const admin = await seedPerson({ email: `admin-text-${Date.now()}@example.com`, role: "admin", twoStep: true });
   await signInAs(context, baseURL, admin.id);
   await page.goto("/admin/text");
-  await page.getByRole("group", { name: "I · The sky" }).getByRole("button", { name: /^Main button/ }).click();
+  await page.getByRole("group", { name: "Opening" }).getByRole("button", { name: /^Main button/ }).click();
   await page.getByLabel("Your text").fill("x".repeat(200));
   await expect(page.getByText(/200 of \d+ characters/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();

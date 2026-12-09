@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
-import { PAGES } from "@/content/site";
+import { PAGE_IDS, pageHref } from "@/content/site";
 import { SITE } from "@/content/structured";
 
 export const dynamic = "force-static";
 
-/** /sitemap.xml: both landing pages, each naming the other language. The app and the portal stay out of search. */
+/** /sitemap.xml: every page in both languages, each naming its twin. The app and the portal stay out of search. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const languages = { en: `${SITE}${PAGES.en}`, "zh-Hans": `${SITE}${PAGES.zh}`, "x-default": `${SITE}${PAGES.en}` };
   const lastModified = new Date();
-  return [
-    { url: `${SITE}${PAGES.en}`, lastModified, changeFrequency: "weekly", priority: 1, alternates: { languages } },
-    { url: `${SITE}${PAGES.zh}`, lastModified, changeFrequency: "weekly", priority: 0.9, alternates: { languages } }
-  ];
+  return PAGE_IDS.flatMap((page) => {
+    const languages = { en: `${SITE}${pageHref(page, "en")}`, "zh-Hans": `${SITE}${pageHref(page, "zh")}`, "x-default": `${SITE}${pageHref(page, "en")}` };
+    const priority = page === "home" ? 1 : 0.8;
+    return (["en", "zh"] as const).map((lang) => ({ url: `${SITE}${pageHref(page, lang)}`, lastModified, changeFrequency: "weekly" as const, priority: lang === "en" ? priority : priority - 0.1, alternates: { languages } }));
+  });
 }

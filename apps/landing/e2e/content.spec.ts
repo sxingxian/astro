@@ -5,10 +5,10 @@ const DISCLAIMER = "For reflection and entertainment. Not a substitute for medic
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("renders the ten-chapter journey", async ({ page }) => {
+  test("renders every section, and the three ways at the top open theirs", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every day, one card turns.");
-    for (const id of ["top", "why", "deck", "pairs", "own", "thread", "seasons", "promise", "deeper", "faq"]) {
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A card for today. A chart for your life.");
+    for (const id of ["top", "ways", "tarot", "guidance", "ziwei", "thread", "seasons", "deeper", "why", "promise", "faq"]) {
       await expect(page.locator(`section#${id}`)).toHaveCount(1);
     }
     const cta = page.getByRole("link", { name: "Draw today's card" }).first();
@@ -19,18 +19,22 @@ test.describe("desktop", () => {
     await expect(page.getByText(DISCLAIMER)).toBeVisible();
     await expect(page.getByText("Priced in the app").first()).toBeVisible();
     await expect(page.locator("#why li")).toHaveCount(6);
-    await expect(page.getByRole("link", { name: "Why Astro is different" })).toHaveAttribute("href", "#why");
+    const ways = page.getByRole("list", { name: "Three ways to read" }).getByRole("link");
+    await expect(ways).toHaveCount(3);
+    for (const [i, name] of ["Guidance card", "Tarot", "Zi Wei Dou Shu"].entries()) await expect(ways.nth(i)).toHaveAccessibleName(name);
+    expect(await ways.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual(["#guidance", "#tarot", "#ziwei"]);
+    await expect(page.getByRole("link", { name: "Build my free chart" }).first()).toHaveAttribute("href", "https://astroapp.midnightpoetry.studio/chart");
   });
 
   test("questions open and close, and the first starts open", async ({ page }) => {
     await page.goto("/");
     const items = page.locator("#faq details");
-    await expect(items).toHaveCount(6);
+    await expect(items).toHaveCount(9);
     await expect(items.first()).toHaveAttribute("open", "");
     const second = items.nth(1);
     await second.locator("summary").click();
     await expect(second).toHaveAttribute("open", "");
-    await expect(second.getByText("fingerprint")).toBeVisible();
+    await expect(second.locator("p").first()).toBeVisible();
   });
 });
 

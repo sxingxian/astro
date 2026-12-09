@@ -1,31 +1,37 @@
 import type { Metadata } from "next";
 import { wording, type Locale } from "./copy";
-import { PAGES } from "./site";
+import { pageHref, type PageId } from "./site";
 import { SITE } from "./structured";
 
-/** The share image for each language (1200 × 630, made once by scripts/og-image.py and kept in public/og/). */
-export const OG_IMAGE: Record<Locale, string> = { en: "/og/en.png", zh: "/og/zh.png" };
+/** Each page's share image per language (1200 × 630, made once by scripts/og-image.py and kept in public/og/). */
+export function ogImage(page: PageId, lang: Locale): string {
+  return page === "home" ? `/og/${lang}.png` : `/og/${page}-${lang}.png`;
+}
 
-/** Each page's title, description and share preview in its language, naming the other language's page (hreflang). */
-export function metadataFor(lang: Locale): Metadata {
+/** The page's title, description and share preview in its language, naming the same page in the other language. */
+export function metadataFor(lang: Locale, page: PageId = "home"): Metadata {
   const { copy } = wording(lang);
-  const image = { url: OG_IMAGE[lang], width: 1200, height: 630, alt: copy("landing.hero.title").replace(/\r?\n/g, lang === "zh" ? "" : " ") };
+  const title = page === "home" ? copy("landing.meta.title") : copy(`landing.page_${page}.meta_title`);
+  const description = page === "home" ? copy("landing.meta.description") : copy(`landing.page_${page}.meta_description`);
+  const share = page === "home" ? copy("landing.meta.share_description") : description;
+  const alt = page === "home" ? copy("landing.hero.title").replace(/\r?\n/g, lang === "zh" ? "" : " ") : copy(`landing.page_${page}.h1`);
+  const image = { url: ogImage(page, lang), width: 1200, height: 630, alt };
   return {
     metadataBase: new URL(SITE),
-    title: copy("landing.meta.title"),
-    description: copy("landing.meta.description"),
-    alternates: { canonical: PAGES[lang], languages: { en: PAGES.en, "zh-Hans": PAGES.zh, "x-default": PAGES.en } },
+    title,
+    description,
+    alternates: { canonical: pageHref(page, lang), languages: { en: pageHref(page, "en"), "zh-Hans": pageHref(page, "zh"), "x-default": pageHref(page, "en") } },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
     openGraph: {
-      title: copy("landing.meta.title"),
-      description: copy("landing.meta.share_description"),
-      url: `${SITE}${PAGES[lang]}`,
+      title,
+      description: share,
+      url: `${SITE}${pageHref(page, lang)}`,
       siteName: "Astro",
       type: "website",
       locale: lang === "zh" ? "zh_CN" : "en_GB",
       alternateLocale: lang === "zh" ? ["en_GB"] : ["zh_CN"],
       images: [image]
     },
-    twitter: { card: "summary_large_image", title: copy("landing.meta.title"), description: copy("landing.meta.share_description"), images: [image] }
+    twitter: { card: "summary_large_image", title, description: share, images: [image] }
   };
 }
