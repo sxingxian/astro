@@ -1,10 +1,10 @@
 import { deleteReading } from "@astro/app-core/trust";
-import { setBirthday, setDeck, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
+import { setBirthday, setDeck, setGuidanceRole, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
 import { paidInProgress } from "@astro/app-core/paid/checkout";
 import { releaseAllFor } from "@astro/app-core/paid/reader/desk";
-import { DRAW_DECKS } from "@astro/cards";
+import { DRAW_DECKS, GUIDANCE_CHOICES } from "@astro/cards";
 import { and, desc, eq, schema } from "@astro/db";
 import { asLocale, catalogue, defaultFor, type LandingKey } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
@@ -125,6 +125,15 @@ export function writeRoutes(app: App) {
     mutation(z.object({ deck: z.enum(DRAW_DECKS) }), async (c, { user, body }) => {
       await setDeck(c.get("db")(), user.uid, body.deck);
       return c.json({ ok: true, deck: body.deck });
+    })
+  );
+
+  /** The guidance card role (Theme, Advice or None) chosen on Today, from the next draw. Only while it's offered. */
+  app.put(
+    "/account/guidance",
+    mutation(z.object({ choice: z.enum(GUIDANCE_CHOICES) }), async (c, { user, body }) => {
+      await setGuidanceRole(c.get("db")(), user.uid, body.choice);
+      return c.json({ ok: true, choice: body.choice });
     })
   );
 

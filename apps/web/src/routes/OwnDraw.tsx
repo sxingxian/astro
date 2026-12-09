@@ -17,6 +17,8 @@ import { Failed, Loading, useData } from "../data";
 import { isMarseille } from "@astro/cards";
 import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
+import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { useOracle } from "../oracle";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 
@@ -41,8 +43,12 @@ export default function OwnDrawPage() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [privateNow, setPrivateNow] = useState<boolean | null>(null);
+  const g = data?.reading.guidance ?? null;
+  const oracle = useOracle(Boolean(g && g.source === "sealed" && g.picked));
   if (error) return <Failed error={error} />;
-  if (!data || (marseilleDeck && !marseille)) return <Loading />;
+  if (!data || (marseilleDeck && !marseille) || (g && g.source === "sealed" && g.picked && !oracle)) return <Loading />;
+  // The guidance card logged with this draw (spec 2026-12-09 §6.5): before the meanings as the Theme, after as the Advice.
+  const guidanceBlock = (role: "theme" | "advice") => (g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={data.reading.sessionId} oracle={oracle} t={t} /> : null);
   const { reading, question, note, aiReadings, options } = data;
   const inUse = aiReadings.some((r) => !done(r.status));
   const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
@@ -107,10 +113,11 @@ export default function OwnDrawPage() {
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
-          input={{ label: t(reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+          input={{ label: t(reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
         <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>
+        {guidanceBlock("theme")}
         {reading.spread === "one" && texts[0] ? (
           <section className="panel flex flex-col gap-2 p-4">
             <p data-testid="meaning-summary" className="m-0 font-display text-xl leading-snug">{texts[0].side.summary}</p>
@@ -132,6 +139,7 @@ export default function OwnDrawPage() {
             );
           })
         )}
+        {guidanceBlock("advice")}
       </div>
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-8">

@@ -40,6 +40,7 @@ const OwnLog = lazy(() => import("./routes/OwnLog"));
 const OwnDraw = lazy(() => import("./routes/OwnDraw"));
 const OwnAsk = lazy(() => import("./routes/OwnAsk"));
 const DrawSeason = lazy(() => import("./routes/DrawSeason"));
+const Guidance = lazy(() => import("./routes/Guidance"));
 const SeasonReading = lazy(() => import("./routes/SeasonReading"));
 const Invite = lazy(() => import("./routes/Invite"));
 const Offer = lazy(() => import("./routes/Offer"));
@@ -188,6 +189,7 @@ export const router = createBrowserRouter([
           { path: "/ask/:id/pick", element: <AskPick />, handle: { tab: "ask", back: () => "/today", title: "app.paid.meta" } satisfies Screen },
           { path: "/draw/one", element: <DrawOne />, handle: { tab: "today", back: () => "/today", title: "app.draw.one_meta", immersive: true } satisfies Screen },
           { path: "/draw/three", element: <DrawThree />, handle: { tab: "today", back: () => "/today", title: "app.draw.three_meta", immersive: true } satisfies Screen },
+          { path: "/guidance/:id", element: <Guidance />, handle: { tab: "today", back: () => "/today", title: "app.guidance.draw_meta", immersive: true } satisfies Screen },
           { path: "/reading/:id", element: <Reading />, handle: { tab: "today", back: () => "/today", title: "app.reading.meta", immersive: true } satisfies Screen },
           { path: "/reading/:id/verify", element: <Verify />, handle: { tab: (u) => (u ? "journal" : "today"), back: (p, s) => verifyBack(p.id ?? "", s), title: "app.verify.meta" } satisfies Screen },
           { path: "/journal", element: <Journal />, handle: { tab: "journal" } satisfies Screen },

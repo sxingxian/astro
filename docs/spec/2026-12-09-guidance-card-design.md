@@ -323,3 +323,22 @@ Tests:
     simpler and keeps "any reader" the fastest choice. Alternative: allow it and limit the open queue to oracle readers.
 12. **The reader setting needs no approval** and starts off for every reader.
 13. **The reader's role choice is final at delivery** and isn't shown to the person until then.
+
+## 13. As built (Part A, 9 Dec 2026)
+
+Where the build is simpler than, or differs from, the plan above:
+
+- **Three pairs on phones:** the guidance card sits above (Theme) or below (Advice) the pairs, as on desktop, not as a
+  fourth stop on the Past / Present / Future switcher. Seasonal spreads and own-deck draws do the same.
+- **Drawing it** has its own screen, `/guidance/:id`: the fan of 52, then the card turns with its message and role line,
+  and **Draw your tarot cards** (Theme) or **See your reading** (Advice). Where it leads always comes from the reading.
+- **Share images** show the guidance card as one gold line under the cards ("ADVICE · PATIENCE"), not a small card.
+- **Patterns** counts guidance cards over the range chosen on the page (30 days, 90 days or all), not "this month".
+- **Own-deck logs with an Astro Oracle card** go straight to drawing it after saving. When **Ask AI** was also chosen,
+  the AI reading is then bought from the draw's own page (Part B reads the guidance card in AI readings).
+- **The readers' switch** saves on each tap like the languages, without an audit entry (the app writes no audit log; the
+  portal's Readers page shows it read only).
+- **The portal dashboard** has no guidance count yet.
+- Typed cards (the person's own oracle deck) are allowed with the switch off, as §9 says; the Astro Oracle choice on
+  Log a draw shows only while it's on, and the server refuses one when it's off.
+

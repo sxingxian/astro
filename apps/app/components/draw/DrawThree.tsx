@@ -6,7 +6,7 @@ import { FanPicker } from "./FanPicker";
 import { PickerLayout } from "./PickerLayout";
 import { useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
-import { pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
+import { guidanceDue, guidancePath, pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "@/lib/go";
 
 const POSITIONS = ["app.draw.past", "app.draw.present", "app.draw.future"] as const;
@@ -26,6 +26,8 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
     if (out.kind === "deleted") return go("/today", { replace: true });
     if (out.kind === "sign-up") return go("/sign-up", { replace: true });
     if (out.kind === "error" || out.kind === "needs-check") return setError(out.kind === "error" ? t(out.message) : t("app.draw.sign_in_three"));
+    // A Theme guidance card is drawn first (spec 2026-12-09 §6.2).
+    if (guidanceDue(out.state, "theme")) return go(guidancePath(out.state.sessionId), { replace: true });
     setState(out.state);
     if ((out.state.decks.find((d) => d.stage === "majors")?.picks.length ?? 0) > 0) setStage("minors");
   }, []);
@@ -42,6 +44,7 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
     setBusy(false);
     if (!ok) return setError(t("app.draw.failed"));
     if (stage === "majors") { setStage("minors"); setSelected([]); return; }
+    if (!paid && guidanceDue(state, "advice")) return go(guidancePath(state.sessionId), { replace: true });
     go(paid ? (paid.doneUrl ?? `/ask/${paid.readingId}`) : `/reading/${state.sessionId}`, { replace: true }); // the finished draw screen leaves history
   }
 

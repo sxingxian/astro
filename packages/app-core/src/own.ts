@@ -4,10 +4,12 @@ import { and, eq, rowsOf, runBatch, schema, sql, type AnyDb } from "@astro/db";
 
 type PaidStatus = (typeof schema.PAID_STATUSES)[number];
 import { localDay } from "@astro/draw";
-import { HttpError } from "@astro/server";
+import { getSettings, HttpError } from "@astro/server";
 import { getReadingQuery, getReadingShape, type Reading } from "./draw/service";
 import { sealedOwnDecks, type OwnDeckCards } from "./draw/own-deck";
 import { NOTE_MAX, noteQuery } from "./journal";
+import { sealGuidance } from "./draw/guidance";
+import { typedGuidance, type GuidanceInput } from "./guidance-input";
 
 /** Own-deck draws a person can log in one local day (Plan 5 Part 1), to stop misuse. */
 export const OWN_DRAWS_PER_DAY = 20;
@@ -35,13 +37,19 @@ function cleanQuestion(q: string | undefined): string | null {
  * Saves a draw from the person's own deck, complete, in their own day. The day's count and the insert are one
  * statement; two taps at the very same moment could still make it 21, which is fine for a misuse cap.
  */
-export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: { spread: "one" | "three"; deck?: DeckId; cards: OwnDeckCards; question?: string; note?: string }, now: Date): Promise<{ id: string }> {
+export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: { spread: "one" | "three"; deck?: DeckId; cards: OwnDeckCards; question?: string; note?: string; guidance?: GuidanceInput }, now: Date): Promise<{ id: string }> {
   const deck = input.deck ?? "astro";
   const decks = await sealedOwnDecks(input.spread, input.cards, deck);
   if (!decks) throw new HttpError(422, "bad_cards");
   const question = cleanQuestion(input.question);
   const note = (input.note ?? "").trim() || null;
   if (note && note.length > NOTE_MAX) throw new HttpError(422, "bad_note");
+  // The guidance card (spec 2026-12-09 §6.5): a sealed Astro Oracle shuffle drawn on the reading, or the person's own typed card.
+  const g = input.guidance;
+  if (g?.kind === "astro" && !(await getSettings(db, ["guidance_cards"] as const)).guidance_cards) throw new HttpError(409, "guidance_off");
+  const sealed = g?.kind === "astro" ? await sealGuidance(g.role) : null;
+  const typed = g?.kind === "own" ? typedGuidance(g) : null;
+  const guidanceJson = sealed ? JSON.stringify({ ...sealed, source: "sealed" }) : typed ? JSON.stringify({ role: typed.role, source: "own_deck", deck_name: typed.deckName, card_name: typed.cardName, message: typed.message }) : null;
   const id = crypto.randomUUID();
   const at = now.toISOString();
   const day = localDay(now, tz);
@@ -61,7 +69,13 @@ export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: {
       ), t as (
         insert into reading_note (session_id, body) select s.id, ${note} from s where ${note}::text is not null
       ), u as (
-        update "user" set log_deck = ${deck} from s where "user".id = ${userId} and "user".log_deck <> ${deck}
+        update "user" set log_deck = ${deck}, oracle_deck_name = coalesce(${typed?.deckName ?? null}::text, "user".oracle_deck_name) from s where "user".id = ${userId}
+          and ("user".log_deck <> ${deck} or ${typed?.deckName ?? null}::text is not null)
+      ), g as (
+        insert into guidance_card (session_id, role, source, "order", salt, fingerprint, deck_name, card_name, message)
+        select s.id, x.role, x.source, x."order", x.salt, x.fingerprint, x.deck_name, x.card_name, x.message
+        from s, jsonb_to_record(${guidanceJson}::text::jsonb) as x(role text, source text, "order" text[], salt text, fingerprint text, deck_name text, card_name text, message text)
+        where ${guidanceJson}::text is not null
       )
       select id from s`)
   );

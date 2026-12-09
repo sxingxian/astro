@@ -2,8 +2,9 @@ import { drawPools, isDrawDeck, type CardDeck, type DrawDeckId } from "@astro/ca
 import { and, desc, eq, getTableColumns, rowsOf, runInOrder, schema, sql, type AnyDb } from "@astro/db";
 import { SEASON_POSITIONS, createDeck, isTimeZone, localDay, nextLocalMidnight, seasonOf, type Orientation } from "@astro/draw";
 import { getSettings } from "@astro/server";
-import { drawDeckFor } from "../deck-choice";
+import { drawChoiceFor } from "../deck-choice";
 import { DrawError } from "./errors";
+import { guidanceJsonSql, guidanceView, pickGuidanceCard, sealGuidance, type GuidanceJson, type GuidanceView } from "./guidance";
 
 export type Actor = { kind: "user"; userId: string; timeZone: string } | { kind: "guest"; guestHash: string; ipHash: string; timeZone: string };
 export type Spread = "one" | "three";
@@ -35,6 +36,8 @@ export interface StartResult {
   /** The deck the cards came from: Astro's own ("astro", "astro_marseille") for sealed draws, a physical one for logs. Set when the draw starts, so the draw screen knows it while the cards are face down. */
   deck: CardDeck;
   decks: DeckView[];
+  /** The reading's guidance card (spec 2026-12-09), or null when it has none. */
+  guidance: GuidanceView | null;
 }
 
 export interface Reading extends StartResult {
@@ -115,11 +118,11 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
   rows
     .map((d) => ({ sessionId: d.session_id, stage: d.stage, order: d.order, orientations: d.orientations, salt: d.salt, fingerprint: d.fingerprint, picks: d.picks ?? [] }))
     .sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
-/** A draw_session row with its decks, for `getReadingShape` (also used by the data download). */
-export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson };
+/** A draw_session row with its decks and guidance card, for `getReadingShape` (also used by the data download). */
+export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson, guidance: guidanceJsonSql };
 
-function startResult(s: SessionRow, decks: DeckRow[]): StartResult {
-  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView) };
+function startResult(s: SessionRow, decks: DeckRow[], guidance: GuidanceJson | null = null): StartResult {
+  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView), guidance: guidanceView(guidance) };
 }
 
 /** A spread's freshly shuffled, sealed decks (one per stage) from this deck's cards, ready to save. */
@@ -135,10 +138,10 @@ export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
 }
 
 /** Today's reading from `findTodayQuery`'s rows: the latest one, if it still counts as today in its own timezone. */
-export function findTodayShape(rows: (SessionRow & { decks: DeckJson[] })[], now: Date = new Date()): StartResult | null {
+export function findTodayShape(rows: (SessionRow & { decks: DeckJson[]; guidance?: GuidanceJson | null })[], now: Date = new Date()): StartResult | null {
   const latest = rows[0];
   if (!latest || localDay(now, latest.timeZone) !== latest.localDay) return null;
-  return startResult(latest, toDecks(latest.decks));
+  return startResult(latest, toDecks(latest.decks), latest.guidance ?? null);
 }
 
 /** Today's reading for this spread if one exists, without creating anything. One query. */
@@ -193,16 +196,21 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
 
   const timeZone = zoneOf(actor);
   const day = localDay(now, timeZone);
-  const [{ reversal_rate: rate, guest_daily_cap: cap }, drawDeck] = await Promise.all([
+  const [{ reversal_rate: rate, guest_daily_cap: cap }, choice] = await Promise.all([
     getSettings(db, ["reversal_rate", "guest_daily_cap"] as const),
-    drawDeckFor(db, actor.kind === "user" ? actor.userId : null)
+    drawChoiceFor(db, actor.kind === "user" ? actor.userId : null)
   ]);
-  const decks = await Promise.all(stagesFor(spread, drawDeck).map(async (s) => ({ stage: s.stage, deck: await createDeck(s.cards, rate) })));
-  const finish = (session: SessionRow, rows: DeckRow[]): StartResult => {
+  const drawDeck = choice.deck;
+  // The guidance card is sealed alongside (never for guests); a reading already started keeps whatever it has.
+  const [decks, guidance] = await Promise.all([
+    Promise.all(stagesFor(spread, drawDeck).map(async (s) => ({ stage: s.stage, deck: await createDeck(s.cards, rate) }))),
+    actor.kind === "user" && choice.guidance ? sealGuidance(choice.guidance) : Promise.resolve(null)
+  ]);
+  const finish = (session: SessionRow, rows: DeckRow[], g: GuidanceJson | null): StartResult => {
     // A deleted reading keeps the day used, and there's no reading left to send the person to.
     if (session.status === "deleted") throw new DrawError("daily_limit", { deleted: true, resetsAt: nextLocalMidnight(now, session.timeZone).toISOString() });
     if (session.status === "complete") throw new DrawError("daily_limit", { sessionId: session.id, resetsAt: nextLocalMidnight(now, session.timeZone).toISOString() });
-    return startResult(session, rows);
+    return startResult(session, rows, g);
   };
 
   try {
@@ -213,11 +221,11 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
     const deckJson = JSON.stringify(decks.map(({ stage, deck }) => ({ stage, ...deck })));
     const [row] = rowsOf<{ r: unknown }>(
       await db.execute(
-        sql`select start_draw(${user}, ${guest}, ${ip}, ${spread}, ${day}::date, ${timeZone}, ${now.toISOString()}::timestamptz, ${now.toISOString().slice(0, 10)}::date, ${cutoff}::timestamptz, ${cap}::int, ${deckJson}::text::jsonb, ${drawDeck}::text) as r`
+        sql`select start_draw(${user}, ${guest}, ${ip}, ${spread}, ${day}::date, ${timeZone}, ${now.toISOString()}::timestamptz, ${now.toISOString().slice(0, 10)}::date, ${cutoff}::timestamptz, ${cap}::int, ${deckJson}::text::jsonb, ${drawDeck}::text, ${guidance ? JSON.stringify(guidance) : null}::text::jsonb) as r`
       )
     );
-    const r = (typeof row?.r === "string" ? JSON.parse(row.r) : row?.r) as { session: SessionJson; decks: DeckJson[] };
-    return finish(sessionOf(r.session), toDecks(r.decks));
+    const r = (typeof row?.r === "string" ? JSON.parse(row.r) : row?.r) as { session: SessionJson; decks: DeckJson[]; guidance?: GuidanceJson | null };
+    return finish(sessionOf(r.session), toDecks(r.decks), r.guidance ?? null);
   } catch (e) {
     if (e instanceof DrawError) throw e;
     const code = pgCode(e);
@@ -236,6 +244,8 @@ export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: St
   if (!session || session.status === "deleted") throw new DrawError("not_found");
   const plan = planOf(session);
   if (!plan) throw new DrawError("not_found");
+  // A Theme guidance card is drawn first: the tarot waits for it.
+  if (session.guidance?.role === "theme" && session.guidance.source === "sealed" && session.guidance.pick === null) throw new DrawError("wrong_stage");
   const stageIndex = plan.findIndex((p) => p.stage === stage);
   if (stageIndex < 0) throw new DrawError("wrong_stage");
   const spec = plan[stageIndex]!;
@@ -297,12 +307,12 @@ export function getReadingQuery(db: AnyDb, actor: Actor, sessionId: string) {
 }
 
 /** The reading from `getReadingQuery`'s rows; `not_found` if it isn't there (or isn't theirs). */
-export function getReadingShape(rows: (SessionRow & { decks: DeckJson[] })[]): Reading {
+export function getReadingShape(rows: (SessionRow & { decks: DeckJson[]; guidance?: GuidanceJson | null })[]): Reading {
   const s = rows[0];
   if (!s || s.status === "deleted") throw new DrawError("not_found");
   const decks = toDecks(s.decks);
   const base: Reading = {
-    ...startResult(s, decks),
+    ...startResult(s, decks, s.guidance ?? null),
     localDay: s.localDay,
     private: s.private,
     kind: s.kind,
@@ -327,8 +337,9 @@ export async function getReading(db: AnyDb, actor: Actor, sessionId: string, _no
 export async function startSeason(db: AnyDb, actor: { userId: string; timeZone: string }, key: string, now: Date = new Date()): Promise<StartResult> {
   if (!seasonOf(key)) throw new DrawError("not_found");
   const timeZone = isTimeZone(actor.timeZone) ? actor.timeZone : "UTC";
-  const [{ reversal_rate: rate }, drawDeck] = await Promise.all([getSettings(db, ["reversal_rate"] as const), drawDeckFor(db, actor.userId)]);
-  const deck = await createDeck(stagesFor("one", drawDeck)[0]!.cards, rate);
+  const [{ reversal_rate: rate }, choice] = await Promise.all([getSettings(db, ["reversal_rate"] as const), drawChoiceFor(db, actor.userId)]);
+  const drawDeck = choice.deck;
+  const [deck, guidance] = await Promise.all([createDeck(stagesFor("one", drawDeck)[0]!.cards, rate), choice.guidance ? sealGuidance(choice.guidance) : Promise.resolve(null)]);
   const at = now.toISOString();
   await db.execute(sql`
     with s as (
@@ -336,13 +347,28 @@ export async function startSeason(db: AnyDb, actor: { userId: string; timeZone: 
       values (${crypto.randomUUID()}::uuid, ${actor.userId}, 'season', ${localDay(now, timeZone)}::date, ${timeZone}, 'season', ${key}, ${drawDeck}, ${at}::timestamptz)
       on conflict (user_id, season) where kind = 'season' do nothing
       returning id
+    ), d as (
+      insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint)
+      select s.id, 'single', x."order", x.orientations, x.salt, x.fingerprint
+      from s, jsonb_to_record(${JSON.stringify(deck)}::text::jsonb) as x("order" text[], orientations text[], salt text, fingerprint text)
     )
-    insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint)
-    select s.id, 'single', x."order", x.orientations, x.salt, x.fingerprint
-    from s, jsonb_to_record(${JSON.stringify(deck)}::text::jsonb) as x("order" text[], orientations text[], salt text, fingerprint text)`);
+    insert into guidance_card (session_id, role, source, "order", salt, fingerprint)
+    select s.id, x.role, 'sealed', x."order", x.salt, x.fingerprint
+    from s, jsonb_to_record(${guidance ? JSON.stringify(guidance) : null}::text::jsonb) as x(role text, "order" text[], salt text, fingerprint text)
+    where ${guidance ? JSON.stringify(guidance) : null}::text is not null`);
   const [row] = await db.select(withDecks).from(schema.drawSession).where(and(eq(schema.drawSession.userId, actor.userId), eq(schema.drawSession.season, key), eq(schema.drawSession.kind, "season"))).limit(1);
   if (!row) throw new DrawError("not_found");
   if (row.status === "deleted") throw new DrawError("daily_limit", { deleted: true });
   if (row.status === "complete") throw new DrawError("daily_limit", { sessionId: row.id });
-  return startResult(row, toDecks(row.decks));
+  return startResult(row, toDecks(row.decks), row.guidance ?? null);
+}
+
+/**
+ * Picks the reading's sealed guidance card (spec 2026-12-09 §6.2): the reading must be the actor's. Theme cards are
+ * picked before the tarot, Advice cards once it's complete (`wrong_stage` otherwise). Two requests.
+ */
+export async function pickGuidance(db: AnyDb, actor: Actor, sessionId: string, position: number, now: Date = new Date()): Promise<{ card: { id: string; position: number } }> {
+  const [session] = await getReadingQuery(db, actor, sessionId);
+  if (!session || session.status === "deleted") throw new DrawError("not_found");
+  return { card: await pickGuidanceCard(db, { id: session.id, status: session.status, guidance: session.guidance ?? null }, position, now) };
 }

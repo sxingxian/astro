@@ -16,7 +16,14 @@ export interface StartState {
   /** The deck being drawn from, for the fan's wording (80 cards for Astro Marseille); Astro's when not given. */
   deck?: CardDeck;
   decks: DeckState[];
+  /** The reading's guidance card (spec 2026-12-09): Theme is drawn before the tarot, Advice after it. */
+  guidance?: { role: "theme" | "advice" | null; source: "sealed" | "own_deck"; size: number; fingerprint: string | null; picked: boolean } | null;
 }
+
+/** Where a reading goes to draw its sealed guidance card. */
+export const guidancePath = (sessionId: string) => `/guidance/${encodeURIComponent(sessionId)}`;
+/** True when the guidance card is a sealed one still to draw in this role. */
+export const guidanceDue = (s: Pick<StartState, "guidance">, role: "theme" | "advice") => s.guidance?.source === "sealed" && s.guidance.role === role && !s.guidance.picked;
 
 export type StartOutcome =
   | { kind: "ready"; state: StartState }
@@ -56,4 +63,10 @@ export interface PaidPick {
   state: StartState;
   pickUrl?: string;
   doneUrl?: string;
+}
+
+/** Draws the reading's sealed guidance card at `position`; the card's id, or null when it couldn't. */
+export async function pickGuidanceCard(sessionId: string, position: number): Promise<{ id: string; position: number } | null> {
+  const res = await postJson<{ card: { id: string; position: number } }>("/api/draw/guidance", { sessionId, position });
+  return res.ok ? res.data.card : null;
 }

@@ -30,6 +30,7 @@ export async function deleteReading(db: AnyDb, userId: string, id: string, now: 
       ),
       decks as (delete from draw_deck where session_id in (select id from target)),
       note as (delete from reading_note where session_id in (select id from target)),
+      guidance as (delete from guidance_card where session_id in (select id from target)),
       checkin as (delete from check_in where session_id in (select id from target)),
       counted as (
         insert into daily_count (day, name, n) select ${utcDay(now)}::date, 'reading_deleted', 1 from target

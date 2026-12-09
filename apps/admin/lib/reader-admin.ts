@@ -18,6 +18,8 @@ export interface ReaderRow {
   approved: boolean;
   pending: { displayName: string | null; bio: string | null; focus: string[] | null } | null;
   takingRequests: boolean;
+  /** "I read oracle cards" (guidance card): read only here; only the reader changes it. */
+  readsOracle: boolean;
   checkLocked: boolean;
   /** Requests they hold now (claimed, drawing, being checked, or a follow-up). */
   holding: number;
@@ -38,12 +40,13 @@ export async function listReaders(db: Db, staff: Staff): Promise<ReaderRow[]> {
     pending_bio: string | null;
     pending_focus: string[] | null;
     taking_requests: boolean | null;
+    reads_oracle: boolean | null;
     check_locked: boolean | null;
     holding: number;
     delivered: number;
   }>(
     await db.execute(sql`
-      select rr.user_id, u.email, p.display_name, p.bio, p.focus, p.approved_at, p.pending_display_name, p.pending_bio, p.pending_focus, p.taking_requests, p.check_locked,
+      select rr.user_id, u.email, p.display_name, p.bio, p.focus, p.approved_at, p.pending_display_name, p.pending_bio, p.pending_focus, p.taking_requests, p.reads_oracle, p.check_locked,
         (select count(*)::int from paid_reading r where r.reader_id = rr.user_id and r.status in ('claimed', 'reader_picking', 'checking', 'follow_up')) as holding,
         (select count(*)::int from paid_reading r where r.reader_id = rr.user_id and r.status in ('ready', 'follow_up', 'answered')) as delivered
       from reader_role rr join "user" u on u.id = rr.user_id left join reader_profile p on p.user_id = rr.user_id
@@ -60,6 +63,7 @@ export async function listReaders(db: Db, staff: Staff): Promise<ReaderRow[]> {
     approved: r.approved_at !== null,
     pending: r.pending_display_name !== null || r.pending_bio !== null || r.pending_focus !== null ? { displayName: r.pending_display_name, bio: r.pending_bio, focus: r.pending_focus } : null,
     takingRequests: Boolean(r.taking_requests),
+    readsOracle: Boolean(r.reads_oracle),
     checkLocked: r.check_locked !== false,
     holding: Number(r.holding),
     delivered: Number(r.delivered)

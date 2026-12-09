@@ -18,6 +18,8 @@ import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/l
 import { Failed, Loading, useData } from "../data";
 import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
+import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { useOracle } from "../oracle";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 
@@ -34,8 +36,12 @@ export default function SeasonReadingPage() {
   const marseilleDeck = data ? isMarseille(data.reading.deck) : false;
   const marseille = useMarseille(marseilleDeck);
   const meaningOf = useMeaning(data?.reading.deck);
+  const g = data?.reading.guidance ?? null;
+  const oracle = useOracle(Boolean(g && g.source === "sealed" && g.picked));
   if (error) return <Failed error={error} />;
-  if (!data || (marseilleDeck && !marseille)) return <Loading />;
+  if (!data || (marseilleDeck && !marseille) || (g && g.source === "sealed" && g.picked && !oracle)) return <Loading />;
+  // The guidance card before the positions as the Theme, after them as the Advice (spec 2026-12-09 §6.3).
+  const guidanceBlock = (role: "theme" | "advice") => (g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={data.reading.sessionId} oracle={oracle} t={t} /> : null);
   const { reading, note, aiReadings, options } = data;
   if (reading.status !== "complete") {
     go(`/season/draw/${encodeURIComponent(reading.season ?? "")}`, { replace: true });
@@ -68,6 +74,7 @@ export default function SeasonReadingPage() {
           ))}
         </ol>
         <DeckTag deck={reading.deck} />
+        {guidanceBlock("theme")}
 
         {cards.map((c, i) => {
           const pos = positions[i];
@@ -82,6 +89,7 @@ export default function SeasonReadingPage() {
             </section>
           );
         })}
+        {guidanceBlock("advice")}
       </div>
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-8">
@@ -118,7 +126,7 @@ export default function SeasonReadingPage() {
             day={reading.localDay}
             hasQuestion={false}
             hasLines={false}
-            input={{ label: seasonName(kind, t), date, positions: sharePositions(reading, names, t.locale), question: null, lines: [], verified: true, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+            input={{ label: seasonName(kind, t), date, positions: sharePositions(reading, names, t.locale), question: null, lines: [], verified: true, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
           />
         )}
         <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} onPrivateChange={setPrivateNow} />

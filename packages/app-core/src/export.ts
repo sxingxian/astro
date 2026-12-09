@@ -127,6 +127,12 @@ function readingRow(row: ReadingRow) {
     question: row.kind === "own" ? row.question : null,
     private: r.private,
     cards,
+    // The guidance card (spec 2026-12-09): Astro Oracle's card once drawn, with its seal, or the person's own typed card.
+    guidance: r.guidance
+      ? r.guidance.source === "own_deck"
+        ? { role: r.guidance.role, source: "own_deck", ...r.guidance.typed }
+        : { role: r.guidance.role, source: "astro_oracle", card: r.guidance.card?.id ?? null, fingerprint: r.guidance.fingerprint }
+      : null,
     notes: row.note,
     checkIn: row.checkIn ? { outcome: row.checkIn.outcome, note: row.checkIn.note } : null
   };

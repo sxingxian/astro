@@ -1,4 +1,4 @@
-import { allCards, cardName, deckCards, deckExtras, deckNumeral, mfHasTitle, mfTitleKey } from "@astro/cards";
+import { allCards, cardName, deckCards, deckExtras, deckNumeral, isOracleCard, mfHasTitle, mfTitleKey, oracleCards, oracleName } from "@astro/cards";
 import { catalogue, defaultFor, entriesFor, fill, isCopyKey, validateOverride, type CopyEntry, type Locale } from "@astro/copy";
 import { zh as zhWording } from "@astro/copy/zh";
 import { and, desc, eq, schema, sql, type Db } from "@astro/db";
@@ -6,6 +6,8 @@ import { fieldText, getMeaning, MEANING_FIELDS, type MeaningField } from "@astro
 import { marseilleMeaning } from "@astro/meanings/marseille";
 import { marseilleMeaningIn } from "@astro/meanings/marseille/zh";
 import { meaningIn } from "@astro/meanings/zh";
+import { ORACLE_FIELDS, ORACLE_PREFIX, oracleFieldText, oracleMeaning, parseKeywords } from "@astro/meanings/oracle";
+import { oracleMeaningIn } from "@astro/meanings/oracle/zh";
 import { can, defaultEmailT, HttpError, type AuditEntry, type EmailT, type Role } from "@astro/server";
 import { requireLegalDetails } from "./business";
 
@@ -47,6 +49,11 @@ const MARSEILLE_PREFIX = "marseille.";
 
 /** A card's meaning key split into its deck, card and field. Not checked against the cards: see entryFor. */
 function splitMeaningKey(key: string): { deck: ScreenDeck; cardId: string; field: string } | null {
+  // Astro Oracle (guidance card): "oracle.<cardId>.<field>", its own fields.
+  if (key.startsWith(ORACLE_PREFIX)) {
+    const o = MEANING_KEY.exec(key.slice(ORACLE_PREFIX.length));
+    return o ? { deck: "astro_oracle", cardId: o[1]!, field: o[2]! } : null;
+  }
   const marseille = key.startsWith(MARSEILLE_PREFIX);
   const m = MEANING_KEY.exec(marseille ? key.slice(MARSEILLE_PREFIX.length) : key);
   return m ? { deck: marseille ? "astro_marseille" : "astro", cardId: m[1]!, field: m[2]! } : null;
@@ -60,6 +67,12 @@ export function entryFor(key: string): { kind: TextKind; entry: CopyEntry } | nu
     return { kind, entry };
   }
   const m = splitMeaningKey(key);
+  if (m?.deck === "astro_oracle") {
+    const o = ORACLE_FIELDS.find((f) => f.field === m.field);
+    if (!o || !isOracleCard(m.cardId)) return null;
+    const current = oracleFieldText(oracleMeaning(m.cardId), o.field);
+    return { kind: "meanings", entry: { key, surface: "app", group: `${ORACLE_PREFIX}${m.cardId}`, label: o.label, where: "Card library · Astro Oracle", default: current, max: o.max, placeholders: [] } };
+  }
   const spec = m && MEANING_FIELDS.find((f) => f.field === m.field);
   if (!m || !spec) return null;
   let current: string | undefined;
@@ -90,6 +103,8 @@ export async function saveDraft(db: Db, actor: Actor, key: string, value: string
   requireLocale(found.kind, locale);
   const check = validateOverride(found.entry, value);
   if (!check.ok) throw new HttpError(422, check.reason);
+  // An oracle card's keywords are exactly three, comma separated (or 、 in Chinese).
+  if (key.startsWith(ORACLE_PREFIX) && key.endsWith(".keywords") && !parseKeywords(value)) throw new HttpError(422, "three_keywords");
   await db
     .insert(schema.textOverride)
     .values({ key, locale, kind: found.kind, value, updatedBy: actor.id })
@@ -392,8 +407,8 @@ export interface CardField {
   english?: string;
 }
 
-/** The deck the Card library shows: Astro's own 78, or Astro Marseille's 80. */
-export type ScreenDeck = "astro" | "astro_marseille";
+/** The deck the Card library shows: Astro's own 78, Astro Marseille's 80, or Astro Oracle's 52 (guidance cards). */
+export type ScreenDeck = "astro" | "astro_marseille" | "astro_oracle";
 
 /** Each Marseille card's printed title in one language: published app wording, else the default. XIII has none. */
 export async function marseilleTitles(db: Db, locale: Locale): Promise<Map<string, string>> {
@@ -417,6 +432,7 @@ export async function cardScreen(db: Db, cardId: string, locale: Locale = "en", 
   const [drafts, live] = await Promise.all([draftsOf(db, "meanings", locale), liveOf(db, "meanings", locale)]);
   const published = live?.snapshot ?? {};
   const pending = pendingKeys(drafts, published);
+  if (deck === "astro_oracle") return { ...(await oracleScreen(db, cardId, locale, drafts, published, pending)), live: live ? { id: live.id, publishedAt: live.publishedAt.toISOString(), rebuildStatus: null } : null };
   // Titles are needed for the list, and for Marseille lines in the pending list of either deck.
   const titles = marseille || pending.some((k) => k.startsWith(MARSEILLE_PREFIX)) ? await marseilleTitles(db, locale) : null;
   const prefix = marseille ? MARSEILLE_PREFIX : "";
@@ -450,9 +466,47 @@ export async function cardScreen(db: Db, cardId: string, locale: Locale = "en", 
     pending: pending.map((key) => {
       const s = splitMeaningKey(key)!;
       const label = MEANING_FIELDS.find((f) => f.field === s.field)?.label ?? s.field;
+      if (s.deck === "astro_oracle") return { key, title: oraclePendingTitle(s.cardId, s.field, locale) };
       return { key, title: `${s.deck === "astro_marseille" ? "Astro Marseille · " : ""}${name(s.cardId, s.deck)} · ${label}` };
     }),
     live: live ? { id: live.id, publishedAt: live.publishedAt.toISOString(), rebuildStatus: null } : null,
+    history: await historyRows(db, "meanings", locale)
+  };
+}
+
+/** A pending Astro Oracle line's title: "Astro Oracle · Patience · Message". */
+function oraclePendingTitle(cardId: string, field: string, locale: Locale): string {
+  const label = ORACLE_FIELDS.find((f) => f.field === field)?.label ?? field;
+  return `Astro Oracle · ${isOracleCard(cardId) ? oracleName(cardId, locale) : cardId} · ${label}`;
+}
+
+/**
+ * The Card library for Astro Oracle (guidance card, spec 2026-12-09 §9): its 52 cards by set, and one card's four
+ * fields (keywords, message, as the theme, as the advice) under "oracle." keys. Owner only, like every meaning.
+ */
+async function oracleScreen(db: Db, cardId: string, locale: Locale, drafts: Record<string, string>, published: Record<string, string>, pending: string[]) {
+  const changed = new Set(pending.flatMap((k) => { const s = splitMeaningKey(k); return s?.deck === "astro_oracle" ? [s.cardId] : []; }));
+  const cards = oracleCards.map((c) => ({ id: c.id, name: locale === "zh" ? c.nameZh : c.name, english: c.name, chinese: c.nameZh, numeral: String(c.number).padStart(2, "0"), group: c.set, draft: changed.has(c.id) }));
+  const card = oracleCards.find((c) => c.id === cardId) ?? oracleCards[0]!;
+  const meaning = oracleMeaningIn(card.id, locale);
+  const english = oracleMeaning(card.id);
+  const fields: CardField[] = ORACLE_FIELDS.map((f) => {
+    const key = `${ORACLE_PREFIX}${card.id}.${f.field}`;
+    return { key, field: f.field as MeaningField, label: f.label, max: f.max, default: oracleFieldText(meaning, f.field), draft: drafts[key] ?? null, live: published[key] ?? null, ...(locale === "en" ? {} : { english: oracleFieldText(english, f.field) }) };
+  });
+  const titles = pending.some((k) => k.startsWith(MARSEILLE_PREFIX)) ? await marseilleTitles(db, locale) : null;
+  return {
+    deck: "astro_oracle" as const,
+    cards,
+    card: { id: card.id, name: oracleName(card.id, locale), numeral: String(card.number).padStart(2, "0") },
+    fields,
+    pending: pending.map((key) => {
+      const s = splitMeaningKey(key)!;
+      if (s.deck === "astro_oracle") return { key, title: oraclePendingTitle(s.cardId, s.field, locale) };
+      const label = MEANING_FIELDS.find((f) => f.field === s.field)?.label ?? s.field;
+      const known = s.deck === "astro_marseille" ? (titles?.get(s.cardId) ?? s.cardId) : (() => { try { return cardName(s.cardId, locale); } catch { return s.cardId; } })();
+      return { key, title: `${s.deck === "astro_marseille" ? "Astro Marseille · " : ""}${known} · ${label}` };
+    }),
     history: await historyRows(db, "meanings", locale)
   };
 }

@@ -11,6 +11,7 @@ import { useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 import { checkoutUrl, Choice } from "./Ask";
+import { typedCardBody, typedCardOk, TypedCardFields, RoleSwitch, type TypedCard } from "@/components/guidance/GuidanceFields";
 
 type Spread = "one" | "three";
 type Slot = { pos: number; kind: "major" | "minor" | "card" };
@@ -39,7 +40,13 @@ export default function OwnLogPage() {
   const ai = reader === "ai" && aiOpen;
   const priceText = price === null || !options ? "" : formatMoney(price, options.currency);
   // The deck last logged with, until the person picks one here.
-  const last = useData<{ deck: DeckId }>("/api/log-deck").data?.deck;
+  const logDeck = useData<{ deck: DeckId; oracleDeck: string | null; guidanceOffered: boolean }>("/api/log-deck").data;
+  const last = logDeck?.deck;
+  // The guidance card (spec 2026-12-09 §6.5, board G7): none, a sealed Astro Oracle card, or one from their own deck.
+  const [gSource, setGSource] = useState<"none" | "astro" | "own">("none");
+  const [gRole, setGRole] = useState<"theme" | "advice">("advice");
+  const [typed, setTyped] = useState<TypedCard | null>(null);
+  const typedNow: TypedCard = typed ?? { role: gRole, deckName: logDeck?.oracleDeck ?? "", cardName: "", message: "" };
   const [picked, setPicked] = useState<DeckId | null>(null);
   const deck = picked ?? last ?? "astro";
   const slots = slotsFor(spread);
@@ -69,6 +76,7 @@ export default function OwnLogPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (cards.some((c) => !c)) return setError(t("app.own.invalid"));
+    if (gSource === "own" && !typedCardOk(typedNow)) return setError(t("app.guidance.log_bad"));
     setBusy(true);
     setError(null);
     const res = await postJson<{ id: string }>("/api/own", {
@@ -76,10 +84,13 @@ export default function OwnLogPage() {
       deck,
       positions: cards.map((c) => ({ card: c!.id, reversed: c!.reversed })),
       ...(question.trim() ? { question: question.trim() } : {}),
-      ...(note.trim() ? { note: note.trim() } : {})
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(gSource === "astro" ? { guidance: { kind: "astro", role: gRole } } : gSource === "own" ? { guidance: { kind: "own", ...typedCardBody(typedNow) } } : {})
     });
     if (res.ok && typeof res.data.id === "string") {
       const id = res.data.id;
+      // An Astro Oracle card is drawn straight after saving; the AI reading can then be bought on the draw's page.
+      if (gSource === "astro") return go(`/guidance/${id}`, { replace: true });
       if (!ai) return go(`/own/${id}`, { replace: true });
       // The draw is saved; now its AI reading. Any refusal lands on the draw's Ask page, which explains it.
       const pay = await postJson<{ url: string }>(`/api/own/${id}/checkout`, { question: question.trim() });
@@ -91,7 +102,7 @@ export default function OwnLogPage() {
     }
     setBusy(false);
     const code = (res.data as { error?: string }).error;
-    setError(t(code === "own_limit" ? "app.own.limit" : code === "bad_cards" ? "app.own.invalid" : code === "bad_question" || code === "bad_note" ? "app.own.bad_text" : "app.common.went_wrong"));
+    setError(t(code === "own_limit" ? "app.own.limit" : code === "bad_cards" ? "app.own.invalid" : code === "bad_guidance" ? "app.guidance.log_bad" : code === "bad_question" || code === "bad_note" ? "app.own.bad_text" : "app.common.went_wrong"));
   }
 
   return (
@@ -139,6 +150,29 @@ export default function OwnLogPage() {
         </div>
         <span className="text-xs text-muted">{t("app.own.slot_hint")}</span>
       </div>
+
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0" data-testid="log-guidance">
+        <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.guidance.log_label")}</legend>
+        <div role="radiogroup" aria-label={t("app.guidance.log_label")} className="grid auto-cols-fr grid-flow-col gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-md">
+          {(logDeck?.guidanceOffered ? (["none", "astro", "own"] as const) : (["none", "own"] as const)).map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={gSource === k} onClick={() => setGSource(k)} className={`min-h-11 rounded-full px-2 text-[13px] font-medium ${gSource === k ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+              {t(k === "none" ? "app.guidance.log_none" : k === "astro" ? "app.guidance.log_astro" : "app.guidance.log_own")}
+            </button>
+          ))}
+        </div>
+        {gSource === "astro" ? (
+          <>
+            <RoleSwitch value={gRole} onChange={setGRole} id="own-g-role" />
+            <p className="m-0 text-sm leading-relaxed text-haze">{t("app.guidance.log_astro_note")}</p>
+          </>
+        ) : null}
+        {gSource === "own" ? (
+          <>
+            <TypedCardFields value={typedNow} onChange={setTyped} idPrefix="own-g" />
+            <p className="m-0 text-xs leading-relaxed text-muted">{t("app.guidance.log_own_note")}</p>
+          </>
+        ) : null}
+      </fieldset>
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
         <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>

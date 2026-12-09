@@ -15,6 +15,8 @@ export interface Patterns {
   checkedIn: { done: number; eligible: number };
   /** How many of the readings were drawn from a physical Medieval Feathers deck (its cards count as Astro's). */
   medievalFeathers: number;
+  /** Guidance cards (spec 2026-12-09): how many readings had an Astro Oracle card, and the three that came up most. */
+  guidance: { readings: number; top: { cardId: string; count: number }[] };
 }
 
 const SUITS: Suit[] = ["wands", "cups", "swords", "pentacles"];
@@ -31,6 +33,8 @@ type Row = {
   done: number;
   eligible: number;
   mf: number;
+  guidance_readings: number;
+  guidance_top: { cardId: string; count: number }[];
 };
 
 /** Patterns over a person's completed, non-private readings. All counting happens in SQL. */
@@ -42,6 +46,8 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
       select id, completed_at, deck from draw_session
       where user_id = ${userId} and status = 'complete' and not private
         and (${since}::timestamptz is null or completed_at >= ${since}::timestamptz)
+    ), g as (
+      select gc."order"[gc.pick + 1] as card_id, s.completed_at from s join guidance_card gc on gc.session_id = s.id where gc.pick is not null
     ), c as (
       select d."order"[p + 1] as card_id, d.orientations[p + 1] as orientation, s.completed_at
       from s join draw_deck d on d.session_id = s.id cross join lateral unnest(d.picks) as p
@@ -63,7 +69,11 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
         from check_in ci join s on s.id = ci.session_id) as outcomes,
       (select count(*) from check_in ci join s on s.id = ci.session_id where ci.outcome <> 'skipped')::int as done,
       (select count(*) from s where completed_at <= ${weekAgo}::timestamptz)::int as eligible,
-      (select count(*) from s where deck = 'medieval_feathers')::int as mf
+      (select count(*) from s where deck = 'medieval_feathers')::int as mf,
+      (select count(*) from g)::int as guidance_readings,
+      coalesce((select json_agg(r) from (
+        select card_id as "cardId", count(*)::int as count from g group by card_id
+        order by count(*) desc, max(completed_at) desc limit 3) r), '[]'::json) as guidance_top
   `));
   const r = rows[0] as Row;
   const elements = SUITS.map((suit) => ({ suit, count: Number(r.suits[suit] ?? 0) })).sort((a, b) => b.count - a.count || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit));
@@ -76,6 +86,7 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
     reversed: { count: r.reversed, of: r.cards },
     outcomes: { fit: Number(r.outcomes.fit), partly: Number(r.outcomes.partly), not: Number(r.outcomes.not) },
     checkedIn: { done: r.done, eligible: r.eligible },
-    medievalFeathers: Number(r.mf)
+    medievalFeathers: Number(r.mf),
+    guidance: { readings: Number(r.guidance_readings ?? 0), top: (r.guidance_top ?? []).map((x) => ({ cardId: x.cardId, count: Number(x.count) })) }
   };
 }

@@ -1,5 +1,5 @@
 import { dueCheckInsQuery, dueCheckInsShape } from "@astro/app-core/check-ins";
-import { deckOfferedSql, drawDeckQuery, drawDeckShape, isOffered } from "@astro/app-core/deck-choice";
+import { deckOfferedSql, drawChoiceQuery, drawDeckShape, guidanceOfferedSql, isOffered } from "@astro/app-core/deck-choice";
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
@@ -104,7 +104,7 @@ export function readRoutes(app: App) {
       readerStatusQuery(db, w.uid),
       unfinishedPaidQuery(db, w.uid),
       seasonsQuery(db, w.uid, w.tz, now),
-      drawDeckQuery(db, w.uid)
+      drawChoiceQuery(db, w.uid)
     ] as const);
     return c.json({
       signedIn: true,
@@ -116,7 +116,9 @@ export function readRoutes(app: App) {
       paid: paid[0] ?? null,
       ...seasonsShape(seasons, w.tz, now),
       // The deck the person's next draw is shuffled from (today's readings keep their own).
-      deck: drawDeckShape(deck)
+      deck: drawDeckShape(deck),
+      // The guidance card choice on Today: shown only while the owner offers it (spec 2026-12-09 §6.1).
+      guidance: { offered: isOffered(deck[0]?.guidanceOffered), choice: deck[0]?.guidanceRole ?? "advice" }
     });
   });
 
@@ -162,8 +164,10 @@ export function readRoutes(app: App) {
   app.get("/log-deck", async (c) => {
     const w = await who(c);
     if (!w) return signedOut(c);
-    const [row] = await c.get("db")().select({ deck: schema.user.logDeck }).from(schema.user).where(eq(schema.user.id, w.uid));
-    return c.json({ deck: row?.deck ?? "astro" });
+    const [row] = await c.get("db")().select({ deck: schema.user.logDeck, oracleDeck: schema.user.oracleDeckName, guidanceOffered: guidanceOfferedSql }).from(schema.user).where(eq(schema.user.id, w.uid));
+    // The name of the person's own oracle deck, last typed with a guidance card, and whether Astro Oracle is offered
+    // (spec 2026-12-09 §6.5): a typed card is always allowed, as it records the person's own cards.
+    return c.json({ deck: row?.deck ?? "astro", oracleDeck: row?.oracleDeck ?? null, guidanceOffered: isOffered(row?.guidanceOffered) });
   });
 
   app.get("/account", async (c) => {
