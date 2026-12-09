@@ -10,7 +10,8 @@
     "./marseille/zh": "./src/marseille/zh/index.ts",
     "./oracle": "./src/oracle/index.ts",
     "./oracle/zh": "./src/oracle/zh/index.ts",
-    "./ziwei": "./src/ziwei/index.ts"
+    "./ziwei": "./src/ziwei/index.ts",
+    "./ziwei-day": "./src/ziwei/day.ts"
   },
   "scripts": {
     "lint": "eslint .",

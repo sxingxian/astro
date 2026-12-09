@@ -76,20 +76,6 @@ export const timingEn: TimingTexts = {
     parents: "This month centres on parents, mentors and authority. Guidance, paperwork and dealings with seniors are in focus."
   },
 
-  dayLeanOn: {
-    life: "Today is about you. Trust your own judgement, and spend your best energy on one thing that matters to you.",
-    siblings: "Today favours peers and siblings: a call, a shared task, or a frank chat with an equal.",
-    partner: "Today favours your closest bond. Make time for each other, even briefly, and say the kind thing out loud.",
-    children: "Today favours children, students and creative work. Teach, play, or put an hour into your own project.",
-    wealth: "Today favours practical money matters. Check accounts, follow up a payment, or plan a purchase calmly.",
-    health: "Today favours rest and routine. Keep the pace gentle, eat well, and get to bed on time.",
-    travel: "Today favours going out. Errands, short trips and meeting new people tend to go well.",
-    friends: "Today favours friends and networks. Reach out, connect two people, or ask for a small favour.",
-    career: "Today favours work. Pitch, persuade, finish a task, or reopen a stalled conversation.",
-    home: "Today favours home. Tidy up, fix something small, or spend unhurried time with family.",
-    inner: "Today favours your inner life. Do something you enjoy for its own sake, and give your mind some quiet.",
-    parents: "Today favours seniors and mentors. Ask for advice, sort out paperwork, or check in with a parent."
-  },
 
   borrows: "No main star sits here, so this palace borrows {stars} from {palace} across the chart."
 };

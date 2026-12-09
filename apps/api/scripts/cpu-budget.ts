@@ -400,6 +400,9 @@ try {
     const zw = await freshPerson();
     await call({ method: "PUT", path: "/api/ziwei/me", cookie: zw.cookie, body: () => zwBody });
     await check("/api/ziwei/me (open a chart)", { path: "/api/ziwei/me", cookie: zw.cookie }, (r) => r.status === 200, budget);
+    // The daily insight (Part C1): the pass from the Chart tab, and the day's lines refused without one.
+    await check("/api/ziwei/pass (no pass)", { path: "/api/ziwei/pass", cookie: zw.cookie }, (r) => r.status === 200, budget);
+    await check("/api/ziwei/day (no pass)", { path: "/api/ziwei/day", cookie: zw.cookie }, (r) => r.status === 402, budget);
     await setSetting("ziwei_enabled", false);
     // Numbers (Part A): saving seals the details; the free view opens them and works out the person's whole day.
     await setSetting("numbers_enabled", true);

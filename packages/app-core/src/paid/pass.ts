@@ -71,7 +71,8 @@ export interface PassCheckoutDeps {
 export type PassCheckout = { outcome: "checkout"; url: string } | { outcome: "paused" };
 
 /** Opens (or reuses, within 30 minutes) a Stripe Checkout for one pass. Nothing opens until Stripe says it's paid. */
-export async function startPassCheckout(deps: PassCheckoutDeps, input: { userId: string; email: string; days: PassDays; country: string | null; tz: string }): Promise<PassCheckout> {
+/** `from`: the screen the pass was bought from, where Stripe sends the person back (Numbers, or Zi Wei's Chart tab). */
+export async function startPassCheckout(deps: PassCheckoutDeps, input: { userId: string; email: string; days: PassDays; country: string | null; tz: string; from?: "numbers" | "chart" }): Promise<PassCheckout> {
   const { db, now } = deps;
   const currency = currencyFor(input.country);
   const { mode, rows } = await passPrices(db, input.userId, currency, deps.stripeFor);
@@ -99,8 +100,8 @@ export async function startPassCheckout(deps: PassCheckoutDeps, input: { userId:
       // Never client_reference_id: the webhook reads that as a paid reading's id.
       metadata: { pass_id: row.id },
       customer_email: input.email,
-      success_url: `${deps.appUrl}/numbers?pass=back`,
-      cancel_url: `${deps.appUrl}/numbers`,
+      success_url: `${deps.appUrl}/${input.from ?? "numbers"}?pass=back`,
+      cancel_url: `${deps.appUrl}/${input.from ?? "numbers"}`,
       expires_at: Math.floor(now.getTime() / 1000) + OPEN_MS / 1000
     },
     `pass-${row.id}`

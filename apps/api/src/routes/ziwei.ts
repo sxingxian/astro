@@ -1,9 +1,13 @@
 import { clearProfile, nextChangeAt, openProfile, profileProblems, readProfileRow, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
+import { activePass, confirmPasses, passView, startPassCheckout } from "@astro/app-core/paid/pass";
+import { localDay } from "@astro/draw";
+import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
 import { getSetting } from "@astro/server";
 import type { ZiweiChart } from "@astro/ziwei";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
 import { fail, failure, mutation } from "../mutate";
+import { countryOf, stripeOf } from "./ask";
 
 const today = (c: C) => new Date(c.get("now")()).toISOString().slice(0, 10);
 
@@ -50,6 +54,59 @@ export function ziweiRoutes(app: App) {
       const next = nextChangeAt(saved ?? (await readProfileRow(db, user.uid)), now.getTime());
       if (!saved) return fail(c, 409, "change_limit", { nextChangeAt: next?.toISOString() ?? null });
       return c.json({ ok: true, savedAt: saved.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
+    })
+  );
+
+  /** The daily insight's Lean on lines, in the person's language: only with a Daily pass for today. */
+  app.get("/ziwei/day", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const active = await activePass(c.get("db")(), w.uid, localDay(new Date(c.get("now")()), w.tz));
+      if (!active) return fail(c, 402, "no_pass");
+      return c.json({ lines: dayLeanOnWith(w.locale), endsOn: active.endsOn });
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  /**
+   * The Daily pass from the Chart tab (it's the one Numbers sells too: same prices, same passes). Here it needs Zi Wei
+   * on, not Numbers; back from Stripe, the person returns to Chart.
+   */
+  app.get("/ziwei/pass", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const env = c.get("env");
+      const db = c.get("db")();
+      const now = new Date(c.get("now")());
+      const stripeFor = stripeOf(c, env);
+      if (c.req.query("back") && stripeFor) await confirmPasses(db, stripeFor, w.uid, now);
+      c.header("cache-control", "no-store");
+      return c.json(await passView(db, w.uid, countryOf(c), w.tz, now, stripeFor));
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  app.post(
+    "/ziwei/pass/checkout",
+    mutation(z.object({ days: z.union([z.literal(14), z.literal(30)]) }), async (c, { user, body }) => {
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      // Stripe sends the receipt to this address, so it must be the person's own.
+      if (!user.emailVerified) return fail(c, 403, "email_not_verified");
+      const env = c.get("env");
+      const out = await startPassCheckout(
+        { db: c.get("db")(), now: new Date(c.get("now")()), stripeFor: stripeOf(c, env), appUrl: env.APP_URL },
+        { userId: user.uid, email: user.email, days: body.days, country: countryOf(c), tz: user.tz, from: "chart" }
+      );
+      return out.outcome === "paused" ? fail(c, 409, "paused") : c.json(out);
     })
   );
 
