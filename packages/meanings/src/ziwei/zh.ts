@@ -1,3 +1,4 @@
+import { inPalaceZhC } from "./in-palace/zh-c";
 import { inPalaceZhB } from "./in-palace/zh-b";
 import { inPalaceZhA } from "./in-palace/zh-a";
 import type { ZiweiLibrary } from "./types";
@@ -218,7 +219,7 @@ export const ziweiZh: ZiweiLibrary = {
     { mutagen: "ji", name: "化忌", about: "化忌标示心力集中之处：牵挂、执着，以及需要时间才能学会的功课。它不是坏运气。它所在的宫位，是最需要用心与耐心的地方。" }
   ],
 
-  inPalace: [...inPalaceZhA, ...inPalaceZhB],
+  inPalace: [...inPalaceZhA, ...inPalaceZhB, ...inPalaceZhC],
 
   labels: {
     brightness: { miao: "庙", wang: "旺", de: "得", li: "利", ping: "平", bu: "不", xian: "陷" },
