@@ -95,6 +95,8 @@ describe("Zi Wei AI readings", () => {
     expect(call.body.get("success_url")).toBe(`http://127.0.0.1:8791/chart/reading/${p.id}`);
     expect(await row(p.id)).toMatchObject({ status: "writing", step: "write", service: "ziwei", spread: null, ziwei_scope: "decade", question: "" });
     expect(Buffer.from((await row(p.id)).ziwei_sealed).toString("latin1")).not.toContain("tian_xiang");
+    // Being written: not Today's unfinished tarot reading (that links to the tarot screen).
+    expect((await json(await get("/api/today", p.cookie))).paid).toBeNull();
 
     const ai = fakeAi({ writer: [{ text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] });
     await drain(ai);
@@ -115,6 +117,8 @@ describe("Zi Wei AI readings", () => {
     // Not on the tarot screen, and nobody else's.
     expect((await get(`/api/ask/${p.id}`, p.cookie)).status).toBe(404);
     expect((await get(`/api/ziwei/reading/${p.id}`, before.cookie)).status).toBe(404);
+    // Download my data names it as a Zi Wei reading.
+    expect((await json(await get("/api/export?part=paid", p.cookie))).rows[0]).toMatchObject({ service: "ziwei", read: "decade", spread: null });
   });
 
   it("revises once, then refunds; and refunds when the data key is missing", async () => {

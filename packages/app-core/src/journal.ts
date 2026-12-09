@@ -194,7 +194,8 @@ export function unfinishedPaidQuery(db: AnyDb, userId: string) {
   return db
     .select({ id: p.id, status: p.status, question: p.question, spread: p.spread, kind: p.kind })
     .from(p)
-    .where(and(eq(p.userId, userId), inArray(p.status, ["picking", "writing", ...WITH_READER])))
+    // Tarot only: a Zi Wei reading being written shows on the Chart page, not as Today's unfinished tarot reading.
+    .where(and(eq(p.userId, userId), eq(p.service, "tarot"), inArray(p.status, ["picking", "writing", ...WITH_READER])))
     .orderBy(p.createdAt)
     .limit(1);
 }
