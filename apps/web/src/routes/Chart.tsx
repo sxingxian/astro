@@ -1,0 +1,166 @@
+import { formatDate } from "@astro/copy/dates";
+import type { StoredBirth, ZiweiChart } from "@astro/ziwei";
+import { useMemo, useState } from "react";
+import { localTimeZone, postJson } from "@/lib/client";
+import { ApiError } from "../api";
+import { Failed, Loading, refreshData, useData } from "../data";
+import { useSession, useTitle } from "../session";
+import { BirthForm } from "../ziwei/BirthForm";
+import { ChartGrid } from "../ziwei/ChartGrid";
+import { chartFor, localToday, monthNow } from "../ziwei/compute";
+import { MonthReading } from "../ziwei/MonthReading";
+
+// Zi Wei Dou Shu, Part B (spec 2026-12-09 §5.1–5.2, boards Z1–Z4). This screen's chunk carries the engine; charts are
+// worked out here. Guests get this month's reading without anything leaving the device; accounts save the chart.
+
+interface Me {
+  profile: { birth: StoredBirth; chart: ZiweiChart } | null;
+  nextChangeAt: string | null;
+}
+
+/** This month's timing for a chart, or null if the engine can't read it (it shouldn't happen; the chart still shows). */
+function useMonth(chart: ZiweiChart | null, timeZone: string) {
+  return useMemo(() => {
+    if (!chart) return null;
+    try {
+      return monthNow(chart, localToday(timeZone));
+    } catch {
+      return null;
+    }
+  }, [chart, timeZone]);
+}
+
+function Header({ title, intro }: { title: string; intro?: string }) {
+  const { t } = useSession();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="eyebrow text-accent">{t("app.chart.eyebrow")}</p>
+      <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
+      {intro ? <p className="m-0 max-w-[560px] text-sm leading-relaxed text-haze">{intro}</p> : null}
+    </div>
+  );
+}
+
+const Footer = () => <p className="m-0 text-xs leading-relaxed text-muted">{useSession().t("app.chart.footer")}</p>;
+
+function GuestChart() {
+  const { t } = useSession();
+  const [chart, setChart] = useState<ZiweiChart | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const month = useMonth(chart, localTimeZone());
+  const show = (b: StoredBirth) => {
+    const built = chartFor(b);
+    setError(built ? null : t("app.chart.error_date"));
+    setChart(built?.chart ?? null);
+  };
+  if (!chart || !month) {
+    return (
+      <div data-page className="flex max-w-[560px] flex-col gap-6">
+        <Header title={t("app.chart.form_title")} intro={t("app.chart.guest_intro")} />
+        <BirthForm submitLabel={t("app.chart.guest_build")} note={t("app.chart.guest_privacy")} error={error} onSubmit={show} />
+      </div>
+    );
+  }
+  return (
+    <div data-page className="flex max-w-[560px] flex-col gap-6">
+      <MonthReading chart={chart} month={month} />
+      <p className="m-0 flex items-start gap-2 text-[12.5px] leading-relaxed text-haze">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="mt-0.5 flex-none text-accent"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M10 18h4" /></svg>
+        {t("app.chart.guest_privacy")}
+      </p>
+      <section className="flex flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4">
+        <h2 className="m-0 text-[17px] font-semibold">{t("app.chart.signup_title")}</h2>
+        <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t("app.chart.signup_body")}</p>
+        <a href="/sign-up" className="btn-primary min-h-12">{t("app.chart.signup")}</a>
+      </section>
+      <button type="button" onClick={() => setChart(null)} className="btn-ghost self-start">{t("app.chart.again")}</button>
+      <Footer />
+    </div>
+  );
+}
+
+function AccountChart() {
+  const { t, user } = useSession();
+  const { data, error: loadError } = useData<Me>("/api/ziwei/me");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const tz = user?.timeZone ?? localTimeZone();
+  const chart = data?.profile?.chart ?? null;
+  const month = useMonth(chart, tz);
+  if (loadError) return <Failed error={loadError} />;
+  if (!data) return <Loading />;
+  const limit = (iso: string | null) => (iso ? t("app.chart.limit", { date: formatDate(iso, tz, t.locale) }) : null);
+
+  const save = async (b: StoredBirth) => {
+    const built = chartFor(b);
+    if (!built) return setError(t("app.chart.error_date"));
+    setBusy(true);
+    setError(null);
+    const res = await postJson<{ nextChangeAt?: string | null }>("/api/ziwei/me", { birth: b, chart: built.chart }, {}, "PUT");
+    setBusy(false);
+    if (res.status === 409) return setError(limit(res.data.nextChangeAt ?? null));
+    if (!res.ok) return setError(t("app.chart.error_save"));
+    setEditing(false);
+    refreshData();
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    const res = await postJson("/api/ziwei/me", {}, {}, "DELETE");
+    setBusy(false);
+    setDeleting(false);
+    if (!res.ok) return setError(t("app.chart.error_save"));
+    refreshData();
+  };
+
+  if (!data.profile || editing) {
+    const blocked = data.profile ? data.nextChangeAt : null;
+    return (
+      <div data-page className="flex max-w-[560px] flex-col gap-6">
+        <Header title={t("app.chart.form_title")} intro={data.profile ? t("app.chart.limit_rule") : t("app.chart.form_intro")} />
+        {blocked ? (
+          <>
+            <p role="status" className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm text-moon">{limit(blocked)}</p>
+            <button type="button" onClick={() => setEditing(false)} className="btn-ghost self-start">{t("app.chart.cancel")}</button>
+          </>
+        ) : (
+          <BirthForm initial={data.profile?.birth} submitLabel={t(data.profile ? "app.chart.save_changes" : "app.chart.build")} note={t("app.chart.privacy")} busy={busy} error={error} onSubmit={(b) => void save(b)} onCancel={data.profile ? () => setEditing(false) : undefined} />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div data-page className="flex flex-col gap-6">
+      <Header title={t("app.chart.title")} />
+      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} />
+      {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} /></div> : null}
+      <Footer />
+      <div className="flex max-w-[560px] flex-col gap-3 border-t border-nebula pt-5">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setError(null); setEditing(true); }} className="btn-ghost">{t("app.chart.edit")}</button>
+          {deleting ? null : <button type="button" onClick={() => setDeleting(true)} className="btn-ghost border-error/60 text-error">{t("app.chart.delete")}</button>}
+        </div>
+        {deleting ? (
+          <div role="alertdialog" aria-labelledby="zw-del" className="flex flex-col gap-3 rounded-2xl border border-error/40 bg-ink p-4">
+            <p id="zw-del" className="m-0 text-sm leading-relaxed">{t("app.chart.delete_confirm")}</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={busy} onClick={() => void remove()} className="btn-primary flex-1 bg-error">{t("app.chart.delete_yes")}</button>
+              <button type="button" onClick={() => setDeleting(false)} className="btn-ghost flex-1">{t("app.chart.cancel")}</button>
+            </div>
+          </div>
+        ) : null}
+        {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export default function ChartPage() {
+  const { t, user, features } = useSession();
+  useTitle(t("app.chart.meta"));
+  if (!features?.ziwei) return <Failed error={new ApiError(404, "not_found")} />;
+  return user ? <AccountChart /> : <GuestChart />;
+}

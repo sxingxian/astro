@@ -89,7 +89,8 @@ describe("Zi Wei chart", () => {
 
   it("is closed while switched off or without the key, and the session says whether to show the tab", async () => {
     const p = await person();
-    const { ZIWEI_DATA_KEY: _, ...noKey } = env;
+    const noKey: Record<string, string> = { ...env };
+    delete noKey.ZIWEI_DATA_KEY;
     expect((await call("GET", "/api/ziwei/me", p.cookie, undefined, noKey)).status).toBe(503);
     expect((await json(await call("GET", "/api/session", p.cookie))).features).toEqual({ ziwei: true });
     expect((await json(await call("GET", "/api/session", p.cookie, undefined, noKey))).features).toEqual({ ziwei: false });
