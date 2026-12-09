@@ -70,30 +70,93 @@ a { color: var(--astro-accent); }
 
 .progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 40; background: var(--astro-accent); transform-origin: 0 50%; transform: scaleX(0); }
 
-/* Deck: 22 cards fanned around a point 900px below. */
-.deck-stage { position: relative; margin: 40px auto 0; max-width: 1280px; height: 460px; overflow: clip; }
-.deck { position: absolute; inset: 0; }
-.deck-card { position: absolute; left: 50%; bottom: 0; width: 104px; height: 176px; margin-left: -52px; transform-origin: 50% 900px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5); }
-.deck-card--chosen { z-index: 5; perspective: 800px; box-shadow: none; }
-.deck-flipper { position: absolute; inset: 0; transform-style: preserve-3d; }
-.deck-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 2px var(--astro-gold), 0 24px 60px rgba(0, 0, 0, 0.55); }
-.deck-side--face { transform: rotateY(180deg); }
-.deck-glow { position: absolute; inset: -18px; border-radius: 24px; background: radial-gradient(closest-side, rgba(233, 180, 76, 0.45), rgba(233, 180, 76, 0)); opacity: 0; }
-@media (max-width: 767px) {
-  .deck-stage { height: 300px; }
-  .deck { scale: 0.6; transform-origin: 50% 100%; }
+/* ---------- Home page v4 pictures ---------- */
+/* Opening picture: the orbit, a card back, The Star and a small chart. Phones get the same picture, zoomed down. */
+/* The opening's three ways: guidance card, tarot back, Zi Wei chart. Each is a link to its section. */
+.hero-ways { margin: 0; padding: 0; list-style: none; display: flex; align-items: flex-end; justify-content: center; gap: clamp(18px, 4vw, 54px); }
+.hero-way { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--color-moon); text-decoration: none; border-radius: 12px; }
+.hero-way-art { transition: translate 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.hero-way-art--left { rotate: -12deg; translate: 0 10px; }
+.hero-way-art--right { rotate: 10deg; translate: 0 10px; }
+.hero-way-art .chart-grid { box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55); }
+.hero-way-art .oracle-face { box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55); }
+.hero-way-label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #A9B4C8; transition: color 200ms ease-out; }
+.hero-way:hover .hero-way-label, .hero-way:focus-visible .hero-way-label { color: #E6ECF5; }
+@media (hover: hover) and (pointer: fine) {
+  .hero-way:hover .hero-way-art { translate: 0 -6px; }
+  .hero-way:hover .hero-way-art--left, .hero-way:hover .hero-way-art--right { translate: 0 4px; }
 }
-
-.steps { margin: 28px auto 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 40px; font-size: 14px; color: var(--astro-moon); }
-.step { display: flex; align-items: center; gap: 10px; }
-.step b { font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--astro-accent); }
-
-/* Pairs scale down on phones so three columns always fit. */
-.pairs-stage { display: flex; justify-content: center; overflow: clip; }
-.pairs-grid { display: grid; grid-template-columns: repeat(3, 150px); gap: 20px; }
 @media (max-width: 559px) {
-  .pairs-grid { scale: 0.62; transform-origin: 50% 0; margin-bottom: -148px; gap: 12px; }
+  .hero-way-art { zoom: 0.64; }
+  .hero-way { gap: 8px; }
+  .hero-way-label { font-size: 10px; max-width: 96px; text-align: center; justify-content: center; }
+  .hero-way-label svg { display: none; }
 }
+
+/* The sample Zi Wei chart. */
+.chart-grid { display: grid; border: 1px solid rgba(140, 178, 255, 0.35); border-radius: 14px; overflow: hidden; background: var(--astro-ink); width: max-content; }
+.chart-cell { border: 0.5px solid rgba(140, 178, 255, 0.22); padding: 7px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--astro-haze); background: var(--astro-ink); }
+.chart-cell b { color: var(--astro-moon); font-weight: 500; font-size: 12px; }
+.chart-cell--life { box-shadow: inset 0 0 0 2px var(--astro-gold); }
+.chart-cell--now { background: #142039; }
+.chart-centre { grid-row: 2 / 4; grid-column: 2 / 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--astro-haze); text-align: center; }
+.chart-grid--large .chart-cell { padding: 9px; font-size: 12px; }
+.chart-grid--large .chart-cell b { font-size: 13px; }
+
+/* Three ways. Phones, reduced motion and no JavaScript: each step has its own picture. Desktop with motion: one
+   picture holds still beside the steps (position: sticky) and changes as they pass (motion/timelines/ways.ts). */
+.ways-grid { display: block; }
+.ways-steps { display: flex; flex-direction: column; gap: 56px; }
+.ways-step { display: flex; flex-direction: column; gap: 14px; }
+.ways-copy { display: flex; flex-direction: column; gap: 14px; }
+.ways-pic { display: flex; justify-content: center; padding: 8px 0 12px; }
+.ways-stage-wrap { display: none; }
+@media (min-width: 1024px) {
+  html[data-motion="full"] .ways-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
+  html[data-motion="full"] .ways-stage-wrap { display: block; position: sticky; top: max(24px, calc(50vh - 260px)); }
+  html[data-motion="full"] .ways-pic { display: none; }
+  html[data-motion="full"] .ways-steps { gap: 0; }
+  html[data-motion="full"] .ways-step { min-height: 560px; justify-content: center; }
+  html[data-motion="full"] .ways-copy { opacity: 0.45; transition: opacity 0.4s ease; }
+  html[data-motion="full"] .ways[data-step="1"] .ways-step:nth-child(1) .ways-copy,
+  html[data-motion="full"] .ways[data-step="2"] .ways-step:nth-child(2) .ways-copy,
+  html[data-motion="full"] .ways[data-step="3"] .ways-step:nth-child(3) .ways-copy { opacity: 1; }
+}
+.ways-stage { position: relative; width: 440px; height: 520px; margin: 0 auto; perspective: 1100px; }
+.ways-orbit { position: absolute; left: 0; top: 20px; width: 440px; height: 440px; }
+.ways-card, .ways-chart { position: absolute; inset: 0 0 60px; display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; }
+.ways-card > * { scale: 1.45; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ways-dots { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 22px; font-size: 11px; letter-spacing: 0.04em; color: var(--astro-muted); }
+.ways-dot { display: flex; align-items: center; gap: 7px; }
+.ways-dot i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #2A3550; transition: background-color 0.3s ease; }
+.ways[data-step="1"] .ways-dot:nth-child(1) i, .ways[data-step="2"] .ways-dot:nth-child(2) i, .ways[data-step="3"] .ways-dot:nth-child(3) i { background: var(--astro-accent); }
+.ways[data-step="1"] .ways-dot:nth-child(1), .ways[data-step="2"] .ways-dot:nth-child(2), .ways[data-step="3"] .ways-dot:nth-child(3) { color: var(--astro-moon); }
+
+/* Tarot picture: a card beside the deck, the picked card (two sides, for the turn) and a reversed clarifier. */
+.tarot-art { display: flex; align-items: flex-end; justify-content: center; gap: 18px; min-height: 300px; }
+.flip { perspective: 1100px; }
+.flip-in { position: relative; width: 128px; height: 216px; transform-style: preserve-3d; }
+.flip-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+.tarot-picked { box-shadow: 0 0 60px rgba(140, 178, 255, 0.25); }
+@media (max-width: 479px) { .tarot-art { zoom: 0.78; } }
+
+/* Guidance picture: theme card, three tarot cards, advice card. */
+.guide-art { display: flex; align-items: center; justify-content: center; gap: 20px; }
+@media (max-width: 639px) { .guide-art { zoom: 0.58; } }
+
+.ziwei-art { display: flex; justify-content: center; }
+@media (max-width: 479px) { .ziwei-art { zoom: 0.82; } }
+
+/* Service pages. */
+.service-table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+.service-table th, .service-table td { text-align: left; padding: 14px 16px; border-bottom: 1px solid rgba(140, 178, 255, 0.14); vertical-align: top; }
+.service-table th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-muted); font-weight: 500; }
+.service-table td { color: #CBD3E1; line-height: 1.5; }
+
+/* Phone menu. */
+.site-menu summary::-webkit-details-marker { display: none; }
+.site-menu-panel { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; background: var(--astro-ink); border: 1px solid rgba(140, 178, 255, 0.25); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
 
 .orbit svg { display: block; }
 }

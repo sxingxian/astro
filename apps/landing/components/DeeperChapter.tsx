@@ -1,5 +1,5 @@
 import { wording, type Locale } from "@/content/copy";
-import { chapterLabel, linksFor } from "@/content/site";
+import { plainLabel, linksFor } from "@/content/site";
 
 import { ChapterIntro } from "./Chapter";
 
@@ -12,9 +12,9 @@ export function DeeperChapter({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, copyLines } = wording(lang);
   const links = linksFor(lang);
   return (
-    <section id="deeper" aria-labelledby="h-deeper" tabIndex={-1} className="border-t border-accent/10 px-5 py-28 sm:px-10">
+    <section id="deeper" aria-labelledby="h-deeper" tabIndex={-1} className="border-t border-accent/10 bg-[#0A0E1A] px-5 py-28 sm:px-10">
       <div className="mx-auto grid max-w-[1280px] items-stretch gap-6 lg:grid-cols-3">
-        <ChapterIntro label={chapterLabel("deeper", copy("landing.deeper.chapter"))} titleId="h-deeper" title={copyLines("landing.deeper.title")} lede={copy("landing.deeper.lede")} titleClass="text-[clamp(2.5rem,5vw,3.75rem)]" />
+        <ChapterIntro label={plainLabel(copy("landing.deeper.chapter"))} titleId="h-deeper" title={copyLines("landing.deeper.title")} lede={copy("landing.deeper.lede")} titleClass="text-[clamp(2.5rem,5vw,3.75rem)]" />
         {TIERS.map((t) => (
           <div key={t.id} className="flex" data-anim="reveal">
             <a href={links[t.link]} className={`panel lift flex flex-1 flex-col gap-3.5 p-8 text-moon no-underline ${t.featured ? "border-accent" : ""}`}>

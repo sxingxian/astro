@@ -9,7 +9,7 @@ test.describe("utility classes win over component defaults", () => {
 
   test("links take their own colours", async ({ page }) => {
     await page.goto("/");
-    const rail = page.getByRole("navigation", { name: "Chapters" }).getByRole("link");
+    const rail = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
     await expect(rail.nth(1)).toHaveCSS("color", MUTED);
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveCSS("color", HAZE);
   });
@@ -38,28 +38,28 @@ test.describe("utility classes win over component defaults", () => {
 test.describe("phone layout", () => {
   test.use({ viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
 
-  test("the header does not overlap the hero card", async ({ page }) => {
+  test("the header does not overlap the three ways", async ({ page }) => {
     await page.goto("/");
     const header = await page.locator("header").boundingBox();
-    const card = await page.locator('[data-anim="hero-card"]').first().boundingBox();
+    const card = await page.locator(".hero-ways").boundingBox();
     expect(header && card).toBeTruthy();
     expect(header!.y + header!.height).toBeLessThanOrEqual(card!.y);
   });
 });
 
 for (const width of [360, 1440]) {
-  test(`every Major card name is readable at ${width}px`, async ({ page }) => {
+  test(`every tarot card name beside the guidance cards is readable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/#pairs");
-    const names = page.locator('[data-anim="pair-major"] .card-face > span:last-child');
+    await page.goto("/#guidance");
+    const names = page.locator('[data-anim="guide-tarot"] .card-face > span:last-child');
     await expect(names).toHaveCount(3);
     for (const name of await names.all()) {
       await name.scrollIntoViewIfNeeded();
       const covered = await name.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const points = [0.1, 0.5, 0.9].map((f) => document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2));
-        return points.some((p) => !p || !el.closest('[data-anim="pair-major"]')!.contains(p));
+        return points.some((p) => !p || !el.closest('[data-anim="guide-tarot"]')!.contains(p));
       });
       expect(covered, await name.textContent() ?? "").toBe(false);
     }

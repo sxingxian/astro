@@ -1,9 +1,12 @@
-// Links and card choices for the landing page. Every piece of wording lives in @astro/copy (edited in the admin
-// portal) and is read through content/copy.ts.
+// Links, pages and sample pictures for the landing site. Every piece of wording lives in @astro/copy (edited in
+// the admin portal) and is read through content/copy.ts.
+import type { Locale } from "./copy";
+
 export const APP_URL = "https://astroapp.midnightpoetry.studio";
 
 export const links = {
   today: `${APP_URL}/today`,
+  chart: `${APP_URL}/chart`,
   signIn: `${APP_URL}/sign-in`,
   terms: `${APP_URL}/terms`,
   privacy: `${APP_URL}/privacy`,
@@ -11,43 +14,57 @@ export const links = {
   deeperHuman: `${APP_URL}/deeper?tier=human`
 } as const;
 
-/** The app's links from a page in one language: from the Chinese page they open the app in Chinese (?lang=zh). */
-export function linksFor(lang: "en" | "zh"): Record<keyof typeof links, string> {
+/** The app's links from a page in one language: from a Chinese page they open the app in Chinese (?lang=zh). */
+export function linksFor(lang: Locale): Record<keyof typeof links, string> {
   if (lang === "en") return links;
   const withLang = (url: string) => `${url}${url.includes("?") ? "&" : "?"}lang=zh`;
   return Object.fromEntries(Object.entries(links).map(([k, v]) => [k, withLang(v)])) as Record<keyof typeof links, string>;
 }
 
-/** Each language's landing page, for hreflang and the language link. */
-export const PAGES = { en: "/", zh: "/zh/" } as const;
+/** The site's pages: the home page and one page per way to read, each in English and Chinese. */
+export const PAGE_IDS = ["home", "tarot", "guide", "ziwei"] as const;
+export type PageId = (typeof PAGE_IDS)[number];
+export type ServiceId = Exclude<PageId, "home">;
+export const SERVICES: readonly ServiceId[] = ["tarot", "guide", "ziwei"];
 
-/** The chapters in page order. Each chapter's number comes from its place here, so moving one never leaves a wrong numeral. */
-export const chapterIds = ["top", "why", "deck", "pairs", "own", "thread", "seasons", "promise", "deeper", "faq"] as const;
-export type ChapterId = (typeof chapterIds)[number];
+const PATHS: Record<PageId, string> = { home: "/", tarot: "/tarot/", guide: "/guidance-cards/", ziwei: "/zi-wei-dou-shu/" };
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
-
-/**
- * "III · The deck": the chapter's number, then its name. Wording published before the numbers moved into the code
- * still starts with its old numeral ("II · The deck"); that one is dropped so the page never shows two.
- */
-export function chapterLabel(id: ChapterId, name: string): string {
-  return `${ROMAN[chapterIds.indexOf(id)]} · ${name.replace(/^\s*[IVXLC]+\s*·\s*/, "")}`;
+/** A page's address in one language: "/tarot/" or "/zh/tarot/". */
+export function pageHref(page: PageId, lang: Locale): string {
+  return lang === "zh" ? `/zh${PATHS[page]}` : PATHS[page];
 }
 
-export const deckCardId = "the-star";
+/** Each language's home page, for hreflang and the language link. */
+export const PAGES = { en: pageHref("home", "en"), zh: pageHref("home", "zh") } as const;
 
-export const pairCards = [
-  { major: "the-tower", minor: "five-of-pentacles" },
-  { major: "strength", minor: "three-of-cups" },
-  { major: "the-sun", minor: "page-of-wands" }
-] as const;
+/** Wording published while the page had numbered chapters ("VI · The thread") keeps its words, not its old numeral. */
+export function plainLabel(text: string): string {
+  return text.replace(/^\s*[IVXLC]+\s*·\s*/, "");
+}
 
-/** The cards in the "Your deck" example: one reversed, as a logged draw can be. */
-export const ownDeckExample = [
-  { cardId: "the-hermit", reversed: false },
-  { cardId: "six-of-cups", reversed: true },
-  { cardId: "the-sun", reversed: false }
+/**
+ * The sample Zi Wei chart in the pictures: the twelve palaces around the square, by grid row and column, the order
+ * they light up in (starting at Life), and the stars shown in each. Illustrative only, not anyone's chart.
+ */
+export const sampleChart = [
+  { palace: "siblings", row: 1, col: 1, ring: 12, stars: "天机" },
+  { palace: "life", row: 1, col: 2, ring: 1, stars: "紫微 · 天府" },
+  { palace: "parents", row: 1, col: 3, ring: 2, stars: "太阴" },
+  { palace: "inner", row: 1, col: 4, ring: 3, stars: "贪狼" },
+  { palace: "partner", row: 2, col: 1, ring: 11, stars: "太阳" },
+  { palace: "home", row: 2, col: 4, ring: 4, stars: "巨门" },
+  { palace: "children", row: 3, col: 1, ring: 10, stars: "武曲" },
+  { palace: "career", row: 3, col: 4, ring: 5, stars: "天相" },
+  { palace: "wealth", row: 4, col: 1, ring: 9, stars: "天同" },
+  { palace: "health", row: 4, col: 2, ring: 8, stars: "七杀" },
+  { palace: "travel", row: 4, col: 3, ring: 7, stars: "天梁" },
+  { palace: "friends", row: 4, col: 4, ring: 6, stars: "廉贞" }
 ] as const;
+export type SamplePalace = (typeof sampleChart)[number]["palace"];
+
+/** Cards in the pictures. */
+export const heroCardId = "the-star";
+export const tarotCards = { picked: "the-hermit", reversed: "six-of-cups" } as const;
+export const guidanceCards = { theme: "oracle-courage", advice: "oracle-clarity", tarot: ["the-magician", "temperance", "the-world"] } as const;
 
 export const threadExample = { cardId: "the-star", suitPcts: [38, 24, 21, 17] } as const;

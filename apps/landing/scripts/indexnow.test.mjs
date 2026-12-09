@@ -5,13 +5,14 @@ import { HOST, KEY, URLS, run } from "./indexnow.mjs";
 const quiet = { log() {}, warn() {}, error() {} };
 
 describe("indexnow", () => {
-  it("posts both pages with the key that the site serves", async () => {
+  it("posts every page in both languages with the key that the site serves", async () => {
     let sent;
     const code = await run({ log: quiet, env: {}, fetchFn: async (url, init) => { sent = { url, body: JSON.parse(init.body) }; return new Response(null, { status: 202 }); } });
     expect(code).toBe(0);
     expect(sent.url).toBe("https://api.indexnow.org/indexnow");
     expect(sent.body).toEqual({ host: HOST, key: KEY, keyLocation: `https://${HOST}/${KEY}.txt`, urlList: URLS });
-    expect(URLS).toEqual(["https://astro.midnightpoetry.studio/", "https://astro.midnightpoetry.studio/zh/"]);
+    expect(URLS).toHaveLength(8);
+    expect(URLS).toContain("https://astro.midnightpoetry.studio/zh/zi-wei-dou-shu/");
     expect(readFileSync(new URL(`../public/${KEY}.txt`, import.meta.url), "utf8")).toBe(KEY);
   });
 
