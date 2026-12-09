@@ -1,6 +1,6 @@
 import { AUX_STARS, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES } from "@astro/ziwei";
 import { describe, expect, it } from "vitest";
-import { mainStarText, palaceText, ZIWEI_FIELDS, ziweiLibrary, ziweiWith } from "../src/ziwei";
+import { mainStarText, palaceText, starInPalaceText, ZIWEI_FIELDS, ziweiLibrary, ziweiWith } from "../src/ziwei";
 
 // The house rules (STYLE.md) for the Zi Wei library, in both languages.
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
@@ -135,5 +135,54 @@ describe("Zi Wei overrides", () => {
     expect(mainStarText(lib, "tian_ji").keywords).toEqual(en.mainStars[1]!.keywords);
     expect(lib.labels.brightness.xian).toBe("Low");
     expect(palaceText(ziweiWith("en", {}), "life").about).toBe(palaceText(en, "life").about);
+  });
+});
+
+describe("Zi Wei star-in-palace meanings", () => {
+  const starsWritten = [...new Set(en.inPalace.map((e) => e.star))];
+
+  it("covers every palace for each star written so far, in both languages, in key order", () => {
+    expect(starsWritten.length).toBeGreaterThan(0);
+    const expected = MAIN_STARS.filter((s) => starsWritten.includes(s)).flatMap((s) => PALACES.map((p) => `${s}/${p}`));
+    expect(en.inPalace.map((e) => `${e.star}/${e.palace}`)).toEqual(expected);
+    expect(zh.inPalace.map((e) => `${e.star}/${e.palace}`)).toEqual(expected);
+  });
+
+  it("English: 35–70 words, all different, no fatalism or professional advice", () => {
+    for (const e of en.inPalace) {
+      expect(words(e.text), `${e.star}/${e.palace}`).toBeGreaterThanOrEqual(35);
+      expect(words(e.text), `${e.star}/${e.palace}`).toBeLessThanOrEqual(70);
+      expect(e.text, `${e.star}/${e.palace}`).not.toMatch(banned);
+    }
+    expect(new Set(en.inPalace.map((e) => e.text)).size).toBe(en.inPalace.length);
+  });
+
+  it("Chinese: 60–150 characters, all different, no fatalism or professional advice", () => {
+    for (const e of zh.inPalace) {
+      expect(chars(e.text), `${e.star}/${e.palace}`).toBeGreaterThanOrEqual(60);
+      expect(chars(e.text), `${e.star}/${e.palace}`).toBeLessThanOrEqual(150);
+      expect(e.text, `${e.star}/${e.palace}`).not.toMatch(zhBanned);
+      expect(e.text.replaceAll("Astro", "")).not.toMatch(/[A-Za-z]{2,}/);
+    }
+    expect(new Set(zh.inPalace.map((e) => e.text)).size).toBe(zh.inPalace.length);
+  });
+
+  it("reads the Health palace for rest and pace only", () => {
+    for (const e of en.inPalace.filter((x) => x.palace === "health")) {
+      expect(e.text).toMatch(/rest/i);
+      expect(e.text).not.toMatch(/\b(ill|illness|disease|sick|symptom)/i);
+    }
+    for (const e of zh.inPalace.filter((x) => x.palace === "health")) {
+      expect(e.text).toMatch(/休息/);
+      expect(e.text).not.toMatch(/疾病|生病|病症|症状/);
+    }
+  });
+
+  it("can be overridden like every other line", () => {
+    const first = en.inPalace[0]!;
+    const key = `ziwei.in.${first.star}_${first.palace}.text`;
+    expect(ZIWEI_FIELDS.map((f) => f.key)).toContain(key);
+    expect(starInPalaceText(ziweiWith("en", { [key]: "Edited." }), first.star, first.palace)?.text).toBe("Edited.");
+    expect(starInPalaceText(en, "po_jun", "life") === undefined || starsWritten.includes("po_jun")).toBe(true);
   });
 });
