@@ -1154,7 +1154,15 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 
 **Workers Free:** one person's full day is about 3 ms of CPU (the existing CPU check); the pass check is one small indexed query. Nothing is stored per day yet: history comes in Part B2.
 
-## 44. Numbers, Part B2 (numbers for the date, 90-day history, desktop layout)
+## 44. Telegram readings through Metadosi (paid reading from the start)
+
+> **Why:** the paid Telegram reading now starts with the person's question: they type it in the bot, pick 1 or 3 cards (each with its own price in Metadosi), pay with Stars, and then pick their cards from a new deck Astro shuffles for that reading, as a paid reading does in the app. It replaces §42's "AI insight" on a free reading. Design: docs/spec/2026-12-10-telegram-insight-design.md.
+
+Nothing to set up: the database update (migration 0033, which lets a Telegram person's reading be a paid draw) runs with the deploy. Merge in either order with Metadosi's matching change.
+
+**What changes for you:** a Telegram paid reading waits in **Portal → Orders** as *picking* until the person picks; if they never do, Astro picks for them after 7 days, as for app readings. A paid reading doesn't use up the person's free reading of the day.
+
+## 45. Numbers, Part B2 (numbers for the date, 90-day history, desktop layout)
 
 > **Why:** pass holders get **Numbers for the date** (any of the next 7 days, worked out from the date alone, the same for everyone) and **Your last 90 days** (each day they opened with a pass, as it was on the day). A day's numbers are now kept once they're opened, so they can't change during the day. On a computer, both top 5 lists sit side by side with the reasons beside them.
 
@@ -1162,7 +1170,7 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 
 **After the merge (about 5 minutes):**
 
-1. Wait until **astro-api** shows **Success**. The database update (migration 0033: one new table, `number_day`) runs by itself in its build. The stored days are encrypted with the existing Numbers data key; the portal can't read them.
+1. Wait until **astro-api** shows **Success**. The database update (migration 0034: one new table, `number_day`) runs by itself in its build. The stored days are encrypted with the existing Numbers data key; the portal can't read them.
 
 **Check afterwards (with a test pass, §43):**
 

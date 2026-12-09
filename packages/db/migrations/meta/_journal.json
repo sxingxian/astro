@@ -236,8 +236,15 @@
     {
       "idx": 33,
       "version": "7",
-      "when": 1796842746821,
-      "tag": "0033_number_day",
+      "when": 1796842094605,
+      "tag": "0033_partner_paid_draw",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796844750264,
+      "tag": "0034_number_day",
       "breakpoints": true
     }
   ]

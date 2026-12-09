@@ -278,7 +278,9 @@ export async function startPartnerDraw(db: AnyDb, actor: Extract<Actor, { kind: 
 
 /** Deletes every reading of a partner person (the partner's "forget me"). Returns how many were deleted. */
 export async function forgetPartnerPerson(db: AnyDb, subject: string): Promise<number> {
-  const rows = await db.delete(schema.drawSession).where(eq(schema.drawSession.partnerSubject, subject)).returning({ id: schema.drawSession.id });
+  // A paid reading still being picked or written keeps its cards until it's done (they're what's being read).
+  const busy = sql`exists (select 1 from paid_reading p where p.draw_session_id = ${schema.drawSession.id} and p.status in ('picking', 'writing'))`;
+  const rows = await db.delete(schema.drawSession).where(and(eq(schema.drawSession.partnerSubject, subject), sql`not ${busy}`)).returning({ id: schema.drawSession.id });
   return rows.length;
 }
 

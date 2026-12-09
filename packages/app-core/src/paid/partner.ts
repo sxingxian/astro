@@ -1,123 +1,115 @@
-import { and, count, eq, gte, inArray, isNull, lt, or, schema, sql, type AnyDb } from "@astro/db";
+import { and, count, eq, gte, inArray, isNull, lt, or, rowsOf, schema, sql, type AnyDb } from "@astro/db";
+import type { DrawDeckId } from "@astro/cards";
+import { localDay } from "@astro/draw";
+import { getSettings } from "@astro/server";
+import { newDecks } from "../draw/service";
+import { startWriting } from "./checkout";
 import type { Draft } from "./replies";
 import { screenQuestion } from "./screen";
 import { aiReady } from "./services";
 import type { Send } from "./types";
 
 /**
- * A partner's paid AI insight (spec 2026-12-10): the AI reading of a partner person's finished free reading, paid in
- * Telegram Stars on the partner's side. Astro runs its usual writer and two checkers; there's no Stripe and no email.
- * The partner is told when it's ready or refunded (it fetches the result itself) and refunds the Stars on a refund.
+ * A partner's paid reading (spec 2026-12-10, revised): a partner person asks a question, picks 1 or 3 cards and pays in
+ * Telegram Stars on the partner's side. Astro then shuffles a new deck for it (a `paid` draw, not the free daily one),
+ * the person picks through the partner, and Astro runs its usual writer and two checkers; there's no Stripe and no
+ * email. The partner is told when it's ready or refunded (it fetches the result itself) and refunds the Stars on a refund.
  */
 
-/** Insights a partner person can order in 24 hours (refunded ones don't count). */
+/** Paid readings a partner person can order in 24 hours (refunded ones don't count). */
 export const PARTNER_INSIGHTS_PER_DAY = 10;
 /** The question's limit: the same as the app's (paid_reading_question_check). */
 export const PARTNER_QUESTION_MAX = 280;
 
-export type InsightRefusal = "paused" | "not_found" | "not_complete" | "exists" | "limit" | "support";
-export type InsightStatus = "writing" | "ready" | "refunded";
+export type InsightRefusal = "paused" | "limit" | "support" | "exists";
+export type InsightStatus = "picking" | "writing" | "ready" | "refunded";
+export type PartnerSpread = "one" | "three";
 
 const pr = schema.paidReading;
-const ds = schema.drawSession;
 const DAY_MS = 24 * 60 * 60_000;
 
-/** The person's finished reading, if it's theirs. */
-async function ownSession(db: AnyDb, subject: string, sessionId: string) {
-  const [s] = await db
-    .select({ id: ds.id, status: ds.status, spread: ds.spread, timeZone: ds.timeZone, localDay: ds.localDay })
-    .from(ds)
-    .where(and(eq(ds.id, sessionId), eq(ds.partnerSubject, subject)));
-  return s ?? null;
-}
-
 /**
- * Whether this person may buy an insight on this reading now, before the partner takes any payment. Checked again
- * when the order arrives (`orderInsight`), since things can change while they pay.
+ * Whether this person may buy a paid reading now, before the partner takes any payment. Checked again when the order
+ * arrives (`orderInsight`), since things can change while they pay.
  */
-export async function quoteInsight(db: AnyDb, subject: string, sessionId: string, question: string, now: Date, charge?: string): Promise<{ ok: true } | { ok: false; refused: InsightRefusal }> {
+export async function quoteInsight(db: AnyDb, subject: string, question: string, now: Date): Promise<{ ok: true } | { ok: false; refused: InsightRefusal }> {
   const no = (refused: InsightRefusal) => ({ ok: false as const, refused });
   if (screenQuestion(question) === "support") return no("support");
-  const s = await ownSession(db, subject, sessionId);
-  if (!s) return no("not_found");
-  if (s.status !== "complete" || (s.spread !== "one" && s.spread !== "three")) return no("not_complete");
-  const live = inArray(pr.status, ["writing", "ready"]);
-  const [[same], [today]] = await Promise.all([
-    // One insight per reading: another order (a different charge) that's writing or ready already covers it.
-    db.select({ n: count() }).from(pr).where(and(eq(pr.drawSessionId, sessionId), eq(pr.partnerSubject, subject), live, charge ? sql`${pr.partnerCharge} <> ${charge}` : undefined)),
-    db.select({ n: count() }).from(pr).where(and(eq(pr.partnerSubject, subject), live, gte(pr.createdAt, new Date(now.getTime() - DAY_MS))))
-  ]);
-  if ((same?.n ?? 0) > 0) return no("exists");
+  const [today] = await db
+    .select({ n: count() })
+    .from(pr)
+    .where(and(eq(pr.partnerSubject, subject), inArray(pr.status, ["picking", "writing", "ready"]), gte(pr.createdAt, new Date(now.getTime() - DAY_MS))));
   if ((today?.n ?? 0) >= PARTNER_INSIGHTS_PER_DAY) return no("limit");
   if (!(await aiReady(db, now))) return no("paused");
   return { ok: true };
 }
 
 /**
- * The partner was paid: start writing. Idempotent on the charge id (a repeated call returns the same order). A
- * refusal here means nothing was started, so the partner refunds the payment at once.
+ * The partner was paid: shuffle a new deck for the reading, which waits for the person's picks. Idempotent on the
+ * charge id (a repeated call returns the same order). A refusal means nothing was started, so the partner refunds at once.
  */
 export async function orderInsight(
-  deps: { db: AnyDb; send: Send; now: Date },
+  db: AnyDb,
   subject: string,
-  input: { sessionId: string; question: string; charge: string; stars: number }
-): Promise<{ ok: true; orderId: string; status: InsightStatus } | { ok: false; refused: InsightRefusal }> {
-  const { db, now } = deps;
+  input: { spread: PartnerSpread; question: string; charge: string; stars: number; deck: DrawDeckId; timeZone: string },
+  now: Date
+): Promise<{ ok: true; orderId: string; sessionId: string; status: InsightStatus } | { ok: false; refused: InsightRefusal }> {
   const existing = async () => {
-    const [r] = await db.select({ id: pr.id, status: pr.status, subject: pr.partnerSubject }).from(pr).where(eq(pr.partnerCharge, input.charge));
-    return r && r.subject === subject ? { ok: true as const, orderId: r.id, status: statusOf(r.status) } : null;
+    const [r] = await db.select({ id: pr.id, status: pr.status, subject: pr.partnerSubject, sessionId: pr.drawSessionId }).from(pr).where(eq(pr.partnerCharge, input.charge));
+    return r && r.subject === subject ? { ok: true as const, orderId: r.id, sessionId: r.sessionId ?? "", status: statusOf(r.status) } : null;
   };
   const before = await existing();
   if (before) return before;
   const question = input.question.trim();
-  const quote = await quoteInsight(db, subject, input.sessionId, question, now, input.charge);
+  const quote = await quoteInsight(db, subject, question, now);
   if (!quote.ok) return quote;
-  const s = (await ownSession(db, subject, input.sessionId))!;
-  const [row] = await db
-    .insert(pr)
-    .values({
-      userId: null,
-      partnerSubject: subject,
-      partnerCharge: input.charge,
-      kind: "ai",
-      spread: s.spread as "one" | "three",
-      question,
-      currency: "xtr",
-      amountMinor: input.stars,
-      // Never Stripe: "live" only because the column needs a mode; nothing reads it for a partner's order.
-      stripeMode: "live",
-      status: "writing",
-      step: "write",
-      tries: 0,
-      drawSessionId: s.id,
-      timeZone: s.timeZone,
-      localDay: s.localDay,
-      locale: "en",
-      held: false,
-      createdAt: now,
-      paidAt: now,
-      pickedAt: now,
-      progressAt: now
-    })
-    .onConflictDoNothing({ target: pr.partnerCharge })
-    .returning({ id: pr.id });
+  const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
+  const decks = JSON.stringify(await newDecks(input.spread, rate, input.deck));
+  const day = localDay(now, input.timeZone);
+  const at = now.toISOString();
+  // The order, its paid draw and the draw's decks in one statement. A second order with the same charge does nothing.
+  const [row] = rowsOf<{ id: string; session_id: string }>(
+    await db.execute(sql`
+      with r as (
+        insert into paid_reading (partner_subject, partner_charge, kind, spread, question, currency, amount_minor, stripe_mode, status,
+          draw_session_id, time_zone, local_day, locale, held, created_at, paid_at, progress_at)
+        values (${subject}, ${input.charge}, 'ai', ${input.spread}, ${question}, 'xtr', ${input.stars}, 'live', 'picking',
+          gen_random_uuid(), ${input.timeZone}, ${day}::date, 'en', false, ${at}::timestamptz, ${at}::timestamptz, ${at}::timestamptz)
+        on conflict (partner_charge) do nothing
+        returning id, draw_session_id
+      ), s as (
+        insert into draw_session (id, partner_subject, spread, local_day, time_zone, status, kind, deck, created_at)
+        select draw_session_id, ${subject}, ${input.spread}, ${day}::date, ${input.timeZone}, 'picking', 'paid', ${input.deck}, ${at}::timestamptz from r
+        returning id
+      ), k as (
+        insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint)
+        select s.id, x.stage, x."order", x.orientations, x.salt, x.fingerprint
+        from s, jsonb_to_recordset(${decks}::text::jsonb) as x(stage text, "order" text[], orientations text[], salt text, fingerprint text)
+      )
+      select id, draw_session_id as session_id from r`)
+  );
   // Lost a race with the same order (fine: that one stands), or the charge id is another person's (refused).
   if (!row) return (await existing()) ?? { ok: false, refused: "exists" };
-  await deps.send({ readingId: row.id, step: "write", tries: 0 });
-  return { ok: true, orderId: row.id, status: "writing" };
+  return { ok: true, orderId: row.id, sessionId: row.session_id, status: "picking" };
 }
 
-const statusOf = (s: string): InsightStatus => (s === "ready" ? "ready" : s === "refunding" || s === "refunded" ? "refunded" : "writing");
+/** After a pick: once every card of a partner's paid reading is picked, it starts writing. */
+export async function partnerCardsPicked(db: AnyDb, send: Send, subject: string, sessionId: string, now: Date): Promise<void> {
+  const [r] = await db.select({ id: pr.id }).from(pr).where(and(eq(pr.drawSessionId, sessionId), eq(pr.partnerSubject, subject), eq(pr.status, "picking")));
+  if (r) await startWriting(db, send, r.id, now);
+}
+
+const statusOf = (s: string): InsightStatus => (s === "ready" ? "ready" : s === "refunding" || s === "refunded" ? "refunded" : s === "picking" ? "picking" : "writing");
 
 /** An order's outcome for its person: the checked insight once ready, or that it was refunded and why. */
-export async function insightStatus(db: AnyDb, subject: string, orderId: string): Promise<{ orderId: string; status: InsightStatus; stars: number; charge: string; insight: Draft | null; refundReason: string | null } | null> {
+export async function insightStatus(db: AnyDb, subject: string, orderId: string): Promise<{ orderId: string; sessionId: string | null; status: InsightStatus; stars: number; charge: string; insight: Draft | null; refundReason: string | null } | null> {
   const [r] = await db
-    .select({ status: pr.status, draft: pr.draft, stars: pr.amountMinor, charge: pr.partnerCharge, refundReason: pr.refundReason })
+    .select({ status: pr.status, draft: pr.draft, stars: pr.amountMinor, charge: pr.partnerCharge, refundReason: pr.refundReason, sessionId: pr.drawSessionId })
     .from(pr)
     .where(and(eq(pr.id, orderId), eq(pr.partnerSubject, subject)));
   if (!r) return null;
   const status = statusOf(r.status);
-  return { orderId, status, stars: r.stars, charge: r.charge ?? "", insight: status === "ready" ? (r.draft as Draft | null) : null, refundReason: status === "refunded" ? r.refundReason : null };
+  return { orderId, sessionId: r.sessionId, status, stars: r.stars, charge: r.charge ?? "", insight: status === "ready" ? (r.draft as Draft | null) : null, refundReason: status === "refunded" ? r.refundReason : null };
 }
 
 /** Tells the partner an order is ready or refunded. True once it has heard (it then asks for the outcome itself). */
