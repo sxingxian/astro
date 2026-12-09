@@ -1,5 +1,6 @@
 import { markChallengeExpired, markChallengePaid, markChallengeRefunded } from "@astro/app-core/paid/challenge";
 import { markExpired, markPaid, markRefunded } from "@astro/app-core/paid/checkout";
+import { markPassExpired, markPassPaid, markPassRefunded } from "@astro/app-core/paid/pass";
 import { eq, schema } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
 import { retrievePaymentIntent, verifyWebhook, type StripeConfig } from "@astro/server";
@@ -48,13 +49,17 @@ export function stripeRoutes(app: App) {
     const o = event.data.object as Obj;
     // A challenge's checkout (Plan 5 Part 3) names its reading as challenge_for and never as reading_id.
     const challengeFor = str((o.metadata as Obj | undefined)?.challenge_for);
-    const readingId = challengeFor ? null : (str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id));
+    // A Daily pass's checkout names only pass_id (Numbers Part B1).
+    const passId = str((o.metadata as Obj | undefined)?.pass_id);
+    const readingId = challengeFor || passId ? null : (str((o.metadata as Obj | undefined)?.reading_id) ?? str(o.client_reference_id));
     switch (event.type) {
       case "checkout.session.completed":
+        if (passId && o.payment_status === "paid") await markPassPaid(db, stripeOf(c, env), passId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode);
         if (challengeFor && o.payment_status === "paid") await markChallengePaid(db, sendOf(env), challengeFor, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode);
         if (readingId && (o.payment_status === "paid" || (o.status === "complete" && (await cardHeld(stripeOf(c, env)?.(mode) ?? null, str(o.payment_intent), o.amount_total))))) await markPaid(db, sendOf(env), readingId, { id: String(o.id), amount_total: o.amount_total as number, currency: str(o.currency), payment_intent: str(o.payment_intent) }, now, mode, notifyOf(c, env));
         break;
       case "checkout.session.expired":
+        if (passId) await markPassExpired(db, passId, String(o.id));
         if (challengeFor) await markChallengeExpired(db, challengeFor, String(o.id), now);
         if (readingId) await markExpired(db, readingId, String(o.id), now);
         break;
@@ -62,6 +67,8 @@ export function stripeRoutes(app: App) {
         const pi = str(o.payment_intent);
         const refund = ((o.refunds as { data?: Obj[] } | undefined)?.data ?? [])[0];
         if (pi) await Promise.all([markRefunded(db, pi, str(refund?.id), now), markChallengeRefunded(db, pi, str(refund?.id), now)]);
+        // A pass ends only on a full refund; a partial one (goodwill) leaves it running.
+        if (pi && o.refunded === true) await markPassRefunded(db, pi, str(refund?.id), now);
         break;
       }
       case "refund.updated": {

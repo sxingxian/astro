@@ -147,3 +147,14 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 ## 11. Open
 - Refund rule for the Daily pass: settled with Zi Wei (Claude suggests refundable within 7 days if unused).
 - The new tab bar also changes the Zi Wei Chart tab's screens; Part A updates them together.
+
+## Part B1 (10 Dec): the Daily pass, top 5 lists and reasons
+
+- `daily_pass` (migration 0032): one row per checkout; `starts_on` / `ends_on` (local dates) are set only when Stripe says it's paid. A pass bought while one runs starts the day after the latest one ends.
+- Pricing: product `daily_pass`, options `d14` and `d30` (the `price.spread` column now holds a reading's spread or a pass length; `SPREADS_OF` says which product takes which). Test mode: staff only.
+- API: `GET /pass` (active pass and prices; `?back=1` asks Stripe directly after checkout), `POST /pass/checkout {days}` (confirmed email needed; reuses an open checkout for 30 minutes; metadata `pass_id` only), `GET /numbers/today/full` (402 without an active pass; no-store). All need the Numbers switch and both keys.
+- Webhook: `checkout.session.completed` → paid (a wrong amount, currency or mode is refunded at once and opens nothing); `checkout.session.expired` → expired; `charge.refunded` with `refunded: true` → the pass ends. A partial refund leaves it running.
+- Refunds: no self-serve refund (owner decision pending; lawyer to review the terms). The owner refunds in Stripe.
+- Web: free view with the pass offer (N2); with a pass, the top 5 in both formats, core numbers and the week ahead (N3), and Why this number (N4).
+- Download my data: a `passes` part (paid, refunding or refunded passes; no Stripe ids).
+- Next, B2: numbers for the date (N9), 90-day history, desktop side-by-side (N7), Portal Numbers weights (N8), passes in Portal → Orders.

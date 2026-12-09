@@ -1114,7 +1114,7 @@ Turning it off hides the tab again. Saved details stay, and people can still tur
 6. **Signed out → Numbers:** a sign-up button, About these numbers and the fixed line; nothing is worked out.
 7. **Desktop:** the side menu lists **Numbers** (and still **Account**).
 
-**Workers Free:** the free view opens the details and works out only the number of the day (about 1.5 ms in the CPU check, 3 ms on a first call); nothing is stored yet. The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). Part B adds the Daily pass, the top 5 lists and their history.
+**Workers Free:** the free view opens the details and works out only the number of the day (about 1.5 ms in the CPU check, 3 ms on a first call); nothing is stored yet. The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). Part B adds the Daily pass, the top 5 lists and their history (§43).
 
 ## 42. Telegram readings through Metadosi (step 3: paid AI insight)
 
@@ -1130,11 +1130,35 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 - They count towards the AI safety stop and the daily AI spending cap, like any AI reading.
 - Astro never gets the person's Telegram details: only Metadosi's random id. Their question is kept like an app question; "Forget my readings" in the bot removes it and the insight, keeping only the payment record.
 
-## 43. Telegram readings through Metadosi (paid reading from the start)
+## 43. Numbers, Part B1 (the Daily pass, top 5 lists and reasons)
+
+> **Why:** The **Daily pass** goes on sale: 14 or 30 days, one payment, no renewal. With one, the Numbers tab shows the person's **top 5 four-digit numbers**, **top 5 sets of 6 + an extra number**, **why** each one scored, their core numbers and the **week ahead**. The pass is checked on the server on every request. It's sold only while Numbers is switched on; from Zi Wei Part C the same pass also opens the Zi Wei daily insight (spec 2026-12-09-numbers, Part B plan).
+
+**Before "merge":** nothing. The Stripe webhook already receives the four events the pass needs (§22).
+
+**After the merge (about 10 minutes):**
+
+1. Wait until **astro-api** and **astro-admin** both show **Success**. The database update (migration 0032: one new table, `daily_pass`, and the Daily pass rows allowed in `price`) runs by itself in astro-api's build.
+2. **Portal → Pricing**: a new **Daily pass** table sits at the bottom. With **Test** selected, enter the **14 days** and **30 days** prices in SGD and USD, **Save and sync to Stripe**, enter your code. Each row should say **Synced**. Do the same under **Live** when you're ready to sell.
+3. While Stripe is in **Test** mode only staff can buy, with Stripe's test cards (4242 4242 4242 4242).
+
+**Refunds:** there's no refund button in the app yet. To refund a pass, open the payment in **Stripe → Payments**, choose **Refund** and refund the **full amount**: the pass ends as soon as Stripe confirms. A partial refund leaves the pass running.
+
+**Check afterwards (test mode, signed in as yourself, Numbers switched on):**
+
+1. **Numbers**: under your number of the day, the Daily pass box shows **14 days / 30 days** with your prices and **Continue to payment**, and the line that a pass doesn't make any number more likely.
+2. Pay with the test card. You come back to **Your top 5 today** with **Daily pass · 30 days left** (or 14). Both formats show 5 rows with a resonance bar; tap one for **Why this number**: points per digit, the whole-number bonus (4-digit), feng shui today and the near misses.
+3. The fixed line **For reflection and entertainment…** is still at the bottom of every view.
+4. **Account → Download my data**: the file has a `passes` part (no Stripe ids).
+5. Refund that test payment in full in Stripe: reload Numbers and the free view is back.
+
+**Workers Free:** one person's full day is about 3 ms of CPU (the existing CPU check); the pass check is one small indexed query. Nothing is stored per day yet: history comes in Part B2.
+
+## 44. Telegram readings through Metadosi (paid reading from the start)
 
 > **Why:** the paid Telegram reading now starts with the person's question: they type it in the bot, pick 1 or 3 cards (each with its own price in Metadosi), pay with Stars, and then pick their cards from a new deck Astro shuffles for that reading, as a paid reading does in the app. It replaces §42's "AI insight" on a free reading. Design: docs/spec/2026-12-10-telegram-insight-design.md.
 
-Nothing to set up: the database update (migration 0032, which lets a Telegram person's reading be a paid draw) runs with the deploy. Merge in either order with Metadosi's matching change.
+Nothing to set up: the database update (migration 0033, which lets a Telegram person's reading be a paid draw) runs with the deploy. Merge in either order with Metadosi's matching change.
 
 **What changes for you:** a Telegram paid reading waits in **Portal → Orders** as *picking* until the person picks; if they never do, Astro picks for them after 7 days, as for app readings. A paid reading doesn't use up the person's free reading of the day.
 

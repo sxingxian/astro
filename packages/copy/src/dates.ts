@@ -30,9 +30,11 @@ export function formatDate(value: string | Date, timeZone = "UTC", locale: Lang 
   return show(String(p.year), Number(p.month), Number(p.day), locale);
 }
 
-/** "Saturday" (or "星期六"): the day of the week of a moment, in `timeZone`. */
-export function weekdayOf(d: Date, timeZone = "UTC", locale: Lang = "en"): string {
-  return (locale === "zh" ? WEEKDAYS_ZH : WEEKDAYS)[String(zoned(d, timeZone).weekday)] ?? "";
+/** "Saturday" (or "星期六"): the day of the week of a moment, in `timeZone`. Short: "Sat" (or "周六"). */
+export function weekdayOf(d: Date, timeZone = "UTC", locale: Lang = "en", short = false): string {
+  const w = String(zoned(d, timeZone).weekday);
+  const name = (locale === "zh" ? WEEKDAYS_ZH : WEEKDAYS)[w] ?? "";
+  return !short || !name ? name : locale === "zh" ? `周${name.slice(2)}` : w;
 }
 
 /** A month ("2026-11") as "Nov 2026" (or "2026年11月"), the same way formatDate shows months. "" if broken. */

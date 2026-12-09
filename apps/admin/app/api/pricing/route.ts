@@ -11,7 +11,9 @@ import { emailT } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 
-const change = z.object({ product: z.enum(schema.PRODUCTS), spread: z.enum(["one", "three"]), currency: z.enum(schema.CURRENCIES), mode: z.enum(schema.STRIPE_MODES), amountMinor: z.number().int() });
+const change = z
+  .object({ product: z.enum(schema.PRODUCTS), spread: z.enum(schema.PRICE_SPREADS), currency: z.enum(schema.CURRENCIES), mode: z.enum(schema.STRIPE_MODES), amountMinor: z.number().int() })
+  .refine((c) => (schema.SPREADS_OF[c.product] as readonly string[]).includes(c.spread), { message: "spread" });
 
 /** Owner only, with a fresh code: changes prices and syncs each to Stripe before it's used. */
 export const POST = mutation(z.object({ changes: z.array(change).min(1).max(8), code: z.string().max(6) }), async ({ request, user, body }) => {

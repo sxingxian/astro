@@ -538,7 +538,11 @@ export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", 
 export const CURRENCIES = ["sgd", "usd"] as const;
 /** What a paid reading can be paid in: the app's currencies, and Telegram Stars (xtr) for a partner's order only. */
 export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
-export const PRODUCTS = ["ai_reading", "reader_reading", "challenge"] as const;
+export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass"] as const;
+/** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days). */
+export const PRICE_SPREADS = ["one", "three", "d14", "d30"] as const;
+/** The options each product is sold in. */
+export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"] } as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -660,7 +664,7 @@ export const price = pgTable(
   "price",
   {
     product: text("product", { enum: PRODUCTS }).notNull(),
-    spread: text("spread", { enum: ["one", "three"] }).notNull(),
+    spread: text("spread", { enum: PRICE_SPREADS }).notNull(),
     currency: text("currency", { enum: CURRENCIES }).notNull(),
     mode: text("mode", { enum: STRIPE_MODES }).notNull().default("test"),
     amountMinor: integer("amount_minor").notNull(),
@@ -675,7 +679,7 @@ export const price = pgTable(
     primaryKey({ columns: [t.product, t.spread, t.currency, t.mode] }),
     check("price_mode_check", inList(t.mode, STRIPE_MODES)),
     check("price_product_check", inList(t.product, PRODUCTS)),
-    check("price_spread_check", sql`${t.spread} in ('one', 'three')`),
+    check("price_spread_check", inList(t.spread, PRICE_SPREADS)),
     check("price_currency_check", inList(t.currency, CURRENCIES)),
     check("price_amount_check", sql`${t.amountMinor} >= 1`)
   ]
@@ -910,5 +914,46 @@ export const numbersProfile = pgTable(
   (t) => [
     check("numbers_profile_sealed_check", sql`${t.sealed} is null or octet_length(${t.sealed}) between 29 and 1024`),
     check("numbers_profile_key_version_check", sql`${t.keyVersion} >= 1`)
+  ]
+);
+
+export const PASS_STATUSES = ["awaiting_payment", "expired", "paid", "refunding", "refunded"] as const;
+
+/**
+ * A Daily pass (Numbers plan, 9 Dec): 14 or 30 days, one payment, no renewal. One pass opens Numbers and, from Zi Wei
+ * Part C, the Zi Wei daily insight. `starts_on` / `ends_on` are the person's local dates, set when Stripe says it's
+ * paid; a pass bought while another runs starts the day after it ends. Refunded passes open nothing.
+ */
+export const dailyPass = pgTable(
+  "daily_pass",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    days: smallint("days").notNull(),
+    status: text("status", { enum: PASS_STATUSES }).notNull().default("awaiting_payment"),
+    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    stripeMode: text("stripe_mode", { enum: STRIPE_MODES }).notNull(),
+    stripeSessionId: text("stripe_session_id").unique(),
+    paymentIntent: text("payment_intent"),
+    refundId: text("refund_id"),
+    timeZone: text("time_zone").notNull(),
+    startsOn: date("starts_on", { mode: "string" }),
+    endsOn: date("ends_on", { mode: "string" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    paidAt: ts("paid_at"),
+    refundedAt: ts("refunded_at")
+  },
+  (t) => [
+    check("daily_pass_days_check", sql`${t.days} in (14, 30)`),
+    check("daily_pass_status_check", inList(t.status, PASS_STATUSES)),
+    check("daily_pass_currency_check", inList(t.currency, CURRENCIES)),
+    check("daily_pass_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
+    check("daily_pass_amount_check", sql`${t.amountMinor} >= 1`),
+    check("daily_pass_dates_check", sql`(${t.startsOn} is null) = (${t.endsOn} is null) and (${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn})`),
+    index("daily_pass_user_ends_idx").on(t.userId, t.endsOn),
+    index("daily_pass_payment_intent_idx").on(t.paymentIntent)
   ]
 );
