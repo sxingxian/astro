@@ -1,15 +1,17 @@
-import { formatDate } from "@astro/copy/dates";
+import { formatMoney } from "@astro/app-core/paid/money";
+import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { localDay } from "@astro/draw";
-import { expressionNumber } from "@astro/numbers";
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { expressionNumber, type FourDigitPick, type PersonalResult, type SetPick } from "@astro/numbers";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
 import { useSession, useTitle } from "../session";
+import { checkoutUrl } from "./Ask";
 
-// Numbers, Part A (spec 2026-12-09-numbers, boards N2, N5, N6). Its own tab, separate from the tarot reading. Free:
-// the number of the day only. Every number has the same chance in any draw: this page never says otherwise, and the
-// fixed line under it says so plainly.
+// Numbers (spec 2026-12-09-numbers, boards N2–N6). Its own tab, separate from the tarot reading. Free: the number of
+// the day only; the Daily pass opens the top 5 lists, the reasons and the week ahead (Part B1). Every number has the
+// same chance in any draw: this page never says otherwise, and the fixed line under it says so plainly.
 
 type CalculateAs = "male" | "female";
 
@@ -36,11 +38,11 @@ const PASS_KEYS = ["app.numbers.pass_four", "app.numbers.pass_sets", "app.number
 
 const help = "m-0 text-[13px] leading-relaxed text-haze";
 
-function Header({ title, intro }: { title: string; intro?: string }) {
+function Header({ title, intro, eyebrow }: { title: string; intro?: string; eyebrow?: string }) {
   const { t } = useSession();
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="eyebrow text-accent">{t("app.numbers.eyebrow")}</p>
+      <p className="eyebrow text-accent">{eyebrow ?? t("app.numbers.eyebrow")}</p>
       <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
       {intro ? <p className="m-0 max-w-[560px] text-sm leading-relaxed text-haze">{intro}</p> : null}
     </div>
@@ -208,22 +210,287 @@ function DayCard() {
   );
 }
 
-function PassList() {
+interface Pass {
+  active: { endsOn: string; daysLeft: number } | null;
+  currency: "sgd" | "usd";
+  prices: Record<"14" | "30", number | null>;
+  state: "open" | "paused";
+}
+
+type Full = PersonalResult & { pass: NonNullable<Pass["active"]> };
+
+/** What the Daily pass adds, and buying one (board N2). The price comes from the server; Stripe takes the payment. */
+function PassList({ pass, waiting }: { pass: Pass; waiting: boolean }) {
   const { t } = useSession();
+  const [days, setDays] = useState<"14" | "30">(pass.prices["30"] !== null ? "30" : "14");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"verify" | "failed" | null>(null);
+  const price = pass.prices[days];
+  const open = pass.state === "open";
+
+  const buy = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await postJson<{ url: string }>("/api/pass/checkout", { days: Number(days) });
+    const url = res.ok ? checkoutUrl(res.data.url) : null;
+    if (url) return window.location.assign(url);
+    setBusy(false);
+    setError((res.data as { error?: string }).error === "email_not_verified" ? "verify" : "failed");
+  };
+
   return (
-    <section aria-labelledby="pass-h" className="flex flex-col">
-      <h2 id="pass-h" className="eyebrow m-0 mb-1 text-accent">{t("app.numbers.pass_title")}</h2>
-      <ul className="m-0 list-none p-0">
-        {PASS_KEYS.map((k) => (
-          <li key={k} className="flex min-h-11 items-center gap-3 border-b border-nebula text-haze">
-            <Lock />
-            <span className="text-sm text-moon">{t(k)}</span>
+    <section aria-labelledby="pass-h" className="flex flex-col gap-4">
+      <div className="flex flex-col">
+        <h2 id="pass-h" className="eyebrow m-0 mb-1 text-accent">{t("app.numbers.pass_title")}</h2>
+        <ul className="m-0 list-none p-0">
+          {PASS_KEYS.map((k) => (
+            <li key={k} className="flex min-h-11 items-center gap-3 border-b border-nebula text-haze">
+              <Lock />
+              <span className="text-sm text-moon">{t(k)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {waiting ? <p role="status" className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm text-moon">{t("app.numbers.pass_waiting")}</p> : null}
+      {open ? (
+        <div className="flex flex-col gap-3 rounded-[18px] border border-nebula bg-ink p-4">
+          <p className="m-0 text-[14.5px] leading-relaxed">{t("app.numbers.pass_offer")}</p>
+          <Segmented
+            label={t("app.numbers.pass_length")}
+            value={days}
+            options={(["14", "30"] as const).filter((d) => pass.prices[d] !== null).map((d) => [d, t(d === "14" ? "app.numbers.pass_14" : "app.numbers.pass_30")] as const)}
+            onChange={setDays}
+          />
+          {price !== null ? (
+            <p className="m-0 flex justify-between text-sm text-haze">
+              <span>{t(days === "14" ? "app.numbers.pass_name_14" : "app.numbers.pass_name_30")}</span>
+              <span className="text-moon">{formatMoney(price, pass.currency)}</span>
+            </p>
+          ) : null}
+          <button type="button" disabled={busy || price === null} onClick={() => void buy()} className="btn-primary min-h-12">{t("app.numbers.pass_buy")}</button>
+          {error ? <p role="alert" className="m-0 text-sm text-error">{t(error === "verify" ? "app.ask.verify_email" : "app.numbers.pass_error")}</p> : null}
+          <p className={help}>{t("app.numbers.pass_terms")} {t("app.numbers.pass_note")}</p>
+        </div>
+      ) : (
+        <>
+          <p className={help}>{t("app.numbers.pass_soon")}</p>
+          <p className={help}>{t("app.numbers.pass_note")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+const EL_KEYS = { water: "app.numbers.el_water", fire: "app.numbers.el_fire", wood: "app.numbers.el_wood", metal: "app.numbers.el_metal", earth: "app.numbers.el_earth" } as const;
+const SOUND_KEYS: Record<number, "app.numbers.r_sound_8" | "app.numbers.r_sound_9" | "app.numbers.r_sound_6" | "app.numbers.r_sound_4"> = { 8: "app.numbers.r_sound_8", 9: "app.numbers.r_sound_9", 6: "app.numbers.r_sound_6", 4: "app.numbers.r_sound_4" };
+
+type Pick = { kind: "four"; rank: number; p: FourDigitPick } | { kind: "sets"; rank: number; p: SetPick };
+
+/** Each reason a digit earned (or lost) points, in words (board N4). */
+function useReason(full: Full) {
+  const { t } = useSession();
+  const c = full.core;
+  const el = t(EL_KEYS[c.kuaElement]);
+  const day = t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) });
+  return (reason: PersonalResult["digits"][number]["why"][number][0], digit: number): string => {
+    switch (reason) {
+      case "lifePath": return t("app.numbers.r_life_path", { n: String(c.lifePath) });
+      case "personalDay": return t("app.numbers.r_personal_day", { n: String(c.personalDay) });
+      case "personalYear": return t("app.numbers.r_personal_year", { n: String(c.personalYear) });
+      case "personalMonth": return t("app.numbers.r_personal_month", { n: String(c.personalMonth) });
+      case "birthDay": return t("app.numbers.r_birth_day", { n: String(c.birthDay) });
+      case "expression": return t("app.numbers.r_expression", { n: String(c.expression ?? "") });
+      case "kuaOwn": return t("app.numbers.r_kua_own", { el });
+      case "kuaFeeder": return t("app.numbers.r_kua_feeder", { el });
+      case "kuaDrain": return t("app.numbers.r_kua_drain", { el });
+      case "dayFeedsKua": return t("app.numbers.r_day_feeds_kua", { day });
+      case "dayClashesKua": return t("app.numbers.r_day_clashes_kua", { day });
+      case "loShuMissing": return t("app.numbers.r_lo_shu_missing");
+      case "sounds": return SOUND_KEYS[digit] ? t(SOUND_KEYS[digit]) : "";
+    }
+  };
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** One digit's points, layer by layer. */
+function DigitBlock({ full, digit, reason }: { full: Full; digit: number; reason: ReturnType<typeof useReason> }) {
+  const { t } = useSession();
+  const d = full.digits[digit]!;
+  return (
+    <section className="flex flex-col gap-1 rounded-2xl border border-nebula bg-ink p-4">
+      <h3 className="m-0 flex justify-between text-[15px] font-semibold">
+        <span>{t("app.numbers.why_digit", { d: String(digit) })}</span>
+        <span className="text-haze">{d.score === 1 ? t("app.numbers.why_pt") : t("app.numbers.why_pts", { n: String(d.score) })}</span>
+      </h3>
+      {d.why.length ? (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {d.why.map(([r, pts], i) => (
+            <li key={i} className="flex min-h-9 items-center justify-between gap-3 border-b border-nebula/60 text-[13.5px] text-haze last:border-0">
+              <span>{reason(r, digit)}</span>
+              <span className={pts < 0 ? "text-error" : "text-moon"}>{signed(pts)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={help}>{t("app.numbers.why_none")}</p>
+      )}
+    </section>
+  );
+}
+
+/** Why this number (board N4): every point behind one pick, the feng shui of the day, and the digits that just missed. */
+function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack: () => void }) {
+  const { t } = useSession();
+  const reason = useReason(full);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const c = full.core;
+  const value = pick.kind === "four" ? pick.p.value : `${pick.p.main.join(" ")} ${t("app.numbers.extra", { n: String(pick.p.extra) })}`;
+  const numbers = pick.kind === "four" ? [pick.p.value] : [...pick.p.main, pick.p.extra].map(String);
+  const digits = [...new Set(numbers.join("").split("").map(Number))].sort((a, b) => full.digits[b]!.score - full.digits[a]!.score || a - b);
+  const near = full.digits.map((d, i) => ({ i, score: d.score })).filter((d) => !digits.includes(d.i) && d.score !== 0).sort((a, b) => b.score - a.score).slice(0, 2);
+  const lp = c.lifePath > 9 ? c.lifePath % 9 || 9 : c.lifePath;
+  return (
+    <div className="flex flex-col gap-5">
+      <button type="button" onClick={onBack} className="btn-ghost self-start">‹ {t("app.numbers.why_back")}</button>
+      <div className="flex flex-col gap-1.5">
+        <p className="eyebrow text-accent">{t("app.numbers.why_meta", { format: t(pick.kind === "four" ? "app.numbers.format_four" : "app.numbers.format_sets"), rank: String(pick.rank), n: String(pick.p.resonance) })}</p>
+        <h1 ref={heading} tabIndex={-1} className={`m-0 font-mono font-medium tracking-[0.08em] outline-none ${pick.kind === "four" ? "text-4xl" : "text-2xl"}`}>
+          <span className="sr-only">{t("app.numbers.why_title")}: </span>
+          {value}
+        </h1>
+      </div>
+      {digits.map((d) => <DigitBlock key={d} full={full} digit={d} reason={reason} />)}
+      {pick.kind === "four" ? (
+        <section className="flex flex-col gap-1">
+          <h2 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_whole_title")}</h2>
+          {pick.p.sumIsA ? <p className={help}>{t("app.numbers.why_whole_a", { n: String(lp) })} · +2</p> : null}
+          {pick.p.sumIsB ? <p className={help}>{t("app.numbers.why_whole_b", { n: String(c.personalDay) })} · +2</p> : null}
+          {!pick.p.sumIsA && !pick.p.sumIsB ? <p className={help}>{t("app.numbers.why_whole_none")}</p> : null}
+        </section>
+      ) : (
+        <p className={help}>{t("app.numbers.why_sets_note")}</p>
+      )}
+      <section className="flex flex-col gap-1">
+        <h2 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_fs_title")}</h2>
+        <p className={help}>{t("app.numbers.why_fs", { kua: String(c.kua), el: t(EL_KEYS[c.kuaElement]), day: t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) }) })}</p>
+      </section>
+      {near.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_near_title")}</h2>
+          {near.map((d) => <DigitBlock key={d.i} full={full} digit={d.i} reason={reason} />)}
+        </section>
+      ) : null}
+      <p className="m-0 text-xs leading-relaxed text-muted">{t("app.numbers.why_note")}</p>
+    </div>
+  );
+}
+
+/** With a Daily pass (board N3): the top 5 in either format, the core numbers and the week ahead. */
+function PassNumbers() {
+  const { t, user } = useSession();
+  const tz = user?.timeZone ?? localTimeZone();
+  const { data, error } = useData<Full>("/api/numbers/today/full");
+  const [format, setFormat] = useState<"four" | "sets">("four");
+  const [open, setOpen] = useState<Pick | null>(null);
+  if (error) return <Failed error={error} />;
+  if (!data) return <Loading />;
+  if (open) return <Why full={data} pick={open} onBack={() => setOpen(null)} />;
+  const c = data.core;
+  const left = data.pass.daysLeft <= 1 ? t("app.numbers.pass_last") : t("app.numbers.pass_left", { n: String(data.pass.daysLeft) });
+  const sub = [formatDate(data.date, tz, t.locale), t("app.numbers.personal_day", { n: String(c.personalDay) }), t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) })].join(" · ");
+  const picks: Pick[] = format === "four" ? data.fourDigit.map((p, i) => ({ kind: "four", rank: i + 1, p })) : data.sets.map((p, i) => ({ kind: "sets", rank: i + 1, p }));
+  return (
+    <div className="flex flex-col gap-5">
+      <Header eyebrow={left} title={t("app.numbers.top_title")} intro={sub} />
+      <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
+      <ol className="m-0 flex list-none flex-col p-0">
+        {picks.map((pick) => (
+          <li key={pick.rank}>
+            <button type="button" onClick={() => setOpen(pick)} className="flex min-h-[60px] w-full items-center gap-3 border-0 border-b border-solid border-nebula bg-transparent px-1 text-left text-moon">
+              <span className="w-4 text-[13px] text-muted">{pick.rank}</span>
+              <span className="flex flex-1 flex-col gap-1.5">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className={`font-mono tracking-[0.08em] ${pick.kind === "four" ? "text-[22px]" : "text-base"}`}>{pick.kind === "four" ? pick.p.value : pick.p.main.join(" ")}</span>
+                  {pick.kind === "sets" ? (
+                    <span className="rounded-full border border-dashed border-accent px-2 py-0.5 font-mono text-[13px] text-accent">
+                      <span aria-hidden="true">{t("app.numbers.extra", { n: String(pick.p.extra) })}</span>
+                      <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.p.extra) })}</span>
+                    </span>
+                  ) : null}
+                </span>
+                <span aria-hidden="true" className="h-1 rounded bg-nebula">
+                  <span className="block h-1 rounded bg-accent" style={{ width: `${pick.p.resonance}%` }} />
+                </span>
+              </span>
+              <span className="w-9 text-right text-[12.5px] text-haze">
+                <span aria-hidden="true">{pick.p.resonance}</span>
+                <span className="sr-only">{t("app.numbers.resonance_sr", { n: String(pick.p.resonance) })}</span>
+              </span>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="flex-none text-muted"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
           </li>
         ))}
-      </ul>
-      <p className={`${help} mt-3`}>{t("app.numbers.pass_soon")}</p>
-      <p className={`${help} mt-1.5`}>{t("app.numbers.pass_note")}</p>
-    </section>
+      </ol>
+      <p className={help}>{t("app.numbers.resonance_note")}</p>
+
+      <section aria-labelledby="core-h" className="flex flex-col gap-2">
+        <h2 id="core-h" className="eyebrow m-0 text-accent">{t("app.numbers.core_title")}</h2>
+        <dl className="m-0 grid grid-cols-3 gap-2">
+          {[
+            [t("app.numbers.core_life_path"), String(c.lifePath)],
+            [t("app.numbers.core_kua"), `${c.kua} · ${t(EL_KEYS[c.kuaElement])}`],
+            [t("app.numbers.core_lucky"), data.luckyDigits.join(" ")]
+          ].map(([k, v]) => (
+            <div key={k} className="flex flex-col gap-1 rounded-xl border border-nebula bg-ink p-3">
+              <dt className="text-xs text-haze">{k}</dt>
+              <dd className="m-0 text-base">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-labelledby="wk-h" className="flex flex-col gap-2">
+        <h2 id="wk-h" className="eyebrow m-0 text-accent">{t("app.numbers.week_title")}</h2>
+        <ol className="m-0 flex list-none gap-1.5 p-0">
+          {data.week.map((d) => (
+            <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border border-nebula bg-ink px-0.5 py-2 text-xs">
+              <span className="text-haze">{weekdayOf(new Date(`${d.date}T12:00:00Z`), "UTC", t.locale, true)}</span>
+              <span className="text-base">{d.number}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+/** The Numbers home after set-up: the pass view with an active pass, otherwise the free number and the offer. */
+function NumbersHome() {
+  const { t } = useSession();
+  // Back from Stripe: the server asks Stripe directly, so the pass opens without waiting for the webhook.
+  const [back] = useState(() => new URLSearchParams(window.location.search).get("pass") === "back");
+  useEffect(() => {
+    if (back) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [back]);
+  const { data, error } = useData<Pass>(back ? "/api/pass?back=1" : "/api/pass");
+  const [tries, setTries] = useState(0);
+  const waiting = back && !!data && !data.active;
+  useEffect(() => {
+    if (!waiting || tries >= 10) return;
+    const id = window.setTimeout(() => (setTries((n) => n + 1), refreshData()), 4000);
+    return () => window.clearTimeout(id);
+  }, [waiting, tries, data]);
+  if (error) return <Failed error={error} />;
+  if (!data) return <Loading />;
+  if (data.active) return <PassNumbers />;
+  return (
+    <div className="flex flex-col gap-6">
+      <Header title={t("app.numbers.title")} />
+      <DayCard />
+      <PassList pass={data} waiting={waiting} />
+    </div>
   );
 }
 
@@ -280,9 +547,7 @@ function AccountNumbers() {
 
   return (
     <div data-page className="flex max-w-[560px] flex-col gap-6">
-      <Header title={t("app.numbers.title")} />
-      <DayCard />
-      <PassList />
+      <NumbersHome />
       <About />
       <Disclaimer />
       <div className="flex flex-col gap-3 border-t border-nebula pt-5">

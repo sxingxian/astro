@@ -34,6 +34,8 @@ describe("weekdayOf()", () => {
     const lateUtc = new Date("2026-11-28T20:30:00Z");
     expect(weekdayOf(lateUtc, "UTC")).toBe("Saturday");
     expect(weekdayOf(lateUtc, "Asia/Singapore")).toBe("Sunday");
+    expect(weekdayOf(lateUtc, "UTC", "en", true)).toBe("Sat");
+    expect(weekdayOf(lateUtc, "UTC", "zh", true)).toBe("周六");
   });
 });
 

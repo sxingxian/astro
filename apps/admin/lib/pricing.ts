@@ -7,7 +7,7 @@ export { money };
 
 type Product = (typeof schema.PRODUCTS)[number];
 type Currency = (typeof schema.CURRENCIES)[number];
-type Spread = "one" | "three";
+type Spread = (typeof schema.PRICE_SPREADS)[number];
 type Mode = (typeof schema.STRIPE_MODES)[number];
 
 /** Stripe's own limits for one charge; Astro adds none (owner's ruling, 29 Nov). */
@@ -15,8 +15,8 @@ export const STRIPE_MIN = 50;
 export const STRIPE_MAX = 99_999_999;
 export const RANGE_MESSAGE = "Each price must be between 0.50 and 999,999.99 (Stripe's limits).";
 
-const PRODUCT_NAME: Record<Product, string> = { ai_reading: "Astro AI reading", reader_reading: "Astro reader reading", challenge: "Astro challenge to a reading" };
-const SPREAD_NAME: Record<Spread, string> = { one: "One card", three: "Three pairs" };
+const PRODUCT_NAME: Record<Product, string> = { ai_reading: "Astro AI reading", reader_reading: "Astro reader reading", challenge: "Astro challenge to a reading", daily_pass: "Astro Daily pass" };
+const SPREAD_NAME: Record<Spread, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days" };
 
 export interface PriceRow {
   product: Product;
@@ -55,7 +55,7 @@ export async function listPrices(db: Db): Promise<PriceRow[]> {
   const rows = await db.select().from(schema.price);
   return schema.STRIPE_MODES.flatMap((mode) =>
   schema.PRODUCTS.flatMap((product) =>
-    (["one", "three"] as const).flatMap((spread) =>
+    schema.SPREADS_OF[product].flatMap((spread: Spread) =>
       schema.CURRENCIES.map((currency) => {
         const r = rows.find((x) => x.product === product && x.spread === spread && x.currency === currency && x.mode === mode);
         const set = !!r?.stripePriceId;
