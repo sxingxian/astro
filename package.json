@@ -20,7 +20,9 @@
     "cf:build:admin": "turbo run lint typecheck test build --filter=@astro/admin...",
     "cf:deploy:admin": "pnpm --filter @astro/admin run deploy",
     "cf:build:api": "turbo run lint typecheck test build --filter=@astro/api... --filter=@astro/web...",
-    "cf:deploy:api": "pnpm --filter @astro/api run deploy"
+    "cf:deploy:api": "pnpm --filter @astro/api run deploy",
+    "cf:build:admin-api": "turbo run lint typecheck test build --filter=@astro/admin-api...",
+    "cf:deploy:admin-api": "pnpm --filter @astro/admin-api run deploy"
   },
   "devDependencies": {
     "eslint": "^10.15.0",

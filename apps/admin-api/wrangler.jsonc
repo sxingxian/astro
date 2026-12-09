@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The admin portal's data Worker (free-plan design, Stage 3), Stage 0: measurement only. It answers
+  // astro.midnightpoetry.studio/admin/api/v2/* and nothing else; this route is more specific than astro-admin's
+  // /admin*, so it wins for those addresses only, and the browser sends the portal's sign-in cookie (path /admin).
+  "name": "astro-admin-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "astro.midnightpoetry.studio/admin/api/v2/*", "zone_name": "midnightpoetry.studio" }],
+  // Secrets, set in the Cloudflare dashboard (docs/DEPLOYMENT.md §36): DATABASE_URL (Neon, astro_admin role),
+  // BETTER_AUTH_SECRET (the same value as astro-admin), PASS_SECRET (new, 32+ characters).
+  "vars": { "ADMIN_URL": "https://astro.midnightpoetry.studio/admin" },
+  "keep_vars": true,
+  "observability": { "enabled": true },
+  // Next to the database in Singapore, as the other Astro Workers.
+  "placement": { "region": "aws:ap-southeast-1" },
+  "dev": { "ip": "127.0.0.1", "port": 8793, "local_protocol": "http", "upstream_protocol": "http" }
+}

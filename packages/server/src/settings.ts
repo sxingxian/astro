@@ -65,15 +65,22 @@ export async function getSetting<K extends SettingKey>(db: Pick<AnyDb, "select">
   return parsed?.success ? parsed.data : (SETTINGS[key].default as SettingValue<K>);
 }
 
-/** Several settings in one query, each falling back to its default. */
-export async function getSettings<K extends SettingKey>(db: Pick<AnyDb, "select">, keys: readonly K[]): Promise<{ [P in K]: SettingValue<P> }> {
-  const rows = await db.select().from(schema.appSetting).where(inArray(schema.appSetting.key, keys as unknown as string[]));
+/** The query behind `getSettings`, for a batch; read its rows with `parseSettings`. */
+export const settingsQuery = (db: Pick<AnyDb, "select">, keys: readonly SettingKey[]) => db.select().from(schema.appSetting).where(inArray(schema.appSetting.key, keys as unknown as string[]));
+
+/** Each setting from the stored rows, falling back to its default. Never throws on bad data. */
+export function parseSettings<K extends SettingKey>(rows: readonly { key: string; value: unknown }[], keys: readonly K[]): { [P in K]: SettingValue<P> } {
   const out = {} as { [P in K]: SettingValue<P> };
   for (const k of keys) {
     const parsed = parseSetting(k, rows.find((r) => r.key === k)?.value);
     out[k] = (parsed.success ? parsed.data : SETTINGS[k].default) as SettingValue<typeof k>;
   }
   return out;
+}
+
+/** Several settings in one query, each falling back to its default. */
+export async function getSettings<K extends SettingKey>(db: Pick<AnyDb, "select">, keys: readonly K[]): Promise<{ [P in K]: SettingValue<P> }> {
+  return parseSettings(await settingsQuery(db, keys), keys);
 }
 
 /**
