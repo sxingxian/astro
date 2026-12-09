@@ -1,10 +1,12 @@
+import { confirmPasses, passView, startPassCheckout, activePass } from "@astro/app-core/paid/pass";
 import { clearProfile, nextChangeAt, openProfile, readProfileRow, saveSchema, sealProfile, toProfile, writeProfile } from "@astro/app-core/numbers";
 import { localDay } from "@astro/draw";
-import { personalFreeNumbers } from "@astro/numbers";
+import { personalFreeNumbers, personalNumbers } from "@astro/numbers";
 import { getSetting } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
 import { fail, failure, mutation } from "../mutate";
+import { countryOf, stripeOf } from "./ask";
 
 /** Saving and reading need the switch on and both keys set; turning off works whenever the data key is set. */
 async function closed(c: C, needSwitch: boolean): Promise<Response | null> {
@@ -77,8 +79,66 @@ export function numbersRoutes(app: App) {
       const today = localDay(new Date(c.get("now")()), w.tz);
       // A birth date later than the person's today can only follow a time-zone change; show nothing rather than fail.
       if (profile.birth > today) return fail(c, 404, "no_profile");
-      // Only the number of the day: the lists (and the seed key) are for the Daily pass, in Part B.
+      // Only the number of the day: the lists (and the seed key) are for the Daily pass (/numbers/today/full).
       return c.json(personalFreeNumbers({ profile, today }));
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  /** The Daily pass: the active one and what's for sale. Sold only while Numbers is on (Zi Wei joins in its Part C). */
+  app.get("/pass", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const env = c.get("env");
+      const db = c.get("db")();
+      const now = new Date(c.get("now")());
+      const stripeFor = stripeOf(c, env);
+      // Back from Stripe: ask Stripe directly rather than wait for the webhook.
+      if (c.req.query("back") && stripeFor) await confirmPasses(db, stripeFor, w.uid, now);
+      c.header("cache-control", "no-store");
+      return c.json(await passView(db, w.uid, countryOf(c), w.tz, now, stripeFor));
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  app.post(
+    "/pass/checkout",
+    mutation(z.object({ days: z.union([z.literal(14), z.literal(30)]) }), async (c, { user, body }) => {
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      // Stripe sends the receipt to this address, so it must be the person's own.
+      if (!user.emailVerified) return fail(c, 403, "email_not_verified");
+      const env = c.get("env");
+      const out = await startPassCheckout(
+        { db: c.get("db")(), now: new Date(c.get("now")()), stripeFor: stripeOf(c, env), appUrl: env.APP_URL },
+        { userId: user.uid, email: user.email, days: body.days, country: countryOf(c), tz: user.tz }
+      );
+      return out.outcome === "paused" ? fail(c, 409, "paused") : c.json(out);
+    })
+  );
+
+  /** Everything the Daily pass opens for today. The pass is checked here on every call; 402 without one. */
+  app.get("/numbers/today/full", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const db = c.get("db")();
+      const env = c.get("env");
+      const today = localDay(new Date(c.get("now")()), w.tz);
+      c.header("cache-control", "no-store");
+      const [pass, row] = await Promise.all([activePass(db, w.uid, today), readProfileRow(db, w.uid)]);
+      if (!pass) return fail(c, 402, "pass_needed");
+      if (!row?.sealed) return fail(c, 404, "no_profile");
+      const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
+      if (profile.birth > today) return fail(c, 404, "no_profile");
+      return c.json({ pass, ...(await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed! })) });
     } catch (e) {
       return failure(c, e);
     }
