@@ -5,6 +5,7 @@ import { readerFlaggedEmail, readingReadyEmail, type Mail, type WorkersAi } from
 import { drawnCards, drawnGuidance, isOwnDeck } from "./cards";
 import { runChallengeStep } from "./challenge";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
+import { tellPartner, type TellPartner } from "./partner";
 import { deliver, deliverAnswer } from "./reader/reply";
 import { performRefund, requestRefund, type RefundReason } from "./refund";
 import { parseCheck, parseDraft, type Draft } from "./replies";
@@ -27,6 +28,8 @@ export interface PipelineDeps {
   mail: (m: Mail) => Promise<void>;
   appUrl: string;
   stripeFor: StripeFor;
+  /** Tells the partner (Metadosi) that one of its orders is ready or refunded; missing when no partner is linked. */
+  tellPartner?: TellPartner;
 }
 
 type Checks = Partial<Record<"check_1" | "check_2", { pass: boolean; issues: string[] }>>;
@@ -40,13 +43,14 @@ export const ROLE_OF: Record<Exclude<StepMessage["step"], "refund">, Role> = { w
  */
 export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<void> {
   if (msg.challenge) return runChallengeStep(deps, msg);
-  if (msg.step === "refund") return performRefund({ db: deps.db, stripeFor: deps.stripeFor, mail: deps.mail, appUrl: deps.appUrl, now: deps.now }, msg.readingId);
+  if (msg.step === "refund") return performRefund({ db: deps.db, stripeFor: deps.stripeFor, mail: deps.mail, appUrl: deps.appUrl, now: deps.now, tellPartner: deps.tellPartner }, msg.readingId);
   if (msg.step === "screen_1" || msg.step === "screen_2") return runScreen(deps, msg);
   const { db } = deps;
   const [r] = await db
-    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale, season: sql<string | null>`(select season from draw_session where id = ${schema.paidReading.drawSessionId})` })
+    .select({ id: schema.paidReading.id, status: schema.paidReading.status, step: schema.paidReading.step, tries: schema.paidReading.tries, revised: schema.paidReading.revised, spread: schema.paidReading.spread, question: schema.paidReading.question, services: schema.paidReading.services, draft: schema.paidReading.draft, checks: schema.paidReading.checks, drawSessionId: schema.paidReading.drawSessionId, readyDay: schema.paidReading.localDay, email: schema.user.email, locale: schema.user.locale, lang: schema.paidReading.locale, partner: schema.paidReading.partnerSubject, season: sql<string | null>`(select season from draw_session where id = ${schema.paidReading.drawSessionId})` })
     .from(schema.paidReading)
-    .innerJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
+    // A partner's order has no person here (no email): its partner is told instead.
+    .leftJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, msg.readingId));
   if (!r || r.status !== "writing" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId) return;
   const now = deps.now();
@@ -114,9 +118,11 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     return;
   }
   if (await advance(db, r.id, msg, { checks: nextChecks, status: "ready", step: null, readyAt: now }, now)) {
+    // A partner's order: paid in Stars already, so nothing to charge; the partner fetches it and tells the person.
+    if (r.partner) return void (await tellPartner(db, deps.tellPartner, r.id, now));
     // Delivered: now the held card is charged (the sweep tries again if Stripe doesn't answer).
     await captureReading(deps, r.id, now);
-    await deps.mail(readingReadyEmail(r.email, r.season ? "season" : r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
+    if (r.email) await deps.mail(readingReadyEmail(r.email, r.season ? "season" : r.spread, new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}/ask/${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
 }
 

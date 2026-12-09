@@ -416,7 +416,9 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
   const [r] = await db
     .select()
     .from(schema.paidReading)
-    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId)));
+    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId)))
+    // The person's own reading, so never a partner's Stars order (those have no person here).
+    .then((rows) => rows.flatMap((x) => (x.currency === "xtr" ? [] : [{ ...x, userId, currency: x.currency }])));
   if (!r) return null;
   const services = r.services as Record<string, { company: string }> | null;
   const reading = r.drawSessionId ? await getReading(db, { kind: "user", userId, timeZone: r.timeZone }, r.drawSessionId).catch(() => null) : null;

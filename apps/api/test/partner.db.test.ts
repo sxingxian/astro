@@ -50,7 +50,7 @@ describe("partner calls: who may call", () => {
     expect(await call("status", {})).toEqual({ ok: false, error: "rate_limited" });
     limited = false;
     await on(false);
-    expect(await call("status", {})).toEqual({ ok: true, data: { on: false, paused: false } });
+    expect(await call("status", {})).toEqual({ ok: true, data: { on: false, paused: false, insights: false } });
     expect(await call("startDraw", { person: randomUUID(), spread: "one", timeZone: "Asia/Singapore", deck: "astro" })).toEqual({ ok: false, error: "off" });
     expect(await call("forgetPerson", { person: randomUUID() })).toEqual({ ok: true, data: { deleted: 0 } });
   });

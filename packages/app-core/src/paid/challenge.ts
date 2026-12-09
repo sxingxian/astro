@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, schema, type AnyDb, type SQL } from "@astro/db";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, schema, sql, type AnyDb, type SQL } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
 import { createCheckoutSession, createRefund, expireCheckoutSession, getSetting, retrieveCheckoutSession, StripeError } from "@astro/server";
 import { drawnCards, drawnGuidance, isOwnDeck } from "./cards";
@@ -92,7 +92,8 @@ export async function requestChallenge(deps: ChallengeDeps, userId: string, read
   if (!UUID.test(readingId)) return { outcome: "missing" };
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ id: pr.id, userId: pr.userId, kind: pr.kind, status: pr.status, spread: pr.spread, currency: pr.currency, email: schema.user.email })
+    // An app reading (joined to its person), so never a partner's Stars order: its currency is the app's.
+    .select({ id: pr.id, userId: schema.user.id, kind: pr.kind, status: pr.status, spread: pr.spread, currency: sql<"sgd" | "usd">`${pr.currency}`, email: schema.user.email })
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.userId))
     .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "ai"), eq(pr.status, "ready")));

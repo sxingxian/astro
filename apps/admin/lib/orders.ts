@@ -12,7 +12,8 @@ export interface OrderRow {
   email: string;
   kind: "ai" | "reader";
   spread: "one" | "three";
-  currency: "sgd" | "usd";
+  /** xtr: Telegram Stars, a partner's order (spec 2026-12-10). */
+  currency: "sgd" | "usd" | "xtr";
   amountMinor: number;
   /** Paid in Stripe's test mode (no real money) or live mode. */
   stripeMode: "test" | "live";
@@ -55,7 +56,8 @@ const REFUNDABLE = ["picking", "writing", "ready", "offered", "queued", "claimed
 const p = schema.paidReading;
 const columns = {
   id: p.id,
-  email: schema.user.email,
+  // A partner's order has no Astro account: it shows as "Telegram", the partner's random id never shown.
+  email: sql<string>`coalesce(${schema.user.email}, 'Telegram (Metadosi)')`,
   kind: p.kind,
   spread: p.spread,
   currency: p.currency,
@@ -103,7 +105,7 @@ export async function listOrders(db: Db, staff: Staff, q: { status?: OrderRow["s
   const rows = await db
     .select(columns)
     .from(p)
-    .innerJoin(schema.user, eq(schema.user.id, p.userId))
+    .leftJoin(schema.user, eq(schema.user.id, p.userId))
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(p.createdAt), desc(p.id))
     .limit(PAGE + 1);
@@ -115,7 +117,7 @@ export async function listOrders(db: Db, staff: Staff, q: { status?: OrderRow["s
 export async function getOrder(db: Db, staff: Staff, id: string): Promise<OrderRow | null> {
   allow(staff, "orders.view");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const [r] = await db.select(columns).from(p).innerJoin(schema.user, eq(schema.user.id, p.userId)).where(eq(p.id, id));
+  const [r] = await db.select(columns).from(p).leftJoin(schema.user, eq(schema.user.id, p.userId)).where(eq(p.id, id));
   return r ? shape(r) : null;
 }
 
@@ -134,7 +136,8 @@ export async function refundOrder(db: Db, deps: OrderDeps, staff: Staff, id: str
   if (!r) throw new HttpError(409, "not_refundable");
   await deps.send({ readingId: r.id, step: "refund", tries: 0 });
   await deps.audit({ action: "order.refund", entity: "paid_reading", entityId: r.id, summary: { readingId: r.id, amount: r.amountMinor, currency: r.currency, reason } });
-  const [person] = await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, r.userId));
+  // A partner's order has no person here: its partner is told by the refund step and refunds the Stars.
+  const [person] = r.userId ? await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, r.userId)) : [];
   const to = await ownerEmail(db);
   if (to) await deps.sendMail(manualRefundEmail(to, { amount: money(r.currency, r.amountMinor), account: person?.email ?? "", by: staff.email, reason, at: now }, deps.emailT));
 }
