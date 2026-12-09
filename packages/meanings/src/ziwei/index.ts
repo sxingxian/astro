@@ -1,0 +1,82 @@
+import { AUX_STARS, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace } from "@astro/ziwei";
+import { ziweiEn } from "./en";
+import type { AuxStarText, MainStarText, MutagenText, PalaceText, ZiweiLibrary } from "./types";
+import { ziweiZh } from "./zh";
+
+export type { AuxStarText, Labels, MainStarText, MutagenText, PalaceText, ZiweiLibrary } from "./types";
+
+/**
+ * Astro's Zi Wei library (spec 2026-12-09-ziwei-design §12): a separate entry (`@astro/meanings/ziwei`), loaded only
+ * by Zi Wei screens. Owner overrides use the keys "ziwei.<kind>.<key>.<field>" with the same drafts, publish and
+ * history as card meanings.
+ */
+export const ZIWEI_PREFIX = "ziwei.";
+
+export const ziweiLibrary = (locale: "en" | "zh"): ZiweiLibrary => (locale === "zh" ? ziweiZh : ziweiEn);
+
+/** Every editable field: its override key, a label for the portal, and a length limit (characters). */
+export interface ZiweiField {
+  key: string;
+  label: string;
+  max: number;
+}
+
+const k = (kind: string, id: string, field: string) => `${ZIWEI_PREFIX}${kind}.${id}.${field}`;
+
+export const ZIWEI_FIELDS: readonly ZiweiField[] = [
+  ...PALACES.flatMap((p) => [
+    { key: k("palace", p, "name"), label: `${p}: name`, max: 30 },
+    { key: k("palace", p, "short"), label: `${p}: one line`, max: 80 },
+    { key: k("palace", p, "about"), label: `${p}: about`, max: 700 }
+  ]),
+  ...MAIN_STARS.flatMap((s) => [
+    { key: k("star", s, "name"), label: `${s}: name`, max: 30 },
+    { key: k("star", s, "keywords"), label: `${s}: keywords (three, comma separated)`, max: 120 },
+    { key: k("star", s, "portrait"), label: `${s}: portrait`, max: 900 },
+    { key: k("star", s, "dim"), label: `${s}: when dim`, max: 300 }
+  ]),
+  ...AUX_STARS.flatMap((s) => [
+    { key: k("star", s, "name"), label: `${s}: name`, max: 30 },
+    { key: k("star", s, "about"), label: `${s}: about`, max: 500 }
+  ]),
+  ...MUTAGENS.flatMap((m) => [
+    { key: k("mutagen", m, "name"), label: `${m}: name`, max: 30 },
+    { key: k("mutagen", m, "about"), label: `${m}: about`, max: 500 }
+  ]),
+  ...BRIGHTNESS.map((b) => ({ key: k("label", `brightness_${b}`, "text"), label: `brightness ${b}`, max: 20 })),
+  ...BUREAUS.map((b) => ({ key: k("label", `bureau_${b}`, "text"), label: `bureau ${b}`, max: 30 }))
+];
+
+const keywords = (text: string | undefined, fallback: readonly [string, string, string]): readonly [string, string, string] => {
+  if (text === undefined) return fallback;
+  const parts = text.split(/[,，、]/).map((p) => p.trim()).filter(Boolean);
+  return parts.length === 3 ? [parts[0]!, parts[1]!, parts[2]!] : fallback;
+};
+
+/** The library in a language with the owner's published overrides applied. */
+export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string, string>>): ZiweiLibrary {
+  const lib = ziweiLibrary(locale);
+  const o = (kind: string, id: string, field: string) => overrides[k(kind, id, field)];
+  return {
+    palaces: lib.palaces.map((p) => ({ ...p, name: o("palace", p.palace, "name") ?? p.name, short: o("palace", p.palace, "short") ?? p.short, about: o("palace", p.palace, "about") ?? p.about })),
+    mainStars: lib.mainStars.map((s) => ({
+      ...s,
+      name: o("star", s.star, "name") ?? s.name,
+      keywords: keywords(o("star", s.star, "keywords"), s.keywords),
+      portrait: o("star", s.star, "portrait") ?? s.portrait,
+      dim: o("star", s.star, "dim") ?? s.dim
+    })),
+    auxStars: lib.auxStars.map((s) => ({ ...s, name: o("star", s.star, "name") ?? s.name, about: o("star", s.star, "about") ?? s.about })),
+    mutagens: lib.mutagens.map((m) => ({ ...m, name: o("mutagen", m.mutagen, "name") ?? m.name, about: o("mutagen", m.mutagen, "about") ?? m.about })),
+    labels: {
+      brightness: Object.fromEntries(BRIGHTNESS.map((b) => [b, o("label", `brightness_${b}`, "text") ?? lib.labels.brightness[b]])) as ZiweiLibrary["labels"]["brightness"],
+      bureau: Object.fromEntries(BUREAUS.map((b) => [b, o("label", `bureau_${b}`, "text") ?? lib.labels.bureau[b]])) as ZiweiLibrary["labels"]["bureau"]
+    }
+  };
+}
+
+/** Look-ups by key. */
+export const palaceText = (lib: ZiweiLibrary, p: Palace): PalaceText => lib.palaces.find((x) => x.palace === p)!;
+export const mainStarText = (lib: ZiweiLibrary, s: MainStar): MainStarText => lib.mainStars.find((x) => x.star === s)!;
+export const auxStarText = (lib: ZiweiLibrary, s: AuxStar): AuxStarText => lib.auxStars.find((x) => x.star === s)!;
+export const mutagenText = (lib: ZiweiLibrary, m: Mutagen): MutagenText => lib.mutagens.find((x) => x.mutagen === m)!;

@@ -1,0 +1,59 @@
+import type { Brightness, Bureau, MainStar, AuxStar, Mutagen, Palace } from "@astro/ziwei";
+
+/**
+ * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
+ * Batch 1: palaces, stars, transformations and labels. Star-in-palace meanings and the monthly and daily lines
+ * come in later batches. Overrides use the keys "ziwei.<kind>.<key>.<field>".
+ */
+
+export interface PalaceText {
+  palace: Palace;
+  /** Display name, e.g. "Life", "Inner life". */
+  name: string;
+  /** What this palace covers, in one short line (2–8 words). */
+  short: string;
+  /** What the palace is about, written to the person: 40–80 words. */
+  about: string;
+}
+
+export interface MainStarText {
+  star: MainStar;
+  /** Astro's name for the star, e.g. "Emperor". Shown after the pinyin: "Zi Wei · Emperor". */
+  name: string;
+  pinyin: string;
+  keywords: readonly [string, string, string];
+  /** The star as a character: its gifts and its shadow, 60–110 words. */
+  portrait: string;
+  /** One line for when it sits dim (陷 or 不): 10–30 words. */
+  dim: string;
+}
+
+export interface AuxStarText {
+  star: AuxStar;
+  name: string;
+  pinyin: string;
+  /** Helpful, difficult, or neither (禄存, 天马). */
+  kind: "helpful" | "difficult" | "other";
+  /** What it adds to a palace: 25–60 words. */
+  about: string;
+}
+
+export interface MutagenText {
+  mutagen: Mutagen;
+  name: string;
+  /** What it marks on a star: 25–50 words. */
+  about: string;
+}
+
+export interface Labels {
+  brightness: Record<Brightness, string>;
+  bureau: Record<Bureau, string>;
+}
+
+export interface ZiweiLibrary {
+  palaces: readonly PalaceText[];
+  mainStars: readonly MainStarText[];
+  auxStars: readonly AuxStarText[];
+  mutagens: readonly MutagenText[];
+  labels: Labels;
+}
