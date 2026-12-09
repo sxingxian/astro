@@ -1,5 +1,5 @@
 import { wording, type Locale } from "@/content/copy";
-import { chapterLabel, PAGES } from "@/content/site";
+import { plainLabel, PAGES } from "@/content/site";
 import { ChapterIntro } from "./Chapter";
 
 const SEASONS = ["lny", "mid", "nye", "bday"] as const;
@@ -12,7 +12,7 @@ export function SeasonsChapter({ lang = "en" }: { lang?: Locale } = {}) {
   return (
     <section id="seasons" aria-labelledby="h-seasons" tabIndex={-1} className="border-t border-accent/10 px-5 py-28 sm:px-10">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-12">
-        <ChapterIntro label={chapterLabel("seasons", copy("landing.seasons.chapter"))} titleId="h-seasons" title={copyLines("landing.seasons.title")} lede={copy("landing.seasons.lede")} />
+        <ChapterIntro label={plainLabel(copy("landing.seasons.chapter"))} titleId="h-seasons" title={copyLines("landing.seasons.title")} lede={copy("landing.seasons.lede")} />
         <ul aria-label={copy("landing.seasons.list_label")} className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">
           {SEASONS.map((s) => (
             <li key={s} className="panel flex flex-col gap-3 p-6" data-anim="reveal">

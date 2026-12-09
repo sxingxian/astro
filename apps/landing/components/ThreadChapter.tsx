@@ -1,5 +1,5 @@
 import { wording, type Locale } from "@/content/copy";
-import { chapterLabel, threadExample } from "@/content/site";
+import { plainLabel, threadExample } from "@/content/site";
 import { CardFace } from "@astro/ui";
 import { ChapterIntro } from "./Chapter";
 
@@ -35,7 +35,7 @@ export function ThreadChapter({ lang = "en" }: { lang?: Locale } = {}) {
             {copy("landing.thread.check_in")} <span className="text-accent">{copy("landing.thread.check_in_question")}</span>
           </p>
         </div>
-        <ChapterIntro label={chapterLabel("thread", copy("landing.thread.chapter"))} titleId="h-thread" title={copyLines("landing.thread.title")} lede={copy("landing.thread.lede")} />
+        <ChapterIntro label={plainLabel(copy("landing.thread.chapter"))} titleId="h-thread" title={copyLines("landing.thread.title")} lede={copy("landing.thread.lede")} />
       </div>
     </section>
   );

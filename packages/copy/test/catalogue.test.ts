@@ -25,7 +25,7 @@ describe("catalogue", () => {
     for (const e of entries) expect([...e.placeholders].sort(), e.key).toEqual(e.format === "doc" ? [] : placeholdersIn(e.default));
   });
   it("covers the landing page", () => {
-    expect(catalogue["landing.hero.title"].default).toBe("Every day,\none card turns.");
+    expect(catalogue["landing.hero.title"].default).toBe("A card for today.\nA chart for your life.");
     expect(catalogue["landing.final.title"].default).toBe("Tonight's card is waiting.");
   });
 });

@@ -1129,3 +1129,27 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 - **Portal → Orders** lists Telegram orders as "Telegram (Metadosi)", priced in ⭐. **Refund** works on them too: Astro marks the order refunded and Metadosi returns the Stars.
 - They count towards the AI safety stop and the daily AI spending cap, like any AI reading.
 - Astro never gets the person's Telegram details: only Metadosi's random id. Their question is kept like an app question; "Forget my readings" in the bot removes it and the insight, keeping only the payment record.
+
+## 43. Landing v4: three ways to read, and a page for each
+
+> **Why:** The landing page now covers all three ways to read: tarot, guidance cards and Zi Wei Dou Shu. The opening keeps its centred look; its single card back became three (a guidance card, the tarot card back and a small Zi Wei chart), each opening its section. As you scroll, the three ways turn from one into the next. Each way also has its own page for search engines: `/tarot/`, `/guidance-cards/` and `/zi-wei-dou-shu/`, in English and under `/zh/`. That makes 8 pages in the sitemap, each with its own title, description, share image and questions. No page scrolls sideways on a phone. Design: docs/spec/2026-12-10-home-v4-design.md.
+
+**Merge order:** switch on **guidance cards** (§37, **Portal → Site settings → Guidance cards → Offer guidance cards**) and the **Chart tab** (§40, **Portal → Site settings → Zi Wei Dou Shu → Show the Chart tab**) first. The landing page goes live on merge, and it sends people to both. No secrets, no database update.
+
+**Portal wording:** **Portal → Text → Landing** (English and 中文) has new groups: **Opening** (including the three ways' labels), **Side menu**, **Three ways**, **Tarot**, **Guidance card**, **Zi Wei Dou Shu**, and one group per service page. The groups for the old Deck, Pairs and Your deck chapters are gone; anything you edited there no longer shows. The opening's headline is now "A card for today. / A chart for your life." (中文 "今天，抽一张牌。/ 一生，排一张盘。").
+
+**After the merge, once (about 10 minutes):**
+
+1. Wait until **Workers & Pages → astro-landing** shows **Success** under Deployments.
+2. **Search Console → URL inspection**: for each new page, paste the address → **Request indexing**: `https://astro.midnightpoetry.studio/tarot/`, `/guidance-cards/`, `/zi-wei-dou-shu/`, `/zh/tarot/`, `/zh/guidance-cards/`, `/zh/zi-wei-dou-shu/`. The sitemap brings them in anyway; this is faster.
+3. Bing and Yahoo: nothing to do. The deploy's IndexNow ping names all 8 pages.
+
+**Check afterwards:**
+
+1. `https://astro.midnightpoetry.studio/sitemap.xml` lists 8 pages.
+2. On a phone, open the home page: three objects at the top (guidance card, tarot card back, chart). Tapping **Tarot** scrolls to the tarot section. Swiping sideways never moves the page.
+3. **validator.schema.org → Fetch URL** → `https://astro.midnightpoetry.studio/zi-wei-dou-shu/`: Organization, WebSite, BreadcrumbList and FAQPage, no errors.
+4. Paste `https://astro.midnightpoetry.studio/zi-wei-dou-shu/` into a chat: the preview shows the chart image and the Zi Wei title.
+5. **astro-landing → Deployments → the latest → View build log**: `indexnow: told search engines about 8 pages (200)` or `(202)`.
+
+**Workers Free:** the landing page is still plain files. No Worker runs when someone visits.

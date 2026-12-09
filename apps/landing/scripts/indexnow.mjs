@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 
 export const KEY = "d530c086027c1278ea293d1e233f6e4e";
 export const HOST = "astro.midnightpoetry.studio";
-export const URLS = [`https://${HOST}/`, `https://${HOST}/zh/`];
+// Every page of the landing site, in both languages (content/site.ts pageHref).
+export const URLS = ["/", "/tarot/", "/guidance-cards/", "/zi-wei-dou-shu/"].flatMap((p) => [`https://${HOST}${p}`, `https://${HOST}/zh${p}`]);
 const ENDPOINT = "https://api.indexnow.org/indexnow";
 
 /** Returns 0 whatever happens: a search engine being slow or down must never block a release. */

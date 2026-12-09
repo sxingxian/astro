@@ -13,7 +13,8 @@ export function Shell({ lang, children }: { lang: Locale; children: ReactNode })
     <html lang={HTML_LANG[lang]} className={`${ui.variable} ${mono.variable}`}>
       <body>
         <a className="skip-link" href="#main">{copy("landing.skip_link")}</a>
-        <main id="main" tabIndex={-1} className="outline-none">
+        {/* overflow-x: clip keeps every page from scrolling sideways, without breaking position: sticky. */}
+        <main id="main" tabIndex={-1} className="overflow-x-clip outline-none">
           {children}
         </main>
       </body>
