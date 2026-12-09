@@ -17,6 +17,15 @@
         "COPY_SOURCE_URL"
       ]
     },
+    "@astro/api#build": {
+      "dependsOn": [
+        "^build",
+        "@astro/web#build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
     "lint": {},
     "typecheck": {
       "dependsOn": [
