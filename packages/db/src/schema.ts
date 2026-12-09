@@ -870,3 +870,29 @@ export const ziweiProfile = pgTable(
     check("ziwei_profile_key_version_check", sql`${t.keyVersion} >= 1`)
   ]
 );
+
+/* ---------- Numbers (spec 2026-12-09-numbers §9) ---------- */
+
+/**
+ * A person's Numbers details (date of birth, "calculate as", Expression number, Cantonese sounds on/off), sealed with
+ * AES-GCM under the NUMBERS_DATA_KEY secret (12-byte IV first, then the ciphertext; the user id is bound in as extra
+ * data). Separate from the Zi Wei profile (owner, 9 Dec). Turning Numbers off empties `sealed` but keeps the dates,
+ * so deleting and saving again can't get round the change limit.
+ */
+export const numbersProfile = pgTable(
+  "numbers_profile",
+  {
+    userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+    sealed: bytea("sealed"),
+    keyVersion: smallint("key_version").notNull().default(1),
+    /** The first save: changes are free for 24 hours after it. */
+    savedAt: ts("saved_at").notNull().defaultNow(),
+    /** The last save or change: after the first day, the next change is 30 days after this. */
+    changedAt: ts("changed_at").notNull().defaultNow(),
+    changeCount: integer("change_count").notNull().default(0)
+  },
+  (t) => [
+    check("numbers_profile_sealed_check", sql`${t.sealed} is null or octet_length(${t.sealed}) between 29 and 1024`),
+    check("numbers_profile_key_version_check", sql`${t.keyVersion} >= 1`)
+  ]
+);

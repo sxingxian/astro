@@ -187,7 +187,10 @@ const vars: Record<string, string> = {
   STRIPE_LIVE_WEBHOOK_SECRET: WEBHOOK_SECRET.live,
   STRIPE_API_URL: `http://127.0.0.1:${STRIPE_PORT}`,
   AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
-  AI_GATEWAY_URL: `http://127.0.0.1:${AI_PORT}/gateway`
+  AI_GATEWAY_URL: `http://127.0.0.1:${AI_PORT}/gateway`,
+  // Numbers (development values; the tab still stays hidden until numbers_enabled is on).
+  NUMBERS_DATA_KEY: "4".repeat(64),
+  NUMBERS_SEED_KEY: "local-stack-numbers-seed-0123456789abcdef"
 };
 run(api, ["--port", String(API_PORT), "--inspector-port", "9236", ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])]);
 

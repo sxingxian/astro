@@ -171,6 +171,8 @@ function startWorker(wsProxy: string): ChildProcess {
     STRIPE_API_URL: "http://127.0.0.1:8798",
     AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
     ZIWEI_DATA_KEY: "1".repeat(64),
+    NUMBERS_DATA_KEY: "2".repeat(64),
+    NUMBERS_SEED_KEY: "cpu-budget-numbers-seed-0123456789abcdef",
     AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway"
   };
   const cli = ["exec", "wrangler", "dev", "--local", ...(entry ? [entry] : []), "--port", String(PORT), "--host", `127.0.0.1:${PORT}`, "--inspector-port", String(INSPECTOR)];
@@ -399,6 +401,14 @@ try {
     await call({ method: "PUT", path: "/api/ziwei/me", cookie: zw.cookie, body: () => zwBody });
     await check("/api/ziwei/me (open a chart)", { path: "/api/ziwei/me", cookie: zw.cookie }, (r) => r.status === 200, budget);
     await setSetting("ziwei_enabled", false);
+    // Numbers (Part A): saving seals the details; the free view opens them and works out the person's whole day.
+    await setSetting("numbers_enabled", true);
+    const nbBody = { birth: "1990-05-14", calculateAs: "male", expression: 7, sounds: true, understood: true };
+    await check("PUT /api/numbers/me (seal details)", async () => ({ method: "PUT", path: "/api/numbers/me", cookie: (await freshPerson()).cookie, body: () => nbBody }), (r) => r.status === 200, budget);
+    const nb = await freshPerson();
+    await call({ method: "PUT", path: "/api/numbers/me", cookie: nb.cookie, body: () => nbBody });
+    await check("/api/numbers/today (open details, work out the day)", { path: "/api/numbers/today", cookie: nb.cookie }, (r) => r.status === 200, budget);
+    await setSetting("numbers_enabled", false);
     // Seasonal spreads (Plan 5 Part 4b): a birthday today opens the Birthday spread (one deck of 78, three picks).
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
     const seasonKey = `birthday-${today.slice(0, 4)}`;

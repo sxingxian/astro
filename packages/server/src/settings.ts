@@ -48,6 +48,8 @@ export const SETTINGS = {
   telegram_partner_on: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Zi Wei Dou Shu (Part B): shows the Chart tab and lets people save a chart. Off: no Chart tab; saved charts stay.
   ziwei_enabled: { schema: z.boolean(), default: false, action: "settings.edit" },
+  // Numbers (numerology and feng shui, Part A): shows the Numbers tab. Off: no tab; saved details stay.
+  numbers_enabled: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Business details shown in the legal pages. Legal pages can't be published while any is empty.
   business_name: { schema: z.string().trim().max(120), default: "", action: "business.edit" },
   business_uen: { schema: z.string().trim().max(20), default: "", action: "business.edit" },

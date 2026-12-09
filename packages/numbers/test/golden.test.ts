@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateNumbers, personalFree, personalNumbers } from "../src/index.ts";
+import { dateNumbers, personalFree, personalFreeNumbers, personalNumbers } from "../src/index.ts";
 
 // The spec's worked examples (docs/spec/2026-12-09-numbers-design.md §4, §4b), made with the test key. If these
 // change, every person's numbers change: bump ALGO_VERSION and say so in the spec.
@@ -34,6 +34,16 @@ describe("golden: the spec's worked example", () => {
   it("free shows the number of the day and nothing else", async () => {
     const r = await personalNumbers({ userId: "u_123", profile: PROFILE, today: "2026-12-09", key: KEY });
     expect(personalFree(r)).toEqual({ version: "v1", date: "2026-12-09", numberOfTheDay: 5, personalDay: 5 });
+  });
+
+  it("the light free view always matches the full one", async () => {
+    for (let u = 0; u < 40; u++) {
+      const profile = { birth: `${1945 + u}-${String(1 + (u % 12)).padStart(2, "0")}-${String(1 + ((u * 5) % 28)).padStart(2, "0")}`, calculateAs: u % 2 ? "male" : "female", expression: u % 4 ? null : 7, sounds: u % 3 !== 0 } as const;
+      for (const today of ["2026-01-01", "2026-06-15", "2026-12-09", "2027-02-05"]) {
+        const full = await personalNumbers({ userId: `u${u}`, profile, today, key: KEY });
+        expect(personalFreeNumbers({ profile, today })).toEqual(personalFree(full));
+      }
+    }
   });
 });
 

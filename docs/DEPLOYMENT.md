@@ -1083,3 +1083,35 @@ Turning it off hides the tab again. Saved charts stay, and people can still dele
 6. **Desktop:** the side menu no longer lists Patterns (it's in **Journal**, at the top); the chart sits on the left with the palace in words on the right.
 
 **Workers Free:** charts are worked out in the browser, never by a Worker. Saving checks the chart's shape and encrypts it (well under 1 ms CPU). The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). The Chart screen's code is about 226 KB compressed and loads only when someone opens the tab.
+
+## 41. Numbers, Part A (the Numbers tab, free number of the day)
+
+> **Why:** A new **Numbers** tab, separate from the tarot reading: a person enters their date of birth once and gets a free **number of the day** from numerology and feng shui. Every number has the same chance in any draw, and every Numbers screen says so. The details are encrypted with a new secret key that only astro-api has; the portal can't read them. A second secret makes each person's numbers their own. Everything stays hidden until you switch it on. On phones, **Account** moves from the tab bar to a round button at the top right (spec 2026-12-09-numbers §2).
+
+**Before "merge" (about 5 minutes, all in the browser):**
+
+1. In your password manager, generate a value of **exactly 64 characters, numbers only** and save it as "Astro · Numbers data key". Use a new value, not the AI or Zi Wei key. If it's lost or changed, saved details can't be opened and people have to enter them again.
+2. Generate a second value of **48 letters and numbers** and save it as "Astro · Numbers seed key". Keep it forever: changing it changes everyone's numbers.
+3. **dash.cloudflare.com → Workers & Pages → astro-api → Settings → Variables and Secrets → Add**: type **Secret**, name `NUMBERS_DATA_KEY`, value the 64 digits. **Add** again: type **Secret**, name `NUMBERS_SEED_KEY`, value the 48 characters. **Deploy**.
+
+(Merging first is safe too: without both keys the Numbers tab simply stays hidden.)
+
+**After the merge (about 10 minutes):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments. The database update (migration 0030: one new table, `numbers_profile`) runs by itself in astro-api's build (§20).
+2. **Before switching on:** the lawyer's review of the Numbers wording (Portal → Text → App → Numbers, and the privacy notice's new "Numbers details" line) is still open. Switch on for yourself to check, then off again until it's done.
+3. **Portal → Site settings → Numbers**: turn **Show the Numbers tab** on. **Save changes**. The tab appears within a minute.
+
+Turning it off hides the tab again. Saved details stay, and people can still turn theirs off.
+
+**Check afterwards:**
+
+1. **Signed in, on a phone:** the tabs read **Today · Chart · Numbers · Ask · Journal** (Chart only if Zi Wei is on), and **Account** is the round button at the top right. **Today** shows only the tarot.
+2. **Numbers**: enter 14 May 1990, **Male**, leave the name empty, tick **I understand…**, **Show my numbers**. You see **Number of the day** with its **Personal Day** and one line, a locked list under **With a Daily pass**, **About these numbers** (with the helpline) and, at the bottom, **For reflection and entertainment. These numbers don't change the outcome of any lottery or draw.** On 9 Dec 2026 the number of the day for these details is **5** (Personal Day 5); on any day, its digits add up to the Personal Day shown.
+3. Type a name with letters A–Z: the line under it says only the number is saved. A name in Chinese characters says it doesn't add one.
+4. **Edit details** works for a day after the first save; after that it says when you can next change them (30 days). **Turn Numbers off** deletes the details; the 30-day limit still holds.
+5. **Account → Download my data**: the file has a `numbers` part with your details.
+6. **Signed out → Numbers:** a sign-up button, About these numbers and the fixed line; nothing is worked out.
+7. **Desktop:** the side menu lists **Numbers** (and still **Account**).
+
+**Workers Free:** the free view opens the details and works out only the number of the day (about 1.5 ms in the CPU check, 3 ms on a first call); nothing is stored yet. The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). Part B adds the Daily pass, the top 5 lists and their history.
