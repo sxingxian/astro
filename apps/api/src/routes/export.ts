@@ -1,3 +1,4 @@
+import { and, asc, eq, inArray, schema } from "@astro/db";
 import { exportPage } from "@astro/app-core/export";
 import { addCount } from "@astro/app-core/trust";
 import { openProfile as openNumbers, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
@@ -6,7 +7,7 @@ import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
 
-const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "numbers"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
+const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "numbers", "passes"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
 
 /** "Download my data" (Plan 5 Part 2): the app fetches pages and builds the file itself; nothing is stored here. */
 export function exportRoutes(app: App) {
@@ -34,6 +35,17 @@ export function exportRoutes(app: App) {
         const profile = row?.sealed && key ? await openNumbers(key, w.uid, row.sealed) : null;
         c.header("cache-control", "no-store");
         return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
+      }
+      if (q.data.part === "passes") {
+        // Daily passes that were paid (Stripe ids and unpaid checkouts left out).
+        const d = schema.dailyPass;
+        const rows = await c.get("db")()
+          .select({ days: d.days, status: d.status, startsOn: d.startsOn, endsOn: d.endsOn, currency: d.currency, amountMinor: d.amountMinor, paidAt: d.paidAt, refundedAt: d.refundedAt })
+          .from(d)
+          .where(and(eq(d.userId, w.uid), inArray(d.status, ["paid", "refunding", "refunded"])))
+          .orderBy(asc(d.paidAt));
+        c.header("cache-control", "no-store");
+        return c.json({ rows, next: null });
       }
       const page = await exportPage(c.get("db")(), w.uid, q.data.part, q.data.cursor ?? null, q.data.private === "1");
       c.header("cache-control", "no-store");

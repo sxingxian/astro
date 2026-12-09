@@ -8,7 +8,8 @@ const pages: Record<ExportPart, Page[]> = {
   readings: [{ rows: [{ date: "2026-11-01" }, { date: "2026-11-02" }], next: "c1" }, { rows: [{ date: "2026-11-03" }], next: null }],
   paid: [{ rows: [], next: null }],
   ziwei: [{ rows: [], next: null }],
-  numbers: [{ rows: [{ birth: "1990-05-14", calculateAs: "male", expression: null, sounds: true }], next: null }]
+  numbers: [{ rows: [{ birth: "1990-05-14", calculateAs: "male", expression: null, sounds: true }], next: null }],
+  passes: [{ rows: [{ days: 14, status: "paid", startsOn: "2026-12-09", endsOn: "2026-12-22" }], next: null }]
 };
 
 function fakeFetch(fail?: { part: ExportPart; cursor: string | null }) {
@@ -28,7 +29,7 @@ describe("buildExport", () => {
     const blob = await buildExport(fetchPage, true, (n) => seen.push(n), new Date("2026-11-30T04:00:00Z"));
     expect(blob.type).toBe("application/json");
     const file = JSON.parse(await blob.text());
-    expect(Object.keys(file)).toEqual(["about", "exportedAt", "account", "readings", "paid", "ziwei", "numbers"]);
+    expect(Object.keys(file)).toEqual(["about", "exportedAt", "account", "readings", "paid", "ziwei", "numbers", "passes"]);
     expect(file.exportedAt).toBe("2026-11-30T04:00:00.000Z");
     expect(file.account).toEqual(pages.account[0]!.rows[0]);
     expect(file.readings.map((r: { date: string }) => r.date)).toEqual(["2026-11-01", "2026-11-02", "2026-11-03"]);
@@ -36,7 +37,7 @@ describe("buildExport", () => {
     expect(file.ziwei).toBeNull();
     expect(file.numbers).toEqual(pages.numbers[0]!.rows[0]);
     expect(seen).toEqual([2, 3]);
-    expect(calls).toEqual(["account:-:true", "readings:-:true", "readings:c1:true", "paid:-:true", "ziwei:-:true", "numbers:-:true"]);
+    expect(calls).toEqual(["account:-:true", "readings:-:true", "readings:c1:true", "paid:-:true", "ziwei:-:true", "numbers:-:true", "passes:-:true"]);
   });
 
   it("makes no file when any page fails", async () => {

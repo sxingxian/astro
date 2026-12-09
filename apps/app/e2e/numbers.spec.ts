@@ -59,3 +59,53 @@ test("Numbers: hidden while switched off", async ({ page }) => {
   await page.goto("/numbers");
   await expect(page.getByRole("heading", { level: 1, name: "Nothing here" })).toBeVisible();
 });
+
+test("Numbers: a Daily pass opens the top 5, the reasons and the week ahead", async ({ page }) => {
+  await setOn(true);
+  // Daily pass prices in both modes and currencies, synced on the stand-in Stripe; live mode, so anyone can buy.
+  await sql`delete from price where product = 'daily_pass'`;
+  const amounts: Record<string, number> = {};
+  for (const [spread, sgd, usd] of [["d14", 1200, 900], ["d30", 2200, 1600]] as const)
+    for (const m of ["test", "live"] as const) {
+      const tag = m === "test" ? "_test" : "";
+      await sql`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('daily_pass', ${spread}, 'sgd', ${m}, ${sgd}, ${`price_sgd_pass_${spread}${tag}`}), ('daily_pass', ${spread}, 'usd', ${m}, ${usd}, ${`price_usd_pass_${spread}${tag}`})`;
+      Object.assign(amounts, { [`price_sgd_pass_${spread}${tag}`]: sgd, [`price_usd_pass_${spread}${tag}`]: usd });
+    }
+  await fetch("http://127.0.0.1:8798/v1/test/amounts", { method: "POST", body: JSON.stringify(amounts) });
+  await sql`insert into app_setting (key, value) values ('stripe_mode', '"live"'::jsonb) on conflict (key) do update set value = excluded.value`;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpVerified(page, uniqueEmail("numberspass"));
+  await page.goto("/numbers");
+  await page.getByLabel("Date of birth").fill("1990-05-14");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Show my numbers" }).click();
+
+  // The offer: 30 days chosen first, priced by the server.
+  await expect(page.getByRole("radio", { name: "30 days" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("US$ 16.00")).toBeVisible();
+  await page.getByRole("radio", { name: "14 days" }).click();
+  await expect(page.getByText("US$ 9.00")).toBeVisible();
+  await page.getByRole("radio", { name: "30 days" }).click();
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+
+  // Back from the stand-in Stripe: the pass is open.
+  await expect(page.getByRole("heading", { level: 1, name: "Your top 5 today" })).toBeVisible();
+  await expect(page.getByText("Daily pass · 30 days left")).toBeVisible();
+  await expect(page).toHaveURL(/\/numbers$/);
+  const list = page.getByRole("list").filter({ has: page.getByRole("button", { name: /resonance/ }) });
+  await expect(list.getByRole("button")).toHaveCount(5);
+  await expect(list.getByRole("button").first()).toContainText("resonance 100 of 100");
+  await expect(page.getByText("Number of the day · week ahead")).toBeVisible();
+  await expect(page.getByText("For reflection and entertainment. These numbers don't change the outcome of any lottery or draw.")).toBeVisible();
+
+  await page.getByRole("radio", { name: "6 + extra from 1–49" }).click();
+  await expect(list.getByRole("button").first()).toContainText(/extra number \d+/);
+  await list.getByRole("button").first().click();
+  await expect(page.getByRole("heading", { level: 1, name: /Why this number/ })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Digit \d/ }).first()).toBeVisible();
+  await expect(page.getByText("Resonance shows how well a number fits your profile today. It says nothing about any draw: every number has the same chance.")).toBeVisible();
+  await page.getByRole("button", { name: "‹ Your top 5" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your top 5 today" })).toBeVisible();
+});
+
