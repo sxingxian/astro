@@ -1,0 +1,67 @@
+import { BRANCH_ZH, BRANCHES, birthInput, formatMinutes, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
+import { buildChart, lunarToSolar, timing, type Timing } from "@astro/ziwei/engine";
+import type { SunTime } from "@astro/ziwei";
+
+/**
+ * The browser side of Zi Wei Dou Shu: this file brings the engine (iztro), so only the Chart screen's chunk loads it.
+ * Charts are worked out here and nowhere else (too slow for the server's 10 ms).
+ */
+
+/** The chart for stored birth details, or null when the date doesn't exist or the city isn't listed. */
+export function chartFor(b: StoredBirth): { chart: ZiweiChart; sun: SunTime | null } | null {
+  const input = birthInput(b);
+  if (!input) return null;
+  try {
+    return buildChart(input);
+  } catch {
+    return null;
+  }
+}
+
+/** The solar date of a birth date, or null when it doesn't exist (a leap month the year doesn't have). */
+export function solarOf(date: StoredBirth["date"]): string | null {
+  if (date.calendar === "solar") return date.date;
+  try {
+    return lunarToSolar(date.year, date.month, date.day, date.leap);
+  } catch {
+    return null;
+  }
+}
+
+/** Today's date in a time zone (YYYY-MM-DD). */
+export function localToday(timeZone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** The timing for today, and the first and last solar days of the lunar month it falls in. */
+export function monthNow(chart: ZiweiChart, today: string): { timing: Timing; from: string; to: string } {
+  const t = timing(chart, today);
+  const { year, month, day, leap } = t.lunar;
+  const from = addDays(today, 1 - day);
+  let to: string;
+  try {
+    to = lunarToSolar(year, month, 30, leap);
+  } catch {
+    to = lunarToSolar(year, month, 29, leap);
+  }
+  return { timing: t, from, to };
+}
+
+/** "未 Wei" for a two-hour period (0 早子 … 12 晚子). */
+export function hourName(hour: number): string {
+  const b = BRANCHES[hour % 12]!;
+  return `${BRANCH_ZH[b]} ${b[0]!.toUpperCase()}${b.slice(1)}`;
+}
+
+/** "13:00–15:00" for a two-hour period. */
+export function hourRange(hour: number): string {
+  if (hour === 0) return "00:00–01:00";
+  if (hour === 12) return "23:00–24:00";
+  return `${formatMinutes((hour * 2 - 1) * 60)}–${formatMinutes((hour * 2 + 1) * 60)}`;
+}

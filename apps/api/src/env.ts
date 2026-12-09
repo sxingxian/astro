@@ -21,6 +21,8 @@ export interface RawEnv extends Record<string, unknown> {
   STRIPE_API_URL?: string;
   AI_KEY_ENCRYPTION_KEY?: string;
   AI_GATEWAY_URL?: string;
+  /** Zi Wei Dou Shu: seals birth details and charts (64 hex characters). Separate from the AI key. */
+  ZIWEI_DATA_KEY?: string;
   READINGS?: Queue<QueueMessage>;
   /** Workers AI (wrangler "ai" binding): services of that type run through it, with no key. */
   AI?: WorkersAi;
@@ -63,6 +65,8 @@ export interface Env extends AppVars {
   NEON_WS_PROXY?: string;
   GUEST_DRAWS?: RateLimit;
   paid?: PaidEnv;
+  /** Zi Wei Dou Shu's data key; without it charts can't be saved or read and the Chart tab stays hidden. */
+  ziweiKey?: string;
 }
 
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
@@ -86,7 +90,8 @@ export function checkEnv(raw: RawEnv | undefined): Env | null {
         NEON_FETCH_ENDPOINT: local ? raw.NEON_FETCH_ENDPOINT : undefined,
         NEON_WS_PROXY: local ? raw.NEON_WS_PROXY : undefined,
         GUEST_DRAWS: raw.GUEST_DRAWS,
-        paid: paidEnv(raw, local)
+        paid: paidEnv(raw, local),
+        ziweiKey: raw.ZIWEI_DATA_KEY && HEX64.test(raw.ZIWEI_DATA_KEY) ? raw.ZIWEI_DATA_KEY : undefined
       };
     }
   } catch {

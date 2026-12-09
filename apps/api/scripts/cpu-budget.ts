@@ -23,6 +23,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { neonFetchOverPostgres, neonWsOverPostgres } from "@astro/db/testing";
 import postgres from "postgres";
@@ -169,6 +170,7 @@ function startWorker(wsProxy: string): ChildProcess {
     STRIPE_WEBHOOK_SECRET: "whsec_cpu_0123456789",
     STRIPE_API_URL: "http://127.0.0.1:8798",
     AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
+    ZIWEI_DATA_KEY: "1".repeat(64),
     AI_GATEWAY_URL: "http://127.0.0.1:8799/gateway"
   };
   const cli = ["exec", "wrangler", "dev", "--local", ...(entry ? [entry] : []), "--port", String(PORT), "--host", `127.0.0.1:${PORT}`, "--inspector-port", String(INSPECTOR)];
@@ -388,6 +390,15 @@ try {
     await setSetting("guidance_cards", true);
     await check("POST /api/draw/start fresh (with a guidance card)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson()).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
     await setSetting("guidance_cards", false);
+    // Zi Wei Dou Shu (Part B): saving checks the chart's shape and seals it; reading opens it. Never calculates one.
+    await setSetting("ziwei_enabled", true);
+    const zwChart = (JSON.parse(readFileSync(new URL("../../../packages/ziwei/test/golden.json", import.meta.url), "utf8")) as { chart: unknown }[])[0]!.chart;
+    const zwBody = { birth: { date: { calendar: "solar", date: "1992-08-16" }, time: { kind: "clock", minutes: 870 }, city: 1880252, calcAs: "female" }, chart: zwChart };
+    await check("PUT /api/ziwei/me (check and seal a chart)", async () => ({ method: "PUT", path: "/api/ziwei/me", cookie: (await freshPerson()).cookie, body: () => zwBody }), (r) => r.status === 200, budget);
+    const zw = await freshPerson();
+    await call({ method: "PUT", path: "/api/ziwei/me", cookie: zw.cookie, body: () => zwBody });
+    await check("/api/ziwei/me (open a chart)", { path: "/api/ziwei/me", cookie: zw.cookie }, (r) => r.status === 200, budget);
+    await setSetting("ziwei_enabled", false);
     // Seasonal spreads (Plan 5 Part 4b): a birthday today opens the Birthday spread (one deck of 78, three picks).
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
     const seasonKey = `birthday-${today.slice(0, 4)}`;

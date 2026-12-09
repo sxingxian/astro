@@ -18,6 +18,7 @@
     "@astro/meanings": "workspace:*",
     "@astro/tokens": "workspace:*",
     "@astro/ui": "workspace:*",
+    "@astro/ziwei": "workspace:*",
     "@fontsource/geist": "^5.3.0",
     "@fontsource/geist-mono": "^5.3.0",
     "gsap": "^3.15.1",

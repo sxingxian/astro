@@ -204,6 +204,13 @@
       "when": 1796827705943,
       "tag": "0028_telegram_partner",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796830119982,
+      "tag": "0029_ziwei_profile",
+      "breakpoints": true
     }
   ]
 }

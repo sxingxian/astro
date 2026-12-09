@@ -6,10 +6,11 @@ import { AstroMark } from "@astro/ui";
 
 // The frame every app screen sits in (Stage 2 design): on phones a top bar and bottom tabs, on desktop (≥ 1024 px)
 // a side menu, and one content column that starts at the same place on every screen.
-export type ShellTab = "today" | "ask" | "journal" | "patterns" | "account" | "desk";
+export type ShellTab = "today" | "chart" | "ask" | "journal" | "patterns" | "account" | "desk";
 
 const ICONS: Record<ShellTab, ReactNode> = {
   today: <><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></>,
+  chart: <><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" fill="none" stroke="currentColor" strokeWidth="1.6" /></>,
   ask: <><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><path d="M12 8l.7 1.8 1.8.7-1.8.7L12 13l-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor" /></>,
   journal: <><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M5 17a3 3 0 0 1 3-3h11" fill="none" stroke="currentColor" strokeWidth="1.6" /></>,
   patterns: <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />,
@@ -19,9 +20,9 @@ const ICONS: Record<ShellTab, ReactNode> = {
 
 const ITEMS: { tab: ShellTab; href: string; label: AppKey }[] = [
   { tab: "today", href: "/today", label: "app.tabs.today" },
+  { tab: "chart", href: "/chart", label: "app.tabs.chart" },
   { tab: "ask", href: "/ask", label: "app.tabs.ask" },
   { tab: "journal", href: "/journal", label: "app.tabs.journal" },
-  { tab: "patterns", href: "/journal/patterns", label: "app.nav.patterns" },
   { tab: "account", href: "/account", label: "app.tabs.account" }
 ];
 
@@ -45,12 +46,13 @@ export function BackLink({ href, label }: { href: string; label: string }) {
 
 /**
  * `back` and `title` make a deeper screen: the phone top bar shows a back arrow and the screen's name instead of the
- * logo. Patterns lives inside Journal on phones, so the phone tabs leave it out; readers get Desk.
+ * logo. Patterns lives inside Journal (its switch at the top); Chart shows when Zi Wei is on; readers get Desk.
  */
 export function AppShell({ current, back, title, immersive = false, children }: { current?: ShellTab; back?: string; title?: string; immersive?: boolean; children: ReactNode }) {
-  const { t, user } = useSession();
+  const { t, user, features } = useSession();
   const reader = user?.reader ?? false;
-  const phoneTabs = [...ITEMS.filter((i) => i.tab !== "patterns"), ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
+  const items = ITEMS.filter((i) => i.tab !== "chart" || features?.ziwei);
+  const phoneTabs = [...items, ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
   const phoneCurrent = current === "patterns" ? "journal" : current;
   return (
     <div className="lg:flex lg:min-h-dvh">
@@ -80,8 +82,8 @@ export function AppShell({ current, back, title, immersive = false, children }: 
           <span className="font-display text-2xl font-semibold lowercase tracking-[-0.03em]">Astro</span>
         </a>
         <nav aria-label={t("app.nav.label")} className="flex flex-col gap-1">
-          {ITEMS.map((i) => (
-            <a key={i.tab} href={i.href} aria-current={i.tab === current ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-full px-3 text-[15px] no-underline ${i.tab === current ? "glass-lens font-semibold text-moon" : "text-haze"}`}>
+          {items.map((i) => (
+            <a key={i.tab} href={i.href} aria-current={i.tab === phoneCurrent ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-full px-3 text-[15px] no-underline ${i.tab === phoneCurrent ? "glass-lens font-semibold text-moon" : "text-haze"}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">{ICONS[i.tab]}</svg>
               {t(i.label)}
             </a>
