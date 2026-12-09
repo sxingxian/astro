@@ -4,7 +4,7 @@ import { and, eq, rowsOf, runBatch, schema, sql, type AnyDb } from "@astro/db";
 
 type PaidStatus = (typeof schema.PAID_STATUSES)[number];
 import { localDay } from "@astro/draw";
-import { HttpError } from "@astro/server";
+import { getSettings, HttpError } from "@astro/server";
 import { getReadingQuery, getReadingShape, type Reading } from "./draw/service";
 import { sealedOwnDecks, type OwnDeckCards } from "./draw/own-deck";
 import { NOTE_MAX, noteQuery } from "./journal";
@@ -46,6 +46,7 @@ export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: {
   if (note && note.length > NOTE_MAX) throw new HttpError(422, "bad_note");
   // The guidance card (spec 2026-12-09 §6.5): a sealed Astro Oracle shuffle drawn on the reading, or the person's own typed card.
   const g = input.guidance;
+  if (g?.kind === "astro" && !(await getSettings(db, ["guidance_cards"] as const)).guidance_cards) throw new HttpError(409, "guidance_off");
   const sealed = g?.kind === "astro" ? await sealGuidance(g.role) : null;
   const typed = g?.kind === "own" ? typedGuidance(g) : null;
   const guidanceJson = sealed ? JSON.stringify({ ...sealed, source: "sealed" }) : typed ? JSON.stringify({ role: typed.role, source: "own_deck", deck_name: typed.deckName, card_name: typed.cardName, message: typed.message }) : null;

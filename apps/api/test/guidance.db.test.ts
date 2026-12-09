@@ -69,7 +69,12 @@ describe("guidance card on Today and free draws", () => {
 const pairs = [majors[7]!.id, minors[7]!.id, majors[9]!.id, minors[20]!.id, majors[8]!.id, minors[33]!.id].map((card) => ({ card, reversed: false }));
 
 describe("guidance card on logs", () => {
-  it("draws a sealed Astro Oracle card on a logged draw, picked afterwards", async () => {
+  it("draws a sealed Astro Oracle card on a logged draw, picked afterwards; only while it's offered", async () => {
+    await offer(false);
+    const off = await person();
+    expect((await post("/api/own", { spread: "three", positions: pairs, guidance: { kind: "astro", role: "advice" } }, off.cookie)).status).toBe(409);
+    expect((await json(await get("/api/log-deck", off.cookie))).guidanceOffered).toBe(false);
+    await offer(true);
     const p = await person();
     const { id } = await json(await post("/api/own", { spread: "three", positions: pairs, guidance: { kind: "astro", role: "advice" } }, p.cookie));
     const view = await json(await get(`/api/own/${id}`, p.cookie));

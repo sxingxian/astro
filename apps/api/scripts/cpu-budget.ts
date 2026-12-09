@@ -384,6 +384,10 @@ try {
     // Astro Marseille offered and chosen: 24 trumps and 56 Minors shuffled, same budget.
     await setSetting("astro_marseille", true);
     await check("POST /api/draw/start fresh (Astro Marseille)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson(undefined, null, "astro_marseille")).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
+    // Guidance card (9 Dec): a 52-card Astro Oracle shuffle sealed beside the tarot (every new account's role is Advice).
+    await setSetting("guidance_cards", true);
+    await check("POST /api/draw/start fresh (with a guidance card)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson()).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
+    await setSetting("guidance_cards", false);
     // Seasonal spreads (Plan 5 Part 4b): a birthday today opens the Birthday spread (one deck of 78, three picks).
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
     const seasonKey = `birthday-${today.slice(0, 4)}`;

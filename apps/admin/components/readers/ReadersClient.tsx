@@ -57,6 +57,7 @@ export function ReadersClient({ readers: initial, canApprove }: { readers: Reade
             <div className="flex flex-wrap gap-2 text-xs">
               <span className={`rounded-full border px-2.5 py-0.5 ${r.approved ? "border-[#7CC4A4]/50 text-[#7CC4A4]" : "border-accent/40 text-accent"}`}>{r.approved ? "Approved" : "Not approved"}</span>
               <span className="rounded-full border border-accent/20 px-2.5 py-0.5 text-haze">{r.takingRequests ? "Taking requests" : "Not taking requests"}</span>
+              {r.readsOracle ? <span className="rounded-full border border-gold/45 px-2.5 py-0.5 text-gold">Reads oracle cards</span> : null}
               <span className="rounded-full border border-accent/20 px-2.5 py-0.5 text-haze">Holding {r.holding} · Delivered {r.delivered}</span>
             </div>
           </div>

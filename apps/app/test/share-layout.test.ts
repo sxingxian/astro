@@ -110,4 +110,13 @@ describe("firstSentence", () => {
     expect(firstSentence("你曾经的一次跃出推动了许多事。接下来还有更多。")).toBe("你曾经的一次跃出推动了许多事。");
     expect(firstSentence("No full stop here")).toBe("No full stop here");
   });
+
+  it("adds the guidance card as one gold line under the cards, in both shapes, and nothing without one", () => {
+    for (const shape of ["story", "square"] as const) {
+      const out = shareLayout(three({ guidance: "Advice · Patience" }), { shape, question: false, lines: false }, measure);
+      const line = out.items.find((i) => i.kind === "text" && i.text === "ADVICE · PATIENCE");
+      expect(line, shape).toMatchObject({ color: "#E9B44C" });
+      expect(texts(shareLayout(three(), { shape, question: false, lines: false }, measure).items)).not.toContain("PATIENCE");
+    }
+  });
 });

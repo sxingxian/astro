@@ -33,7 +33,7 @@ export interface Field {
 }
 
 type Locale = "en" | "zh";
-type Deck = "astro" | "astro_marseille";
+type Deck = "astro" | "astro_marseille" | "astro_oracle";
 
 interface Props {
   locale: Locale;
@@ -47,6 +47,14 @@ interface Props {
   history: Version[];
   canEdit: boolean;
 }
+
+// Astro Oracle (guidance card) groups its 52 cards by set.
+const ORACLE_GROUPS = [
+  { id: "suns", label: "Suns" },
+  { id: "moons", label: "Moons" },
+  { id: "stars", label: "Stars" },
+  { id: "orbits", label: "Orbits" }
+];
 
 const GROUPS = [
   { id: "majors", label: "Majors" },
@@ -66,16 +74,20 @@ const NOUN: Record<string, string> = {
   as_clarifier: "text as the clarifier",
   "positions.past": "text in the past position",
   "positions.present": "text in the present position",
-  "positions.future": "text in the future position"
+  "positions.future": "text in the future position",
+  keywords: "keywords",
+  message: "message",
+  as_advice: "text as the advice"
 };
 
 const current = (f: Field) => f.draft ?? f.live ?? f.default;
 const cardTitle = (c: { numeral: string; name: string }) => (c.numeral ? `${c.numeral} · ${c.name}` : c.name);
-const deckQuery = (deck: Deck) => (deck === "astro_marseille" ? "&deck=astro_marseille" : "");
+const deckQuery = (deck: Deck) => (deck === "astro" ? "" : `&deck=${deck}`);
 const cardHref = (id: string, group: string, locale: Locale, deck: Deck) => `/cards?card=${id}&group=${group}${deckQuery(deck)}${locale === "zh" ? "&lang=zh" : ""}`;
 const DECKS: { id: Deck; label: string }[] = [
   { id: "astro", label: "Astro" },
-  { id: "astro_marseille", label: "Astro Marseille" }
+  { id: "astro_marseille", label: "Astro Marseille" },
+  { id: "astro_oracle", label: "Astro Oracle" }
 ];
 
 type Meanings = Record<string, string[]>;
@@ -85,6 +97,13 @@ const meaningsText: Partial<Record<Deck, Promise<Record<Locale, Meanings>>>> = {
  * search, as static files: no request reaches the portal's Worker.
  */
 function loadMeanings(deck: Deck): Promise<Record<Locale, Meanings>> {
+  if (deck === "astro_oracle") {
+    meaningsText[deck] ??= Promise.all([import("@astro/meanings/oracle"), import("@astro/meanings/oracle/zh")]).then(([en, zh]) => {
+      const texts = (m: { keywords: readonly string[]; message: string; asTheme: string; asAdvice: string }) => [...m.keywords, m.message, m.asTheme, m.asAdvice];
+      return { en: Object.fromEntries(en.oracleMeanings.map((m) => [m.cardId, texts(m)])), zh: Object.fromEntries(zh.oracleZhMeanings.map((m) => [m.cardId, texts(m)])) };
+    });
+    return meaningsText[deck]!;
+  }
   const sources = deck === "astro_marseille" ? Promise.all([import("@astro/meanings/marseille"), import("@astro/meanings/marseille/zh")]).then(([en, zh]) => [en.marseilleMeanings, zh.marseilleZhMeanings] as const) : Promise.all([import("@astro/meanings"), import("@astro/meanings/zh")]).then(([en, zh]) => [en.allMeanings, zh.zhMeanings] as const);
   meaningsText[deck] ??= sources.then(([en, zh]) => {
     const texts = (m: { upright: { summary: string; body: string[] }; reversed: { summary: string; body: string[] }; asTheme?: string; asClarifier?: string; positions: Record<string, string> }) =>
@@ -151,11 +170,16 @@ export function CardsClient({ locale, deck, cards, group, card, fields, pending,
     return null;
   }
 
-  const sections = [
-    { id: "upright", title: `${card.name} · upright`, keys: ["upright.summary", "upright.body"] },
-    { id: "reversed", title: `${card.name} · reversed`, keys: ["reversed.summary", "reversed.body"] },
-    { id: "spread", title: "In a three-card spread", keys: ["as_theme", "as_clarifier", "positions.past", "positions.present", "positions.future"] }
-  ];
+  const sections = deck === "astro_oracle"
+    ? [
+        { id: "upright", title: card.name, keys: ["keywords", "message"] },
+        { id: "spread", title: "As a guidance card", keys: ["as_theme", "as_advice"] }
+      ]
+    : [
+        { id: "upright", title: `${card.name} · upright`, keys: ["upright.summary", "upright.body"] },
+        { id: "reversed", title: `${card.name} · reversed`, keys: ["reversed.summary", "reversed.body"] },
+        { id: "spread", title: "In a three-card spread", keys: ["as_theme", "as_clarifier", "positions.past", "positions.present", "positions.future"] }
+      ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -192,7 +216,7 @@ export function CardsClient({ locale, deck, cards, group, card, fields, pending,
             ))}
           </nav>
           <nav aria-label="Card groups" className="flex flex-wrap gap-1.5">
-            {GROUPS.map((g) => (
+            {(deck === "astro_oracle" ? ORACLE_GROUPS : GROUPS).map((g) => (
               <Link prefetch={false}
                 key={g.id}
                 href={`/cards?group=${g.id}${deckQuery(deck)}${locale === "zh" ? "&lang=zh" : ""}`}

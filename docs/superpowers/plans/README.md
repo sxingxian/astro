@@ -11,6 +11,6 @@ Each plan delivers working, tested software on its own branch and pull request.
 | 5 | Growth | Share cards, draw for a friend, log your own physical deck, "Read it yourself first" learning mode, Simplified Chinese with seasonal spreads, PWA | Later |
 | 5.4a | [Chinese](2026-12-01-plan5-part4a.md) | Simplified Chinese everywhere: wording, card names and meanings, dates, emails, AI readings, the `/zh/` landing page; per-language publishing and Find a line in the portal; Chinese contact filter | Built (PR pending) |
 | MF-B | [Astro Marseille](2026-12-05-astro-marseille.md) | Astro Marseille as a choosable deck: 80-card sealed draw (trump pool 24), the line art, Marseille meanings in English and 中文, Account choice, Site settings switch, AI readings | Built (PR pending) |
-| GC | [Guidance card](2026-12-09-guidance-card.md) | Astro Oracle (52 cards, meanings in English and 中文, line art); the guidance card on free readings, own-deck logs and the readers' log (Part A); on paid readings, with readers who read oracle cards choosing its role (Part B) | Stage 1 built (PR pending) |
+| GC | [Guidance card](2026-12-09-guidance-card.md) | Astro Oracle (52 cards, meanings in English and 中文, line art); the guidance card on free readings, own-deck logs and the readers' log (Part A); on paid readings, with readers who read oracle cards choosing its role (Part B) | Stage 1 built (PR #110); Part A built (PR pending) |
 
 Each plan after plan 1 is written once the plan before it has merged, so it can build on the real code.

@@ -21,7 +21,7 @@ import { useMeaning } from "../meaning";
 import { useSession, useTitle, type T } from "../session";
 import { GlassBar } from "../shell/GlassBar";
 import { formatDate } from "@astro/copy/dates";
-import { GuidanceBlock } from "../guidance/GuidanceBlock";
+import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 
 // Ported from apps/app/app/reading/[id]/page.tsx; data from GET /api/reading/:id.
@@ -156,7 +156,7 @@ export default function ReadingPage() {
       hasQuestion={false}
       hasLines={shareLines.length > 0}
       pairs={positions.length > 1}
-      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading, tr), positions, question: null, lines: shareLines, verified: true, host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
+      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading, tr), positions, question: null, lines: shareLines, verified: true, guidance: shareGuidance(reading.guidance, tr), host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
     />
   ) : null;
   const verifyHref = `/reading/${reading.sessionId}/verify`;

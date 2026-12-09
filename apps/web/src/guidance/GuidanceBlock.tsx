@@ -6,6 +6,14 @@ import { useState } from "react";
 import type { Oracle } from "../oracle";
 import type { T } from "../session";
 
+/** The share image's guidance line ("Advice · Patience"), or null when there's no card to show yet. */
+export function shareGuidance(g: GuidanceView | null | undefined, t: T): string | null {
+  if (!g) return null;
+  const name = g.source === "own_deck" ? g.typed?.cardName : g.card ? oracleName(g.card.id, t.locale) : null;
+  if (!name) return null;
+  return t("app.guidance.share", { role: t(g.role === "theme" ? "app.guidance.theme" : "app.guidance.advice"), name });
+}
+
 /** The label above a guidance card: its role, or just "Guidance card" before a reader has set one. */
 export const guidanceLabel = (g: Pick<GuidanceView, "role">, t: T) => t(g.role === "theme" ? "app.guidance.label_theme" : g.role === "advice" ? "app.guidance.label_advice" : "app.guidance.label_unset");
 

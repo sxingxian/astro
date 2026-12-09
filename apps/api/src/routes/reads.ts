@@ -1,5 +1,5 @@
 import { dueCheckInsQuery, dueCheckInsShape } from "@astro/app-core/check-ins";
-import { deckOfferedSql, drawChoiceQuery, drawDeckShape, isOffered } from "@astro/app-core/deck-choice";
+import { deckOfferedSql, drawChoiceQuery, drawDeckShape, guidanceOfferedSql, isOffered } from "@astro/app-core/deck-choice";
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
@@ -164,8 +164,10 @@ export function readRoutes(app: App) {
   app.get("/log-deck", async (c) => {
     const w = await who(c);
     if (!w) return signedOut(c);
-    const [row] = await c.get("db")().select({ deck: schema.user.logDeck }).from(schema.user).where(eq(schema.user.id, w.uid));
-    return c.json({ deck: row?.deck ?? "astro" });
+    const [row] = await c.get("db")().select({ deck: schema.user.logDeck, oracleDeck: schema.user.oracleDeckName, guidanceOffered: guidanceOfferedSql }).from(schema.user).where(eq(schema.user.id, w.uid));
+    // The name of the person's own oracle deck, last typed with a guidance card, and whether Astro Oracle is offered
+    // (spec 2026-12-09 §6.5): a typed card is always allowed, as it records the person's own cards.
+    return c.json({ deck: row?.deck ?? "astro", oracleDeck: row?.oracleDeck ?? null, guidanceOffered: isOffered(row?.guidanceOffered) });
   });
 
   app.get("/account", async (c) => {

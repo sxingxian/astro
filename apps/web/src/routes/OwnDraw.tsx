@@ -17,7 +17,7 @@ import { Failed, Loading, useData } from "../data";
 import { isMarseille } from "@astro/cards";
 import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
-import { GuidanceBlock } from "../guidance/GuidanceBlock";
+import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
@@ -113,7 +113,7 @@ export default function OwnDrawPage() {
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
-          input={{ label: t(reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+          input={{ label: t(reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
         <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>

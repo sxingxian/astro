@@ -18,7 +18,7 @@ import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/l
 import { Failed, Loading, useData } from "../data";
 import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
-import { GuidanceBlock } from "../guidance/GuidanceBlock";
+import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
@@ -126,7 +126,7 @@ export default function SeasonReadingPage() {
             day={reading.localDay}
             hasQuestion={false}
             hasLines={false}
-            input={{ label: seasonName(kind, t), date, positions: sharePositions(reading, names, t.locale), question: null, lines: [], verified: true, host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+            input={{ label: seasonName(kind, t), date, positions: sharePositions(reading, names, t.locale), question: null, lines: [], verified: true, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
           />
         )}
         <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} onPrivateChange={setPrivateNow} />

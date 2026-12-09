@@ -981,3 +981,30 @@ Paid challenges (§26) still charge at checkout, as before.
 3. Log another draw with AI chosen, then leave Stripe without paying: you land back on the saved draw, which still offers **Ask AI to read these cards**.
 
 **Workers Free:** opening **Log a draw** makes one extra request (`/api/own/options`, the same work as the saved draw's AI box already does). Nothing else changes.
+
+## 37. Guidance cards, Part A (an Astro Oracle card beside the tarot)
+
+> **Why:** People with an account can add one **guidance card** from **Astro Oracle**, Astro's own 52-card oracle deck, to their daily card, Three pairs and seasonal spreads. They choose **Theme** (drawn first), **Advice** (drawn last) or **None** on Today. A logged draw can carry an Astro Oracle card or a card from the person's own oracle deck, typed in their own words. Readers can switch on **I read oracle cards** on their Desk (used by paid readings in Part B). Everything stays hidden until you switch it on.
+
+**Nothing to do before "merge".** No new secrets or Workers. The database update (migration 0026) runs by itself in astro-api's build (§20).
+
+**After the merge (about 20 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Card library → Astro Oracle** (the deck switch above the list): read the 52 cards by set (Suns, Moons, Stars, Orbits), in English and 中文. Each card has its keywords, its message, a line for when it's the theme and a line for when it's the advice. Keywords must stay exactly three, separated by commas (or 、). Edit and **Publish** anything you like.
+3. **Portal → Site settings → Guidance cards**: turn **Offer guidance cards** on. A preview of four cards shows. **Save changes**.
+
+Turning the switch off stops new guidance cards from the next draw. Readings already started keep theirs, and a card from someone's own oracle deck can still be noted on a log.
+
+**Check afterwards (in the app, signed in):**
+
+1. **Today** shows **Guidance card** with **Theme · Advice · None** above the draws. "What's this?" opens the explainer. Your choice is kept when you reload.
+2. Choose **Theme**, then **Draw today's card**: the guidance card's fan of 52 comes first, then today's card. The reading shows **Theme · Guidance card** above the meaning; **Read the full message** opens it.
+3. On another day (or with **Three pairs**), choose **Advice**: the guidance card comes after the tarot and shows below the meaning. If you leave before drawing it, the reading says **Your guidance card is waiting.**
+4. **Verify** on that reading shows a second seal, **Guidance card · Astro Oracle · 52 cards**.
+5. **Journal** shows a small gold chip on the entry; **Patterns** shows **Guidance cards** once you have one.
+6. **Log a draw**: the **Guidance card** row offers **None · Astro Oracle · My oracle deck**. With **My oracle deck**, type a card name (and optionally its deck and message): the saved draw shows your words exactly.
+7. As a reader: **Desk → Profile → I read oracle cards** saves on each tap. The portal's **Readers** page shows **Reads oracle cards** for that reader.
+
+**Workers Free:** no new Worker requests. A draw with a guidance card shuffles 52 more cards inside the same database call (measured 1.1 ms median CPU locally, the same as a draw without one). The oracle faces and meanings are small static files (about 15 KB compressed in all) that load only on readings that have a guidance card.
+

@@ -71,6 +71,7 @@ function ProfileForm({ data }: { data: DeskData }) {
         <button type="submit" className="btn-primary" disabled={busy || !valid} aria-busy={busy || undefined}>{t("app.desk.profile_save")}</button>
       </form>
       {p ? <Languages initial={p.languages} /> : null}
+      {p ? <ReadsOracle initial={p.readsOracle ?? false} /> : null}
     </div>
   );
 }
@@ -114,5 +115,42 @@ function Languages({ initial }: { initial: string[] }) {
         </p>
       ) : null}
     </fieldset>
+  );
+}
+
+/**
+ * "I read oracle cards" (guidance card, spec 2026-12-09 §6.6, board G13): saved on each tap, like the languages. Only
+ * readers with it on are offered requests that carry a guidance card.
+ */
+function ReadsOracle({ initial }: { initial: boolean }) {
+  const { t } = useSession();
+  const [on, setOn] = useState(initial);
+  const [state, setState] = useState<"saved" | "failed" | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function toggle() {
+    setBusy(true);
+    setState(null);
+    const res = await postJson("/api/desk/oracle", { on: !on }, {}, "PUT");
+    setBusy(false);
+    if (!res.ok) return setState("failed");
+    setOn(!on);
+    setState("saved");
+  }
+  return (
+    <section aria-labelledby="oracle-h" data-testid="reads-oracle" className="panel flex flex-col gap-3 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="oracle-h" className="m-0 text-base font-semibold">{t("app.guidance.desk_title")}</h2>
+        <button type="button" role="switch" aria-checked={on} aria-labelledby="oracle-h" disabled={busy} onClick={() => void toggle()} className={`relative h-8 w-[52px] flex-none rounded-full border-0 ${on ? "bg-accent" : "bg-nebula"}`}>
+          <span aria-hidden="true" className={`absolute top-[3px] size-[26px] rounded-full bg-moon shadow transition-[left] duration-200 ${on ? "left-[23px]" : "left-[3px]"}`} />
+        </button>
+      </div>
+      <p className="m-0 text-sm leading-relaxed text-haze">{t("app.guidance.desk_note")}</p>
+      <p className="m-0 text-xs text-muted">{t("app.guidance.desk_keep")}</p>
+      {state ? (
+        <p role={state === "saved" ? "status" : "alert"} className={`m-0 text-sm ${state === "saved" ? "text-ok" : "text-error"}`}>
+          {state === "saved" ? t(on ? "app.guidance.desk_saved_on" : "app.guidance.desk_saved_off") : t("app.common.went_wrong")}
+        </p>
+      ) : null}
+    </section>
   );
 }

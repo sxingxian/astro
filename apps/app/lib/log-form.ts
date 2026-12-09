@@ -16,6 +16,7 @@ export function formValue(t: T, today: string, e?: Entry): LogFormValue {
     spread: e.spread,
     deck: e.deck,
     positions: e.cards.positions.map((p) => ({ label: p.label, card: p.card, clarifier: p.clarifier ?? null })),
-    extras: e.cards.extras
+    extras: e.cards.extras,
+    guidance: e.guidance ? { role: e.guidance.role, deckName: e.guidance.deckName ?? "", cardName: e.guidance.cardName, message: e.guidance.message ?? "" } : null
   };
 }
