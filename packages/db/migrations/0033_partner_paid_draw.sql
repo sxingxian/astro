@@ -1,0 +1,4 @@
+ALTER TABLE "draw_session" DROP CONSTRAINT "draw_session_partner_check";--> statement-breakpoint
+DROP INDEX "draw_session_partner_day_uq";--> statement-breakpoint
+CREATE UNIQUE INDEX "draw_session_partner_day_uq" ON "draw_session" USING btree ("partner_subject","spread","local_day") WHERE "draw_session"."partner_subject" is not null and "draw_session"."kind" = 'daily';--> statement-breakpoint
+ALTER TABLE "draw_session" ADD CONSTRAINT "draw_session_partner_check" CHECK ("draw_session"."partner_subject" is null or ("draw_session"."partner_subject" ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and "draw_session"."kind" in ('daily', 'paid')));

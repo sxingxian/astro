@@ -1153,3 +1153,12 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 5. Refund that test payment in full in Stripe: reload Numbers and the free view is back.
 
 **Workers Free:** one person's full day is about 3 ms of CPU (the existing CPU check); the pass check is one small indexed query. Nothing is stored per day yet: history comes in Part B2.
+
+## 44. Telegram readings through Metadosi (paid reading from the start)
+
+> **Why:** the paid Telegram reading now starts with the person's question: they type it in the bot, pick 1 or 3 cards (each with its own price in Metadosi), pay with Stars, and then pick their cards from a new deck Astro shuffles for that reading, as a paid reading does in the app. It replaces §42's "AI insight" on a free reading. Design: docs/spec/2026-12-10-telegram-insight-design.md.
+
+Nothing to set up: the database update (migration 0033, which lets a Telegram person's reading be a paid draw) runs with the deploy. Merge in either order with Metadosi's matching change.
+
+**What changes for you:** a Telegram paid reading waits in **Portal → Orders** as *picking* until the person picks; if they never do, Astro picks for them after 7 days, as for app readings. A paid reading doesn't use up the person's free reading of the day.
+

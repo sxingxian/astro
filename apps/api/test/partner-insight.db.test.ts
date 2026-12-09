@@ -8,8 +8,8 @@ import { handlePartnerCall, partnerTeller, sign, type Envelope, type Method, typ
 import { admin, closeAll, dbUrl, env, http } from "./helpers";
 import { DRAFT, FAIL, fakeAi, MASTER, seedPaidSetup } from "./paid-fixtures";
 
-// Paid AI insight for a partner's Telegram person (spec 2026-12-10): quote, order (idempotent on the Stars charge),
-// Astro's real pipeline, then the partner is told and fetches the outcome. No Stripe, no email.
+// A partner's Telegram person's paid reading (spec 2026-12-10, revised): quote, order (idempotent on the Stars charge)
+// with its own paid draw, picks, Astro's real pipeline, then the partner is told and fetches the outcome. No Stripe, no email.
 
 const KEY = "a".repeat(64);
 let sent: StepMessage[] = [];
@@ -45,19 +45,16 @@ const row = async (id: string) =>
   (await admin<{ status: string; currency: string; amount_minor: number; user_id: string | null; partner_told_at: Date | null; question: string; refund_reason: string | null }[]>`
     select status, currency, amount_minor, user_id, partner_told_at, question, refund_reason from paid_reading where id = ${id}`)[0]!;
 
-/** A finished free card of the day for a new partner person. */
-async function finished(spread: "one" | "three" = "one") {
-  const person = randomUUID();
-  const s = (await call<{ sessionId: string }>("startDraw", { person, spread, timeZone: "Asia/Singapore", deck: "astro" })) as { ok: true; data: { sessionId: string } };
-  if (spread === "one") await call("pick", { person, sessionId: s.data.sessionId, stage: "single", positions: [3] });
-  else {
-    await call("pick", { person, sessionId: s.data.sessionId, stage: "majors", positions: [0, 1, 2] });
-    await call("pick", { person, sessionId: s.data.sessionId, stage: "minors", positions: [0, 1, 2] });
-  }
-  return { person, sessionId: s.data.sessionId };
+const Q = "What should I focus on this week?";
+const order = (person: string, spread: "one" | "three" = "one", charge = `stxt_${randomUUID()}`, question = Q) =>
+  call<{ orderId: string; sessionId: string; status: string }>("orderInsight", { person, spread, question, charge, stars: 25, deck: "astro", timeZone: "Asia/Singapore" });
+type Ordered = { ok: true; data: { orderId: string; sessionId: string; status: string } };
+/** Picks every card of the order's paid draw, as the person would through the partner. */
+async function pickAll(person: string, o: Ordered, spread: "one" | "three" = "one") {
+  if (spread === "one") return call<{ status: string }>("pick", { person, sessionId: o.data.sessionId, stage: "single", positions: [3] });
+  await call("pick", { person, sessionId: o.data.sessionId, stage: "majors", positions: [0, 1, 2] });
+  return call<{ status: string }>("pick", { person, sessionId: o.data.sessionId, stage: "minors", positions: [0, 1, 2] });
 }
-const order = (p: { person: string; sessionId: string }, charge = `stxt_${randomUUID()}`, question = "What should I focus on this week?") =>
-  call<{ orderId: string; status: string }>("orderInsight", { ...p, question, charge, stars: 25 });
 
 beforeAll(async () => {
   await resetAndMigrate(dbUrl);
@@ -72,68 +69,93 @@ beforeEach(async () => {
   await admin`insert into app_setting (key, value) values ('telegram_partner_on', 'true'::jsonb) on conflict (key) do update set value = excluded.value`;
 });
 
-describe("partner insight: before payment", () => {
-  it("quotes only a finished reading of this person, without a crisis question, and says when insights are off", async () => {
-    const p = await finished();
-    expect(await call("quoteInsight", { ...p, question: "" })).toEqual({ ok: true, data: {} });
-    expect(await call("quoteInsight", { ...p, person: randomUUID(), question: "" })).toEqual({ ok: false, error: "not_found" });
-    expect(await call("quoteInsight", { ...p, question: "I want to die" })).toEqual({ ok: false, error: "support" });
-    expect(await call("quoteInsight", { ...p, question: "x".repeat(281) })).toEqual({ ok: false, error: "bad_request" });
+describe("partner paid reading: before payment", () => {
+  it("quotes a question unless it's a crisis or empty, and says when paid readings are off", async () => {
     const person = randomUUID();
-    const open = (await call<{ sessionId: string }>("startDraw", { person, spread: "one", timeZone: "Asia/Singapore", deck: "astro" })) as { ok: true; data: { sessionId: string } };
-    expect(await call("quoteInsight", { person, sessionId: open.data.sessionId, question: "" })).toEqual({ ok: false, error: "not_complete" });
+    expect(await call("quoteInsight", { person, question: Q })).toEqual({ ok: true, data: {} });
+    expect(await call("quoteInsight", { person, question: "I want to die" })).toEqual({ ok: false, error: "support" });
+    expect(await call("quoteInsight", { person, question: "  " })).toEqual({ ok: false, error: "bad_request" });
+    expect(await call("quoteInsight", { person, question: "x".repeat(281) })).toEqual({ ok: false, error: "bad_request" });
     // Paid readings not set up (no queue): offered nowhere.
-    const base = { method: "quoteInsight" as const, args: { ...p, question: "" }, ts: Date.now(), nonce: randomUUID().replace(/-/g, "") };
+    const base = { method: "quoteInsight" as const, args: { person, question: Q }, ts: Date.now(), nonce: randomUUID().replace(/-/g, "") };
     expect(await handlePartnerCall({ ...deps(), send: undefined }, { ...base, sig: await sign(KEY, base) })).toEqual({ ok: false, error: "paused" });
     expect(await call("status", {})).toEqual({ ok: true, data: { on: true, paused: false, insights: true } });
   });
 });
 
-describe("partner insight: paid", () => {
-  it("writes and checks it as usual, with no Stripe and no email, then tells the partner, who fetches it", async () => {
-    const p = await finished("three");
-    const o = (await order(p)) as { ok: true; data: { orderId: string; status: string } };
-    expect(o.data.status).toBe("writing");
-    expect(await row(o.data.orderId)).toMatchObject({ status: "writing", currency: "xtr", amount_minor: 25, user_id: null });
+describe("partner paid reading: paid", () => {
+  it("shuffles a new paid deck (not today's free one), waits for the picks, then writes and checks as usual", async () => {
+    const person = randomUUID();
+    // Today's free reading doesn't stop a paid one, and the paid one doesn't use up the free one.
+    const free = (await call<{ sessionId: string }>("startDraw", { person, spread: "three", timeZone: "Asia/Singapore", deck: "astro" })) as { ok: true; data: { sessionId: string } };
+    const o = (await order(person, "three")) as Ordered;
+    expect(o.data.status).toBe("picking");
+    expect(o.data.sessionId).not.toBe(free.data.sessionId);
+    const r = (await call<{ status: string; decks: { stage: string; fingerprint: string; picks: number[] }[] }>("getReading", { person, sessionId: o.data.sessionId })) as {
+      ok: true;
+      data: { status: string; decks: { stage: string; fingerprint: string; picks: number[] }[] };
+    };
+    expect(r.data.status).toBe("picking");
+    expect(r.data.decks.map((d) => d.stage)).toEqual(["majors", "minors"]);
+    expect(await row(o.data.orderId)).toMatchObject({ status: "picking", currency: "xtr", amount_minor: 25, user_id: null, question: Q });
+    expect(sent).toHaveLength(0);
+    expect(await call("insightStatus", { person, orderId: o.data.orderId })).toMatchObject({ ok: true, data: { status: "picking", sessionId: o.data.sessionId } });
+
+    expect(await pickAll(person, o, "three")).toMatchObject({ ok: true, data: { status: "complete" } });
+    expect(sent).toHaveLength(1);
     await drain(fakeAi({ writer: [{ text: DRAFT }], checker_1: [], checker_2: [] }));
     expect(told).toEqual([o.data.orderId]);
     expect(mails).toBe(0);
-    expect((await row(o.data.orderId)).partner_told_at).not.toBeNull();
-    const s = (await call<{ status: string; stars: number; insight: { paragraphs: string[]; closing: string } }>("insightStatus", { person: p.person, orderId: o.data.orderId })) as {
+    const s = (await call<{ status: string; stars: number; insight: { paragraphs: string[] } }>("insightStatus", { person, orderId: o.data.orderId })) as {
       ok: true;
-      data: { status: string; stars: number; insight: { paragraphs: string[]; closing: string } };
+      data: { status: string; stars: number; insight: { paragraphs: string[] } };
     };
     expect(s.data).toMatchObject({ status: "ready", stars: 25 });
     expect(s.data.insight.paragraphs).toHaveLength(3);
-    // Someone else's id, or a made-up order: not found.
+    // Someone else's id: not found, and they can't see or pick the paid draw either.
     expect(await call("insightStatus", { person: randomUUID(), orderId: o.data.orderId })).toEqual({ ok: false, error: "not_found" });
+    expect(await call("getReading", { person: randomUUID(), sessionId: o.data.sessionId })).toMatchObject({ ok: false, error: "not_found" });
   });
 
-  it("is one order per charge, and one insight per reading", async () => {
-    const p = await finished();
+  it("is one order per charge; the same charge can't be claimed by another person", async () => {
+    const person = randomUUID();
     const charge = `stxt_${randomUUID()}`;
-    const a = (await order(p, charge)) as { ok: true; data: { orderId: string } };
-    const b = (await order(p, charge)) as { ok: true; data: { orderId: string } };
-    expect(b.data.orderId).toBe(a.data.orderId);
+    const a = (await order(person, "one", charge)) as Ordered;
+    const b = (await order(person, "one", charge)) as Ordered;
+    expect(b.data).toEqual(a.data);
+    expect(await order(randomUUID(), "one", charge)).toEqual({ ok: false, error: "exists" });
+  });
+
+  it("starts writing once on a repeated last pick", async () => {
+    const person = randomUUID();
+    const o = (await order(person)) as Ordered;
+    await pickAll(person, o);
+    await pickAll(person, o);
     expect(sent).toHaveLength(1);
-    expect(await order(p)).toEqual({ ok: false, error: "exists" });
-    // The same charge can't be claimed by another person.
-    const q = await finished();
-    expect(await order(q, charge)).toEqual({ ok: false, error: "exists" });
+  });
+
+  it("picks for the person after 7 days, then writes", async () => {
+    const person = randomUUID();
+    const o = (await order(person, "three")) as Ordered;
+    await admin`update paid_reading set paid_at = now() - interval '8 days' where id = ${o.data.orderId}`;
+    await sweep(pipe(fakeAi({ writer: [], checker_1: [], checker_2: [] })), new Date());
+    expect((await row(o.data.orderId)).status).toBe("writing");
   });
 
   it("refunds when the checks fail: marked refunded at once, the partner told and the reason given", async () => {
-    const p = await finished();
-    const o = (await order(p)) as { ok: true; data: { orderId: string } };
+    const person = randomUUID();
+    const o = (await order(person)) as Ordered;
+    await pickAll(person, o);
     await drain(fakeAi({ writer: [{ text: DRAFT }, { text: DRAFT }], checker_1: [{ text: FAIL }, { text: FAIL }], checker_2: [] }));
     expect(await row(o.data.orderId)).toMatchObject({ status: "refunded", refund_reason: "checks_failed" });
     expect(told).toEqual([o.data.orderId]);
-    expect(await call("insightStatus", { person: p.person, orderId: o.data.orderId })).toMatchObject({ ok: true, data: { status: "refunded", insight: null, refundReason: "checks_failed" } });
+    expect(await call("insightStatus", { person, orderId: o.data.orderId })).toMatchObject({ ok: true, data: { status: "refunded", insight: null, refundReason: "checks_failed" } });
   });
 
   it("tells the partner again from the sweep when it didn't hear the first time", async () => {
-    const p = await finished();
-    const o = (await order(p)) as { ok: true; data: { orderId: string } };
+    const person = randomUUID();
+    const o = (await order(person)) as Ordered;
+    await pickAll(person, o);
     tellWorks = false;
     await drain(fakeAi({ writer: [{ text: DRAFT }], checker_1: [], checker_2: [] }));
     expect((await row(o.data.orderId)).partner_told_at).toBeNull();
@@ -145,25 +167,22 @@ describe("partner insight: paid", () => {
     expect(told).toEqual([o.data.orderId]);
   });
 
-  it("forget keeps the payment record without its question or insight", async () => {
-    const p = await finished();
-    const o = (await order(p)) as { ok: true; data: { orderId: string } };
+  it("forget keeps a reading being picked, and only the payment record of a finished one", async () => {
+    const person = randomUUID();
+    const done = (await order(person)) as Ordered;
+    await pickAll(person, done);
     await drain(fakeAi({ writer: [{ text: DRAFT }], checker_1: [], checker_2: [] }));
-    await call("forgetPerson", { person: p.person });
-    expect(await row(o.data.orderId)).toMatchObject({ status: "ready", question: "", amount_minor: 25 });
-    expect(await call("insightStatus", { person: p.person, orderId: o.data.orderId })).toMatchObject({ ok: true, data: { status: "ready", insight: null } });
+    const open = (await order(person)) as Ordered;
+    await call("forgetPerson", { person });
+    expect(await row(done.data.orderId)).toMatchObject({ status: "ready", question: "", amount_minor: 25 });
+    expect(await call("insightStatus", { person, orderId: done.data.orderId })).toMatchObject({ ok: true, data: { status: "ready", insight: null } });
+    expect(await call("getReading", { person, sessionId: open.data.sessionId })).toMatchObject({ ok: true, data: { status: "picking" } });
   });
 
-  it("caps a person at 10 insights in 24 hours", async () => {
+  it("caps a person at 10 paid readings in 24 hours", async () => {
     const person = randomUUID();
-    const sessions: string[] = [];
-    for (let i = 0; i < 11; i++) {
-      const [s] = await admin<{ id: string }[]>`insert into draw_session (partner_subject, spread, local_day, time_zone, status, kind, deck)
-        values (${`metadosi:${person}`}, 'one', ${`2026-01-${String(i + 1).padStart(2, "0")}`}::date, 'UTC', 'complete', 'daily', 'astro') returning id`;
-      sessions.push(s!.id);
-    }
-    for (let i = 0; i < 10; i++) expect((await order({ person, sessionId: sessions[i]! })).ok).toBe(true);
-    expect(await order({ person, sessionId: sessions[10]! })).toEqual({ ok: false, error: "limit" });
+    for (let i = 0; i < 10; i++) expect((await order(person)).ok).toBe(true);
+    expect(await order(person)).toEqual({ ok: false, error: "limit" });
   });
 });
 
