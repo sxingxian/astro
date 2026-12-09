@@ -55,7 +55,7 @@ export function ziweiJournalQuery(db: AnyDb, userId: string, after: { at: Date; 
         from ziwei_entry e where e.user_id = ${userId}
       union all
       select p.id, p.created_at as at, p.local_day::text, 'reading' as kind, null, p.ziwei_scope, p.question, p.status
-        from paid_reading p where p.user_id = ${userId} and p.service = 'ziwei' and p.status in ('writing', 'ready', 'refunding', 'refunded')
+        from paid_reading p where p.user_id = ${userId} and p.service = 'ziwei' and p.status not in ('awaiting_payment', 'expired')
     ) x ${cursor}
     order by x.at desc, x.id desc
     limit ${limit + 1}`);

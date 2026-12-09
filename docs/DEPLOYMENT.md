@@ -1230,3 +1230,25 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 2. In the portal, **Readers**: that reader shows **Zi Wei: waiting for approval** and an **Approve Zi Wei** button (owner and admins). Press it: the chip changes to **Reads Zi Wei**.
 3. **Audit log**: **Approved a reader for Zi Wei Dou Shu** is listed. **Remove Zi Wei** logs **Removed a reader's Zi Wei Dou Shu approval**.
 4. Back on the Desk profile (reload): it says **Approved**.
+
+## 49. Zi Wei Dou Shu, Part D2 (Zi Wei readings by real readers)
+
+> **Why:** People can now choose **A real reader** for a Zi Wei reading (decade, this year or a question): **Any Zi Wei reader**, or a named reader approved for Zi Wei (§48). The request reaches only approved Zi Wei readers. On the Desk it shows a number such as **ZW-4F2A**, never the person's name, along with the chart. While the reader holds it, the Desk also shows the birth details (date, time, place, solar time, Calculate as) with **Copy details**. Those details are deleted from the request once it closes: the follow-up window ends, the follow-up is answered, or it's refunded. Zi Wei requests have their own deadline (72 hours to start with). Replies are checked by AI against the chart when the reader asks for it (or always, for a locked reader). The person gets the reply, one follow-up and a review, as with tarot readers.
+
+**Nothing to do before "merge"**. The database update (migration 0037: the `ziwei_birth` column, a small index, and the new `ziwei_reader` prices) runs by itself in astro-api's build (§20). Wait for **astro-api** and **astro-admin** to show **Success**.
+
+**After it's live, in the portal (owner):**
+
+1. **Pricing → Zi Wei by a real reader**: fill in the Decade, This year and A question prices (SGD and USD, Test and Live) → **Save and sync to Stripe** (your code). Each row should say **Synced**.
+2. Same section: **Hours until a Zi Wei reading is due** is 72; change it if you like (24 to 168). It's also the time a reader has to answer the follow-up.
+3. Turn on **Zi Wei reader readings on sale** → **Save** (your code). They show as paused until at least one reader approved for Zi Wei is taking requests.
+4. **Text → Legal → Privacy notice**: the default's Zi Wei bullet now says what a reader sees and when it's deleted. If you've edited the notice before, copy that sentence in, then **Publish**.
+
+**Check afterwards (Test mode, staff account with a saved chart; a reader approved for Zi Wei and taking requests):**
+
+1. **Chart → Get a reading** (or `/chart/ask`): **Who reads it?** shows **A real reader · Within 72 hours**. Choose it: **Any Zi Wei reader** and the approved readers are listed, with the note that your reader sees your birth details but never your name. Pay with a test card.
+2. As the reader, **Desk**: the request shows as **ZW-xxxx · 紫微 · Decade reading** in the open queue (or as an offer, if you named them). A reader who isn't approved for Zi Wei doesn't see it.
+3. Claim it: the request shows the chart and **Birth details for your own checks**. Write a reply and **Send reading**.
+4. As the person, the reading page shows **Read by …**, the follow-up box and **How was this reading?**. Ask a follow-up and answer it from the Desk.
+5. Within 5 minutes of the answer, the birth details are gone from the request (optional check in Neon's SQL Editor, in the browser: `select ziwei_birth is null from paid_reading where id = '…'` shows `true`).
+6. **Portal → Orders**: the reading shows as **Zi Wei · decade**. **Assign** lists readers not approved for Zi Wei as unavailable.

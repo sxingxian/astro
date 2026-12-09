@@ -36,15 +36,19 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
   if (!before) throw new HttpError(404, "not_found");
   if (before.user_id === readerId) throw new HttpError(422, "not_a_reader");
   // A reading with a guidance card only goes to a reader who reads oracle cards (spec 2026-12-09 §6.4).
-  const [oracle] = rowsOf<{ ok: boolean }>(
+  const [fit] = rowsOf<{ ok: boolean; ziwei: boolean }>(
     await db.execute(sql`select not exists (select 1 from guidance_card g where g.paid_reading_id = ${readingId}::uuid)
-      or coalesce((select reads_oracle from reader_profile where user_id = ${readerId}), false) as ok`)
+      or coalesce((select reads_oracle from reader_profile where user_id = ${readerId}), false) as ok,
+      (select service = 'ziwei' from paid_reading where id = ${readingId}::uuid)
+        and not coalesce((select reads_ziwei and ziwei_approved_at is not null from reader_profile where user_id = ${readerId}), false) as ziwei`)
   );
-  if (!oracle?.ok) throw new HttpError(422, "tarot_only");
+  if (!fit?.ok) throw new HttpError(422, "tarot_only");
+  // A Zi Wei reading only goes to a reader approved for Zi Wei (spec §10).
+  if (fit.ziwei) throw new HttpError(422, "not_ziwei");
 
   const { reader_hold_hours: hours } = await getSettings(db, ["reader_hold_hours"] as const);
   const hold = new Date(now.getTime() + hours * H).toISOString();
-  const [moved] = rowsOf<{ spread: "one" | "three"; first_name: string }>(
+  const [moved] = rowsOf<{ spread: "one" | "three" | null; service: "tarot" | "ziwei"; first_name: string }>(
     await db.execute(sql`
       update paid_reading r set
         status = case when r.status = 'follow_up' then 'follow_up'
@@ -57,13 +61,15 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
       where r.id = ${readingId}::uuid and u.id = r.user_id and r.kind = 'reader'
         and r.status in ('offered', 'queued', 'claimed', 'reader_picking', 'follow_up')
         and r.reader_id is not distinct from ${before.reader_id}
-      returning r.spread, split_part(trim(u.name), ' ', 1) as first_name`)
+      returning r.spread, r.service, case when r.service = 'ziwei' then '' else split_part(trim(u.name), ' ', 1) end as first_name`)
   );
   if (!moved) throw new HttpError(409, "not_assignable");
 
   await deps.audit({ action: "order.assign", entity: "paid_reading", entityId: readingId, summary: { readingId, readerId } });
   const send = (m: Mail) => deps.sendMail(m).catch(() => console.error("astro-admin: assign email not sent", readingId));
-  await send(readerAssignedEmail(reader.email, moved.first_name || "Someone", moved.spread, `${deps.appUrl}/desk`, deps.emailT));
+  // A Zi Wei request carries its number, never the person's name.
+  const ziwei = moved.service === "ziwei";
+  await send(readerAssignedEmail(reader.email, ziwei ? `ZW-${readingId.replace(/-/g, "").slice(0, 4).toUpperCase()}` : moved.first_name || "Someone", ziwei ? "ziwei" : (moved.spread ?? "one"), `${deps.appUrl}/desk`, deps.emailT));
   if (before.reader_id && before.reader_id !== readerId) {
     const [prev] = rowsOf<{ email: string }>(await db.execute(sql`select email from "user" where id = ${before.reader_id}`));
     if (prev) await send(readerReassignedEmail(prev.email, deps.emailT));

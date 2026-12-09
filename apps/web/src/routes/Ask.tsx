@@ -352,7 +352,7 @@ export function Choice({ name, on, onSelect, title, aside, disabled, compact, ch
 // Each language named in itself, as on the language switch.
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", zh: "中文" };
 
-function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [], oracle = false }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[]; oracle?: boolean }) {
+export function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [], oracle = false }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[]; oracle?: boolean }) {
   const { t } = useSession();
   return (
     <button
@@ -386,7 +386,7 @@ function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages 
   );
 }
 
-const Star = () => (
+export const Star = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
   </svg>

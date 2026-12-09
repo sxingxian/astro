@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useLocale, useT } from "../CopyProvider";
 
 /** "How was this reading?" (mockup B3): stars and an optional short comment, once per delivered reader reading. */
-export function ReviewForm({ view, onChange, timeZone }: { view: PaidView; onChange: () => Promise<unknown>; timeZone?: string }) {
+export function ReviewForm({ view, onChange, timeZone }: { view: Pick<PaidView, "id" | "review" | "readerName">; onChange: () => Promise<unknown>; timeZone?: string }) {
   const t = useT();
   const locale = useLocale();
   const [stars, setStars] = useState(0);

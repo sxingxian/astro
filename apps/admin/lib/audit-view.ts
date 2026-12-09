@@ -2,7 +2,7 @@ import { AUDIT_ACTIONS, type AuditFilter, type AuditRow } from "@astro/server";
 import { AUDIT_GROUPS, type AuditGroup } from "./audit-groups";
 import { money } from "./money";
 
-const PRODUCT: Record<string, string> = { ai_reading: "AI reading", reader_reading: "Reader reading", challenge: "Challenge", daily_pass: "Daily pass", ziwei_ai: "Zi Wei AI reading" };
+const PRODUCT: Record<string, string> = { ai_reading: "AI reading", reader_reading: "Reader reading", challenge: "Challenge", daily_pass: "Daily pass", ziwei_ai: "Zi Wei AI reading", ziwei_reader: "Zi Wei reader reading" };
 const VARIANT: Record<string, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question" };
 
 export { AUDIT_GROUPS, type AuditGroup };
@@ -31,6 +31,10 @@ export const SETTING_LABEL: Record<string, string> = {
   follow_up_days: "Days to ask a follow-up",
   reader_share_percent: "Reader's share (%)",
   reader_per_person_per_day: "Reader readings per person per day",
+  ziwei_reader_on_sale: "Zi Wei reader readings on sale",
+  ziwei_ai_on_sale: "Zi Wei AI readings on sale",
+  daily_pass_on_sale: "Daily pass on sale",
+  ziwei_reader_deadline_hours: "Hours until a Zi Wei reading is due",
   business_name: "Business name",
   business_uen: "UEN",
   business_address: "Business address",

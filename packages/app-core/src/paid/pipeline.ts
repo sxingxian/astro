@@ -12,7 +12,7 @@ import { parseCheck, parseDraft, type Draft } from "./replies";
 import { call, choose, coolDown, failedTry, fallback, MAX_TRIES, nextTry, serviceRow, type Role, type Services } from "./services";
 import type { Send, SendMany, StepMessage, StripeFor } from "./types";
 import { openSnapshot } from "./ziwei";
-import { ziweiPrompt } from "./ziwei-prompts";
+import { ziweiPrompt, ziweiScreenPrompt } from "./ziwei-prompts";
 
 export type { StepMessage } from "./types";
 
@@ -163,6 +163,10 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
       tries: pr.tries,
       spread: pr.spread,
       question: pr.question,
+      service: pr.service,
+      scope: pr.ziweiScope,
+      sealed: pr.ziweiSealed,
+      lang: pr.locale,
       services: pr.services,
       delivered: pr.reply,
       draft: pr.replyDraft,
@@ -175,7 +179,8 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.readerId))
     .where(eq(pr.id, msg.readingId));
-  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || !r.drawSessionId) return;
+  const ziwei = r?.service === "ziwei";
+  if (!r || r.status !== "checking" || r.step !== msg.step || r.tries !== msg.tries || (!ziwei && !r.drawSessionId)) return;
   // A delivered reading with a follow-up being checked: screen the answer; otherwise the reply itself.
   const followUp = r.delivered && r.followUpQuestion ? { question: r.followUpQuestion, answer: r.followUpDraft ?? "" } : null;
   const reply = (followUp ? r.delivered : r.draft) as Draft | null;
@@ -197,9 +202,18 @@ async function runScreen(deps: PipelineDeps, msg: StepMessage): Promise<void> {
     await db.update(pr).set({ services }).where(at);
   }
   const role = ROLE_OF[msg.step];
-  const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId, r.spread ?? "one"), drawnGuidance(db, r.id, r.drawSessionId)]);
+  let prompt: { system: string; user: string };
+  if (ziwei) {
+    // A Zi Wei reply is screened against its chart (never the birth details); without the key it waits, then goes back.
+    const snap = deps.ziweiKey && r.sealed && r.scope ? await openSnapshot(deps.ziweiKey, r.id, r.sealed).catch(() => null) : null;
+    if (!snap || !r.scope) return unavailable();
+    prompt = ziweiScreenPrompt(snap, r.scope, r.question, reply, followUp ?? undefined, r.lang === "zh" ? "zh" : "en");
+  } else {
+    const [cards, guidance] = await Promise.all([drawnCards(db, r.drawSessionId!, r.spread ?? "one"), drawnGuidance(db, r.id, r.drawSessionId!)]);
+    prompt = screenPrompt(r.question, cards, reply, followUp ?? undefined, guidance);
+  }
   const svc = await serviceRow(db, services[role].id);
-  const out = svc ? await call(deps, svc, screenPrompt(r.question, cards, reply, followUp ?? undefined, guidance)) : ({ ok: false, failure: "other", error: "missing service" } as const);
+  const out = svc ? await call(deps, svc, prompt) : ({ ok: false, failure: "other", error: "missing service" } as const);
   const check = out.ok ? parseCheck(out.text) : null;
   if (!check) {
     if (svc) await coolDown(db, svc.id, failedTry(out), now);
