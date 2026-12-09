@@ -12,8 +12,8 @@ const body = z.object({ values: z.partialRecord(z.enum(SETTING_KEYS as [SettingK
 
 /**
  * Saves the settings that changed. Everything is validated first, so nothing is half-saved. A fresh code is needed
- * to change any AI setting (spec §1), to put readings on sale or off it, or to turn maintenance mode on (which takes the app
- * offline).
+ * to change any AI setting (spec §1), to put readings on sale or off it, to turn maintenance mode on (which takes the app
+ * offline), or to allow Telegram readings.
  */
 export const POST = mutation(body, async ({ request, user, body }) => {
   requireCan(user, "settings.edit");
@@ -27,7 +27,9 @@ export const POST = mutation(body, async ({ request, user, body }) => {
 
   const touchesAi = entries.some(([k]) => SETTINGS[k].action === "ai.edit" || SETTINGS[k].action === "pricing.edit");
   const pausing = body.values.maintenance_mode === true && (await getSetting(db, "maintenance_mode")) === false;
-  if (touchesAi || pausing) await stepUp(user, body.code ?? "");
+  // Letting a partner's bots in (Telegram readings) also needs a fresh code; turning it off never does.
+  const partnering = body.values.telegram_partner_on === true && (await getSetting(db, "telegram_partner_on")) === false;
+  if (touchesAi || pausing || partnering) await stepUp(user, body.code ?? "");
 
   await inTransaction(async (tx) => {
     for (const [key, value] of entries) {

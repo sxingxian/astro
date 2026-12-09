@@ -12,6 +12,7 @@ export const SETTING_LABEL: Record<string, string> = {
   season_mid_autumn: "Mid-Autumn spread",
   season_new_year: "New Year's Eve spread",
   season_birthday: "Birthday spread",
+  telegram_partner_on: "Telegram readings",
   stripe_mode: "Stripe mode",
   contact_email: "Support email",
   social_links: "Social links",

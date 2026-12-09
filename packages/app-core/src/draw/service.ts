@@ -6,7 +6,11 @@ import { drawChoiceFor } from "../deck-choice";
 import { DrawError } from "./errors";
 import { guidanceJsonSql, guidanceView, pickGuidanceCard, sealGuidance, type GuidanceJson, type GuidanceView } from "./guidance";
 
-export type Actor = { kind: "user"; userId: string; timeZone: string } | { kind: "guest"; guestHash: string; ipHash: string; timeZone: string };
+export type Actor =
+  | { kind: "user"; userId: string; timeZone: string }
+  | { kind: "guest"; guestHash: string; ipHash: string; timeZone: string }
+  /** A person reading through a partner's Telegram bot: `<partner>:<uuid>` (migration 0028). */
+  | { kind: "partner"; subject: string; timeZone: string };
 export type Spread = "one" | "three";
 /** A reading's spread: a daily or paid spread, or a seasonal spread (Plan 5 Part 4b), whose cards come from one whole deck. */
 export type ReadingSpread = Spread | "season";
@@ -91,7 +95,11 @@ type DeckRow = typeof schema.drawDeck.$inferSelect;
 const zoneOf = (actor: Actor) => (isTimeZone(actor.timeZone) ? actor.timeZone : "UTC");
 
 const ownerFilter = (actor: Actor) =>
-  actor.kind === "user" ? eq(schema.drawSession.userId, actor.userId) : eq(schema.drawSession.guestHash, actor.guestHash);
+  actor.kind === "user"
+    ? eq(schema.drawSession.userId, actor.userId)
+    : actor.kind === "partner"
+      ? eq(schema.drawSession.partnerSubject, actor.subject)
+      : eq(schema.drawSession.guestHash, actor.guestHash);
 
 function deckView(d: DeckRow): DeckView {
   const picks = d.picks ?? [];
@@ -133,7 +141,7 @@ export async function newDecks(spread: Spread, reversalRate: number, deck: DrawD
 /** The query behind `findToday` (the latest reading for this spread, with its decks), for batching. */
 export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
   const daily = eq(schema.drawSession.kind, "daily");
-  const where = actor.kind === "user" ? and(ownerFilter(actor), eq(schema.drawSession.spread, spread), daily) : and(ownerFilter(actor), daily);
+  const where = actor.kind === "guest" ? and(ownerFilter(actor), daily) : and(ownerFilter(actor), eq(schema.drawSession.spread, spread), daily);
   return db.select(withDecks).from(schema.drawSession).where(where).orderBy(desc(schema.drawSession.createdAt)).limit(1);
 }
 
@@ -164,11 +172,12 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; deck?: CardDeck; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; partner_subject?: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; deck?: CardDeck; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
   guestHash: j.guest_hash,
+  partnerSubject: j.partner_subject ?? null,
   spread: j.spread,
   localDay: j.local_day,
   timeZone: j.time_zone,
@@ -192,6 +201,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
  * gives another draw.
  */
 export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Date = new Date()): Promise<StartResult> {
+  if (actor.kind === "partner") return startPartnerDraw(db, actor, spread, "astro", now); // partners use startPartnerDraw with their deck
   if (actor.kind === "guest" && spread !== "one") throw new DrawError("guest_spread");
 
   const timeZone = zoneOf(actor);
@@ -233,6 +243,43 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
     if (code === "AS404") throw new DrawError("not_found");
     throw e;
   }
+}
+
+/** How long a partner person's free readings are kept (they have no Journal at Astro). */
+export const PARTNER_TTL_MS = 30 * 24 * 3600_000;
+
+/**
+ * Starts today's reading of this spread for a partner person, or returns it (`daily_limit` once it's complete): the
+ * member rules without an account. The partner picks the deck for its bot; the shuffle is Astro's as for everyone.
+ * One database call (`start_partner_draw`, migration 0028).
+ */
+export async function startPartnerDraw(db: AnyDb, actor: Extract<Actor, { kind: "partner" }>, spread: Spread, deck: DrawDeckId, now: Date = new Date()): Promise<StartResult> {
+  const timeZone = zoneOf(actor);
+  const day = localDay(now, timeZone);
+  const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
+  const decks = await Promise.all(stagesFor(spread, deck).map(async (s) => ({ stage: s.stage, ...(await createDeck(s.cards, rate)) })));
+  const cutoff = new Date(now.getTime() - PARTNER_TTL_MS).toISOString();
+  try {
+    const [row] = rowsOf<{ r: unknown }>(
+      await db.execute(
+        sql`select start_partner_draw(${actor.subject}, ${spread}, ${day}::date, ${timeZone}, ${now.toISOString()}::timestamptz, ${cutoff}::timestamptz, ${JSON.stringify(decks)}::text::jsonb, ${deck}::text) as r`
+      )
+    );
+    const r = (typeof row?.r === "string" ? JSON.parse(row.r) : row?.r) as { session: SessionJson; decks: DeckJson[] };
+    const session = sessionOf(r.session);
+    if (session.status !== "picking") throw new DrawError("daily_limit", { sessionId: session.id, resetsAt: nextLocalMidnight(now, session.timeZone).toISOString() });
+    return startResult(session, toDecks(r.decks));
+  } catch (e) {
+    if (e instanceof DrawError) throw e;
+    if (pgCode(e) === "AS404") throw new DrawError("not_found");
+    throw e;
+  }
+}
+
+/** Deletes every reading of a partner person (the partner's "forget me"). Returns how many were deleted. */
+export async function forgetPartnerPerson(db: AnyDb, subject: string): Promise<number> {
+  const rows = await db.delete(schema.drawSession).where(eq(schema.drawSession.partnerSubject, subject)).returning({ id: schema.drawSession.id });
+  return rows.length;
 }
 
 const sameList = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);

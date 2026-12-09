@@ -19,6 +19,7 @@ export interface SiteSettings {
   season_birthday: boolean;
   astro_marseille: boolean;
   guidance_cards: boolean;
+  telegram_partner_on: boolean;
 }
 
 type SeasonSwitch = "season_lny" | "season_mid_autumn" | "season_new_year" | "season_birthday";
@@ -44,6 +45,7 @@ interface Draft {
   season_birthday: boolean;
   astro_marseille: boolean;
   guidance_cards: boolean;
+  telegram_partner_on: boolean;
 }
 
 const LABELS: Record<string, string> = {
@@ -59,6 +61,7 @@ const LABELS: Record<string, string> = {
   season_birthday: "Birthday",
   astro_marseille: "Astro Marseille",
   guidance_cards: "Guidance cards",
+  telegram_partner_on: "Telegram readings",
 };
 
 const toDraft = (s: SiteSettings): Draft => ({
@@ -74,6 +77,7 @@ const toDraft = (s: SiteSettings): Draft => ({
   season_birthday: s.season_birthday,
   astro_marseille: s.astro_marseille,
   guidance_cards: s.guidance_cards,
+  telegram_partner_on: s.telegram_partner_on,
 });
 
 // Text that isn't a number stays text, so the server rejects it by name instead of it silently becoming 0.
@@ -98,6 +102,7 @@ const fromDraft = (d: Draft) => ({
   season_birthday: d.season_birthday,
   astro_marseille: d.astro_marseille,
   guidance_cards: d.guidance_cards,
+  telegram_partner_on: d.telegram_partner_on,
 });
 
 export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode; oraclePreview?: ReactNode }) {
@@ -147,7 +152,10 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (draft.maintenance_mode && !saved.maintenance_mode)
+    if (
+      (draft.maintenance_mode && !saved.maintenance_mode) ||
+      (draft.telegram_partner_on && !saved.telegram_partner_on)
+    )
       return setAsking(true);
     setBusy(true);
     const err = await send();
@@ -411,11 +419,46 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
           </div>
           {oraclePreview}
         </section>
+        <section
+          className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]"
+          aria-labelledby="telegram-h"
+        >
+          <h2 id="telegram-h" className="m-0 text-base font-semibold">
+            Telegram readings
+          </h2>
+          <p className="m-0 text-sm text-muted">
+            Free readings in the Telegram bots that Metadosi runs. Astro
+            shuffles and reveals the cards as in the app, and Metadosi shows
+            them in Telegram. Astro never gets anyone&apos;s Telegram name or
+            id, only a random id per person, and their readings are kept for
+            30 days. Turning this on asks for your code; turning it off stops
+            new Telegram readings at once.
+          </p>
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <span id="telegram-switch" className="text-sm">Allow Telegram readings</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.telegram_partner_on}
+              aria-labelledby="telegram-switch"
+              onClick={() => set("telegram_partner_on", !draft.telegram_partner_on)}
+              className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.telegram_partner_on ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.telegram_partner_on ? "translate-x-5 bg-night" : "bg-moon"}`}
+              />
+            </button>
+          </div>
+        </section>
       </form>
       <StepUpDialog
         open={asking}
-        description="Pause the app for everyone? Enter the code from your authenticator app to continue."
-        confirmLabel="Pause the app"
+        description={
+          draft.maintenance_mode && !saved.maintenance_mode
+            ? "Pause the app for everyone? Enter the code from your authenticator app to continue."
+            : "Allow readings in Metadosi's Telegram bots? Enter the code from your authenticator app to continue."
+        }
+        confirmLabel={draft.maintenance_mode && !saved.maintenance_mode ? "Pause the app" : "Allow Telegram readings"}
         onConfirm={send}
         onCancel={() => setAsking(false)}
       />

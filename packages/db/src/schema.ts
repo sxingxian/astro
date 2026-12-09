@@ -119,6 +119,11 @@ export const drawSession = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     guestHash: text("guest_hash"),
+    /**
+     * A person reading through a partner's Telegram bot (Metadosi): `<partner>:<uuid>`, a random id the partner keeps per
+     * person and bot. Astro never learns their Telegram id or name. One free reading per spread per day, like a member.
+     */
+    partnerSubject: text("partner_subject"),
     spread: text("spread", { enum: ["one", "three", "season"] }).notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     timeZone: text("time_zone").notNull(),
@@ -145,7 +150,8 @@ export const drawSession = pgTable(
   (t) => [
     check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season')`),
     check("draw_session_status_check", sql`${t.status} in ('picking', 'complete', 'deleted')`),
-    check("draw_session_actor_check", sql`(${t.userId} is null) <> (${t.guestHash} is null)`),
+    check("draw_session_actor_check", sql`num_nonnulls(${t.userId}, ${t.guestHash}, ${t.partnerSubject}) = 1`),
+    check("draw_session_partner_check", sql`${t.partnerSubject} is null or (${t.partnerSubject} ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and ${t.kind} = 'daily')`),
     check("draw_session_kind_check", sql`${t.kind} in ('daily', 'paid', 'own', 'season')`),
     check("draw_session_season_check", sql`(${t.kind} = 'season') = (${t.season} is not null) and (${t.kind} <> 'season' or ${t.userId} is not null) and (${t.kind} = 'season') = (${t.spread} = 'season') and (${t.season} is null or ${t.season} ~ '^(lny|mid-autumn|new-year|birthday)-[0-9]{4}$')`),
     uniqueIndex("draw_session_season_uq").on(t.userId, t.season).where(sql`${t.kind} = 'season'`),
@@ -154,6 +160,8 @@ export const drawSession = pgTable(
     check("draw_session_question_check", sql`${t.question} is null or (${t.kind} = 'own' and char_length(${t.question}) <= 280)`),
     uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
     uniqueIndex("draw_session_guest_day_uq").on(t.guestHash, t.localDay).where(sql`${t.guestHash} is not null`),
+    uniqueIndex("draw_session_partner_day_uq").on(t.partnerSubject, t.spread, t.localDay).where(sql`${t.partnerSubject} is not null`),
+    index("draw_session_partner_created_idx").on(t.createdAt).where(sql`${t.partnerSubject} is not null`),
     index("draw_session_user_completed_idx").on(t.userId, t.completedAt),
     index("draw_session_guest_created_idx").on(t.createdAt).where(sql`${t.guestHash} is not null`),
     index("draw_session_own_day_idx").on(t.userId, t.localDay).where(sql`${t.kind} = 'own'`)

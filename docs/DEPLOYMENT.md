@@ -1031,3 +1031,19 @@ Turning the switch off stops new guidance cards from the next draw. Readings alr
 If a reader turns **I read oracle cards** off between someone's checkout and their payment, that payment is let go at once (shown in Orders as **Reader stopped reading oracle cards**) and the person is told why. Requests a reader already holds or was offered stay with them.
 
 **Workers Free:** no new Worker requests. Checkout with a guidance card does one 52-card shuffle (well under 1 ms CPU); the AI steps read one more small row. Queue messages per reading are unchanged.
+## 39. Telegram readings through Metadosi (step 1: free readings)
+
+> **Why:** you want people to get Astro readings in Metadosi's Telegram bots. Metadosi shows the chat; Astro still shuffles, reveals and holds the meanings. This step adds Astro's side only: a private entrypoint, `TarotPartner`, that Metadosi's Worker reaches through a Cloudflare service binding. It has no address on the internet. Design: docs/spec/2026-12-09-telegram-partner-design.md.
+
+**Nothing changes for anyone until you turn it on.** **Telegram readings** is off by default.
+
+**Before "merge":**
+
+1. Make a key: run `openssl rand -hex 32` on your computer, or use any password manager's 64-character hex generator. Keep it for step 2 of Metadosi's guide too.
+2. **Workers & Pages → astro-api → Settings → Variables and Secrets → Add → Secret**: name `PARTNER_METADOSI_KEY`, value the key. Without it every Telegram call is refused.
+
+The database update (migration 0028: a `partner_subject` on draws and the `start_partner_draw` function) runs by itself in astro-api's build (§20). The new rate limit `PARTNER_CALLS` (600 calls a minute) comes with the deploy.
+
+**After the merge**, when Metadosi's side is deployed: **Portal → Settings → Telegram readings → Allow Telegram readings**, then Save and enter your authenticator code. Turning it off stops new readings straight away, with no code needed.
+
+**What Astro keeps:** a random id per person per bot (never a Telegram id, name or phone) and their free readings, deleted after 30 days. Metadosi's "Delete my sign-up" also deletes them here. The Portal dashboard counts these draws with guest draws.
