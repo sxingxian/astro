@@ -16,7 +16,8 @@ async function heldBy(db: AnyDb, readerId: string, readingId: string): Promise<H
   if (!/^[0-9a-f-]{36}$/i.test(readingId)) throw new HttpError(404, "not_found");
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ userId: pr.userId, timeZone: pr.timeZone, spread: pr.spread, status: pr.status, drawSessionId: pr.drawSessionId })
+    // A reader reading always has its person (only partner orders have none, and they are never reader readings).
+    .select({ userId: sql<string>`${pr.userId}`, timeZone: pr.timeZone, spread: pr.spread, status: pr.status, drawSessionId: pr.drawSessionId })
     .from(pr)
     .where(and(eq(pr.id, readingId), eq(pr.readerId, readerId), eq(pr.kind, "reader"), eq(pr.pickedBy, "reader")));
   if (!r) throw new HttpError(404, "not_found");

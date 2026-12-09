@@ -536,6 +536,8 @@ export const REFUND_REASONS = ["checks_failed", "no_service", "unsafe_question",
 /** What a reader says they focus on (profile tags). */
 export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 export const CURRENCIES = ["sgd", "usd"] as const;
+/** What a paid reading can be paid in: the app's currencies, and Telegram Stars (xtr) for a partner's order only. */
+export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
 export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass"] as const;
 /** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days). */
 export const PRICE_SPREADS = ["one", "three", "d14", "d30"] as const;
@@ -555,13 +557,12 @@ export const paidReading = pgTable(
   "paid_reading",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** The person who paid in the app. Null for a partner's order (partnerSubject), which has no Astro account. */
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["ai", "reader"] }).notNull().default("ai"),
     spread: text("spread", { enum: ["one", "three"] }).notNull(),
     question: text("question").notNull(),
-    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    currency: text("currency", { enum: PAID_CURRENCIES }).notNull(),
     amountMinor: integer("amount_minor").notNull(),
     /** The Stripe mode it was paid in: its refund and confirmation always use that mode's key. */
     stripeMode: text("stripe_mode", { enum: STRIPE_MODES }).notNull().default("test"),
@@ -620,13 +621,27 @@ export const paidReading = pgTable(
     checkNotes: jsonb("check_notes"),
     followUpQuestion: text("follow_up_question"),
     followUpAnswer: text("follow_up_answer"),
-    followUpDraft: text("follow_up_draft")
+    followUpDraft: text("follow_up_draft"),
+    /**
+     * A partner's AI insight (Telegram through Metadosi, spec 2026-12-10): the partner's person (`metadosi:<uuid>`, as on
+     * draw_session), its Telegram Stars charge id (unique, so a repeated order is one reading), and when the partner was
+     * told the outcome. Paid in Stars (currency xtr): no Stripe, no email; a refund is the partner's to make.
+     */
+    partnerSubject: text("partner_subject"),
+    partnerCharge: text("partner_charge").unique(),
+    partnerToldAt: ts("partner_told_at")
   },
   (t) => [
+    check("paid_reading_owner_check", sql`num_nonnulls(${t.userId}, ${t.partnerSubject}) = 1`),
+    check(
+      "paid_reading_partner_check",
+      sql`${t.partnerSubject} is null or (${t.partnerSubject} ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and ${t.kind} = 'ai' and ${t.currency} = 'xtr' and not ${t.held} and char_length(${t.partnerCharge}) between 1 and 255)`
+    ),
+    check("paid_reading_xtr_check", sql`${t.currency} <> 'xtr' or ${t.partnerSubject} is not null`),
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
     check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
     check("paid_reading_spread_check", sql`${t.spread} in ('one', 'three')`),
-    check("paid_reading_currency_check", inList(t.currency, CURRENCIES)),
+    check("paid_reading_currency_check", inList(t.currency, PAID_CURRENCIES)),
     check("paid_reading_locale_check", sql`${t.locale} in ('en', 'zh')`),
     check("paid_reading_status_check", inList(t.status, PAID_STATUSES)),
     check("paid_reading_step_check", sql`${t.step} is null or ${inList(t.step, PAID_STEPS)}`),
@@ -639,7 +654,8 @@ export const paidReading = pgTable(
     check("paid_reading_follow_up_answer_check", sql`${t.followUpAnswer} is null or char_length(${t.followUpAnswer}) between 1 and 2000`),
     index("paid_reading_kind_status_idx").on(t.kind, t.status, t.createdAt),
     index("paid_reading_user_created_idx").on(t.userId, t.createdAt.desc()),
-    index("paid_reading_status_progress_idx").on(t.status, t.progressAt)
+    index("paid_reading_status_progress_idx").on(t.status, t.progressAt),
+    index("paid_reading_partner_idx").on(t.partnerSubject, t.createdAt).where(sql`${t.partnerSubject} is not null`)
   ]
 );
 

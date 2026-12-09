@@ -19,6 +19,9 @@
   "preview_urls": false,
   // The app's address (docs/DEPLOYMENT.md §18). Database updates run before each deploy (§20).
   "routes": [{ "pattern": "astroapp.midnightpoetry.studio", "custom_domain": true }],
+  // Metadosi's AstroEvents entrypoint: told when a Telegram insight is ready or refunded (docs/DEPLOYMENT.md §41).
+  // Deploy metadosi with AstroEvents first: Cloudflare refuses a binding to an entrypoint that doesn't exist yet.
+  "services": [{ "binding": "METADOSI", "service": "metadosi", "entrypoint": "AstroEvents" }],
   "ratelimits": [
     { "name": "GUEST_DRAWS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "PARTNER_CALLS", "namespace_id": "1002", "simple": { "limit": 600, "period": 60 } }

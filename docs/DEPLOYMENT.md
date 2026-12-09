@@ -1114,9 +1114,23 @@ Turning it off hides the tab again. Saved details stay, and people can still tur
 6. **Signed out → Numbers:** a sign-up button, About these numbers and the fixed line; nothing is worked out.
 7. **Desktop:** the side menu lists **Numbers** (and still **Account**).
 
-**Workers Free:** the free view opens the details and works out only the number of the day (about 1.5 ms in the CPU check, 3 ms on a first call); nothing is stored yet. The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). Part B adds the Daily pass, the top 5 lists and their history (§42).
+**Workers Free:** the free view opens the details and works out only the number of the day (about 1.5 ms in the CPU check, 3 ms on a first call); nothing is stored yet. The session read stays one database request per minute per Worker (the switch is read with the maintenance flag). Part B adds the Daily pass, the top 5 lists and their history (§43).
 
-## 42. Numbers, Part B1 (the Daily pass, top 5 lists and reasons)
+## 42. Telegram readings through Metadosi (step 3: paid AI insight)
+
+> **Why:** after a free reading in Metadosi's Telegram bot, a person can buy an AI insight with Telegram Stars. Metadosi takes the payment; Astro writes the insight with its usual writer and two checkers. Every order ends in a checked insight or a full refund of the Stars. Design: docs/spec/2026-12-10-telegram-insight-design.md.
+
+**Merge order:** Metadosi's matching pull request first (it adds the `AstroEvents` entrypoint), then this one. `astro-api` now has a service binding `METADOSI` to it, and Cloudflare refuses to deploy a binding to an entrypoint that doesn't exist yet.
+
+Nothing else to set up: the database update (migration 0031) runs with the deploy, and it uses the same `PARTNER_METADOSI_KEY` as §39. Insights need paid readings set up (§21 onwards); without them Metadosi shows them as unavailable.
+
+**What changes for you:**
+
+- **Portal → Orders** lists Telegram orders as "Telegram (Metadosi)", priced in ⭐. **Refund** works on them too: Astro marks the order refunded and Metadosi returns the Stars.
+- They count towards the AI safety stop and the daily AI spending cap, like any AI reading.
+- Astro never gets the person's Telegram details: only Metadosi's random id. Their question is kept like an app question; "Forget my readings" in the bot removes it and the insight, keeping only the payment record.
+
+## 43. Numbers, Part B1 (the Daily pass, top 5 lists and reasons)
 
 > **Why:** The **Daily pass** goes on sale: 14 or 30 days, one payment, no renewal. With one, the Numbers tab shows the person's **top 5 four-digit numbers**, **top 5 sets of 6 + an extra number**, **why** each one scored, their core numbers and the **week ahead**. The pass is checked on the server on every request. It's sold only while Numbers is switched on; from Zi Wei Part C the same pass also opens the Zi Wei daily insight (spec 2026-12-09-numbers, Part B plan).
 
@@ -1124,7 +1138,7 @@ Turning it off hides the tab again. Saved details stay, and people can still tur
 
 **After the merge (about 10 minutes):**
 
-1. Wait until **astro-api** and **astro-admin** both show **Success**. The database update (migration 0031: one new table, `daily_pass`, and the Daily pass rows allowed in `price`) runs by itself in astro-api's build.
+1. Wait until **astro-api** and **astro-admin** both show **Success**. The database update (migration 0032: one new table, `daily_pass`, and the Daily pass rows allowed in `price`) runs by itself in astro-api's build.
 2. **Portal → Pricing**: a new **Daily pass** table sits at the bottom. With **Test** selected, enter the **14 days** and **30 days** prices in SGD and USD, **Save and sync to Stripe**, enter your code. Each row should say **Synced**. Do the same under **Live** when you're ready to sell.
 3. While Stripe is in **Test** mode only staff can buy, with Stripe's test cards (4242 4242 4242 4242).
 

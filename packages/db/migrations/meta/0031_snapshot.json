@@ -1,5 +1,5 @@
 {
-  "id": "12bc770a-430a-4861-a1c5-77d805c24d27",
+  "id": "622c1f38-cf3a-4854-bd6a-e207db0fe585",
   "prevId": "c29f6362-ed73-432d-bddc-d3eb2e3215d0",
   "version": "7",
   "dialect": "postgresql",
@@ -626,202 +626,6 @@
         "daily_count_name_check": {
           "name": "daily_count_name_check",
           "value": "\"daily_count\".\"name\" in ('share_image', 'data_download', 'reading_deleted')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.daily_pass": {
-      "name": "daily_pass",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days": {
-          "name": "days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'awaiting_payment'"
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_minor": {
-          "name": "amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stripe_mode": {
-          "name": "stripe_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stripe_session_id": {
-          "name": "stripe_session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "payment_intent": {
-          "name": "payment_intent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refund_id": {
-          "name": "refund_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_on": {
-          "name": "starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ends_on": {
-          "name": "ends_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "paid_at": {
-          "name": "paid_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refunded_at": {
-          "name": "refunded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "daily_pass_user_ends_idx": {
-          "name": "daily_pass_user_ends_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "ends_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "daily_pass_payment_intent_idx": {
-          "name": "daily_pass_payment_intent_idx",
-          "columns": [
-            {
-              "expression": "payment_intent",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "daily_pass_user_id_user_id_fk": {
-          "name": "daily_pass_user_id_user_id_fk",
-          "tableFrom": "daily_pass",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "daily_pass_stripe_session_id_unique": {
-          "name": "daily_pass_stripe_session_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "stripe_session_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "daily_pass_days_check": {
-          "name": "daily_pass_days_check",
-          "value": "\"daily_pass\".\"days\" in (14, 30)"
-        },
-        "daily_pass_status_check": {
-          "name": "daily_pass_status_check",
-          "value": "\"daily_pass\".\"status\" in ('awaiting_payment', 'expired', 'paid', 'refunding', 'refunded')"
-        },
-        "daily_pass_currency_check": {
-          "name": "daily_pass_currency_check",
-          "value": "\"daily_pass\".\"currency\" in ('sgd', 'usd')"
-        },
-        "daily_pass_stripe_mode_check": {
-          "name": "daily_pass_stripe_mode_check",
-          "value": "\"daily_pass\".\"stripe_mode\" in ('test', 'live')"
-        },
-        "daily_pass_amount_check": {
-          "name": "daily_pass_amount_check",
-          "value": "\"daily_pass\".\"amount_minor\" >= 1"
-        },
-        "daily_pass_dates_check": {
-          "name": "daily_pass_dates_check",
-          "value": "(\"daily_pass\".\"starts_on\" is null) = (\"daily_pass\".\"ends_on\" is null) and (\"daily_pass\".\"ends_on\" is null or \"daily_pass\".\"ends_on\" >= \"daily_pass\".\"starts_on\")"
         }
       },
       "isRLSEnabled": false
@@ -1777,7 +1581,7 @@
           "name": "user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "kind": {
           "name": "kind",
@@ -2083,6 +1887,24 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "partner_subject": {
+          "name": "partner_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "partner_charge": {
+          "name": "partner_charge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "partner_told_at": {
+          "name": "partner_told_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2154,6 +1976,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "paid_reading_partner_idx": {
+          "name": "paid_reading_partner_idx",
+          "columns": [
+            {
+              "expression": "partner_subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"paid_reading\".\"partner_subject\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2218,10 +2062,29 @@
           "columns": [
             "stripe_session_id"
           ]
+        },
+        "paid_reading_partner_charge_unique": {
+          "name": "paid_reading_partner_charge_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "partner_charge"
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
+        "paid_reading_owner_check": {
+          "name": "paid_reading_owner_check",
+          "value": "num_nonnulls(\"paid_reading\".\"user_id\", \"paid_reading\".\"partner_subject\") = 1"
+        },
+        "paid_reading_partner_check": {
+          "name": "paid_reading_partner_check",
+          "value": "\"paid_reading\".\"partner_subject\" is null or (\"paid_reading\".\"partner_subject\" ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and \"paid_reading\".\"kind\" = 'ai' and \"paid_reading\".\"currency\" = 'xtr' and not \"paid_reading\".\"held\" and char_length(\"paid_reading\".\"partner_charge\") between 1 and 255)"
+        },
+        "paid_reading_xtr_check": {
+          "name": "paid_reading_xtr_check",
+          "value": "\"paid_reading\".\"currency\" <> 'xtr' or \"paid_reading\".\"partner_subject\" is not null"
+        },
         "paid_reading_kind_check": {
           "name": "paid_reading_kind_check",
           "value": "\"paid_reading\".\"kind\" in ('ai', 'reader')"
@@ -2236,7 +2099,7 @@
         },
         "paid_reading_currency_check": {
           "name": "paid_reading_currency_check",
-          "value": "\"paid_reading\".\"currency\" in ('sgd', 'usd')"
+          "value": "\"paid_reading\".\"currency\" in ('sgd', 'usd', 'xtr')"
         },
         "paid_reading_locale_check": {
           "name": "paid_reading_locale_check",
@@ -2386,11 +2249,11 @@
         },
         "price_product_check": {
           "name": "price_product_check",
-          "value": "\"price\".\"product\" in ('ai_reading', 'reader_reading', 'challenge', 'daily_pass')"
+          "value": "\"price\".\"product\" in ('ai_reading', 'reader_reading', 'challenge')"
         },
         "price_spread_check": {
           "name": "price_spread_check",
-          "value": "\"price\".\"spread\" in ('one', 'three', 'd14', 'd30')"
+          "value": "\"price\".\"spread\" in ('one', 'three')"
         },
         "price_currency_check": {
           "name": "price_currency_check",

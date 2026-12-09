@@ -150,7 +150,7 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 
 ## Part B1 (10 Dec): the Daily pass, top 5 lists and reasons
 
-- `daily_pass` (migration 0031): one row per checkout; `starts_on` / `ends_on` (local dates) are set only when Stripe says it's paid. A pass bought while one runs starts the day after the latest one ends.
+- `daily_pass` (migration 0032): one row per checkout; `starts_on` / `ends_on` (local dates) are set only when Stripe says it's paid. A pass bought while one runs starts the day after the latest one ends.
 - Pricing: product `daily_pass`, options `d14` and `d30` (the `price.spread` column now holds a reading's spread or a pass length; `SPREADS_OF` says which product takes which). Test mode: staff only.
 - API: `GET /pass` (active pass and prices; `?back=1` asks Stripe directly after checkout), `POST /pass/checkout {days}` (confirmed email needed; reuses an open checkout for 30 minutes; metadata `pass_id` only), `GET /numbers/today/full` (402 without an active pass; no-store). All need the Numbers switch and both keys.
 - Webhook: `checkout.session.completed` → paid (a wrong amount, currency or mode is refunded at once and opens nothing); `checkout.session.expired` → expired; `charge.refunded` with `refunded: true` → the pass ends. A partial refund leaves it running.

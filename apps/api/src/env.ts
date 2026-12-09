@@ -34,6 +34,8 @@ export interface RawEnv extends Record<string, unknown> {
   PARTNER_METADOSI_KEY?: string;
   /** Partner calls per minute (rate limit binding). */
   PARTNER_CALLS?: RateLimit;
+  /** Metadosi's `AstroEvents` entrypoint (service binding): told when a Telegram insight is ready or refunded. */
+  METADOSI?: { call(envelope: unknown): Promise<unknown> };
 }
 
 /** Paid readings' settings. Present only when every one is set; otherwise the Ask screen says "paused". */

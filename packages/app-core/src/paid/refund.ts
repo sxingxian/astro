@@ -5,6 +5,7 @@ import { reverseEarning } from "./reader/earnings";
 import { badRefunds, BREAKER_AT } from "./services";
 import type { StripeFor } from "./types";
 import { formatMoney } from "./money";
+import { tellPartner, type TellPartner } from "./partner";
 import type { Send } from "./types";
 
 export type RefundReason = (typeof S.REFUND_REASONS)[number];
@@ -33,6 +34,24 @@ export interface RefundDeps {
   mail: (m: Mail) => Promise<void>;
   appUrl: string;
   now: () => Date;
+  /** Tells the partner (Metadosi) about a refunded order of theirs; it refunds the Stars itself. */
+  tellPartner?: TellPartner;
+}
+
+/**
+ * A partner's order (paid in Telegram Stars): there is nothing for Astro to refund, so it's marked refunded at once
+ * and the partner is told; the partner refunds the Stars (Telegram's refundStarPayment) and tells the person.
+ */
+async function refundPartnerOrder(deps: RefundDeps, readingId: string): Promise<void> {
+  const now = deps.now();
+  const moved = await deps.db
+    .update(schema.paidReading)
+    .set({ status: "refunded", refundedAt: now, progressAt: now })
+    .where(and(eq(schema.paidReading.id, readingId), eq(schema.paidReading.status, "refunding")))
+    .returning({ kind: schema.paidReading.kind });
+  if (!moved.length) return;
+  await tellPartner(deps.db, deps.tellPartner, readingId, now);
+  await alertIfStopped(deps, now);
 }
 
 /**
@@ -42,11 +61,12 @@ export interface RefundDeps {
 export async function performRefund(deps: RefundDeps, readingId: string): Promise<void> {
   const { db } = deps;
   const [r] = await db
-    .select({ kind: schema.paidReading.kind, held: schema.paidReading.held, capturedAt: schema.paidReading.capturedAt, status: schema.paidReading.status, paymentIntent: schema.paidReading.paymentIntent, refundId: schema.paidReading.refundId, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode, email: schema.user.email, locale: schema.user.locale })
+    .select({ kind: schema.paidReading.kind, held: schema.paidReading.held, capturedAt: schema.paidReading.capturedAt, status: schema.paidReading.status, paymentIntent: schema.paidReading.paymentIntent, refundId: schema.paidReading.refundId, amountMinor: schema.paidReading.amountMinor, currency: schema.paidReading.currency, mode: schema.paidReading.stripeMode, email: schema.user.email, locale: schema.user.locale, partner: schema.paidReading.partnerSubject })
     .from(schema.paidReading)
-    .innerJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
+    .leftJoin(schema.user, eq(schema.user.id, schema.paidReading.userId))
     .where(eq(schema.paidReading.id, readingId));
-  if (!r || r.status !== "refunding" || r.refundId || !r.paymentIntent) return;
+  if (r?.partner && r.status === "refunding") return refundPartnerOrder(deps, readingId);
+  if (!r || r.status !== "refunding" || r.refundId || !r.paymentIntent || !r.email || !r.locale) return;
   // Refunded with the key of the mode it was paid in. Without that key it stays refunding for the sweep to retry.
   const stripe = deps.stripeFor(r.mode);
   if (!stripe) return void console.error("astro-api: no Stripe key for refund", readingId, r.mode);
