@@ -1032,3 +1032,27 @@ export const numberDay = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.localDate] }), check("number_day_sealed_check", sql`octet_length(${t.sealed}) between 29 and 65536`)]
 );
+
+/**
+ * Numbers points per layer (Part B3), owner-edited in the portal. Versions 1, 2, 3…; `published_at` empty is the draft
+ * (at most one). Published versions never change. A day uses the latest version published before that day began in
+ * the person's time zone; with none, the engine's own defaults ("w0").
+ */
+export const numbersWeights = pgTable(
+  "numbers_weights",
+  {
+    version: integer("version").primaryKey(),
+    personal: jsonb("personal").notNull(),
+    date: jsonb("date").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    publishedAt: ts("published_at"),
+    publishedBy: text("published_by").references(() => user.id, { onDelete: "set null" })
+  },
+  (t) => [
+    check("numbers_weights_version_check", sql`${t.version} >= 1`),
+    check("numbers_weights_size_check", sql`octet_length(${t.personal}::text) <= 2000 and octet_length(${t.date}::text) <= 2000`),
+    uniqueIndex("numbers_weights_one_draft_uq").on(sql`(true)`).where(sql`${t.publishedAt} is null`),
+    index("numbers_weights_published_idx").on(t.publishedAt)
+  ]
+);

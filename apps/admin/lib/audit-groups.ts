@@ -3,6 +3,7 @@ export const AUDIT_GROUPS = {
   text: { label: "Text published or previewed", prefixes: ["text."] },
   settings: { label: "Site settings", prefixes: ["settings."] },
   ai: { label: "AI settings", prefixes: ["ai."] },
+  numbers: { label: "Numbers points", prefixes: ["numbers."] },
   team: { label: "Roles and invites", prefixes: ["team.", "reader."] },
   users: { label: "Users", prefixes: ["user."] },
   reviews: { label: "Reviews", prefixes: ["review."] },

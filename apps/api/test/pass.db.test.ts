@@ -158,7 +158,7 @@ describe("Numbers with a pass: stored days, history and numbers for the date", (
     await buy(p.uid, p.cookie, 30);
     const first = await json(await call("GET", "/api/numbers/today/full", p.cookie));
     const [row] = await admin<{ sealed: Uint8Array; algo_version: string }[]>`select sealed, algo_version from number_day where user_id = ${p.uid} and local_date = '2026-12-09'`;
-    expect(row!.algo_version).toBe("v1");
+    expect(row!.algo_version).toBe("v1.w0");
     const raw = Buffer.from(row!.sealed).toString("latin1");
     expect(raw).not.toContain(first.fourDigit[0].value);
     expect(raw).not.toContain("lifePath");
@@ -176,7 +176,7 @@ describe("Numbers with a pass: stored days, history and numbers for the date", (
     // Another person's copy of the sealed bytes doesn't open under their id.
     const q = await withProfile();
     await buy(q.uid, q.cookie, 14);
-    await admin`insert into number_day (user_id, local_date, algo_version, sealed) values (${q.uid}, '2026-12-10', 'v1', ${row!.sealed})`;
+    await admin`insert into number_day (user_id, local_date, algo_version, sealed) values (${q.uid}, '2026-12-10', 'v1.w0', ${row!.sealed})`;
     expect((await call("GET", "/api/numbers/today/full", q.cookie)).status).toBe(500);
 
     // Download my data carries the days.
@@ -211,6 +211,48 @@ describe("Numbers with a pass: stored days, history and numbers for the date", (
     expect(await json(await call("GET", "/api/numbers/date/2026-12-10", q.cookie))).toEqual(a);
     for (const bad of ["2026-12-08", "2026-12-16", "2026-02-30", "nope"]) expect((await call("GET", `/api/numbers/date/${bad}`, p.cookie)).status).toBe(400);
     expect((await call("GET", "/api/numbers/date/2026-12-15", p.cookie)).status).toBe(200);
+  });
+});
+
+describe("Points per layer: a published version starts at each person's next midnight", () => {
+  const points = (lifePath: number) => ({ lifePath, personalDay: 3, expression: 2, personalYear: 1, personalMonth: 1, birthDay: 1, kuaOwn: 2, kuaFeeder: 2, kuaDrain: -1, dayFeedsKua: 1, dayClashesKua: -1, loShuMissing: 1, sounds: { 8: 2, 9: 1, 6: 1, 4: -3 } });
+  const datePoints = { universalDay: 3, weekdayPlanet: 2, universalMonth: 1, universalYear: 1, dayOfMonth: 1, stemElement: 2, branchElement: 1, feedsStem: 1, sounds: { 8: 0, 9: 0, 6: 0, 4: 0 } };
+
+  it("keeps today on the old points, uses the new ones from the next local day, and freezes published versions", async () => {
+    await admin`delete from numbers_weights`;
+    const p = await withProfile();
+    await buy(p.uid, p.cookie, 30);
+    const before = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+    const freeBefore = await json(await call("GET", "/api/numbers/today", p.cookie));
+    // Published at 15:00 on 9 Dec in Singapore (clock is 16:00): today stays on w0, even for a day not yet kept.
+    await admin`insert into numbers_weights (version, personal, date, published_at) values (1, ${JSON.stringify(points(-5))}::jsonb, ${JSON.stringify(datePoints)}::jsonb, '2026-12-09T07:00:00Z')`;
+    await admin`delete from number_day where user_id = ${p.uid}`;
+    expect(await json(await call("GET", "/api/numbers/today/full", p.cookie))).toEqual(before);
+    expect(await json(await call("GET", "/api/numbers/today", p.cookie))).toEqual(freeBefore);
+
+    const at = clock;
+    clock += 86_400_000;
+    const next = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+    const [row] = await admin<{ v: string }[]>`select algo_version as v from number_day where user_id = ${p.uid} and local_date = '2026-12-10'`;
+    expect(row!.v).toBe("v1.w1");
+    // Life Path at −5 shows in the reasons; the free number of the day uses the same points.
+    expect(next.digits.flatMap((d: { why: [string, number][] }) => d.why).filter(([r]: [string, number]) => r === "lifePath")).toEqual([["lifePath", -5]]);
+    expect((await json(await call("GET", "/api/numbers/today", p.cookie))).numberOfTheDay).toBe(next.numberOfTheDay);
+    // The date list too: sounds at 0 leave no sound reasons.
+    const d = await json(await call("GET", "/api/numbers/date/2026-12-11", p.cookie));
+    expect(d.digits.flatMap((x: { why: [string, number][] }) => x.why).some(([r]: [string, number]) => r === "sounds")).toBe(false);
+    clock = at;
+
+    await expect(admin`update numbers_weights set personal = ${JSON.stringify(points(1))}::jsonb where version = 1`).rejects.toThrow(/fixed/);
+    await expect(admin`delete from numbers_weights where version = 1`).rejects.toThrow(/fixed/);
+    // Deleting the staff account that published it still works: only "by whom" is cleared.
+    const s = await person();
+    await admin`update numbers_weights set published_by = ${s.uid} where version = 1`;
+    await admin`delete from "user" where id = ${s.uid}`;
+    expect((await admin<{ by: string | null }[]>`select published_by as by from numbers_weights where version = 1`)[0]!.by).toBeNull();
+    await admin`insert into numbers_weights (version, personal, date) values (2, ${JSON.stringify(points(1))}::jsonb, ${JSON.stringify(datePoints)}::jsonb)`;
+    await expect(admin`insert into numbers_weights (version, personal, date) values (3, ${JSON.stringify(points(1))}::jsonb, ${JSON.stringify(datePoints)}::jsonb)`).rejects.toThrow(/numbers_weights_one_draft_uq/);
+    await admin`delete from numbers_weights`.catch(() => undefined);
   });
 });
 

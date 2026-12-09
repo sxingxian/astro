@@ -41,6 +41,7 @@ export {
   type PersonalWeights,
 } from "./scores.ts";
 export type { FourDigitPick, SetPick } from "./picks.ts";
+export * from "./points.ts";
 
 export const ALGO_VERSION = "v1";
 

@@ -1297,3 +1297,23 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 6. **Account → Download my data**: the `numbers` part now has a `days` list.
 
 **Workers Free:** a day is worked out once (about 3 ms) and then read back (one small query and a decrypt). Numbers for the date is about 2.3 ms per request. Old days are trimmed when a new one is kept, so there's nothing to schedule.
+
+## 52. Numbers, Part B3 (Portal → Numbers and the Daily passes in Orders)
+
+> **Why:** you can now tune how many points each layer gives a digit, for people's own numbers and for the numbers for a date, without a code change. You save a draft, check it in the preview, and publish it with your authenticator code. Each person starts using a new version at their next local midnight, so nobody's numbers change during the day. Published versions are kept as a record and can't be changed. **Orders and refunds** also lists the newest paid Daily passes, with a link to each payment in Stripe.
+
+**Before "merge":** nothing.
+
+**After the merge (about 10 minutes):**
+
+1. Wait until **astro-api** and **astro-admin** both show **Success**. The database update (migration 0039: one new table, `numbers_weights`, and the portal's read access to the passes list) runs by itself in astro-api's build.
+2. Nothing to set: until you publish a version, the app keeps the built-in points (shown as **v0**).
+
+**Check afterwards (signed in to the portal as the owner):**
+
+1. **Numbers** is in the side menu (owner only; admins don't see it). It shows whether Numbers is on (changed in **Site settings**), the two points tables with **Live** and **Draft**, the **Preview**, **History** and the fixed safeguards.
+2. Change one draft point: the preview's **Draft** column changes straight away. **Save draft**, then **Publish v1** and enter your code. The heading shows **Live v1**; **Audit log** shows "Published Numbers points" with each changed point.
+3. To go back, **History → v0 → Copy to draft**, then publish that.
+4. **Orders and refunds**: a **Daily passes** section under the orders, with **Open in Stripe** for each paid pass. To refund one, refund the full amount in Stripe; the pass ends when Stripe confirms.
+
+**Workers Free:** one extra small query per Numbers request (which points apply today). The preview is worked out in your browser.

@@ -135,6 +135,12 @@ export function describe(e: Pick<AuditRow, "action" | "summary">): { what: strin
       return { what: "Approved a reader for Zi Wei Dou Shu", details: "" };
     case "reader.ziwei_remove":
       return { what: "Removed a reader's Zi Wei Dou Shu approval", details: "" };
+    case "numbers.draft":
+      return { what: "Saved a Numbers points draft", details: `Version ${s.version}` };
+    case "numbers.publish":
+      return { what: "Published Numbers points", details: `Version ${s.version} · ${s.changes}` };
+    case "numbers.discard":
+      return { what: "Discarded a Numbers points draft", details: `Version ${s.version}` };
     case "reader.lock":
       return { what: s.locked ? "Required checks for a reader" : "Let a reader choose checks", details: "" };
     case "payout.mark":

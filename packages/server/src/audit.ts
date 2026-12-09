@@ -39,6 +39,10 @@ export const AUDIT_ACTIONS = {
   "reader.lock": ["readerId", "locked"],
   "reader.ziwei_approve": ["readerId"],
   "reader.ziwei_remove": ["readerId"],
+  // Numbers Part B3: the points per layer.
+  "numbers.draft": ["version"],
+  "numbers.publish": ["version", "changes"],
+  "numbers.discard": ["version"],
   "order.assign": ["readingId", "readerId"],
   "payout.mark": ["readerId", "month", "currency", "total"],
   "review.remove_comment": ["readerId", "stars"],
