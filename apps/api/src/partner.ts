@@ -2,7 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { DrawError } from "@astro/app-core/draw/errors";
 import { forgetPartnerPerson, getReading, pick, startPartnerDraw, type Actor } from "@astro/app-core/draw/service";
 import { drawnCards } from "@astro/app-core/paid/cards";
-import { forgetPartnerOrders, insightStatus, orderInsight, PARTNER_QUESTION_MAX, quoteInsight, type InsightRefusal } from "@astro/app-core/paid/partner";
+import { forgetPartnerOrders, insightStatus, orderInsight, partnerCardsPicked, PARTNER_QUESTION_MAX, quoteInsight, type InsightRefusal } from "@astro/app-core/paid/partner";
 import type { Send } from "@astro/app-core/paid/types";
 import type { AnyDb } from "@astro/db";
 import { isTimeZone } from "@astro/draw";
@@ -25,17 +25,27 @@ const MAX_SKEW_MS = 60_000;
 
 const Subject = z.uuid();
 const Zone = z.string().max(64).refine(isTimeZone);
+const Question = z.string().trim().min(1).max(PARTNER_QUESTION_MAX);
 const Args = {
   status: z.object({}).strict(),
   startDraw: z.object({ person: Subject, spread: z.enum(["one", "three"]), timeZone: Zone, deck: z.enum(["astro", "astro_marseille"]) }).strict(),
   pick: z.object({ person: Subject, sessionId: z.uuid(), stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) }).strict(),
   getReading: z.object({ person: Subject, sessionId: z.uuid() }).strict(),
   forgetPerson: z.object({ person: Subject }).strict(),
-  // Paid AI insight (spec 2026-12-10): quote before the partner takes payment, order once paid (idempotent on the
-  // Telegram Stars charge id), then the outcome, which the partner fetches when told (insightDone) or asked.
-  quoteInsight: z.object({ person: Subject, sessionId: z.uuid(), question: z.string().max(PARTNER_QUESTION_MAX) }).strict(),
+  // Paid reading (spec 2026-12-10, revised): quote before the partner takes payment, order once paid (idempotent on
+  // the Telegram Stars charge id; Astro shuffles a paid draw the person then picks), then the outcome, which the
+  // partner fetches when told (insightDone) or asked.
+  quoteInsight: z.object({ person: Subject, question: Question }).strict(),
   orderInsight: z
-    .object({ person: Subject, sessionId: z.uuid(), question: z.string().max(PARTNER_QUESTION_MAX), charge: z.string().regex(/^[\x21-\x7e]{1,255}$/), stars: z.number().int().min(1).max(100_000) })
+    .object({
+      person: Subject,
+      spread: z.enum(["one", "three"]),
+      question: Question,
+      charge: z.string().regex(/^[\x21-\x7e]{1,255}$/),
+      stars: z.number().int().min(1).max(100_000),
+      deck: z.enum(["astro", "astro_marseille"]),
+      timeZone: Zone
+    })
     .strict(),
   insightStatus: z.object({ person: Subject, orderId: z.uuid() }).strict()
 } as const;
@@ -134,18 +144,21 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
     if (method === "pick") {
       const a = args.data as z.infer<typeof Args.pick>;
       const actor: Actor = { kind: "partner", subject: `${PARTNER}:${a.person}`, timeZone: "UTC" };
-      return { ok: true, data: await pick(deps.db, actor, a.sessionId, a.stage, a.positions, now) };
+      const out = await pick(deps.db, actor, a.sessionId, a.stage, a.positions, now);
+      // The last pick of a paid reading starts its writing (a repeated last pick starts it once).
+      if (out.status === "complete" && deps.send) await partnerCardsPicked(deps.db, deps.send, actor.subject, a.sessionId, now);
+      return { ok: true, data: out };
     }
     if (method === "quoteInsight" || method === "orderInsight") {
       if (!deps.send) return { ok: false, error: "paused" };
       const a = args.data as z.infer<typeof Args.orderInsight>;
       const subject = `${PARTNER}:${a.person}`;
       if (method === "quoteInsight") {
-        const q = await quoteInsight(deps.db, subject, a.sessionId, a.question.trim(), now);
+        const q = await quoteInsight(deps.db, subject, a.question.trim(), now);
         return q.ok ? { ok: true, data: {} } : { ok: false, error: q.refused };
       }
-      const o = await orderInsight({ db: deps.db, send: deps.send, now }, subject, a);
-      return o.ok ? { ok: true, data: { orderId: o.orderId, status: o.status } } : { ok: false, error: o.refused };
+      const o = await orderInsight(deps.db, subject, a, now);
+      return o.ok ? { ok: true, data: { orderId: o.orderId, sessionId: o.sessionId, status: o.status } } : { ok: false, error: o.refused };
     }
     // getReading: the reading with Astro's published meanings, and the shuffle's reveal once it's complete.
     const a = args.data as z.infer<typeof Args.getReading>;
