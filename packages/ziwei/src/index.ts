@@ -5,3 +5,4 @@ export * from "./rules.ts";
 export * from "./chart.ts";
 export * from "./suntime.ts";
 export * from "./cities.ts";
+export * from "./birth.ts";

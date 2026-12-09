@@ -842,3 +842,31 @@ export const readerReview = pgTable(
     index("reader_review_reader_idx").on(t.readerId, t.createdAt)
   ]
 );
+
+/* ---------- Zi Wei Dou Shu (spec 2026-12-09 §7) ---------- */
+
+/**
+ * A person's birth details and the chart their browser worked out, sealed together with AES-GCM under the
+ * ZIWEI_DATA_KEY secret (12-byte IV first, then the ciphertext; the user id is bound in as extra data). "Delete my
+ * chart" empties `sealed` but keeps the dates, so deleting and saving again can't get round the change limit.
+ */
+export const ziweiProfile = pgTable(
+  "ziwei_profile",
+  {
+    userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+    sealed: bytea("sealed"),
+    keyVersion: smallint("key_version").notNull().default(1),
+    /** The engine and chart rules the chart was built with (`iztro@2.5.8 lny/next-day-zi/leap-15/sun-time`). */
+    engine: text("engine"),
+    /** The first save: changes are free for 24 hours after it. */
+    savedAt: ts("saved_at").notNull().defaultNow(),
+    /** The last save or change: after the first day, the next change is 30 days after this. */
+    changedAt: ts("changed_at").notNull().defaultNow(),
+    changeCount: integer("change_count").notNull().default(0)
+  },
+  (t) => [
+    check("ziwei_profile_sealed_check", sql`${t.sealed} is null or octet_length(${t.sealed}) between 29 and 16384`),
+    check("ziwei_profile_engine_check", sql`(${t.sealed} is null) = (${t.engine} is null) and (${t.engine} is null or char_length(${t.engine}) <= 80)`),
+    check("ziwei_profile_key_version_check", sql`${t.keyVersion} >= 1`)
+  ]
+);

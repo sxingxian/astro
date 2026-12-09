@@ -22,6 +22,7 @@ import { ownRoutes } from "./routes/own";
 import { seasonRoutes } from "./routes/season";
 import { maintenance, readRoutes } from "./routes/reads";
 import { writeRoutes } from "./routes/writes";
+import { ziweiRoutes } from "./routes/ziwei";
 
 /** The data Worker: the app's API under /api (the pages themselves are static files). */
 export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: outFetch = (...a) => fetch(...a) }: Deps = {}) {
@@ -83,6 +84,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
   readerRoutes(app);
   ownRoutes(app);
   seasonRoutes(app);
+  ziweiRoutes(app);
   exportRoutes(app);
   countRoutes(app);
   deskRoutes(app);
