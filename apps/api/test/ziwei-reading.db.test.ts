@@ -117,6 +117,8 @@ describe("Zi Wei AI readings", () => {
     // Not on the tarot screen, and nobody else's.
     expect((await get(`/api/ask/${p.id}`, p.cookie)).status).toBe(404);
     expect((await get(`/api/ziwei/reading/${p.id}`, before.cookie)).status).toBe(404);
+    // In the Journal too, with its scope and status.
+    expect((await json(await get("/api/journal?filter=ziwei", p.cookie))).items).toEqual([expect.objectContaining({ id: p.id, ziwei: { kind: "reading", scope: "decade", question: "", status: "ready" } })]);
     // Download my data names it as a Zi Wei reading.
     expect((await json(await get("/api/export?part=paid", p.cookie))).rows[0]).toMatchObject({ service: "ziwei", read: "decade", spread: null });
   });

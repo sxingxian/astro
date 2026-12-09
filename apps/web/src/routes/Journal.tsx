@@ -1,7 +1,8 @@
 import { drawnNames, spreadLabel } from "../cards";
 import { oracleName } from "@astro/cards";
 import { useSearchParams } from "react-router";
-import type { JournalFilter, JournalItem } from "@astro/app-core/journal";
+import type { JournalEntry, JournalFilter, JournalItem, ZiweiJournalItem } from "@astro/app-core/journal";
+import type { Palace } from "@astro/ziwei";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { JournalSwitch } from "../shell/JournalSwitch";
@@ -14,8 +15,33 @@ const FILTERS = [
   { key: "one", label: "app.journal.one" },
   { key: "three", label: "app.journal.three" },
   { key: "paid", label: "app.journal.paid_filter" },
-  { key: "own", label: "app.journal.filter_own" }
+  { key: "own", label: "app.journal.filter_own" },
+  { key: "ziwei", label: "app.journal.filter_ziwei" }
 ] as const satisfies readonly { key: JournalFilter; label: string }[];
+
+// Astro's palace names for list titles, kept here so the Journal doesn't load the Zi Wei library or city list.
+const PALACE_ZH: Record<Palace, string> = { life: "命宫", siblings: "兄弟", partner: "夫妻", children: "子女", wealth: "财帛", health: "疾厄", travel: "迁移", friends: "交友", career: "官禄", home: "田宅", inner: "福德", parents: "父母" };
+const PALACE_EN: Record<Palace, string> = { life: "Life", siblings: "Siblings", partner: "Partner", children: "Children", wealth: "Wealth", health: "Health", travel: "Travel", friends: "Friends", career: "Career", home: "Home", inner: "Inner life", parents: "Parents" };
+
+/** A Zi Wei entry or reading in the list (Part C3). */
+function ZiweiRow({ it, t }: { it: ZiweiJournalItem; t: T }) {
+  const z = it.ziwei;
+  const palace = (p: string) => (t.locale === "zh" ? PALACE_ZH[p as Palace] : PALACE_EN[p as Palace]) ?? p;
+  const href = z.kind === "reading" ? `/chart/reading/${it.id}` : `/journal/ziwei/${it.id}`;
+  const title = z.kind === "reading" ? z.question || t(`app.chart.ask_name_${z.scope}`) : t(z.kind === "month" ? "app.chart.month_title" : "app.chart.day_title", { palace: palace(z.palace) });
+  const sub = z.kind === "reading" ? (z.question ? `${t("app.journal.ai_reading")} · ${t(`app.chart.ask_name_${z.scope}`)}` : t("app.journal.ai_reading")) : t(z.kind === "month" ? "app.chart.month_eyebrow" : "app.chart.day_eyebrow");
+  return (
+    <a href={href} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {sub}</span>
+        <span className="truncate font-display text-xl leading-tight">{title}</span>
+        <span className="self-start rounded-full border border-accent/45 px-2 py-0.5 text-[11px] text-accent">{t("app.journal.ziwei_chip")}</span>
+      </div>
+      {z.kind === "reading" ? <Badge kind={badgeOf(z.status)} t={t} /> : null}
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#7E8BA3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </a>
+  );
+}
 
 type Waiting = { id: string; spread: "one" | "three"; question: string; status: string; kind: "ai" | "reader" };
 type T = ReturnType<typeof useSession>["t"];
@@ -42,13 +68,13 @@ function Badge({ kind, t }: { kind: BadgeKind; t: T }) {
 const deckOf = (it: JournalItem) => deckTagKey(it.physicalDeck ?? it.drawDeck);
 
 export default function JournalPage() {
-  const { t } = useSession();
+  const { t, features } = useSession();
   useTitle(t("app.journal.meta"));
   const [sp] = useSearchParams();
   const f = sp.get("filter");
-  const filter: JournalFilter = f === "one" || f === "three" || f === "paid" || f === "own" ? f : "all";
+  const filter: JournalFilter = f === "one" || f === "three" || f === "paid" || f === "own" || f === "ziwei" ? f : "all";
   const cursor = sp.get("cursor");
-  const { data, error } = useData<{ items: JournalItem[]; nextCursor: string | null; waiting?: Waiting[] }>(`/api/journal?${new URLSearchParams({ filter, ...(cursor ? { cursor } : {}) })}`);
+  const { data, error } = useData<{ items: JournalEntry[]; nextCursor: string | null; waiting?: Waiting[] }>(`/api/journal?${new URLSearchParams({ filter, ...(cursor ? { cursor } : {}) })}`);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { items, nextCursor } = data;
@@ -62,7 +88,7 @@ export default function JournalPage() {
       </div>
       <JournalSwitch current="readings" />
       <nav aria-label={t("app.journal.filter_label")} className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
+        {FILTERS.filter((f) => f.key !== "ziwei" || features?.ziwei).map((f) => (
           <a key={f.key} href={f.key === "all" ? "/journal" : `/journal?filter=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className="chip">{t(f.label)}</a>
         ))}
       </nav>
@@ -89,6 +115,11 @@ export default function JournalPage() {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 lg:grid lg:grid-cols-2 lg:gap-4">
           {items.map((it) => (
+            "ziwei" in it ? (
+              <li key={it.id}>
+                <ZiweiRow it={it} t={t} />
+              </li>
+            ) : (
             <li key={it.id}>
               <a href={it.own && !it.paid ? `/own/${it.id}` : it.paid ? `/ask/${it.paid.id}` : it.season ? `/season/${it.id}` : `/reading/${it.id}`} className="panel flex h-full items-center gap-3.5 p-3.5 text-moon no-underline">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -105,6 +136,7 @@ export default function JournalPage() {
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#7E8BA3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             </li>
+            )
           ))}
         </ul>
       )}

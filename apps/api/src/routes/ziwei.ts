@@ -1,6 +1,7 @@
 import { clearProfile, nextChangeAt, openProfile, profileProblems, readProfileRow, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
 import { confirmFromStripe } from "@astro/app-core/paid/checkout";
 import { activePass, confirmPasses, passView, startPassCheckout } from "@astro/app-core/paid/pass";
+import { getEntry, saveEntry, saveEntrySchema } from "@astro/app-core/ziwei-journal";
 import { getZiweiReading, listZiweiReadings, startZiweiCheckout, timingSchema, ZIWEI_SCOPES, ziweiOptions } from "@astro/app-core/paid/ziwei";
 import { localDay } from "@astro/draw";
 import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
@@ -167,6 +168,35 @@ export function ziweiRoutes(app: App) {
       }
       if (view.status !== "ready" && view.status !== "refunded" && view.status !== "expired") await nudge(c, env);
       return c.json(view);
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  /** Saves this month's reading (the Chart page does, once a month) or today's daily insight (the person taps Save). */
+  app.post(
+    "/ziwei/journal",
+    mutation(saveEntrySchema, async (c, { user, body }) => {
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const db = c.get("db")();
+      const now = new Date(c.get("now")());
+      const today = localDay(now, user.tz);
+      // A day is saved only by someone whose pass covers it.
+      if (body.kind === "day" && !(await activePass(db, user.uid, today))) return fail(c, 402, "no_pass");
+      const out = await saveEntry(db, user.uid, body, today, now);
+      return out === "bad_day" ? fail(c, 400, "invalid_input") : c.json({ ok: true, saved: out === "saved" });
+    })
+  );
+
+  /** A saved entry, with a day's Lean on line (it was paid for, so it stays readable after the pass ends). */
+  app.get("/ziwei/entry/:id", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const e = await getEntry(c.get("db")(), w.uid, c.req.param("id"));
+      if (!e) return fail(c, 404, "not_found");
+      return c.json({ ...e, leanOn: e.kind === "day" ? dayLeanOnWith(w.locale)[e.data.palace] : null });
     } catch (e) {
       return failure(c, e);
     }

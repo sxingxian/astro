@@ -180,7 +180,7 @@ function AccountChart() {
       <Header title={t("app.chart.title")} />
       <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} />
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
-      {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} /></div> : null}
+      {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />
       <Footer />
       <div className="flex max-w-[560px] flex-col gap-3 border-t border-nebula pt-5">

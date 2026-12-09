@@ -26,6 +26,7 @@ const Chart = lazy(() => import("./routes/Chart"));
 const Numbers = lazy(() => import("./routes/Numbers"));
 const ZiweiAsk = lazy(() => import("./routes/ZiweiAsk"));
 const ZiweiReading = lazy(() => import("./routes/ZiweiReading"));
+const ZiweiEntry = lazy(() => import("./routes/ZiweiEntry"));
 const Journal = lazy(() => import("./routes/Journal"));
 const Legal = lazy(() => import("./routes/Legal"));
 const PromisePage = lazy(() => import("./routes/Promise"));
@@ -201,6 +202,7 @@ export const router = createBrowserRouter([
           { path: "/chart/ask", element: <ZiweiAsk />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.ask_meta" } satisfies Screen },
           { path: "/chart/reading/:id", element: <ZiweiReading />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.reading_meta" } satisfies Screen },
           { path: "/journal", element: <Journal />, handle: { tab: "journal" } satisfies Screen },
+          { path: "/journal/ziwei/:id", element: <ZiweiEntry />, handle: { tab: "journal", back: () => "/journal", title: "app.chart.entry_meta" } satisfies Screen },
           { path: "/journal/patterns", element: <Patterns />, handle: { tab: "patterns" } satisfies Screen },
           { path: "/own/new", element: <OwnLog />, handle: { tab: "journal", back: () => "/journal", title: "app.own.log_meta" } satisfies Screen },
           { path: "/own/:id", element: <OwnDraw />, handle: { tab: "journal", back: () => "/journal", title: "app.journal.title" } satisfies Screen },
