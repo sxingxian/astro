@@ -1162,3 +1162,16 @@ Nothing to set up: the database update (migration 0033, which lets a Telegram pe
 
 **What changes for you:** a Telegram paid reading waits in **Portal → Orders** as *picking* until the person picks; if they never do, Astro picks for them after 7 days, as for app readings. A paid reading doesn't use up the person's free reading of the day.
 
+## 45. Zi Wei Dou Shu, Part C1 (the daily insight)
+
+> **Why:** People with a saved chart get the **daily insight** on the Chart page: today's palace and the next five days' palaces for everyone, and with a **Daily pass**, **Lean on**, **Help** and **Go easy** for today. It's the same Daily pass Numbers sells (§43): same prices, and one pass opens both. On Chart it's offered whenever Zi Wei is on, even with Numbers off; after paying, Stripe brings the person back to Chart.
+
+**Nothing to do before or after "merge"** beyond waiting for **astro-api** to show **Success**: no database change. The pass needs its prices set in **Portal → Pricing → Daily pass** (§43, step 2); until then Chart shows the five days without an offer.
+
+**Check afterwards (signed in, with a saved chart; in test mode, as staff, with a Stripe test card):**
+
+1. **Chart:** under the chart, **Daily insight · 流日** shows **Today: …**, five day boxes, then **Choose a pass** with 14 days / 30 days and the price.
+2. **Continue to payment** → pay with `4242 4242 4242 4242` → back on **Chart**, **Lean on**, **Help** and **Go easy** show, with **Daily pass · 14 days left** (or 30).
+3. If Numbers is switched on, its tab shows the same pass as active.
+
+**Workers Free:** reading the pass takes about 2 ms CPU; the day's lines about 1 ms. The daily insight itself is worked out in the browser.

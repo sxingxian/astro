@@ -8,6 +8,7 @@ import { useSession, useTitle } from "../session";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
+import { DailyInsight } from "../ziwei/DailyInsight";
 import { MonthReading } from "../ziwei/MonthReading";
 
 // Zi Wei Dou Shu, Part B (spec 2026-12-09 §5.1–5.2, boards Z1–Z4). This screen's chunk carries the engine; charts are
@@ -136,6 +137,7 @@ function AccountChart() {
     <div data-page className="flex flex-col gap-6">
       <Header title={t("app.chart.title")} />
       <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} />
+      {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
       {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} /></div> : null}
       <Footer />
       <div className="flex max-w-[560px] flex-col gap-3 border-t border-nebula pt-5">

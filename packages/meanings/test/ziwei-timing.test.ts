@@ -2,6 +2,7 @@ import { MUTAGENS, PALACES } from "@astro/ziwei";
 import { castChart, timing } from "@astro/ziwei/engine";
 import { describe, expect, it } from "vitest";
 import { dailyReading, monthlyReading, ZIWEI_FIELDS, ziweiLibrary, ziweiWith } from "../src/ziwei";
+import { DAY_LEAN_ON, dayLeanOnWith } from "../src/ziwei/day";
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const chars = (s: string) => [...s.replace(/\s/g, "")].length;
@@ -13,10 +14,10 @@ const zh = ziweiLibrary("zh");
 
 describe("Zi Wei timing lines (batch 3)", () => {
   it("cover every transformation in every palace, and every palace for month and day, in both languages", () => {
-    for (const lib of [en, zh]) {
+    for (const [lib, day] of [[en, DAY_LEAN_ON.en], [zh, DAY_LEAN_ON.zh]] as const) {
       for (const m of MUTAGENS) expect(Object.keys(lib.timing.mutagenInPalace[m]).sort()).toEqual([...PALACES].sort());
       expect(Object.keys(lib.timing.monthFocus).sort()).toEqual([...PALACES].sort());
-      expect(Object.keys(lib.timing.dayLeanOn).sort()).toEqual([...PALACES].sort());
+      expect(Object.keys(day).sort()).toEqual([...PALACES].sort());
       expect(lib.timing.borrows).toContain("{stars}");
       expect(lib.timing.borrows).toContain("{palace}");
     }
@@ -33,9 +34,9 @@ describe("Zi Wei timing lines (batch 3)", () => {
     for (const p of PALACES) {
       expect(words(en.timing.monthFocus[p]), p).toBeGreaterThanOrEqual(12);
       expect(words(en.timing.monthFocus[p]), p).toBeLessThanOrEqual(40);
-      expect(words(en.timing.dayLeanOn[p]), p).toBeGreaterThanOrEqual(10);
-      expect(words(en.timing.dayLeanOn[p]), p).toBeLessThanOrEqual(35);
-      all.push(en.timing.monthFocus[p], en.timing.dayLeanOn[p]);
+      expect(words(DAY_LEAN_ON.en[p]), p).toBeGreaterThanOrEqual(10);
+      expect(words(DAY_LEAN_ON.en[p]), p).toBeLessThanOrEqual(35);
+      all.push(en.timing.monthFocus[p], DAY_LEAN_ON.en[p]);
     }
     expect(new Set(all).size).toBe(all.length);
     expect(all.join(" ")).not.toMatch(banned);
@@ -51,8 +52,8 @@ describe("Zi Wei timing lines (batch 3)", () => {
     }
     for (const p of PALACES) {
       expect(chars(zh.timing.monthFocus[p]), p).toBeGreaterThanOrEqual(20);
-      expect(chars(zh.timing.dayLeanOn[p]), p).toBeGreaterThanOrEqual(15);
-      all.push(zh.timing.monthFocus[p], zh.timing.dayLeanOn[p]);
+      expect(chars(DAY_LEAN_ON.zh[p]), p).toBeGreaterThanOrEqual(15);
+      all.push(zh.timing.monthFocus[p], DAY_LEAN_ON.zh[p]);
     }
     expect(new Set(all).size).toBe(all.length);
     expect(all.join("")).not.toMatch(zhBanned);
@@ -84,9 +85,9 @@ describe("monthly reading and daily insight", () => {
   });
 
   it("reads the day in Chinese, with Abundance on the Moon in Children and Friction on Ju Men in Siblings", () => {
-    const r = dailyReading(zh, chart, t, "zh");
+    const r = dailyReading(zh, chart, t, "zh", DAY_LEAN_ON.zh);
     expect(r.palace).toBe("career");
-    expect(r.focus).toBe(zh.timing.dayLeanOn.career);
+    expect(r.focus).toBe(DAY_LEAN_ON.zh.career);
     expect(r.stars).toBe("此宫没有主星，借对宫夫妻的廉贞、贪狼来看。");
     expect(r.help).toMatchObject({ star: "tai_yin", palace: "children" });
     expect(r.watch).toMatchObject({ star: "ju_men", palace: "siblings" });
@@ -94,7 +95,7 @@ describe("monthly reading and daily insight", () => {
 
   it("names a palace's own stars when it has them", () => {
     const next = timing(chart, "2026-12-10");
-    const r = dailyReading(en, chart, next, "en");
+    const r = dailyReading(en, chart, next, "en", DAY_LEAN_ON.en);
     expect(r.palace).toBe("friends");
     expect(r.stars).toBe("Tian Ji (Strategist)");
   });
@@ -116,5 +117,14 @@ describe("timing overrides", () => {
   it("ignores a borrows edit that drops a placeholder", () => {
     expect(ziweiWith("en", { "ziwei.label.borrows.text": "Empty palace." }).timing.borrows).toBe(en.timing.borrows);
     expect(ziweiWith("en", { "ziwei.label.borrows.text": "Borrows {stars} from {palace}." }).timing.borrows).toBe("Borrows {stars} from {palace}.");
+  });
+});
+
+describe("daily Lean on lines", () => {
+  it("stay out of the library the app bundles, and take the owner's overrides", () => {
+    expect(JSON.stringify(ziweiLibrary("en"))).not.toContain(DAY_LEAN_ON.en.career);
+    expect(JSON.stringify(ziweiLibrary("zh"))).not.toContain(DAY_LEAN_ON.zh.career);
+    expect(dayLeanOnWith("en", { "ziwei.day.career.text": "Edited." }).career).toBe("Edited.");
+    expect(dayLeanOnWith("zh").life).toBe(DAY_LEAN_ON.zh.life);
   });
 });
