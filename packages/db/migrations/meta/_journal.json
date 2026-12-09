@@ -211,6 +211,20 @@
       "when": 1796830119982,
       "tag": "0029_ziwei_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796832994813,
+      "tag": "0030_numbers_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796837541048,
+      "tag": "0031_partner_insight",
+      "breakpoints": true
     }
   ]
 }

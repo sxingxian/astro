@@ -6,7 +6,7 @@ import { AstroMark } from "@astro/ui";
 
 // The frame every app screen sits in (Stage 2 design): on phones a top bar and bottom tabs, on desktop (≥ 1024 px)
 // a side menu, and one content column that starts at the same place on every screen.
-export type ShellTab = "today" | "chart" | "ask" | "journal" | "patterns" | "account" | "desk";
+export type ShellTab = "today" | "chart" | "numbers" | "ask" | "journal" | "patterns" | "account" | "desk";
 
 const ICONS: Record<ShellTab, ReactNode> = {
   today: <><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></>,
@@ -15,12 +15,14 @@ const ICONS: Record<ShellTab, ReactNode> = {
   journal: <><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M5 17a3 3 0 0 1 3-3h11" fill="none" stroke="currentColor" strokeWidth="1.6" /></>,
   patterns: <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />,
   account: <><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" strokeWidth="1.6" /></>,
+  numbers: <path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />,
   desk: <><rect x="3" y="7" width="18" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 7V5h8v2" fill="none" stroke="currentColor" strokeWidth="1.6" /></>
 };
 
 const ITEMS: { tab: ShellTab; href: string; label: AppKey }[] = [
   { tab: "today", href: "/today", label: "app.tabs.today" },
   { tab: "chart", href: "/chart", label: "app.tabs.chart" },
+  { tab: "numbers", href: "/numbers", label: "app.tabs.numbers" },
   { tab: "ask", href: "/ask", label: "app.tabs.ask" },
   { tab: "journal", href: "/journal", label: "app.tabs.journal" },
   { tab: "account", href: "/account", label: "app.tabs.account" }
@@ -46,13 +48,15 @@ export function BackLink({ href, label }: { href: string; label: string }) {
 
 /**
  * `back` and `title` make a deeper screen: the phone top bar shows a back arrow and the screen's name instead of the
- * logo. Patterns lives inside Journal (its switch at the top); Chart shows when Zi Wei is on; readers get Desk.
+ * logo. Patterns lives inside Journal (its switch at the top); Chart shows when Zi Wei is on, Numbers when Numbers is
+ * on; readers get Desk. On phones Account is the round button at the top right, not a tab (Numbers spec §2, board N1),
+ * so the bar keeps five tabs at most (six with Desk).
  */
 export function AppShell({ current, back, title, immersive = false, children }: { current?: ShellTab; back?: string; title?: string; immersive?: boolean; children: ReactNode }) {
   const { t, user, features } = useSession();
   const reader = user?.reader ?? false;
-  const items = ITEMS.filter((i) => i.tab !== "chart" || features?.ziwei);
-  const phoneTabs = [...items, ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
+  const items = ITEMS.filter((i) => (i.tab !== "chart" || features?.ziwei) && (i.tab !== "numbers" || features?.numbers));
+  const phoneTabs = [...items.filter((i) => i.tab !== "account"), ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
   const phoneCurrent = current === "patterns" ? "journal" : current;
   return (
     <div className="lg:flex lg:min-h-dvh">
@@ -69,7 +73,11 @@ export function AppShell({ current, back, title, immersive = false, children }: 
               <AstroMark size={20} />
               <span className="font-display text-[22px] font-semibold lowercase tracking-[-0.03em]">Astro</span>
             </a>
-            {user ? null : (
+            {user ? (
+              <a href="/account" aria-label={t("app.tabs.account")} aria-current={current === "account" ? "page" : undefined} className={`ml-auto mr-1 flex size-11 items-center justify-center rounded-full border no-underline ${current === "account" ? "border-accent text-accent" : "border-accent/25 text-haze"}`}>
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">{ICONS.account}</svg>
+              </a>
+            ) : (
               <a href="/sign-in" className="ml-auto flex min-h-11 items-center px-3 text-sm font-medium no-underline">{t("app.layout.sign_in")}</a>
             )}
           </>

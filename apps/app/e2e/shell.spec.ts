@@ -50,7 +50,8 @@ test.describe("app layout", () => {
     await page.goto("/today");
     const tabs = page.getByRole("navigation", { name: "App" });
     await expect(tabs).toBeVisible();
-    await expect(tabs.getByRole("link")).toHaveText(["Today", "Ask", "Journal", "Account"]);
+    // Account is the round button at the top right on phones (Numbers spec §2), not a tab; guests see Sign in there.
+    await expect(tabs.getByRole("link")).toHaveText(["Today", "Ask", "Journal"]);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });

@@ -17,6 +17,7 @@
     "@astro/db": "workspace:*",
     "@astro/draw": "workspace:*",
     "@astro/meanings": "workspace:*",
+    "@astro/numbers": "workspace:*",
     "@astro/server": "workspace:*",
     "@astro/ziwei": "workspace:*",
     "better-auth": "^1.7.28",

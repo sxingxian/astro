@@ -12,7 +12,7 @@ Step 3 of [the Telegram partner](2026-12-09-telegram-partner-design.md). A perso
 
 ## 2. Data
 
-Migration 0030 (expand only): `paid_reading.user_id` drops NOT NULL; adds `partner_subject`, `partner_charge` (unique), `partner_told_at`; checks: exactly one of `user_id`/`partner_subject`; a partner row is `kind = 'ai'`, `currency = 'xtr'`, not held, with a charge; `xtr` only on partner rows.
+Migration 0031 (expand only): `paid_reading.user_id` drops NOT NULL; adds `partner_subject`, `partner_charge` (unique), `partner_told_at`; checks: exactly one of `user_id`/`partner_subject`; a partner row is `kind = 'ai'`, `currency = 'xtr'`, not held, with a charge; `xtr` only on partner rows.
 
 App code that reads a person's readings filters by `user_id`, so partner rows never appear there. The pipeline and refund step use a left join for the person (no email for partner rows). Admin Orders shows them as "Telegram (Metadosi)".
 

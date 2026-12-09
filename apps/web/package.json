@@ -16,6 +16,7 @@
     "@astro/copy": "workspace:*",
     "@astro/draw": "workspace:*",
     "@astro/meanings": "workspace:*",
+    "@astro/numbers": "workspace:*",
     "@astro/tokens": "workspace:*",
     "@astro/ui": "workspace:*",
     "@astro/ziwei": "workspace:*",

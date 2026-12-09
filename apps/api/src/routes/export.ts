@@ -1,11 +1,12 @@
 import { exportPage } from "@astro/app-core/export";
 import { addCount } from "@astro/app-core/trust";
+import { openProfile as openNumbers, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
 import { openProfile, readProfileRow } from "@astro/app-core/ziwei";
 import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
 
-const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
+const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "numbers"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
 
 /** "Download my data" (Plan 5 Part 2): the app fetches pages and builds the file itself; nothing is stored here. */
 export function exportRoutes(app: App) {
@@ -23,6 +24,14 @@ export function exportRoutes(app: App) {
         const row = await readProfileRow(c.get("db")(), w.uid);
         const key = c.get("env").ziweiKey;
         const profile = row?.sealed && key ? await openProfile(key, w.uid, row.sealed) : null;
+        c.header("cache-control", "no-store");
+        return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
+      }
+      if (q.data.part === "numbers") {
+        // Numbers details in plain JSON: one row, or none. The daily numbers aren't stored, so there are none to add.
+        const row = await readNumbersRow(c.get("db")(), w.uid);
+        const key = c.get("env").numbersKey;
+        const profile = row?.sealed && key ? await openNumbers(key, w.uid, row.sealed) : null;
         c.header("cache-control", "no-store");
         return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
       }

@@ -13,6 +13,7 @@ const IN_APP: readonly RegExp[] = [
   /^\/reading\/[^/]+(\/verify)?$/,
   /^\/journal(\/patterns)?$/,
   /^\/chart$/,
+  /^\/numbers$/,
   /^\/own\/(new|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/ask)?)$/,
   /^\/account$/,
   /^\/check-in\/[^/]+$/,

@@ -23,6 +23,10 @@ export interface RawEnv extends Record<string, unknown> {
   AI_GATEWAY_URL?: string;
   /** Zi Wei Dou Shu: seals birth details and charts (64 hex characters). Separate from the AI key. */
   ZIWEI_DATA_KEY?: string;
+  /** Numbers: seals birth details (64 hex characters). Separate from the Zi Wei and AI keys. */
+  NUMBERS_DATA_KEY?: string;
+  /** Numbers: the secret behind each person's daily lists (at least 32 characters). Changing it changes everyone's numbers. */
+  NUMBERS_SEED_KEY?: string;
   READINGS?: Queue<QueueMessage>;
   /** Workers AI (wrangler "ai" binding): services of that type run through it, with no key. */
   AI?: WorkersAi;
@@ -69,6 +73,9 @@ export interface Env extends AppVars {
   paid?: PaidEnv;
   /** Zi Wei Dou Shu's data key; without it charts can't be saved or read and the Chart tab stays hidden. */
   ziweiKey?: string;
+  /** Numbers' data key and seed key; without both the Numbers tab stays hidden. */
+  numbersKey?: string;
+  numbersSeed?: string;
 }
 
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
@@ -93,7 +100,9 @@ export function checkEnv(raw: RawEnv | undefined): Env | null {
         NEON_WS_PROXY: local ? raw.NEON_WS_PROXY : undefined,
         GUEST_DRAWS: raw.GUEST_DRAWS,
         paid: paidEnv(raw, local),
-        ziweiKey: raw.ZIWEI_DATA_KEY && HEX64.test(raw.ZIWEI_DATA_KEY) ? raw.ZIWEI_DATA_KEY : undefined
+        ziweiKey: raw.ZIWEI_DATA_KEY && HEX64.test(raw.ZIWEI_DATA_KEY) ? raw.ZIWEI_DATA_KEY : undefined,
+        numbersKey: raw.NUMBERS_DATA_KEY && HEX64.test(raw.NUMBERS_DATA_KEY) ? raw.NUMBERS_DATA_KEY : undefined,
+        numbersSeed: typeof raw.NUMBERS_SEED_KEY === "string" && raw.NUMBERS_SEED_KEY.length >= 32 && raw.NUMBERS_SEED_KEY.length <= 256 ? raw.NUMBERS_SEED_KEY : undefined
       };
     }
   } catch {

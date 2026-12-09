@@ -140,7 +140,7 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 
 ## 10. Build order
 1. **Stage 0 (this)**: `packages/numbers`, golden and rules tests, CPU check in workerd.
-2. **Part A**: tab bar (Numbers tab, Account button), profile and set-up, free view, About sheet, wording (EN + 中文), switch off.
+2. **Part A**: tab bar (Numbers tab, Account button), profile and set-up, free view, About sheet, wording (EN + 中文), switch off. Built: the free view works out only the number of the day on each request (`personalFreeNumbers`, ~1.5 ms in workerd) and stores nothing but the sealed details; `number_day` and history come with Part B.
 3. **Part B**: Daily pass (shared with Zi Wei), pass endpoints and screens, breakdown, week, date list, history.
 4. Portal page when the rebuilt portal lands. Landing never.
 
