@@ -158,3 +158,11 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 - Web: free view with the pass offer (N2); with a pass, the top 5 in both formats, core numbers and the week ahead (N3), and Why this number (N4).
 - Download my data: a `passes` part (paid, refunding or refunded passes; no Stripe ids).
 - Next, B2: numbers for the date (N9), 90-day history, desktop side-by-side (N7), Portal Numbers weights (N8), passes in Portal → Orders.
+
+## Part B2 (10 Dec): numbers for the date, history, desktop
+
+- `GET /numbers/date/:yyyy-mm-dd`: pass only; today to 6 days ahead in the person's time zone (400 otherwise, impossible dates included). Worked out per request (~2.3 ms), so no `numbers_date` table.
+- `number_day` (migration 0033): user, local date, algo version, the day's whole result sealed with `NUMBERS_DATA_KEY` (extra data `number_day:<uid>:<date>`), portal role refused. Written the first time a pass holder opens a day (first write wins), read back after; kept 90 days (trimmed on each write). Saving changed details deletes today's row; turning Numbers off deletes all; Download my data's `numbers` part carries `days`.
+- `GET /numbers/history`: pass only; the kept days, newest first: date, number of the day, Personal Day, #1 four-digit, #1 set.
+- Web: `/numbers/date` (N9), `/numbers/history`, a Numbers chip in Journal's filter row, and the desktop layout (N7: both lists, the reasons in a third column).
+- Next, B3: Portal → Numbers (points per layer, draft/publish, preview; a version starts at each person's next local midnight) and passes in Portal → Orders.

@@ -2,7 +2,7 @@ import { formatMoney } from "@astro/app-core/paid/money";
 import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { localDay } from "@astro/draw";
 import { expressionNumber, type FourDigitPick, type PersonalResult, type SetPick } from "@astro/numbers";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
@@ -36,9 +36,9 @@ interface Today {
 const PD_KEYS = ["app.numbers.pd_1", "app.numbers.pd_2", "app.numbers.pd_3", "app.numbers.pd_4", "app.numbers.pd_5", "app.numbers.pd_6", "app.numbers.pd_7", "app.numbers.pd_8", "app.numbers.pd_9"] as const;
 const PASS_KEYS = ["app.numbers.pass_four", "app.numbers.pass_sets", "app.numbers.pass_why", "app.numbers.pass_core", "app.numbers.pass_date", "app.numbers.pass_week"] as const;
 
-const help = "m-0 text-[13px] leading-relaxed text-haze";
+export const help = "m-0 text-[13px] leading-relaxed text-haze";
 
-function Header({ title, intro, eyebrow }: { title: string; intro?: string; eyebrow?: string }) {
+export function Header({ title, intro, eyebrow }: { title: string; intro?: string; eyebrow?: string }) {
   const { t } = useSession();
   return (
     <div className="flex flex-col gap-1.5">
@@ -50,7 +50,7 @@ function Header({ title, intro, eyebrow }: { title: string; intro?: string; eyeb
 }
 
 /** The fixed line on every Numbers screen (spec §8.1). */
-const Disclaimer = () => <p className="m-0 text-xs leading-relaxed text-muted">{useSession().t("app.numbers.disclaimer")}</p>;
+export const Disclaimer = () => <p className="m-0 text-xs leading-relaxed text-muted">{useSession().t("app.numbers.disclaimer")}</p>;
 
 const Lock = () => (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="flex-none">
@@ -95,7 +95,7 @@ function About() {
   );
 }
 
-function Segmented<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: readonly (readonly [V, string])[]; onChange: (v: V) => void }) {
+export function Segmented<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: readonly (readonly [V, string])[]; onChange: (v: V) => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="glass grid gap-0.5 rounded-full p-[3px]" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map(([v, text]) => (
@@ -281,10 +281,10 @@ function PassList({ pass, waiting }: { pass: Pass; waiting: boolean }) {
   );
 }
 
-const EL_KEYS = { water: "app.numbers.el_water", fire: "app.numbers.el_fire", wood: "app.numbers.el_wood", metal: "app.numbers.el_metal", earth: "app.numbers.el_earth" } as const;
+export const EL_KEYS = { water: "app.numbers.el_water", fire: "app.numbers.el_fire", wood: "app.numbers.el_wood", metal: "app.numbers.el_metal", earth: "app.numbers.el_earth" } as const;
 const SOUND_KEYS: Record<number, "app.numbers.r_sound_8" | "app.numbers.r_sound_9" | "app.numbers.r_sound_6" | "app.numbers.r_sound_4"> = { 8: "app.numbers.r_sound_8", 9: "app.numbers.r_sound_9", 6: "app.numbers.r_sound_6", 4: "app.numbers.r_sound_4" };
 
-type Pick = { kind: "four"; rank: number; p: FourDigitPick } | { kind: "sets"; rank: number; p: SetPick };
+export type Pick = { kind: "four"; rank: number; p: FourDigitPick } | { kind: "sets"; rank: number; p: SetPick };
 
 /** Each reason a digit earned (or lost) points, in words (board N4). */
 function useReason(full: Full) {
@@ -340,31 +340,33 @@ function DigitBlock({ full, digit, reason }: { full: Full; digit: number; reason
 }
 
 /** Why this number (board N4): every point behind one pick, the feng shui of the day, and the digits that just missed. */
-function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack: () => void }) {
+function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack?: () => void }) {
   const { t } = useSession();
   const reason = useReason(full);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  // Phones: the reasons replace the list, so focus moves to them. Desktop: they sit beside it, so focus stays put.
+  useEffect(() => void (onBack && heading.current?.focus()), [onBack]);
   const c = full.core;
   const value = pick.kind === "four" ? pick.p.value : `${pick.p.main.join(" ")} ${t("app.numbers.extra", { n: String(pick.p.extra) })}`;
   const numbers = pick.kind === "four" ? [pick.p.value] : [...pick.p.main, pick.p.extra].map(String);
   const digits = [...new Set(numbers.join("").split("").map(Number))].sort((a, b) => full.digits[b]!.score - full.digits[a]!.score || a - b);
   const near = full.digits.map((d, i) => ({ i, score: d.score })).filter((d) => !digits.includes(d.i) && d.score !== 0).sort((a, b) => b.score - a.score).slice(0, 2);
   const lp = c.lifePath > 9 ? c.lifePath % 9 || 9 : c.lifePath;
+  const Title = onBack ? "h1" : "h2";
   return (
     <div className="flex flex-col gap-5">
-      <button type="button" onClick={onBack} className="btn-ghost self-start">‹ {t("app.numbers.why_back")}</button>
+      {onBack ? <button type="button" onClick={onBack} className="btn-ghost self-start">‹ {t("app.numbers.why_back")}</button> : null}
       <div className="flex flex-col gap-1.5">
         <p className="eyebrow text-accent">{t("app.numbers.why_meta", { format: t(pick.kind === "four" ? "app.numbers.format_four" : "app.numbers.format_sets"), rank: String(pick.rank), n: String(pick.p.resonance) })}</p>
-        <h1 ref={heading} tabIndex={-1} className={`m-0 font-mono font-medium tracking-[0.08em] outline-none ${pick.kind === "four" ? "text-4xl" : "text-2xl"}`}>
+        <Title ref={heading} tabIndex={-1} className={`m-0 font-mono font-medium tracking-[0.08em] outline-none ${pick.kind === "four" ? "text-4xl" : onBack ? "text-2xl" : "text-xl"}`}>
           <span className="sr-only">{t("app.numbers.why_title")}: </span>
           {value}
-        </h1>
+        </Title>
       </div>
       {digits.map((d) => <DigitBlock key={d} full={full} digit={d} reason={reason} />)}
       {pick.kind === "four" ? (
         <section className="flex flex-col gap-1">
-          <h2 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_whole_title")}</h2>
+          <h3 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_whole_title")}</h3>
           {pick.p.sumIsA ? <p className={help}>{t("app.numbers.why_whole_a", { n: String(lp) })} · +2</p> : null}
           {pick.p.sumIsB ? <p className={help}>{t("app.numbers.why_whole_b", { n: String(c.personalDay) })} · +2</p> : null}
           {!pick.p.sumIsA && !pick.p.sumIsB ? <p className={help}>{t("app.numbers.why_whole_none")}</p> : null}
@@ -373,12 +375,12 @@ function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack: () => voi
         <p className={help}>{t("app.numbers.why_sets_note")}</p>
       )}
       <section className="flex flex-col gap-1">
-        <h2 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_fs_title")}</h2>
+        <h3 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_fs_title")}</h3>
         <p className={help}>{t("app.numbers.why_fs", { kua: String(c.kua), el: t(EL_KEYS[c.kuaElement]), day: t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) }) })}</p>
       </section>
       {near.length ? (
         <section className="flex flex-col gap-2">
-          <h2 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_near_title")}</h2>
+          <h3 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_near_title")}</h3>
           {near.map((d) => <DigitBlock key={d.i} full={full} digit={d.i} reason={reason} />)}
         </section>
       ) : null}
@@ -387,81 +389,155 @@ function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack: () => voi
   );
 }
 
-/** With a Daily pass (board N3): the top 5 in either format, the core numbers and the week ahead. */
+const asPicks = (r: { fourDigit: FourDigitPick[]; sets: SetPick[] }, format: "four" | "sets"): Pick[] =>
+  format === "four" ? r.fourDigit.map((p, i) => ({ kind: "four", rank: i + 1, p })) : r.sets.map((p, i) => ({ kind: "sets", rank: i + 1, p }));
+
+/** A top 5 list, ranked by resonance. With `onOpen`, each row opens its reasons; `chosen` marks the one shown. */
+export function PickList({ picks, onOpen, chosen, compact = false }: { picks: Pick[]; onOpen?: (p: Pick) => void; chosen?: Pick | null; compact?: boolean }) {
+  const { t } = useSession();
+  const row = "flex min-h-[60px] w-full items-center gap-3 border-0 border-b border-solid border-nebula px-1 text-left text-moon";
+  return (
+    <ol className="m-0 flex list-none flex-col p-0">
+      {picks.map((pick) => {
+        const inner = (
+          <>
+            <span className="w-4 text-[13px] text-muted">{pick.rank}</span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className={`font-mono ${pick.kind === "four" ? "text-[22px] tracking-[0.08em]" : compact ? "text-sm tracking-[0.02em]" : "text-base tracking-[0.08em]"}`}>{pick.kind === "four" ? pick.p.value : pick.p.main.join(" ")}</span>
+                {pick.kind === "sets" ? (
+                  <span className="rounded-full border border-dashed border-accent px-2 py-0.5 font-mono text-[13px] text-accent">
+                    <span aria-hidden="true">{t("app.numbers.extra", { n: String(pick.p.extra) })}</span>
+                    <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.p.extra) })}</span>
+                  </span>
+                ) : null}
+              </span>
+              <span aria-hidden="true" className="h-1 rounded bg-nebula">
+                <span className="block h-1 rounded bg-accent" style={{ width: `${pick.p.resonance}%` }} />
+              </span>
+            </span>
+            <span className="w-9 text-right text-[12.5px] text-haze">
+              <span aria-hidden="true">{pick.p.resonance}</span>
+              <span className="sr-only">{t("app.numbers.resonance_sr", { n: String(pick.p.resonance) })}</span>
+            </span>
+          </>
+        );
+        const on = chosen?.kind === pick.kind && chosen.rank === pick.rank;
+        return (
+          <li key={pick.rank}>
+            {onOpen ? (
+              <button type="button" aria-pressed={chosen === undefined ? undefined : on} onClick={() => onOpen(pick)} className={`${row} ${on ? "rounded-lg bg-accent/12" : "bg-transparent"}`}>
+                {inner}
+                {compact ? null : <Chevron />}
+              </button>
+            ) : (
+              <div className={row}>{inner}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const Chevron = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="flex-none text-muted">
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+
+/** A row that opens another Numbers screen. */
+const NextLink = ({ href, label }: { href: string; label: string }) => (
+  <a href={href} className="flex min-h-12 items-center justify-between rounded-xl border border-nebula px-3.5 text-[15px] font-medium text-moon no-underline">
+    <span>{label}</span>
+    <Chevron />
+  </a>
+);
+
+const WIDE = "(min-width: 1024px)";
+/** Desktop width (the side menu's breakpoint): the lists sit side by side with the reasons (board N7). */
+const useWide = () =>
+  useSyncExternalStore(
+    (on) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener("change", on);
+      return () => m.removeEventListener("change", on);
+    },
+    () => window.matchMedia(WIDE).matches
+  );
+
+/** With a Daily pass (boards N3, N7): the top 5 in both formats, the reasons, the core numbers and the week ahead. */
 function PassNumbers() {
   const { t, user } = useSession();
   const tz = user?.timeZone ?? localTimeZone();
+  const wide = useWide();
   const { data, error } = useData<Full>("/api/numbers/today/full");
   const [format, setFormat] = useState<"four" | "sets">("four");
   const [open, setOpen] = useState<Pick | null>(null);
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
-  if (open) return <Why full={data} pick={open} onBack={() => setOpen(null)} />;
+  if (open && !wide) return <Why full={data} pick={open} onBack={() => setOpen(null)} />;
   const c = data.core;
   const left = data.pass.daysLeft <= 1 ? t("app.numbers.pass_last") : t("app.numbers.pass_left", { n: String(data.pass.daysLeft) });
   const sub = [formatDate(data.date, tz, t.locale), t("app.numbers.personal_day", { n: String(c.personalDay) }), t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) })].join(" · ");
-  const picks: Pick[] = format === "four" ? data.fourDigit.map((p, i) => ({ kind: "four", rank: i + 1, p })) : data.sets.map((p, i) => ({ kind: "sets", rank: i + 1, p }));
+  const shown = open ?? asPicks(data, "four")[0]!;
   return (
     <div className="flex flex-col gap-5">
       <Header eyebrow={left} title={t("app.numbers.top_title")} intro={sub} />
-      <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
-      <ol className="m-0 flex list-none flex-col p-0">
-        {picks.map((pick) => (
-          <li key={pick.rank}>
-            <button type="button" onClick={() => setOpen(pick)} className="flex min-h-[60px] w-full items-center gap-3 border-0 border-b border-solid border-nebula bg-transparent px-1 text-left text-moon">
-              <span className="w-4 text-[13px] text-muted">{pick.rank}</span>
-              <span className="flex flex-1 flex-col gap-1.5">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className={`font-mono tracking-[0.08em] ${pick.kind === "four" ? "text-[22px]" : "text-base"}`}>{pick.kind === "four" ? pick.p.value : pick.p.main.join(" ")}</span>
-                  {pick.kind === "sets" ? (
-                    <span className="rounded-full border border-dashed border-accent px-2 py-0.5 font-mono text-[13px] text-accent">
-                      <span aria-hidden="true">{t("app.numbers.extra", { n: String(pick.p.extra) })}</span>
-                      <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.p.extra) })}</span>
-                    </span>
-                  ) : null}
-                </span>
-                <span aria-hidden="true" className="h-1 rounded bg-nebula">
-                  <span className="block h-1 rounded bg-accent" style={{ width: `${pick.p.resonance}%` }} />
-                </span>
-              </span>
-              <span className="w-9 text-right text-[12.5px] text-haze">
-                <span aria-hidden="true">{pick.p.resonance}</span>
-                <span className="sr-only">{t("app.numbers.resonance_sr", { n: String(pick.p.resonance) })}</span>
-              </span>
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="flex-none text-muted"><path d="M9 6l6 6-6 6" /></svg>
-            </button>
-          </li>
-        ))}
-      </ol>
+      {wide ? (
+        <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1.2fr)] items-start gap-5">
+          {(["four", "sets"] as const).map((f) => (
+            <section key={f} aria-labelledby={`top-${f}`} className="flex flex-col rounded-[18px] border border-nebula bg-ink p-4">
+              <h2 id={`top-${f}`} className="eyebrow m-0 mb-1 text-accent">{t(f === "four" ? "app.numbers.format_four" : "app.numbers.format_sets")}</h2>
+              <PickList picks={asPicks(data, f)} onOpen={setOpen} chosen={shown} compact />
+            </section>
+          ))}
+          <aside aria-live="polite" className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[18px] border border-accent/30 bg-night p-4">
+            <Why full={data} pick={shown} />
+          </aside>
+        </div>
+      ) : (
+        <>
+          <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
+          <PickList picks={asPicks(data, format)} onOpen={setOpen} />
+        </>
+      )}
       <p className={help}>{t("app.numbers.resonance_note")}</p>
 
-      <section aria-labelledby="core-h" className="flex flex-col gap-2">
-        <h2 id="core-h" className="eyebrow m-0 text-accent">{t("app.numbers.core_title")}</h2>
-        <dl className="m-0 grid grid-cols-3 gap-2">
-          {[
-            [t("app.numbers.core_life_path"), String(c.lifePath)],
-            [t("app.numbers.core_kua"), `${c.kua} · ${t(EL_KEYS[c.kuaElement])}`],
-            [t("app.numbers.core_lucky"), data.luckyDigits.join(" ")]
-          ].map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-1 rounded-xl border border-nebula bg-ink p-3">
-              <dt className="text-xs text-haze">{k}</dt>
-              <dd className="m-0 text-base">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section aria-labelledby="core-h" className="flex flex-col gap-2">
+          <h2 id="core-h" className="eyebrow m-0 text-accent">{t("app.numbers.core_title")}</h2>
+          <dl className="m-0 grid grid-cols-3 gap-2">
+            {[
+              [t("app.numbers.core_life_path"), String(c.lifePath)],
+              [t("app.numbers.core_kua"), `${c.kua} · ${t(EL_KEYS[c.kuaElement])}`],
+              [t("app.numbers.core_lucky"), data.luckyDigits.join(" ")]
+            ].map(([k, v]) => (
+              <div key={k} className="flex flex-col gap-1 rounded-xl border border-nebula bg-ink p-3">
+                <dt className="text-xs text-haze">{k}</dt>
+                <dd className="m-0 text-base">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-      <section aria-labelledby="wk-h" className="flex flex-col gap-2">
-        <h2 id="wk-h" className="eyebrow m-0 text-accent">{t("app.numbers.week_title")}</h2>
-        <ol className="m-0 flex list-none gap-1.5 p-0">
-          {data.week.map((d) => (
-            <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border border-nebula bg-ink px-0.5 py-2 text-xs">
-              <span className="text-haze">{weekdayOf(new Date(`${d.date}T12:00:00Z`), "UTC", t.locale, true)}</span>
-              <span className="text-base">{d.number}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+        <section aria-labelledby="wk-h" className="flex flex-col gap-2">
+          <h2 id="wk-h" className="eyebrow m-0 text-accent">{t("app.numbers.week_title")}</h2>
+          <ol className="m-0 flex list-none gap-1.5 p-0">
+            {data.week.map((d) => (
+              <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border border-nebula bg-ink px-0.5 py-2 text-xs">
+                <span className="text-haze">{weekdayOf(new Date(`${d.date}T12:00:00Z`), "UTC", t.locale, true)}</span>
+                <span className="text-base">{d.number}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      <nav aria-label={t("app.numbers.title")} className="grid gap-2 sm:grid-cols-2">
+        <NextLink href="/numbers/date" label={t("app.numbers.date_title")} />
+        <NextLink href="/numbers/history" label={t("app.numbers.history_title")} />
+      </nav>
     </div>
   );
 }
@@ -486,7 +562,7 @@ function NumbersHome() {
   if (!data) return <Loading />;
   if (data.active) return <PassNumbers />;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-[560px] flex-col gap-6">
       <Header title={t("app.numbers.title")} />
       <DayCard />
       <PassList pass={data} waiting={waiting} />
@@ -546,25 +622,27 @@ function AccountNumbers() {
   }
 
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-6">
+    <div data-page className="flex max-w-[1100px] flex-col gap-6">
       <NumbersHome />
-      <About />
-      <Disclaimer />
-      <div className="flex flex-col gap-3 border-t border-nebula pt-5">
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setError(null); setEditing(true); }} className="btn-ghost">{t("app.numbers.edit")}</button>
-          {turningOff ? null : <button type="button" onClick={() => setTurningOff(true)} className="btn-ghost border-error/60 text-error">{t("app.numbers.off")}</button>}
-        </div>
-        {turningOff ? (
-          <div role="alertdialog" aria-labelledby="nb-off" className="flex flex-col gap-3 rounded-2xl border border-error/40 bg-ink p-4">
-            <p id="nb-off" className="m-0 text-sm leading-relaxed">{t("app.numbers.off_confirm")}</p>
-            <div className="flex gap-2">
-              <button type="button" disabled={busy} onClick={() => void turnOff()} className="btn-primary flex-1 bg-error">{t("app.numbers.off_yes")}</button>
-              <button type="button" onClick={() => setTurningOff(false)} className="btn-ghost flex-1">{t("app.numbers.cancel")}</button>
-            </div>
+      <div className="flex max-w-[560px] flex-col gap-6">
+        <About />
+        <Disclaimer />
+        <div className="flex flex-col gap-3 border-t border-nebula pt-5">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => { setError(null); setEditing(true); }} className="btn-ghost">{t("app.numbers.edit")}</button>
+            {turningOff ? null : <button type="button" onClick={() => setTurningOff(true)} className="btn-ghost border-error/60 text-error">{t("app.numbers.off")}</button>}
           </div>
-        ) : null}
-        {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
+          {turningOff ? (
+            <div role="alertdialog" aria-labelledby="nb-off" className="flex flex-col gap-3 rounded-2xl border border-error/40 bg-ink p-4">
+              <p id="nb-off" className="m-0 text-sm leading-relaxed">{t("app.numbers.off_confirm")}</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={busy} onClick={() => void turnOff()} className="btn-primary flex-1 bg-error">{t("app.numbers.off_yes")}</button>
+                <button type="button" onClick={() => setTurningOff(false)} className="btn-ghost flex-1">{t("app.numbers.cancel")}</button>
+              </div>
+            </div>
+          ) : null}
+          {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
+        </div>
       </div>
     </div>
   );

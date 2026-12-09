@@ -957,3 +957,22 @@ export const dailyPass = pgTable(
     index("daily_pass_payment_intent_idx").on(t.paymentIntent)
   ]
 );
+
+/**
+ * A pass holder's numbers for one local day (Numbers Part B2): the whole result, sealed with NUMBERS_DATA_KEY (it
+ * holds birth-derived numbers; the user id and date are bound in as extra data). Written the first time the day is
+ * opened and read back after, so a day's numbers never change mid-day. Kept 90 days; deleted when Numbers is turned off.
+ */
+export const numberDay = pgTable(
+  "number_day",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    localDate: date("local_date", { mode: "string" }).notNull(),
+    algoVersion: text("algo_version").notNull(),
+    sealed: bytea("sealed").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.localDate] }), check("number_day_sealed_check", sql`octet_length(${t.sealed}) between 29 and 65536`)]
+);

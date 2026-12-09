@@ -150,7 +150,7 @@ describe("switch, keys and data", () => {
     expect(await json(await call("GET", "/api/export?part=numbers", p.cookie))).toEqual({ rows: [], next: null });
     await save(p.cookie);
     const page = await json(await call("GET", "/api/export?part=numbers", p.cookie));
-    expect(page.rows).toEqual([{ ...details, firstSaved: "2026-12-09", lastChanged: "2026-12-09" }]);
+    expect(page.rows).toEqual([{ ...details, firstSaved: "2026-12-09", lastChanged: "2026-12-09", days: [] }]);
   });
 
   it("goes when the account goes, and the portal's role can't read it", async () => {
@@ -158,7 +158,7 @@ describe("switch, keys and data", () => {
     await save(p.cookie);
     await admin`delete from "user" where id = ${p.uid}`;
     expect(await admin`select 1 from numbers_profile where user_id = ${p.uid}`).toHaveLength(0);
-    const [grant] = await admin`select has_table_privilege('astro_admin', 'numbers_profile', 'select') as can`;
-    expect(grant!.can).toBe(false);
+    const [grant] = await admin`select has_table_privilege('astro_admin', 'numbers_profile', 'select') as can, has_table_privilege('astro_admin', 'number_day', 'select') as days`;
+    expect(grant).toEqual({ can: false, days: false });
   });
 });

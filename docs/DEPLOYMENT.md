@@ -1153,3 +1153,24 @@ Nothing else to set up: the database update (migration 0031) runs with the deplo
 5. Refund that test payment in full in Stripe: reload Numbers and the free view is back.
 
 **Workers Free:** one person's full day is about 3 ms of CPU (the existing CPU check); the pass check is one small indexed query. Nothing is stored per day yet: history comes in Part B2.
+
+## 44. Numbers, Part B2 (numbers for the date, 90-day history, desktop layout)
+
+> **Why:** pass holders get **Numbers for the date** (any of the next 7 days, worked out from the date alone, the same for everyone) and **Your last 90 days** (each day they opened with a pass, as it was on the day). A day's numbers are now kept once they're opened, so they can't change during the day. On a computer, both top 5 lists sit side by side with the reasons beside them.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):**
+
+1. Wait until **astro-api** shows **Success**. The database update (migration 0033: one new table, `number_day`) runs by itself in its build. The stored days are encrypted with the existing Numbers data key; the portal can't read them.
+
+**Check afterwards (with a test pass, §43):**
+
+1. **Numbers** (phone): under the top 5 and the week, two links: **Numbers for the date** and **Your last 90 days**.
+2. **Numbers for the date**: 7 days from today; each shows the Universal Day, the weekday's planet, the day pillar, the number of the date and both top 5 lists. A second account with a pass sees the same numbers for the same date.
+3. **Your last 90 days**: today is listed with its number of the day, the #1 four-digit number and the #1 set. **Journal** has a **Numbers** chip that opens it.
+4. **Edit details**, then reopen Numbers: today's numbers are worked out again from the new details; earlier days stay as they were. **Turn Numbers off** deletes all the kept days.
+5. **On a computer**: both lists side by side, and clicking a number shows its reasons in the third column.
+6. **Account → Download my data**: the `numbers` part now has a `days` list.
+
+**Workers Free:** a day is worked out once (about 3 ms) and then read back (one small query and a decrypt). Numbers for the date is about 2.3 ms per request. Old days are trimmed when a new one is kept, so there's nothing to schedule.

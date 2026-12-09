@@ -107,5 +107,35 @@ test("Numbers: a Daily pass opens the top 5, the reasons and the week ahead", as
   await expect(page.getByText("Resonance shows how well a number fits your profile today. It says nothing about any draw: every number has the same chance.")).toBeVisible();
   await page.getByRole("button", { name: "‹ Your top 5" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your top 5 today" })).toBeVisible();
+
+  // Numbers for the date: the same for everyone, today to 6 days ahead.
+  await page.getByRole("link", { name: "Numbers for the date" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Numbers for the date" })).toBeVisible();
+  const dates = page.getByRole("radiogroup", { name: "Date" }).getByRole("radio");
+  await expect(dates).toHaveCount(7);
+  await expect(dates.first()).toHaveAttribute("aria-checked", "true");
+  await dates.nth(3).click();
+  await expect(dates.nth(3)).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("heading", { name: /Number of the date/ })).toBeVisible();
+  await expect(page.getByText(/^Its digits add up to the Universal Day, \d\.$/)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("list").last().getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByText("For reflection and entertainment. These numbers don't change the outcome of any lottery or draw.")).toBeVisible();
+
+  // Today is kept: it shows in the last 90 days, reached from Journal too.
+  await page.goto("/journal");
+  await page.getByRole("navigation", { name: /filter/i }).getByRole("link", { name: "Numbers" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your last 90 days" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("list").last().getByRole("listitem")).toHaveCount(1);
+
+  // Desktop: both lists side by side, with the reasons for the chosen number beside them.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/numbers");
+  await expect(page.getByRole("heading", { level: 2, name: "4-digit" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "6 + extra from 1–49" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /Why this number/ })).toBeVisible();
+  const sets = page.getByRole("region", { name: "6 + extra from 1–49" });
+  await sets.getByRole("button").nth(1).click();
+  await expect(sets.getByRole("button").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/6 \+ extra from 1–49 · #2 · resonance/)).toBeVisible();
 });
 

@@ -1,7 +1,7 @@
 import { confirmPasses, passView, startPassCheckout, activePass } from "@astro/app-core/paid/pass";
-import { clearProfile, nextChangeAt, openProfile, readProfileRow, saveSchema, sealProfile, toProfile, writeProfile } from "@astro/app-core/numbers";
+import { clearDaysFrom, clearProfile, listDays, nextChangeAt, openProfile, readDay, readProfileRow, saveDay, saveSchema, sealProfile, toProfile, writeProfile } from "@astro/app-core/numbers";
 import { localDay } from "@astro/draw";
-import { personalFreeNumbers, personalNumbers } from "@astro/numbers";
+import { ALGO_VERSION, dateNumbers, parseYmd, personalFreeNumbers, personalNumbers } from "@astro/numbers";
 import { getSetting } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
@@ -50,6 +50,8 @@ export function numbersRoutes(app: App) {
       const saved = await writeProfile(db, user.uid, sealed, now);
       const next = nextChangeAt(saved ?? (await readProfileRow(db, user.uid)), now.getTime());
       if (!saved) return fail(c, 409, "change_limit", { nextChangeAt: next?.toISOString() ?? null });
+      // Today's stored numbers were worked out from the old details.
+      await clearDaysFrom(db, user.uid, localDay(now, user.tz));
       return c.json({ ok: true, savedAt: saved.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
     })
   );
@@ -136,9 +138,53 @@ export function numbersRoutes(app: App) {
       const [pass, row] = await Promise.all([activePass(db, w.uid, today), readProfileRow(db, w.uid)]);
       if (!pass) return fail(c, 402, "pass_needed");
       if (!row?.sealed) return fail(c, 404, "no_profile");
-      const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
-      if (profile.birth > today) return fail(c, 404, "no_profile");
-      return c.json({ pass, ...(await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed! })) });
+      // Worked out once a day and kept, so the day's numbers never change and the CPU is spent once.
+      let result = await readDay(db, env.numbersKey!, w.uid, today, ALGO_VERSION);
+      if (!result) {
+        const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
+        if (profile.birth > today) return fail(c, 404, "no_profile");
+        result = await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed! });
+        await saveDay(db, env.numbersKey!, w.uid, result);
+      }
+      return c.json({ pass, ...result });
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  /** The days this person opened with a pass, up to 90 back: the number of the day and each list's #1. */
+  app.get("/numbers/history", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const db = c.get("db")();
+      const today = localDay(new Date(c.get("now")()), w.tz);
+      c.header("cache-control", "no-store");
+      if (!(await activePass(db, w.uid, today))) return fail(c, 402, "pass_needed");
+      const days = await listDays(db, c.get("env").numbersKey!, w.uid, today);
+      return c.json({ days: days.map((d) => ({ date: d.date, numberOfTheDay: d.numberOfTheDay, personalDay: d.core.personalDay, fourDigit: d.fourDigit[0] ?? null, set: d.sets[0] ?? null })) });
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  /** Numbers for the date (N9): from the date alone, the same for everyone. Pass only; today to 6 days ahead. */
+  app.get("/numbers/date/:date", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const db = c.get("db")();
+      const today = localDay(new Date(c.get("now")()), w.tz);
+      const date = c.req.param("date");
+      const last = new Date(Date.parse(`${today}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !parseYmd(date) || date < today || date > last) return fail(c, 400, "invalid_input");
+      c.header("cache-control", "no-store");
+      if (!(await activePass(db, w.uid, today))) return fail(c, 402, "pass_needed");
+      return c.json(await dateNumbers({ date, key: c.get("env").numbersSeed! }));
     } catch (e) {
       return failure(c, e);
     }

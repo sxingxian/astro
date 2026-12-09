@@ -151,3 +151,66 @@ describe("Daily pass", () => {
     await setting("numbers_enabled", true);
   });
 });
+
+describe("Numbers with a pass: stored days, history and numbers for the date", () => {
+  it("keeps the day's numbers sealed, reads them back, and shows them in history", async () => {
+    const p = await withProfile();
+    await buy(p.uid, p.cookie, 30);
+    const first = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+    const [row] = await admin<{ sealed: Uint8Array; algo_version: string }[]>`select sealed, algo_version from number_day where user_id = ${p.uid} and local_date = '2026-12-09'`;
+    expect(row!.algo_version).toBe("v1");
+    const raw = Buffer.from(row!.sealed).toString("latin1");
+    expect(raw).not.toContain(first.fourDigit[0].value);
+    expect(raw).not.toContain("lifePath");
+    // Read back, not worked out again: a tampered row would fail to open.
+    expect(await json(await call("GET", "/api/numbers/today/full", p.cookie))).toEqual(first);
+
+    const at = clock;
+    clock += 86_400_000;
+    const second = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+    const h = await json(await call("GET", "/api/numbers/history", p.cookie));
+    expect(h.days.map((d: { date: string }) => d.date)).toEqual(["2026-12-10", "2026-12-09"]);
+    expect(h.days[1]).toEqual({ date: "2026-12-09", numberOfTheDay: first.numberOfTheDay, personalDay: first.core.personalDay, fourDigit: first.fourDigit[0], set: first.sets[0] });
+    expect(h.days[0].fourDigit).toEqual(second.fourDigit[0]);
+
+    // Another person's copy of the sealed bytes doesn't open under their id.
+    const q = await withProfile();
+    await buy(q.uid, q.cookie, 14);
+    await admin`insert into number_day (user_id, local_date, algo_version, sealed) values (${q.uid}, '2026-12-10', 'v1', ${row!.sealed})`;
+    expect((await call("GET", "/api/numbers/today/full", q.cookie)).status).toBe(500);
+
+    // Download my data carries the days.
+    const exported = await json(await app.request("/api/export?part=numbers", { headers: { cookie: p.cookie, "sec-fetch-site": "same-origin" } }, e));
+    expect(exported.rows[0].days.map((d: { date: string }) => d.date)).toEqual(["2026-12-10", "2026-12-09"]);
+    clock = at;
+  });
+
+  it("clears today's numbers when the details change, everything when Numbers is turned off, and keeps 90 days", async () => {
+    const p = await withProfile();
+    await buy(p.uid, p.cookie, 30);
+    const seal = (await admin<{ sealed: Uint8Array }[]>`select sealed from numbers_profile where user_id = ${p.uid}`)[0]!.sealed;
+    await admin`insert into number_day (user_id, local_date, algo_version, sealed) values (${p.uid}, '2026-09-10', 'v1', ${seal}), (${p.uid}, '2026-09-11', 'v1', ${seal})`;
+    await call("GET", "/api/numbers/today/full", p.cookie);
+    const dates = async () => (await admin<{ d: string }[]>`select local_date::text as d from number_day where user_id = ${p.uid} order by 1`).map((r) => r.d);
+    // 9 Dec keeps 90 days back to 11 Sep.
+    expect(await dates()).toEqual(["2026-09-11", "2026-12-09"]);
+    expect((await call("PUT", "/api/numbers/me", p.cookie, { birth: "1991-05-14", calculateAs: "male", expression: null, sounds: true, understood: true })).status).toBe(200);
+    expect(await dates()).toEqual(["2026-09-11"]);
+    expect((await call("DELETE", "/api/numbers/me", p.cookie, {})).status).toBe(200);
+    expect(await dates()).toEqual([]);
+  });
+
+  it("gives numbers for the date to pass holders, the same for everyone, today to 6 days ahead only", async () => {
+    const p = await withProfile();
+    const q = await withProfile();
+    expect((await call("GET", "/api/numbers/date/2026-12-10", p.cookie)).status).toBe(402);
+    await buy(p.uid, p.cookie, 14);
+    await buy(q.uid, q.cookie, 14);
+    const a = await json(await call("GET", "/api/numbers/date/2026-12-10", p.cookie));
+    expect(a).toMatchObject({ date: "2026-12-10", universalDay: 5, numberOfTheDay: 5 });
+    expect(await json(await call("GET", "/api/numbers/date/2026-12-10", q.cookie))).toEqual(a);
+    for (const bad of ["2026-12-08", "2026-12-16", "2026-02-30", "nope"]) expect((await call("GET", `/api/numbers/date/${bad}`, p.cookie)).status).toBe(400);
+    expect((await call("GET", "/api/numbers/date/2026-12-15", p.cookie)).status).toBe(200);
+  });
+});
+

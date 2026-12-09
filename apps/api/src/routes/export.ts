@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, schema } from "@astro/db";
 import { exportPage } from "@astro/app-core/export";
 import { addCount } from "@astro/app-core/trust";
-import { openProfile as openNumbers, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
+import { listDays, openProfile as openNumbers, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
+import { localDay } from "@astro/draw";
 import { openProfile, readProfileRow } from "@astro/app-core/ziwei";
 import { z } from "zod";
 import { who, type App } from "../context";
@@ -29,12 +30,14 @@ export function exportRoutes(app: App) {
         return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
       }
       if (q.data.part === "numbers") {
-        // Numbers details in plain JSON: one row, or none. The daily numbers aren't stored, so there are none to add.
-        const row = await readNumbersRow(c.get("db")(), w.uid);
+        // Numbers details in plain JSON (one row, or none), with the days kept from a Daily pass (up to 90).
+        const db = c.get("db")();
+        const row = await readNumbersRow(db, w.uid);
         const key = c.get("env").numbersKey;
         const profile = row?.sealed && key ? await openNumbers(key, w.uid, row.sealed) : null;
+        const days = profile ? await listDays(db, key!, w.uid, localDay(new Date(c.get("now")()), w.tz)) : [];
         c.header("cache-control", "no-store");
-        return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
+        return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10), days }] : [], next: null });
       }
       if (q.data.part === "passes") {
         // Daily passes that were paid (Stripe ids and unpaid checkouts left out).

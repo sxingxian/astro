@@ -42,7 +42,7 @@ function Badge({ kind, t }: { kind: BadgeKind; t: T }) {
 const deckOf = (it: JournalItem) => deckTagKey(it.physicalDeck ?? it.drawDeck);
 
 export default function JournalPage() {
-  const { t } = useSession();
+  const { t, features } = useSession();
   useTitle(t("app.journal.meta"));
   const [sp] = useSearchParams();
   const f = sp.get("filter");
@@ -65,6 +65,8 @@ export default function JournalPage() {
         {FILTERS.map((f) => (
           <a key={f.key} href={f.key === "all" ? "/journal" : `/journal?filter=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className="chip">{t(f.label)}</a>
         ))}
+        {/* Numbers keeps its own history (the days opened with a Daily pass): the chip opens it. */}
+        {features?.numbers ? <a href="/numbers/history" className="chip">{t("app.tabs.numbers")}</a> : null}
       </nav>
       {waiting.length ? (
         <section aria-labelledby="waiting-h" className="flex flex-col gap-2.5">
