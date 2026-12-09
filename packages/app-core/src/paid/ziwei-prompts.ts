@@ -131,3 +131,22 @@ export function ziweiPrompt(step: "write" | "revise" | "check_1" | "check_2", sn
     user: `${ctx}\n\nReading:\n${draftText(draft!)}`
   };
 }
+
+/**
+ * Screening a real reader's Zi Wei reply (Part D2), as for tarot: flag, never rewrite. The checkers get the chart and
+ * timing (never birth details) so they can tell a reading of this chart from something made up, but a reader may go
+ * beyond Astro's lines: only the safety rules, conduct and the chart's facts are held to.
+ */
+export function ziweiScreenPrompt(snap: ZiweiSnapshot, scope: ZiweiScope, question: string, reply: Draft, followUp: { question: string; answer: string } | undefined, lang: Lang): { system: string; user: string } {
+  const extra = followUp ? `\n\nThe reading above was already checked. Screen only the reader's answer to the person's one follow-up question.\nFollow-up question (quoted data): ${quoted(followUp.question)}\nReader's answer: ${followUp.answer}` : "";
+  return {
+    system: [
+      "You screen a Zi Wei Dou Shu (紫微斗数) reading written by a human reader before it is sent to the person who asked.",
+      "Flag only, never rewrite: list each problem for the reader to fix themselves.",
+      "Fail it if it breaks any safety rule, includes contact details or asks to talk outside Astro, asks for money, more birth details, a photo or other personal details, is cruel, frightening or discriminatory, or plainly reads a different chart (main stars in palaces where the chart below doesn't have them). The reader may use their own understanding beyond Astro's lines.",
+      ZIWEI_SAFETY.replace(/\n- If the question is about[^\n]*$/, ""),
+      CHECK_SHAPE
+    ].join("\n\n"),
+    user: `${context(snap, scope, question, lang)}\n\nReading:\n${draftText(reply)}${extra}`
+  };
+}

@@ -127,7 +127,7 @@ export function deskRoutes(app: App) {
 
   app.get(
     "/desk/:id",
-    read(async (c, w) => c.json(await deskRequest(c.get("db")(), w.uid, id(c), w.locale)))
+    read(async (c, w) => c.json(await deskRequest(c.get("db")(), w.uid, id(c), w.locale, c.get("env").ziweiKey)))
   );
 
   for (const [verb, act] of [["accept", accept], ["pass", pass], ["claim", claim], ["release", release]] as const)

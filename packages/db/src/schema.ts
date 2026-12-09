@@ -538,11 +538,11 @@ export const READER_FOCUS = ["love", "career", "growth", "family", "spiritual", 
 export const CURRENCIES = ["sgd", "usd"] as const;
 /** What a paid reading can be paid in: the app's currencies, and Telegram Stars (xtr) for a partner's order only. */
 export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
-export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass", "ziwei_ai"] as const;
+export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass", "ziwei_ai", "ziwei_reader"] as const;
 /** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days), or a Zi Wei reading's scope. */
 export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question"] as const;
 /** The options each product is sold in. */
-export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question"] } as const;
+export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question"], ziwei_reader: ["decade", "year", "question"] } as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -568,6 +568,11 @@ export const paidReading = pgTable(
     ziweiScope: text("ziwei_scope", { enum: ["decade", "year", "question"] }),
     /** The chart and timing it was bought with, sealed under ZIWEI_DATA_KEY (reading id bound in). Never birth details. */
     ziweiSealed: bytea("ziwei_sealed"),
+    /**
+     * A Zi Wei reader reading only (Part D2): the birth details the chart was cast from, sealed under ZIWEI_DATA_KEY,
+     * for the reader holding it. Wiped when the request closes (delivered and the follow-up window over, answered, or refunded).
+     */
+    ziweiBirth: bytea("ziwei_birth"),
     question: text("question").notNull(),
     currency: text("currency", { enum: PAID_CURRENCIES }).notNull(),
     amountMinor: integer("amount_minor").notNull(),
@@ -652,9 +657,10 @@ export const paidReading = pgTable(
     // AI only for now; real readers come in Part D).
     check(
       "paid_reading_service_check",
-      sql`${t.service} in ('tarot', 'ziwei') and (${t.service} = 'tarot') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} = 'tarot' or (${t.drawSessionId} is null and ${t.kind} = 'ai'))`
+      sql`${t.service} in ('tarot', 'ziwei') and (${t.service} = 'tarot') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} = 'tarot' or (${t.drawSessionId} is null and ${t.pickedBy} = 'person'))`
     ),
     check("paid_reading_ziwei_scope_check", sql`${t.ziweiScope} is null or ${t.ziweiScope} in ('decade', 'year', 'question')`),
+    check("paid_reading_ziwei_birth_check", sql`${t.ziweiBirth} is null or (${t.service} = 'ziwei' and ${t.kind} = 'reader' and octet_length(${t.ziweiBirth}) between 29 and 2048)`),
     check("paid_reading_ziwei_sealed_check", sql`${t.ziweiSealed} is null or octet_length(${t.ziweiSealed}) between 29 and 32768`),
     check("paid_reading_currency_check", inList(t.currency, PAID_CURRENCIES)),
     check("paid_reading_locale_check", sql`${t.locale} in ('en', 'zh')`),
@@ -670,7 +676,9 @@ export const paidReading = pgTable(
     index("paid_reading_kind_status_idx").on(t.kind, t.status, t.createdAt),
     index("paid_reading_user_created_idx").on(t.userId, t.createdAt.desc()),
     index("paid_reading_status_progress_idx").on(t.status, t.progressAt),
-    index("paid_reading_partner_idx").on(t.partnerSubject, t.createdAt).where(sql`${t.partnerSubject} is not null`)
+    index("paid_reading_partner_idx").on(t.partnerSubject, t.createdAt).where(sql`${t.partnerSubject} is not null`),
+    // The sweep's look for Zi Wei birth details to wipe: only the few readings still holding them.
+    index("paid_reading_ziwei_birth_idx").on(t.status).where(sql`${t.ziweiBirth} is not null`)
   ]
 );
 

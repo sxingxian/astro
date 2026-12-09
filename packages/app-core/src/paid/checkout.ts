@@ -274,7 +274,9 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     if (await refuse("amount_mismatch")) console.error("astro-api: paid amount mismatch", readingId);
     return "mismatch";
   }
-  // A Zi Wei reading has no cards to pick: paid, and straight to writing.
+  // A Zi Wei reading has no cards to pick: a real reader's goes straight to Zi Wei readers (Part D2) …
+  if (r.service === "ziwei" && r.kind === "reader") return (await handOff(db, notify, readingId, "awaiting_payment", now, { paymentIntent: pi })) ? "routed" : "already";
+  // … and an AI one straight to writing.
   if (r.service === "ziwei") {
     const moved = await db
       .update(schema.paidReading)

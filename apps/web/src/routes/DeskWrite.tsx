@@ -5,7 +5,7 @@ import { CardChooser, type CardPick } from "@/components/reader-log/CardChooser"
 import { DeckRow } from "@/components/reader-log/DeckRow";
 import { postJson } from "@/lib/client";
 import { deckCardName } from "@/lib/deck";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { api } from "../api";
 import { Failed, Loading, useData } from "../data";
@@ -19,6 +19,8 @@ type T = ReturnType<typeof useSession>["t"];
 type Draft = { paragraphs: string[]; closing: string };
 const SAVE_EVERY_MS = 5_000;
 const POSITIONS = ["app.draw.past", "app.draw.present", "app.draw.future"] as const;
+// A Zi Wei request's chart and birth details: its own chunk (it brings the chart engine), loaded only for Zi Wei.
+const DeskZiwei = lazy(() => import("../ziwei/DeskZiwei"));
 
 /** One request on the reader's Desk: offered, cards to draw, writing, being checked, or the follow-up (R4c, R5). */
 export default function DeskWritePage() {
@@ -47,11 +49,14 @@ export default function DeskWritePage() {
         {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="eyebrow">
-          {view.firstName} · {spreadOf(t, view.spread)}
-        </span>
-        <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">“{view.question}”</h1>
+        <span className="eyebrow">{view.ziwei ? `${view.ziwei.number} · 紫微斗数` : `${view.firstName} · ${spreadOf(t, view.spread ?? "one")}`}</span>
+        <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">{view.question ? `“${view.question}”` : view.ziwei ? t(`app.chart.ask_name_${view.ziwei.scope}`) : ""}</h1>
       </div>
+      {view.ziwei ? (
+        <Suspense fallback={<Loading />}>
+          <DeskZiwei z={view.ziwei} />
+        </Suspense>
+      ) : null}
       {view.guidance && (view.status === "offered" || view.status === "reader_picking") ? <DeskGuidance view={view} /> : null}
       {view.status === "offered" ? <Offered view={view} onDone={reload} /> : null}
       {view.status === "reader_picking" ? <Draw view={view} onDone={reload} /> : null}
@@ -325,6 +330,8 @@ function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: Guidan
 function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const { t } = useSession();
   const three = view.spread === "three";
+  // A Zi Wei reply: free paragraphs with a three-card reply's room (7 paragraphs, 4,000 characters).
+  const zw = Boolean(view.ziwei);
   const start: Draft = view.draft ?? { paragraphs: three ? ["", "", ""] : [""], closing: "" };
   const [draft, setDraft] = useState<Draft>(start);
   const [check, setCheck] = useState(view.checkDefault);
@@ -333,7 +340,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const [role, setRole] = useState<GuidanceRole | null>(view.guidance?.role ?? null);
   const needsRole = Boolean(view.guidance) && !role;
   const saved = useAutosave(`/api/desk/${encodeURIComponent(view.id)}/draft`, draft, !busy);
-  const max = three ? 4_000 : 2_000;
+  const max = three || zw ? 4_000 : 2_000;
   const used = draft.paragraphs.reduce((n, p) => n + p.length, 0) + draft.closing.length;
   const complete = draft.paragraphs.every((p) => p.trim()) && draft.closing.trim().length > 0 && used <= max;
   const edit = (i: number, v: string) => (setDraft((d) => ({ ...d, paragraphs: d.paragraphs.map((p, k) => (k === i ? v : p)) })), setProblem(null));
@@ -368,7 +375,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
             </div>
           );
         })}
-        {(view.guidance ? draft.paragraphs.length < 7 : !three && draft.paragraphs.length < 6) ? (
+        {(view.guidance || zw ? draft.paragraphs.length < 7 : !three && draft.paragraphs.length < 6) ? (
           <button type="button" className="btn-ghost self-start" onClick={() => setDraft((d) => ({ ...d, paragraphs: [...d.paragraphs, ""] }))}>
             {t("app.desk.add_paragraph")}
           </button>

@@ -7,7 +7,7 @@ import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
 export interface PriceView {
-  product: "ai_reading" | "reader_reading" | "challenge" | "daily_pass" | "ziwei_ai";
+  product: "ai_reading" | "reader_reading" | "challenge" | "daily_pass" | "ziwei_ai" | "ziwei_reader";
   spread: "one" | "three" | "d14" | "d30" | "decade" | "year" | "question";
   currency: "sgd" | "usd";
   mode: Mode;
@@ -59,7 +59,7 @@ const CHALLENGE_MODES: { value: ChallengeMode; label: string; hint: string }[] =
   { value: "paid", label: "Paid", hint: "Once per AI reading, for the price below." }
 ];
 
-export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings, challengeMode: initialChallenge, ziweiOnSale: initialZiweiOnSale }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings; challengeMode: ChallengeMode; ziweiOnSale: boolean }) {
+export function PricingClient({ prices: initial, onSale: initialOnSale, limit: initialLimit, ownLimit: initialOwnLimit, mode: initialMode, connected, readerSettings, challengeMode: initialChallenge, ziweiOnSale: initialZiweiOnSale, ziweiReader: initialZiweiReader }: { prices: PriceView[]; onSale: boolean; limit: number; ownLimit: number; mode: Mode; connected: Record<Mode, boolean>; readerSettings: ReaderSettings; challengeMode: ChallengeMode; ziweiOnSale: boolean; ziweiReader: { onSale: boolean; deadlineHours: number } }) {
   const [prices, setPrices] = useState(initial);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<Mode>(initialMode);
@@ -71,6 +71,10 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const [ziweiOnSale, setZiweiOnSale] = useState(initialZiweiOnSale);
   const [ziweiSaved, setZiweiSaved] = useState(initialZiweiOnSale);
   const ziweiSellable = prices.filter((p) => p.product === "ziwei_ai" && p.mode === mode).some((p) => p.stripePriceId);
+  const zwReaderRows = prices.filter((p) => p.product === "ziwei_reader" && p.mode === view);
+  const zwReaderSellable = prices.filter((p) => p.product === "ziwei_reader" && p.mode === mode).some((p) => p.stripePriceId);
+  const [zwReader, setZwReader] = useState({ onSale: initialZiweiReader.onSale, hours: String(initialZiweiReader.deadlineHours) });
+  const [zwReaderSaved, setZwReaderSaved] = useState(zwReader);
   const [challenge, setChallenge] = useState<ChallengeMode>(initialChallenge);
   const [savedChallenge, setSavedChallenge] = useState<ChallengeMode>(initialChallenge);
   const stripeConnected = connected[view];
@@ -80,7 +84,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
   const [readerSaved, setReaderSaved] = useState({ onSale: readerSettings.reader_reading_on_sale, rs });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | "challenge" | "ziwei" | null>(null);
+  const [asking, setAsking] = useState<"prices" | "selling" | "mode" | "reader" | "challenge" | "ziwei" | "ziwei_reader" | null>(null);
   const other: Mode = mode === "test" ? "live" : "test";
   const [onSale, setOnSale] = useState(initialOnSale);
   const [limit, setLimit] = useState(String(initialLimit));
@@ -93,7 +97,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     return dirty ? [{ product: p.product, spread: p.spread, currency: p.currency, mode: p.mode, amountMinor: amount }] : [];
   });
   const [priceTab, setPriceTab] = useState<PriceView["product"]>("ai_reading");
-  const changes = changesFor({ ai_reading: ai, challenge: challengeRows, reader_reading: reader, daily_pass: passRows, ziwei_ai: ziweiRows }[priceTab]);
+  const changes = changesFor({ ai_reading: ai, challenge: challengeRows, reader_reading: reader, daily_pass: passRows, ziwei_ai: ziweiRows, ziwei_reader: zwReaderRows }[priceTab]);
   const invalidIn = (rows: PriceView[]) => rows.some((p) => (draft[key(p)] ?? "") !== "" && toMinor(draft[key(p)] ?? "") === null);
   const sellingChanged = onSale !== saved.onSale || limit !== saved.limit || ownLimit !== saved.ownLimit;
 
@@ -122,6 +126,17 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     setAsking(null);
     setZiweiSaved(ziweiOnSale);
     setNotice(ziweiOnSale ? "Saved. Zi Wei readings are on sale." : "Saved. Zi Wei readings stopped selling; readings already paid are still written.");
+    return null;
+  }
+
+  async function saveZiweiReader(code: string): Promise<string | null> {
+    const hours = Number(zwReader.hours);
+    if (!Number.isInteger(hours) || hours < 24 || hours > 168) return "range_zw_hours";
+    const res = await postJson("/api/settings", { values: { ziwei_reader_on_sale: zwReader.onSale, ziwei_reader_deadline_hours: hours }, code });
+    if (!res.ok) return res.data.error ?? "server_error";
+    setAsking(null);
+    setZwReaderSaved(zwReader);
+    setNotice(zwReader.onSale ? "Saved. Zi Wei readings by real readers are on sale." : "Saved. Zi Wei readings by real readers aren't on sale; requests already paid are still read.");
     return null;
   }
 
@@ -169,11 +184,11 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
     <>
       <div className="overflow-x-auto">
         <table className="data-table stack sm:min-w-[620px]">
-          <thead><tr><th scope="col">{product === "daily_pass" ? "Length" : product === "ziwei_ai" ? "Reading" : "Spread"}</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
+          <thead><tr><th scope="col">{product === "daily_pass" ? "Length" : product === "ziwei_ai" || product === "ziwei_reader" ? "Reading" : "Spread"}</th><th scope="col">Currency</th><th scope="col">Price</th><th scope="col">Stripe</th></tr></thead>
           <tbody>
             {rows.map((p) => (
               <tr key={key(p)}>
-                <td data-label={product === "daily_pass" ? "Length" : product === "ziwei_ai" ? "Reading" : "Spread"}>{SPREAD[p.spread]}</td>
+                <td data-label={product === "daily_pass" ? "Length" : product === "ziwei_ai" || product === "ziwei_reader" ? "Reading" : "Spread"}>{SPREAD[p.spread]}</td>
                 <td data-label="Currency" className="text-haze">{CURRENCY[p.currency]}</td>
                 <td data-label="Price">
                   <label className="sr-only" htmlFor={key(p)}>{`${SPREAD[p.spread]} price in ${p.currency.toUpperCase()}`}</label>
@@ -342,6 +357,36 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
           <button type="button" className="btn btn-primary" disabled={ziweiOnSale === ziweiSaved} onClick={() => setAsking("ziwei")}>Save</button>
         </div>
       </section>
+      <section className="panel flex flex-col gap-4 p-5" aria-labelledby="zw-reader-h">
+        <div className="flex flex-col gap-1">
+          <h2 id="zw-reader-h" className="m-0 text-base font-semibold">Zi Wei by a real reader · {MODE[view]} prices</h2>
+          <p className="m-0 text-sm text-haze">The same three readings, by a reader you or an admin approved for Zi Wei (Readers page). Same price whichever reader. They count toward the reader readings per person per day; the hold, accept time, follow-up and share above apply too.</p>
+        </div>
+        {priceTable(zwReaderRows, "ziwei_reader")}
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-sm">Zi Wei reader readings on sale{zwReaderSellable ? "" : ` (set the ${MODE[mode]} prices first)`}</span>
+          <button type="button" role="switch" aria-checked={zwReader.onSale} aria-label="Zi Wei reader readings on sale" disabled={!zwReader.onSale && !zwReaderSellable} onClick={() => setZwReader((v) => ({ ...v, onSale: !v.onSale }))} className={`relative h-6 w-11 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${zwReader.onSale ? "border-accent bg-accent" : "border-accent/40 bg-transparent"}`}>
+            <span className={`absolute left-0.5 top-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${zwReader.onSale ? "translate-x-5 bg-night" : "bg-moon"}`} />
+          </button>
+        </div>
+        <p className="m-0 text-xs text-muted">With no approved Zi Wei reader taking requests, these show as paused.</p>
+        <div className="field max-w-[300px]">
+          <label htmlFor="zw-hours">Hours until a Zi Wei reading is due</label>
+          <input id="zw-hours" inputMode="numeric" className="input" value={zwReader.hours} onChange={(e) => setZwReader((v) => ({ ...v, hours: e.target.value }))} />
+          <span className="text-xs text-muted">24 to 168. Also the time to answer its follow-up. Not delivered by then: refunded in full.</span>
+        </div>
+        <div>
+          <button type="button" className="btn btn-primary" disabled={zwReader.onSale === zwReaderSaved.onSale && zwReader.hours === zwReaderSaved.hours} onClick={() => setAsking("ziwei_reader")}>Save</button>
+        </div>
+      </section>
+      <StepUpDialog
+        open={asking === "ziwei_reader"}
+        description={<>Save the Zi Wei reader settings? {zwReader.onSale !== zwReaderSaved.onSale ? (zwReader.onSale ? "They go on sale now." : "They stop selling now.") : null}</>}
+        confirmLabel="Save"
+        onConfirm={saveZiweiReader}
+        onCancel={() => setAsking(null)}
+        messages={{ ...ERRORS, range_zw_hours: "Hours until a Zi Wei reading is due: a whole number from 24 to 168." }}
+      />
       <StepUpDialog
         open={asking === "ziwei"}
         description={<>{ziweiOnSale ? "Put Zi Wei AI readings on sale now?" : "Stop selling Zi Wei AI readings? Readings already paid are still written."}</>}
@@ -378,7 +423,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
       />
       <StepUpDialog
         open={asking === "prices"}
-        description={<>Save {changes.length} {MODE[view]} {{ ai_reading: "", reader_reading: "reader ", challenge: "challenge ", daily_pass: "Daily pass ", ziwei_ai: "Zi Wei " }[priceTab]}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
+        description={<>Save {changes.length} {MODE[view]} {{ ai_reading: "", reader_reading: "reader ", challenge: "challenge ", daily_pass: "Daily pass ", ziwei_ai: "Zi Wei ", ziwei_reader: "Zi Wei reader " }[priceTab]}{changes.length === 1 ? "price" : "prices"} and sync to Stripe? The owner is emailed about each change.</>}
         confirmLabel="Save and sync"
         onConfirm={savePrices}
         onCancel={() => setAsking(null)}

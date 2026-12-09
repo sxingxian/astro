@@ -96,7 +96,8 @@ function ZiweiReadings() {
   // Shown once readings are on sale (or the person has some); the button waits for the sale.
   const selling = ask?.state === "open" || ask?.state === "limit";
   if (!selling && !data?.readings.length) return null;
-  const status = (s: string) => t(s === "ready" ? "app.chart.status_ready" : s === "writing" ? "app.chart.status_writing" : "app.chart.status_refunded");
+  const status = (s: string) =>
+    t(s === "ready" || s === "follow_up" || s === "answered" ? "app.chart.status_ready" : s === "writing" ? "app.chart.status_writing" : s === "refunding" || s === "refunded" ? "app.chart.status_refunded" : "app.chart.status_reader");
   return (
     <section aria-labelledby="zw-readings" className="flex max-w-[560px] flex-col gap-3">
       <div className="flex items-center justify-between gap-3">

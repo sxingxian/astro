@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, schema, type AnyDb } from "@astro/db";
+import { and, desc, eq, inArray, notInArray, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import type { StripeMode } from "@astro/db/schema";
 import { localDay, nextLocalMidnight } from "@astro/draw";
 import { createCheckoutSession, decryptKey, encryptKey, getSettings, spendToday } from "@astro/server";
@@ -8,8 +8,10 @@ import { openProfile, readProfileRow } from "../ziwei";
 import { isStaff } from "./checkout";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
-import { usedToday } from "./reader/checkout";
+import { availableReaders, usedToday, type ReaderCard } from "./reader/checkout";
+import { sealBirth } from "./ziwei-birth";
 import { screenQuestion } from "./screen";
+import { reviewView, type ReviewView } from "../reviews";
 import { badRefunds, BREAKER_AT, servicesReady } from "./services";
 import type { StripeFor } from "./types";
 
@@ -57,36 +59,64 @@ export async function openSnapshot(keyHex: string, readingId: string, sealed: Ui
   return JSON.parse(await decryptKey(keyHex, { iv: b.subarray(0, 12), ciphertext: b.subarray(12) }, aad(readingId))) as ZiweiSnapshot;
 }
 
+type ZiweiState = "open" | "paused" | "limit" | "no_chart";
+
 export interface ZiweiOptions {
   currency: Currency;
+  /** AI readings: the price per scope and whether the person can pay now. */
   prices: Record<ZiweiScope, number | null>;
-  state: "open" | "paused" | "limit" | "no_chart";
+  state: ZiweiState;
   mode: StripeMode;
   limit: number;
   resetsAt: string;
+  /** Real readers (Part D2): their prices, the approved Zi Wei readers taking requests now, and the timing. */
+  reader: { prices: Record<ZiweiScope, number | null>; state: ZiweiState; readers: ReaderCard[]; acceptHours: number; deadlineHours: number; limit: number };
 }
 
-/** What the Zi Wei Ask screen shows: the price per scope and whether the person can pay now (as for tarot AI readings). */
+/** What the Zi Wei Ask screen shows: for an AI reading and for a real reader, the prices and whether the person can pay now. */
 export async function ziweiOptions(db: AnyDb, userId: string, country: string | null, tz: string, now: Date, stripeFor: StripeFor | null): Promise<ZiweiOptions> {
   const currency = currencyFor(country);
-  const s = await getSettings(db, ["stripe_mode", "ziwei_ai_on_sale", "ai_per_person_per_day"] as const);
+  const s = await getSettings(db, ["stripe_mode", "ziwei_ai_on_sale", "ai_per_person_per_day", "ziwei_reader_on_sale", "reader_per_person_per_day", "reader_accept_hours", "ziwei_reader_deadline_hours"] as const);
   const mode = s.stripe_mode;
-  const [prices, used, staff, profile] = await Promise.all([
+  const day = localDay(now, tz);
+  const [prices, used, usedReader, staff, profile, readers] = await Promise.all([
     db
-      .select({ spread: schema.price.spread, amount: schema.price.amountMinor, priceId: schema.price.stripePriceId })
+      .select({ product: schema.price.product, spread: schema.price.spread, amount: schema.price.amountMinor, priceId: schema.price.stripePriceId })
       .from(schema.price)
-      .where(and(eq(schema.price.product, "ziwei_ai"), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
-    usedToday(db, userId, localDay(now, tz), "ai"),
+      .where(and(inArray(schema.price.product, ["ziwei_ai", "ziwei_reader"]), eq(schema.price.currency, currency), eq(schema.price.mode, mode))),
+    usedToday(db, userId, day, "ai"),
+    usedToday(db, userId, day, "reader"),
     mode === "test" ? isStaff(db, userId) : Promise.resolve(true),
-    readProfileRow(db, userId)
+    readProfileRow(db, userId),
+    s.ziwei_reader_on_sale ? availableReaders(db, userId, true) : Promise.resolve([])
   ]);
-  const priceOf = (v: ZiweiScope) => prices.find((p) => p.spread === v && p.priceId)?.amount ?? null;
-  const priced = ZIWEI_SCOPES.some((v) => priceOf(v) !== null);
-  const sellable = Boolean(stripeFor?.(mode)) && staff && s.ziwei_ai_on_sale && priced;
+  const priceOf = (product: "ziwei_ai" | "ziwei_reader") => (v: ZiweiScope) => prices.find((p) => p.product === product && p.spread === v && p.priceId)?.amount ?? null;
+  const table = (product: "ziwei_ai" | "ziwei_reader") => ({ decade: priceOf(product)("decade"), year: priceOf(product)("year"), question: priceOf(product)("question") });
+  const ai = table("ziwei_ai");
+  const byReader = table("ziwei_reader");
+  const priced = (t: Record<ZiweiScope, number | null>) => ZIWEI_SCOPES.some((v) => t[v] !== null);
+  const keys = Boolean(stripeFor?.(mode)) && staff;
+  const sellable = keys && s.ziwei_ai_on_sale && priced(ai);
   const [ok, refunds, spend] = sellable ? await Promise.all([servicesReady(db, now), badRefunds(db, now), spendToday(db, now)]) : [false, 0, { spent: 0, cap: 0 }];
   const open = sellable && ok && refunds < BREAKER_AT && !(spend.spent > 0 && spend.spent >= spend.cap);
-  const state = !profile?.sealed ? "no_chart" : !open ? "paused" : used >= s.ai_per_person_per_day ? "limit" : "open";
-  return { currency, prices: { decade: priceOf("decade"), year: priceOf("year"), question: priceOf("question") }, state, mode, limit: s.ai_per_person_per_day, resetsAt: nextLocalMidnight(now, tz).toISOString() };
+  const readerOpen = keys && s.ziwei_reader_on_sale && priced(byReader) && readers.length > 0;
+  const stateOf = (isOpen: boolean, usedN: number, max: number): ZiweiState => (!profile?.sealed ? "no_chart" : !isOpen ? "paused" : usedN >= max ? "limit" : "open");
+  return {
+    currency,
+    prices: ai,
+    state: stateOf(open, used, s.ai_per_person_per_day),
+    mode,
+    limit: s.ai_per_person_per_day,
+    resetsAt: nextLocalMidnight(now, tz).toISOString(),
+    reader: {
+      prices: byReader,
+      state: stateOf(readerOpen, usedReader, s.reader_per_person_per_day),
+      readers: readerOpen ? readers : [],
+      acceptHours: s.reader_accept_hours,
+      deadlineHours: s.ziwei_reader_deadline_hours,
+      limit: s.reader_per_person_per_day
+    }
+  };
 }
 
 const OPEN_MS = 30 * 60_000;
@@ -94,32 +124,38 @@ const OPEN_MS = 30 * 60_000;
 /**
  * Starts paying for a Zi Wei reading: checks it can be sold now, seals the saved chart with today's timing onto a new
  * reading, and opens Stripe's checkout with the card only held. A question is screened for the safety stop first.
+ * For a real reader (Part D2) the birth details are sealed on it too, for the reader holding it; `readerId` null is
+ * "Any Zi Wei reader" (the open queue of approved Zi Wei readers).
  */
 export async function startZiweiCheckout(
   deps: { db: AnyDb; stripeFor: StripeFor | null; appUrl: string; now: Date; ziweiKey: string },
-  input: { userId: string; email: string; scope: ZiweiScope; question: string; timing: ZiweiTiming; country: string | null; tz: string; locale: "en" | "zh" }
-): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "no_chart" }> {
+  input: { userId: string; email: string; scope: ZiweiScope; question: string; timing: ZiweiTiming; country: string | null; tz: string; locale: "en" | "zh"; kind?: "ai" | "reader"; readerId?: string | null }
+): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "no_chart" | "reader_gone" }> {
   const { db, now } = deps;
+  const kind = input.kind ?? "ai";
   const question = input.scope === "question" ? input.question.trim() : "";
   if (input.scope === "question" && (!question || screenQuestion(question) === "support")) return { refused: "support" };
-  const options = await ziweiOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor);
+  const all = await ziweiOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor);
+  const options = kind === "reader" ? all.reader : all;
   if (options.state !== "open") return { refused: options.state };
+  const chosen = kind === "reader" ? (input.readerId ?? null) : null;
+  if (chosen && !all.reader.readers.some((r) => r.id === chosen)) return { refused: "reader_gone" };
   const amount = options.prices[input.scope];
-  const stripe = deps.stripeFor?.(options.mode);
+  const stripe = deps.stripeFor?.(all.mode);
   if (amount === null || !stripe) return { refused: "paused" };
   const [price] = await db
     .select({ id: schema.price.stripePriceId })
     .from(schema.price)
-    .where(and(eq(schema.price.product, "ziwei_ai"), eq(schema.price.spread, input.scope), eq(schema.price.currency, options.currency), eq(schema.price.mode, options.mode)));
+    .where(and(eq(schema.price.product, kind === "reader" ? "ziwei_reader" : "ziwei_ai"), eq(schema.price.spread, input.scope), eq(schema.price.currency, all.currency), eq(schema.price.mode, all.mode)));
   const row = await readProfileRow(db, input.userId);
   if (!price?.id || !row?.sealed) return { refused: row?.sealed ? "paused" : "no_chart" };
-  const { chart } = await openProfile(deps.ziweiKey, input.userId, row.sealed);
+  const { chart, birth } = await openProfile(deps.ziweiKey, input.userId, row.sealed);
 
   const pr = schema.paidReading;
   const id = crypto.randomUUID();
   const day = localDay(now, input.tz);
-  const sealed = await sealSnapshot(deps.ziweiKey, id, { chart, timing: input.timing, asOf: day });
-  await db.insert(pr).values({ id, userId: input.userId, kind: "ai", service: "ziwei", ziweiScope: input.scope, ziweiSealed: sealed, spread: null, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: day, locale: input.locale, held: true, createdAt: now, progressAt: now });
+  const [sealed, sealedBirth] = await Promise.all([sealSnapshot(deps.ziweiKey, id, { chart, timing: input.timing, asOf: day }), kind === "reader" ? sealBirth(deps.ziweiKey, id, birth) : Promise.resolve(null)]);
+  await db.insert(pr).values({ id, userId: input.userId, kind, chosenReaderId: chosen, service: "ziwei", ziweiScope: input.scope, ziweiSealed: sealed, ziweiBirth: sealedBirth, spread: null, question, currency: all.currency, amountMinor: amount, stripeMode: all.mode, timeZone: input.tz, localDay: day, locale: input.locale, held: true, createdAt: now, progressAt: now });
   const session = await createCheckoutSession(
     stripe,
     {
@@ -156,10 +192,19 @@ export interface ZiweiReadingView {
   problemReported: boolean;
   /** The palace the reading centres on: the decade's, or the year's (also for a question). */
   palace: Palace | null;
+  kind: "ai" | "reader";
+  /** A real reader's reading (Part D2): the reader's approved name, timing, the reply and the one follow-up, as for tarot. */
+  readerName: string | null;
+  offerUntil: string | null;
+  deadlineAt: string | null;
+  canCancel: boolean;
+  reply: Draft | null;
+  followUp: { question: string | null; answer: string | null; until: string | null } | null;
+  review: ReviewView | null;
 }
 
 /** A Zi Wei reading as its owner sees it. The timing palace comes from the seal, so the key is needed. */
-export async function getZiweiReading(db: AnyDb, userId: string, id: string, keyHex: string | undefined): Promise<ZiweiReadingView | null> {
+export async function getZiweiReading(db: AnyDb, userId: string, id: string, keyHex: string | undefined, now = new Date()): Promise<ZiweiReadingView | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const pr = schema.paidReading;
   const [r] = await db.select().from(pr).where(and(eq(pr.id, id), eq(pr.userId, userId), eq(pr.service, "ziwei")));
@@ -167,9 +212,15 @@ export async function getZiweiReading(db: AnyDb, userId: string, id: string, key
   if (!r || !r.ziweiScope || r.currency === "xtr") return null;
   const snap = keyHex && r.ziweiSealed ? await openSnapshot(keyHex, r.id, r.ziweiSealed).catch(() => null) : null;
   const services = r.services as Record<string, { company: string }> | null;
+  const isReader = r.kind === "reader";
+  const [named] = isReader
+    ? rowsOf<{ name: string | null }>(await db.execute(sql`select display_name as name from reader_profile where user_id = ${r.readerId ?? r.chosenReaderId} and approved_at is not null`))
+    : [];
+  const delivered = isReader && r.reply !== null && r.status !== "refunding" && r.status !== "refunded";
   return {
     id: r.id,
-    status: r.status,
+    // While a follow-up answer is being checked the person just sees their follow-up waiting.
+    status: delivered && r.status === "checking" ? "follow_up" : r.status,
     scope: r.ziweiScope,
     question: r.question,
     currency: r.currency,
@@ -181,7 +232,15 @@ export async function getZiweiReading(db: AnyDb, userId: string, id: string, key
     refundReason: r.refundReason,
     charged: !r.held || r.capturedAt !== null,
     problemReported: r.problem !== null,
-    palace: snap ? (snap.chart.palaces[BRANCHES.indexOf((r.ziweiScope === "decade" ? snap.timing.decade : snap.timing.year).branch)]?.palace ?? null) : null
+    palace: snap ? (snap.chart.palaces[BRANCHES.indexOf((r.ziweiScope === "decade" ? snap.timing.decade : snap.timing.year).branch)]?.palace ?? null) : null,
+    kind: r.kind,
+    readerName: named?.name ?? null,
+    offerUntil: isReader && r.offerUntil ? r.offerUntil.toISOString() : null,
+    deadlineAt: isReader && r.deadlineAt ? r.deadlineAt.toISOString() : null,
+    canCancel: isReader && (r.status === "offered" || r.status === "queued") && r.readerId === null,
+    reply: delivered ? (r.reply as Draft) : null,
+    followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null,
+    review: delivered ? await reviewView(db, userId, r.id, now) : null
   };
 }
 
@@ -191,7 +250,7 @@ export async function listZiweiReadings(db: AnyDb, userId: string) {
   const rows = await db
     .select({ id: pr.id, status: pr.status, scope: pr.ziweiScope, question: pr.question, localDay: pr.localDay })
     .from(pr)
-    .where(and(eq(pr.userId, userId), eq(pr.service, "ziwei"), inArray(pr.status, ["writing", "ready", "refunding", "refunded"])))
+    .where(and(eq(pr.userId, userId), eq(pr.service, "ziwei"), notInArray(pr.status, ["awaiting_payment", "expired"])))
     .orderBy(desc(pr.createdAt))
     .limit(20);
   return rows.map((r) => ({ ...r, question: r.question.length > 80 ? `${r.question.slice(0, 79)}…` : r.question }));
