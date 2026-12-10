@@ -48,7 +48,12 @@ test("Numbers: set up once, then the free number of the day, in its own tab", as
   let r = n;
   while (r > 9) r = String(r).split("").reduce((a, d) => a + Number(d), 0);
   expect(r).toBe(pd);
-  // Nothing beyond the number of the day is shown free.
+  // Free also shows one pick from each list (the #5): a 4-digit number and a set of 6 + extra.
+  const free = page.getByRole("region", { name: "Your free pick today" });
+  await expect(free.getByText(/^\d{4}$/)).toBeVisible();
+  await expect(free.getByText(/^(\d{1,2} ){5}\d{1,2}$/)).toBeVisible();
+  await expect(free.getByText(/^extra number \d{1,2}$/)).toBeAttached();
+  // The top 5 lists stay behind the pass.
   await expect(page.getByText("With a Daily pass")).toBeVisible();
   await expect(page.getByText("A pass doesn't make any number more likely to come up in a draw: every number has the same chance.")).toBeVisible();
   await page.getByText("About these numbers").click();

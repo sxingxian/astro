@@ -32,6 +32,8 @@ interface Today {
   date: string;
   numberOfTheDay: number;
   personalDay: number;
+  /** Free (owner, 10 Dec): the #5 of each list; the pass has the full top 5. */
+  freePick: { fourDigit: string; set: { main: number[]; extra: number } };
 }
 
 const PD_KEYS = ["app.numbers.pd_1", "app.numbers.pd_2", "app.numbers.pd_3", "app.numbers.pd_4", "app.numbers.pd_5", "app.numbers.pd_6", "app.numbers.pd_7", "app.numbers.pd_8", "app.numbers.pd_9"] as const;
@@ -190,7 +192,9 @@ function DayCard() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const line = PD_KEYS[data.personalDay - 1];
+  const pick = data.freePick;
   return (
+    <>
     <section aria-labelledby="nd-h" className="flex items-center gap-4 rounded-[18px] border border-nebula bg-ink p-4">
       <div className="flex size-[72px] flex-none items-center justify-center rounded-full border-[1.5px] border-accent text-[34px] font-medium" aria-hidden="true">{data.numberOfTheDay}</div>
       <div className="flex min-w-0 flex-col gap-1">
@@ -205,6 +209,27 @@ function DayCard() {
         {line ? <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t(line)}</p> : null}
       </div>
     </section>
+    <section aria-labelledby="fp-h" className="flex flex-col gap-1 rounded-[18px] border border-accent/40 bg-ink p-4">
+      <h2 id="fp-h" className="m-0 mb-1 text-[15px] font-semibold">{t("app.numbers.free_pick_title")}</h2>
+      <dl className="m-0 flex flex-col">
+        <div className="flex min-h-11 items-center justify-between gap-3 border-b border-nebula">
+          <dt className="text-[13px] text-haze">{t("app.numbers.format_four")}</dt>
+          <dd className="m-0 font-mono text-xl tracking-[0.08em]">{pick.fourDigit}</dd>
+        </div>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
+          <dt className="text-[13px] text-haze">{t("app.numbers.format_sets")}</dt>
+          <dd className="m-0 flex items-center gap-2">
+            <span className="font-mono text-[15px] tracking-[0.04em]">{pick.set.main.join(" ")}</span>
+            <span className="rounded-full border border-dashed border-accent px-2 py-0.5 font-mono text-[13px] text-accent">
+              <span aria-hidden="true">{t("app.numbers.extra", { n: String(pick.set.extra) })}</span>
+              <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.set.extra) })}</span>
+            </span>
+          </dd>
+        </div>
+      </dl>
+      <p className={help}>{t("app.numbers.free_pick_note")}</p>
+    </section>
+    </>
   );
 }
 

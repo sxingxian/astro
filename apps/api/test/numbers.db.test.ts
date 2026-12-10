@@ -88,7 +88,7 @@ describe("Numbers details", () => {
 });
 
 describe("the free number of the day", () => {
-  it("shows the number of the day and nothing else, worked out for the person's own day", async () => {
+  it("shows the number of the day and the #5 of each list, nothing else, worked out for the person's own day", async () => {
     const p = await person();
     expect((await call("GET", "/api/numbers/today", p.cookie)).status).toBe(404); // no details yet
     await save(p.cookie);
@@ -96,13 +96,16 @@ describe("the free number of the day", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await json(res);
-    expect(Object.keys(body).sort()).toEqual(["date", "numberOfTheDay", "personalDay", "version"]);
+    expect(Object.keys(body).sort()).toEqual(["date", "freePick", "numberOfTheDay", "personalDay", "version"]);
     const full = await personalNumbers({ userId: p.uid, profile: details as never, today: "2026-12-09", key: SEED });
-    expect(body).toEqual({ version: "v1", date: "2026-12-09", numberOfTheDay: full.numberOfTheDay, personalDay: 5 });
+    // Free (owner, 10 Dec): the #5 four-digit number and the #5 set of 6 + extra; the pass keeps #1–#4 and the reasons.
+    expect(body).toEqual({ version: "v1", date: "2026-12-09", numberOfTheDay: full.numberOfTheDay, personalDay: 5, freePick: { fourDigit: full.fourDigit[4]!.value, set: { main: full.sets[4]!.main, extra: full.sets[4]!.extra } } });
     expect(body.numberOfTheDay).toBe(5); // the spec's worked example: Personal Day 5
-    // No list, score or core number leaks into the free answer.
+    // No other pick, score or core number leaks into the free answer.
     const text = JSON.stringify(body);
-    for (const word of ["fourDigit", "sets", "digits", "lifePath", "kua", "week"]) expect(text).not.toContain(word);
+    for (const word of ["resonance", "sets", "digits", "lifePath", "kua", "week", "why", full.fourDigit[0]!.value]) expect(text).not.toContain(word);
+    // The day is kept (sealed), so a second look reads it back.
+    expect(await json(await call("GET", "/api/numbers/today", p.cookie))).toEqual(body);
   });
 
   it("moves to the next day at the person's own midnight", async () => {

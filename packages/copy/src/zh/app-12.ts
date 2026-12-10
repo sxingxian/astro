@@ -150,8 +150,10 @@ export const zhApp12: Partial<Record<keyof typeof app, string>> = {
   "app.numbers.pass_needed": "这需要日卡。",
   "app.numbers.pass_see": "查看日卡",
   "app.numbers.history_title": "最近 90 天",
-  "app.numbers.history_intro": "你用日卡打开过的日子，保留当天的数字。",
+  "app.numbers.history_intro": "你打开过数字的日子，保留当天的数字。",
   "app.numbers.history_empty": "这里还没有记录。用日卡打开的每一天都会保留 90 天。",
   "app.numbers.history_four": "四位数第一名",
   "app.numbers.history_set": "第一组",
+  "app.numbers.free_pick_title": "你今天的免费号码",
+  "app.numbers.free_pick_note": "根据你今天的数字选出。日卡可查看完整前五名，以及每一个的得分原因。",
 };

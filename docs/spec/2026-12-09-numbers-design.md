@@ -174,3 +174,8 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 - Which version a day uses: `weightsFor(db, today, tz)` picks the latest version whose publish moment's local date (in the person's time zone) is before `today`; none → built-in defaults (`w0`). Used by the free number of the day, the full view and the numbers for the date. Kept days are tagged `v1.w<n>`.
 - Portal: permission `numbers.edit` (owner only). `POST /admin/api/numbers` with `save` / `discard` / `copy` (no code) and `publish` (authenticator code). Audit actions `numbers.draft`, `numbers.publish` (with each changed point), `numbers.discard`. Preview worked out in the browser with a preview key.
 - Orders: the 25 newest paid passes (email filter shared), with Open in Stripe. The portal role can read only the listed `daily_pass` columns (not the Stripe session or refund ids).
+
+## Free pick (10 Dec, owner)
+
+- The free view (`GET /numbers/today`) also returns `freePick`: the **#5** four-digit number and the **#5** set (6 main + extra), named "Your free pick today" with the generic format labels. No resonance, reasons or other picks.
+- It works out the whole day once (`personalNumbers` with the day's points version) and keeps it in `number_day` for everyone who opens Numbers, not only pass holders; history shows those days to pass holders. The privacy notice's Numbers line now mentions the kept days.

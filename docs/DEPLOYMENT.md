@@ -1328,3 +1328,22 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 
 1. **Portal → Site settings.** If there's no orange note under **Zi Wei Dou Shu** or **Numbers**, the keys are fine: reload the app and the tabs show (with their switches on).
 2. If a note shows, that key still isn't usable. In your password manager, make a new value of **64 characters, numbers only**. Then go to **dash.cloudflare.com → Workers & Pages → astro-api → Settings → Variables and secrets**, tap the pencil on that secret, paste the value and **Deploy**. Reload **Site settings** after a minute and the note is gone. Nobody could save anything with the old key, so replacing it loses nothing.
+
+## 54. Numbers: a free pick (one 4-digit number and one set of 6 + extra)
+
+> **Why:** owner decision (10 Dec): the free Numbers view also shows **Your free pick today**, one 4-digit number and one set of 6 + an extra number, under the number of the day. They're the **#5** of each top 5 list, so the Daily pass still has the #1 to #4 and the reasons. To give it, the free view now works out the whole day once and keeps it (encrypted, 90 days, as pass holders' days already were), and the privacy notice says so.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):**
+
+1. Wait until **astro-api** shows **Success**. No database change.
+2. **Portal → Text → Legal → Privacy**: if you've edited the privacy notice there before, add the sentence about kept days to its "Numbers details" line yourself (the new default only shows where the page hasn't been edited): "We also keep the numbers worked out for each day you open Numbers, for 90 days, so they stay the same all day and you can look back. All of this is encrypted with a key only the app holds, our staff can't open it, and you can turn Numbers off at any time, which deletes it." This goes to the lawyer with the rest of Numbers.
+
+**Check afterwards (signed in, no pass):**
+
+1. **Numbers**: under **Number of the day**, a box **Your free pick today** with a 4-digit number and six numbers with a "+ n" extra, and the line about the Daily pass. Reload: the same numbers.
+2. With a test pass, the free pick is the **5th** row of each top 5 list.
+3. The fixed line at the bottom is still there.
+
+**Workers Free:** the free view now works out the whole day on the first visit (about 3 ms; under 10 ms on a cold start) and reads it back after that.
