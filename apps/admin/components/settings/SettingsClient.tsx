@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { FormError } from "../FormError";
 import { PageHeader } from "../PageHeader";
 import { StepUpDialog } from "../StepUpDialog";
+import type { ApiKeys } from "@/lib/api-keys";
 import { postJson } from "@/lib/client";
 
 export interface SiteSettings {
@@ -115,7 +116,17 @@ const fromDraft = (d: Draft) => ({
   numbers_enabled: d.numbers_enabled,
 });
 
-export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePreview }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode; oraclePreview?: ReactNode }) {
+/** A switch's tab can't show because astro-api didn't accept its key: says which secret, and what it must look like. */
+function KeyWarning({ secrets }: { secrets: string }) {
+  return (
+    <p role="status" className="m-0 rounded-xl border border-[#E8A87C]/50 px-3.5 py-2.5 text-sm text-[#E8A87C]">
+      The tab can&rsquo;t show yet: astro-api didn&rsquo;t accept {secrets}. A data key must be exactly 64 characters, using only
+      0&ndash;9 and a&ndash;f (64 digits is simplest). Replace it in Cloudflare (astro-api &rarr; Settings &rarr; Variables and secrets), then Deploy.
+    </p>
+  );
+}
+
+export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePreview, keys = null }: { initial: SiteSettings; nextOpen: Record<string, string>; marseillePreview: ReactNode; oraclePreview?: ReactNode; keys?: ApiKeys }) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
   const [busy, setBusy] = useState(false);
@@ -467,6 +478,7 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
             reading (everyone). Needs the ZIWEI_DATA_KEY secret on astro-api; without it the tab stays hidden.
             Turning this off hides the tab; saved charts stay, and people can still delete theirs.
           </p>
+          {keys && !keys.ziwei ? <KeyWarning secrets="ZIWEI_DATA_KEY" /> : null}
           <div className="flex items-center justify-between gap-3 min-h-11">
             <span id="ziwei-switch" className="text-sm">Show the Chart tab</span>
             <button
@@ -491,6 +503,7 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
             screen. Needs the NUMBERS_DATA_KEY and NUMBERS_SEED_KEY secrets on astro-api; without them the tab stays
             hidden. Turning this off hides the tab; saved details stay, and people can still turn theirs off.
           </p>
+          {keys && !keys.numbers ? <KeyWarning secrets="NUMBERS_DATA_KEY (or NUMBERS_SEED_KEY: 32 to 256 characters)" /> : null}
           <div className="flex items-center justify-between gap-3 min-h-11">
             <span id="numbers-switch" className="text-sm">Show the Numbers tab</span>
             <button

@@ -1317,3 +1317,14 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 4. **Orders and refunds**: a **Daily passes** section under the orders, with **Open in Stripe** for each paid pass. To refund one, refund the full amount in Stripe; the pass ends when Stripe confirms.
 
 **Workers Free:** one extra small query per Numbers request (which points apply today). The preview is worked out in your browser.
+
+## 53. Data keys: forgiving format, and a warning in the portal
+
+> **Why:** The Chart and Numbers tabs stayed hidden with their switches on, because astro-api didn't accept `ZIWEI_DATA_KEY` and `NUMBERS_DATA_KEY` as saved. Now astro-api ignores stray spaces or line breaks around a data key and accepts capital A–F, since those are only formatting. **Portal → Site settings** shows an orange note under the Zi Wei or Numbers switch while astro-api still can't use that key, saying which secret and what it must look like. astro-api's `/api/health` now also answers yes/no per key, and never shows anything about the key itself.
+
+**Nothing to do before "merge".** Wait for **astro-api** and **astro-admin** to show **Success**.
+
+**After it's live:**
+
+1. **Portal → Site settings.** If there's no orange note under **Zi Wei Dou Shu** or **Numbers**, the keys are fine: reload the app and the tabs show (with their switches on).
+2. If a note shows, that key still isn't usable. In your password manager, make a new value of **64 characters, numbers only**. Then go to **dash.cloudflare.com → Workers & Pages → astro-api → Settings → Variables and secrets**, tap the pencil on that secret, paste the value and **Deploy**. Reload **Site settings** after a minute and the note is gone. Nobody could save anything with the old key, so replacing it loses nothing.

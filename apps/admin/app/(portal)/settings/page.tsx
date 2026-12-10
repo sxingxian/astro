@@ -7,6 +7,7 @@ import { OracleFace } from "@astro/ui/oracle";
 import { BusinessClient } from "@/components/settings/BusinessClient";
 import { NoAccess } from "@/components/NoAccess";
 import { SettingsClient } from "@/components/settings/SettingsClient";
+import { apiKeys } from "@/lib/api-keys";
 import { getDb } from "@/lib/db";
 import { pageStaff } from "@/lib/page";
 import { marseilleTitles } from "@/lib/text";
@@ -26,7 +27,7 @@ export default async function SettingsPage() {
   if (!staff) return <NoAccess />;
   const db = getDb();
   const owner = can(staff.role, "business.edit");
-  const [site, business] = await Promise.all([getSettings(db, KEYS), owner ? getSettings(db, ["business_name", "business_uen", "business_address", "dpo_name", "dpo_email"] as const) : Promise.resolve(null)]);
+  const [site, business, keys] = await Promise.all([getSettings(db, KEYS), owner ? getSettings(db, ["business_name", "business_uen", "business_address", "dpo_name", "dpo_email"] as const) : Promise.resolve(null), apiKeys()]);
   // La Justice, Trois de Coupes, Roi de Deniers: a numbered trump with a title, a pip, a court card.
   const titles = await marseilleTitles(db, "en");
   const preview = (
@@ -50,7 +51,7 @@ export default async function SettingsPage() {
   );
   return (
     <>
-      <SettingsClient marseillePreview={preview} oraclePreview={oraclePreview} initial={site} nextOpen={Object.fromEntries(SEASON_KINDS.map((k) => {
+      <SettingsClient keys={keys} marseillePreview={preview} oraclePreview={oraclePreview} initial={site} nextOpen={Object.fromEntries(SEASON_KINDS.map((k) => {
         const w = nextOpen(k, localDay(new Date(), "Asia/Singapore"));
         return [k, k === "birthday" ? "Each person's own dates" : w ? span(w) : "No dates after 2035 yet"];
       }))} />
