@@ -67,7 +67,8 @@ function SeasonCard({ t, season, signedIn }: { t: T; season: Season; signedIn: b
 /** Small card backs: one for Today's card, three for Three pairs (mockups D1 and phone Today). */
 function SpreadArt({ count }: { count: 1 | 3 }) {
   return (
-    <span aria-hidden="true" className="flex flex-none gap-1.5">
+    // One height for both arts on desktop, so the two cards' titles line up.
+    <span aria-hidden="true" className="flex flex-none items-end gap-1.5 lg:h-[92px]">
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className={`block overflow-hidden rounded-md [&_.card-back]:size-full ${count === 1 ? "h-[68px] w-[42px] lg:h-[92px] lg:w-14" : "h-[58px] w-[22px] lg:h-[60px] lg:w-[34px]"}`}>
           <CardBack />
