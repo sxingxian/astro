@@ -47,7 +47,7 @@ export function Header({ title, intro, eyebrow }: { title: string; intro?: strin
     <div className="flex flex-col gap-1.5">
       <p className="eyebrow text-accent">{eyebrow ?? t("app.numbers.eyebrow")}</p>
       <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
-      {intro ? <p className="m-0 max-w-[560px] text-sm leading-relaxed text-haze">{intro}</p> : null}
+      {intro ? <p className="m-0 page-narrow text-sm leading-relaxed text-haze">{intro}</p> : null}
     </div>
   );
 }
@@ -585,7 +585,7 @@ function NumbersHome() {
   if (!data) return <Loading />;
   if (data.active) return <PassNumbers />;
   return (
-    <div className="flex max-w-[560px] flex-col gap-6">
+    <div className="flex page-narrow flex-col gap-6">
       <Header title={t("app.numbers.title")} />
       <DayCard />
       <PassList pass={data} waiting={waiting} />
@@ -629,7 +629,7 @@ function AccountNumbers() {
   if (!data.profile || editing) {
     const blocked = data.profile ? data.nextChangeAt : null;
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-6">
+      <div data-page className="flex page-narrow flex-col gap-6">
         <Header title={t("app.numbers.setup_title")} intro={data.profile ? t("app.numbers.limit_rule") : t("app.numbers.setup_intro")} />
         {blocked ? (
           <>
@@ -645,9 +645,9 @@ function AccountNumbers() {
   }
 
   return (
-    <div data-page className="flex max-w-[1100px] flex-col gap-6">
+    <div data-page className="flex flex-col gap-6">
       <NumbersHome />
-      <div className="flex max-w-[560px] flex-col gap-6">
+      <div className="flex page-narrow flex-col gap-6">
         <About />
         <Disclaimer />
         <div className="flex flex-col gap-3 border-t border-nebula pt-5">
@@ -674,7 +674,7 @@ function AccountNumbers() {
 function GuestNumbers() {
   const { t } = useSession();
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-6">
+    <div data-page className="flex page-narrow flex-col gap-6">
       <Header title={t("app.numbers.title")} intro={t("app.numbers.guest_body")} />
       <a href="/sign-up" className="btn-primary min-h-12">{t("app.numbers.guest_signup")}</a>
       <About />

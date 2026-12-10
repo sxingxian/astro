@@ -66,14 +66,14 @@ export default function ZiweiReading() {
 
   if (r.status === "awaiting_payment")
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-4">
+      <div data-page className="flex page-narrow flex-col gap-4">
         {head}
         <h1 className="m-0 font-display text-3xl font-medium">{t("app.paid.confirming_title")}</h1>
       </div>
     );
   if (r.status === "expired")
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-4">
+      <div data-page className="flex page-narrow flex-col gap-4">
         {head}
         <h1 className="m-0 font-display text-3xl font-medium">{t("app.paid.expired_title")}</h1>
         <p className="m-0 text-sm text-haze">{t("app.paid.expired_text")}</p>
@@ -84,7 +84,7 @@ export default function ZiweiReading() {
   if (r.kind === "reader" && DELIVERED.has(r.status)) return <ReaderReply view={r} head={head} />;
   if (r.status === "writing")
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-4">
+      <div data-page className="flex page-narrow flex-col gap-4">
         {head}
         <h1 className="m-0 font-display text-3xl font-medium">{t("app.chart.reading_writing")}</h1>
         <p className="m-0 text-sm text-haze">{t("app.paid.writing_text")}</p>
@@ -94,7 +94,7 @@ export default function ZiweiReading() {
   if (r.status === "refunding" || r.status === "refunded") {
     const reason = r.refundReason === "checks_failed" || r.refundReason === "no_service" || r.refundReason === "unsafe_question" ? t(`app.paid.reason_${r.refundReason}`) : null;
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-4">
+      <div data-page className="flex page-narrow flex-col gap-4">
         {head}
         <h1 className="m-0 font-display text-3xl font-medium">{t(r.charged ? (r.status === "refunded" ? "app.paid.refunded_title" : "app.paid.refunding_title") : "app.paid.released_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{r.charged ? reason : t("app.paid.released_text")}</p>
@@ -104,7 +104,7 @@ export default function ZiweiReading() {
   }
 
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-5">
+    <div data-page className="flex page-narrow flex-col gap-5">
       {head}
       <article className="flex flex-col gap-4 rounded-[18px] border border-gold/45 bg-[#0B1020] p-5">
         {r.draft?.paragraphs.map((p, i) => (
@@ -153,7 +153,7 @@ function ReaderWaiting({ view, head }: { view: View; head: React.ReactNode }) {
     refreshData();
   }
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-5">
+    <div data-page className="flex page-narrow flex-col gap-5">
       {head}
       <Steps label={t("app.chart.reading_meta")} steps={steps} />
       {view.deadlineAt ? <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.expected", { when: when(view.deadlineAt, zone, t.locale) })}</p> : null}

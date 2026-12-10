@@ -60,7 +60,6 @@ export const zhApp2: Partial<Record<keyof typeof app, string>> = {
   "app.reading.jump": "跳到某个位置",
 
   "app.verify.meta": "验证这次洗牌",
-  "app.verify.back": "← 返回解读",
   "app.verify.title": "验证这次洗牌",
   "app.verify.lede": "在你选牌之前，Astro 显示了每副洗好的牌的指纹。这里是完整的牌序、每张牌的正逆位和秘密盐值，你的浏览器可以据此确认：你选牌之后，什么都没有改变。",
   "app.verify.deck_single": "牌组",

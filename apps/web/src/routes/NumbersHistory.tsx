@@ -22,7 +22,7 @@ export default function NumbersHistoryPage() {
   const { data, error } = useData<{ days: Day[] }>(user && features?.numbers ? "/api/numbers/history" : null);
   if (!features?.numbers || !user) return <Failed error={new ApiError(404, "not_found")} />;
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-5">
+    <div data-page className="flex page-narrow flex-col gap-5">
       <Header eyebrow={t("app.numbers.date_eyebrow")} title={t("app.numbers.history_title")} intro={t("app.numbers.history_intro")} />
       {error?.status === 402 ? (
         <PassNeeded />

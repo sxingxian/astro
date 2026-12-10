@@ -37,7 +37,7 @@ function Header({ title, intro }: { title: string; intro?: string }) {
     <div className="flex flex-col gap-1.5">
       <p className="eyebrow text-accent">{t("app.chart.eyebrow")}</p>
       <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
-      {intro ? <p className="m-0 max-w-[560px] text-sm leading-relaxed text-haze">{intro}</p> : null}
+      {intro ? <p className="m-0 page-narrow text-sm leading-relaxed text-haze">{intro}</p> : null}
     </div>
   );
 }
@@ -56,14 +56,14 @@ function GuestChart() {
   };
   if (!chart || !month) {
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-6">
+      <div data-page className="flex page-narrow flex-col gap-6">
         <Header title={t("app.chart.form_title")} intro={t("app.chart.guest_intro")} />
         <BirthForm submitLabel={t("app.chart.guest_build")} note={t("app.chart.guest_privacy")} error={error} onSubmit={show} />
       </div>
     );
   }
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-6">
+    <div data-page className="flex page-narrow flex-col gap-6">
       <MonthReading chart={chart} month={month} />
       <p className="m-0 flex items-start gap-2 text-[12.5px] leading-relaxed text-haze">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="mt-0.5 flex-none text-accent"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M10 18h4" /></svg>
@@ -99,7 +99,7 @@ function ZiweiReadings() {
   const status = (s: string) =>
     t(s === "ready" || s === "follow_up" || s === "answered" ? "app.chart.status_ready" : s === "writing" ? "app.chart.status_writing" : s === "refunding" || s === "refunded" ? "app.chart.status_refunded" : "app.chart.status_reader");
   return (
-    <section aria-labelledby="zw-readings" className="flex max-w-[560px] flex-col gap-3">
+    <section aria-labelledby="zw-readings" className="flex page-narrow flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 id="zw-readings" className="m-0 text-[19px] font-semibold">{t("app.chart.readings_title")}</h2>
         {selling ? <a href="/chart/ask" className="btn-primary min-h-11 px-5">{t("app.chart.get_reading")}</a> : null}
@@ -162,7 +162,7 @@ function AccountChart() {
   if (!data.profile || editing) {
     const blocked = data.profile ? data.nextChangeAt : null;
     return (
-      <div data-page className="flex max-w-[560px] flex-col gap-6">
+      <div data-page className="flex page-narrow flex-col gap-6">
         <Header title={t("app.chart.form_title")} intro={data.profile ? t("app.chart.limit_rule") : t("app.chart.form_intro")} />
         {blocked ? (
           <>
@@ -181,10 +181,10 @@ function AccountChart() {
       <Header title={t("app.chart.title")} />
       <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} />
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
-      {month ? <div className="max-w-[560px]"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
+      {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />
       <Footer />
-      <div className="flex max-w-[560px] flex-col gap-3 border-t border-nebula pt-5">
+      <div className="flex page-narrow flex-col gap-3 border-t border-nebula pt-5">
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => { setError(null); setEditing(true); }} className="btn-ghost">{t("app.chart.edit")}</button>
           {deleting ? null : <button type="button" onClick={() => setDeleting(true)} className="btn-ghost border-error/60 text-error">{t("app.chart.delete")}</button>}

@@ -75,7 +75,7 @@ export default function OfferPage() {
     );
   }
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-6">
+    <div data-page className="flex page-narrow flex-col gap-6">
       <div className="panel p-6 lg:p-8">{body}</div>
     </div>
   );

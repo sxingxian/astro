@@ -21,7 +21,7 @@ export default function InvitePage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-6">
+    <div data-page className="flex page-narrow flex-col gap-6">
       <div className="panel p-6 lg:p-8">
         <InviteAccept signedIn={data.signedIn} email={data.email} twoFactorEnabled={data.twoFactor} adminUrl={data.adminUrl} guidelinesVersion={data.guidelines?.version ?? 0}>
           {data.guidelines ? (

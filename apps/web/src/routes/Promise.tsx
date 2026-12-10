@@ -12,7 +12,7 @@ export default function PromisePage() {
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   return (
-    <article data-page className="flex max-w-[640px] flex-col gap-3">
+    <article data-page className="flex page-narrow flex-col gap-3">
       <AstroMark size={30} />
       <h1 className="m-0 font-display text-[clamp(2rem,8vw,2.75rem)] font-medium leading-tight">{data.title}</h1>
       <ol className="m-0 mt-2 flex list-none flex-col p-0">

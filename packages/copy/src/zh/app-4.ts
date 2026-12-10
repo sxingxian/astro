@@ -75,7 +75,6 @@ export const zhApp4: Partial<Record<keyof typeof app, string>> = {
   "app.desk.spread_three": "三组对牌",
 
   "app.desk.write_meta": "解读请求",
-  "app.desk.back": "工作台",
   "app.desk.saved": "草稿已保存",
   "app.desk.saving": "正在保存…",
   "app.desk.flagged_title": "核对服务退回了这份解读",
