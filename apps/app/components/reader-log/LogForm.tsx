@@ -150,7 +150,7 @@ export function LogForm({ initial, today, lastDeck }: { initial: LogFormValue; t
           <input id="log-name" className="input" value={v.name} maxLength={60} required autoComplete="off" placeholder={t("app.log.name_hint")} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div className="grid gap-[18px] min-[380px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] min-[380px]:gap-2.5 lg:contents">
-          <DatePicker id="log-date" label={t("app.log.date")} value={v.readOn} onChange={(readOn) => set({ readOn })} min={earliest(today, initial.readOn)} max={today} locale={locale} labels={{ prev: t("app.log.date_prev"), next: t("app.log.date_next"), today: t("app.log.date_today"), yesterday: t("app.log.date_yesterday") }} />
+          <DatePicker id="log-date" label={t("app.log.date")} value={v.readOn} onChange={(readOn) => set({ readOn })} min={earliest(today, initial.readOn)} max={today} shortcuts />
           <div className="field min-w-0">
             <label htmlFor="log-where">{t("app.log.where")}</label>
             <select id="log-where" className="input" value={v.place} onChange={(e) => set({ place: e.target.value as LogFormValue["place"] })}>

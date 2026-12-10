@@ -11,6 +11,16 @@ export function addMonths(month: string, n: number): string {
   return new Date(Date.UTC(y!, m! - 1 + n, 1)).toISOString().slice(0, 7);
 }
 
+/** The same day of the month `n` months on, or that month's last day when it's shorter (31 Jan + 1 → 28 or 29 Feb). */
+export function shiftMonth(day: string, n: number): string {
+  const month = addMonths(day.slice(0, 7), n);
+  const [y, m] = month.split("-").map(Number);
+  return `${month}-${String(Math.min(Number(day.slice(8)), daysIn(m!, y!))).padStart(2, "0")}`;
+}
+
+/** Keeps `day` between `min` and `max` ("YYYY-MM-DD" strings compare in date order). */
+export const clampDay = (day: string, min: string, max: string) => (day < min ? min : day > max ? max : day);
+
 /** A month's days in calendar order, weeks starting on Sunday; null fills the days before the 1st. */
 export function monthGrid(month: string): (string | null)[] {
   const [y, m] = month.split("-").map(Number);

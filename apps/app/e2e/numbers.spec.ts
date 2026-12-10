@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Numbers Part A: its own tab, separate from the tarot reading; free shows the number of the day only, and every
@@ -6,6 +6,17 @@ import { signUpVerified, sql, test, uniqueEmail } from "./helpers";
 const setOn = (on: boolean) => sql`insert into app_setting (key, value) values ('numbers_enabled', ${String(on)}::text::jsonb) on conflict (key) do update set value = excluded.value`;
 
 test.afterAll(() => setOn(false));
+
+/** The glass date picker: with no date yet it opens on the years, then a month, then the day. */
+async function pickBirth(page: Page) {
+  await page.getByRole("button", { name: "Date of birth: Choose a date" }).click();
+  const sheet = page.getByRole("dialog", { name: "Date of birth" });
+  await sheet.getByRole("group", { name: "Year" }).getByRole("button", { name: "1990", exact: true }).click();
+  await sheet.getByRole("group", { name: "Month" }).getByRole("button", { name: "May", exact: true }).click();
+  await sheet.getByRole("button", { name: "Monday, 14 May 1990" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Date of birth: 14 May 1990" })).toBeFocused();
+}
 
 test("Numbers: set up once, then the free number of the day, in its own tab", async ({ page }) => {
   await setOn(true);
@@ -19,7 +30,7 @@ test("Numbers: set up once, then the free number of the day, in its own tab", as
   await tabs.getByRole("link", { name: "Numbers", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Set up your numbers" })).toBeVisible();
   await expect(page.getByText("For reflection and entertainment. These numbers don't change the outcome of any lottery or draw.")).toBeVisible();
-  await page.getByLabel("Date of birth").fill("1990-05-14");
+  await pickBirth(page);
   await page.getByRole("radio", { name: "Male", exact: true }).click();
   await page.getByLabel("Full name at birth (optional)").fill("陈小明");
   await expect(page.getByText("Expression numbers use the letters A to Z, so this name doesn't add one.")).toBeVisible();
@@ -77,7 +88,7 @@ test("Numbers: a Daily pass opens the top 5, the reasons and the week ahead", as
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpVerified(page, uniqueEmail("numberspass"));
   await page.goto("/numbers");
-  await page.getByLabel("Date of birth").fill("1990-05-14");
+  await pickBirth(page);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Show my numbers" }).click();
 
