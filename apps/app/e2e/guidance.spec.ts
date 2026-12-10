@@ -37,6 +37,8 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
   await pickCard(page, 7, 52);
   await page.getByRole("button", { name: "Turn the card" }).click();
   await expect(page.getByText("Theme · Guidance card")).toBeVisible();
+  // The label shows before the turn too, so wait for the turned card's link before reading its name.
+  await expect(page.getByRole("link", { name: "Draw your tarot cards" })).toBeVisible();
   const turned = (await page.locator("h1").innerText()).trim();
   await page.getByRole("link", { name: "Draw your tarot cards" }).click();
 
