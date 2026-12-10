@@ -205,9 +205,9 @@ export default function TodayPage() {
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#8CB2FF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </a>
             ) : null}
-            {user && data.addBirthday ? <a href="/account#birthday" className="self-start text-sm">{t("app.season.add_birthday")}</a> : null}
-            {user ? <a href="/own/new" className="self-start text-sm">{t("app.today.log_own")}</a> : <p className="m-0 text-sm text-muted">{t("app.today.guest_note")}</p>}
-            {footer}
+            {/* Desktop: these two links sit in the right column's More card. */}
+            {user && data.addBirthday ? <a href="/account#birthday" className="self-start text-sm lg:hidden">{t("app.season.add_birthday")}</a> : null}
+            {user ? <a href="/own/new" className="self-start text-sm lg:hidden">{t("app.today.log_own")}</a> : <p className="m-0 text-sm text-muted">{t("app.today.guest_note")}</p>}
           </div>
 
           {user ? (
@@ -242,14 +242,23 @@ export default function TodayPage() {
                 )}
                 <a href="/journal" className="mt-3 text-sm">{t("app.today.open_journal")}</a>
               </section>
+              <section aria-labelledby="more-h" className="panel flex flex-col p-6">
+                <h2 id="more-h" className="m-0 mb-2 text-base font-semibold">{t("app.today.more_title")}</h2>
+                {data.addBirthday ? <a href="/account#birthday" className="flex min-h-11 items-center border-b border-accent/10 text-sm">{t("app.season.add_birthday")}</a> : null}
+                <a href="/own/new" className="flex min-h-11 items-center text-sm">{t("app.today.log_own")}</a>
+              </section>
             </aside>
           ) : null}
         </div>
-        <a href="/promise" className="flex min-h-11 items-center gap-1.5 self-start text-[13px] text-haze">
-          <AstroMark size={14} />
-          {t("app.promise.link")}
-        </a>
-        <LanguageSwitch />
+        {/* One footer: the disclaimer, the promise and the language, in a row on desktop. */}
+        <footer className="flex flex-col gap-2 border-t border-nebula pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6">
+          {footer}
+          <a href="/promise" className="flex min-h-11 items-center gap-1.5 self-start text-[13px] text-haze lg:self-auto">
+            <AstroMark size={14} />
+            {t("app.promise.link")}
+          </a>
+          <LanguageSwitch />
+        </footer>
       </div>
   );
 }
