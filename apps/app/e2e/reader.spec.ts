@@ -30,6 +30,18 @@ async function askReader(page: Page, question: string, { reader, readerPicks = f
   return page.url().split("/").pop()!;
 }
 
+test("the landing page's links open Ask with AI or a real reader already chosen", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("ask-kind"));
+  const choice = (name: RegExp) => page.getByRole("radio", { name });
+  await page.goto("/ask?kind=reader");
+  await expect(choice(/^A real reader/)).toBeChecked();
+  await page.goto("/ask?kind=ai");
+  await expect(choice(/^AI reading/)).toBeChecked();
+  // Anything else leaves the form as it was.
+  await page.goto("/ask?kind=other");
+  await expect(choice(/^AI reading/)).toBeChecked();
+});
+
 async function writeAndSend(page: Page, paragraphs: string[]) {
   for (let i = 0; i < paragraphs.length; i++) await page.locator(`#p${i}`).fill(paragraphs[i]!);
   await page.getByLabel("Closing line").fill(CLOSING);

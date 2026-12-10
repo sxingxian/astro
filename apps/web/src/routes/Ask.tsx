@@ -101,7 +101,12 @@ function AskForm() {
   const cancelled = sp.get("cancelled") === "1";
   const ai = useData<AskOptions & WithGuidance>("/api/ask/options");
   const readers = useData<ReaderOptions & WithGuidance>("/api/ask/options?kind=reader");
-  const [draft, setDraft] = useState(() => readDraft(cancelled));
+  // The landing page's "AI reading" and "Real reader" panels link here with ?kind=ai or ?kind=reader.
+  const [draft, setDraft] = useState((): Draft => {
+    const d = readDraft(cancelled);
+    const kind = sp.get("kind");
+    return kind === "ai" || kind === "reader" ? { ...d, kind } : d;
+  });
   const [reviewsOf, setReviewsOf] = useState<{ id: string; displayName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused>(null);
