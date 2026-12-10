@@ -124,6 +124,7 @@ export const zhApp5: Partial<Record<keyof typeof app, string>> = {
   "app.today.check_in_item": "你在 {date} 的解读，后来怎么样了？",
   "app.today.recent_title": "最近的解读",
   "app.today.recent_none": "你的解读会显示在这里。",
+  "app.today.more_title": "更多",
   "app.today.open_journal": "打开日记",
   "app.today.terms": "条款",
   "app.today.privacy": "隐私",

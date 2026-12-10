@@ -504,17 +504,54 @@ function PassNumbers() {
   const left = data.pass.daysLeft <= 1 ? t("app.numbers.pass_last") : t("app.numbers.pass_left", { n: String(data.pass.daysLeft) });
   const sub = [formatDate(data.date, tz, t.locale), t("app.numbers.personal_day", { n: String(c.personalDay) }), t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) })].join(" · ");
   const shown = open ?? asPicks(data, "four")[0]!;
+  // Under the lists: in the left column on desktop, under the one list on phones.
+  const more = (
+    <>
+      <p className={help}>{t("app.numbers.resonance_note")}</p>
+      <section aria-labelledby="core-h" className="flex flex-col gap-2">
+        <h2 id="core-h" className="eyebrow m-0 text-accent">{t("app.numbers.core_title")}</h2>
+        <dl className="m-0 grid grid-cols-3 gap-2">
+          {[
+            [t("app.numbers.core_life_path"), String(c.lifePath)],
+            [t("app.numbers.core_kua"), `${c.kua} · ${t(EL_KEYS[c.kuaElement])}`],
+            [t("app.numbers.core_lucky"), data.luckyDigits.join(" ")]
+          ].map(([k, v]) => (
+            <div key={k} className="flex flex-col gap-1 rounded-xl border border-nebula bg-ink p-3">
+              <dt className="text-xs text-haze">{k}</dt>
+              <dd className="m-0 text-base">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section aria-labelledby="wk-h" className="flex flex-col gap-2">
+        <h2 id="wk-h" className="eyebrow m-0 text-accent">{t("app.numbers.week_title")}</h2>
+        <ol className="m-0 flex list-none gap-1.5 p-0">
+          {data.week.map((d) => (
+            <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border border-nebula bg-ink px-0.5 py-2 text-xs">
+              <span className="text-haze">{weekdayOf(new Date(`${d.date}T12:00:00Z`), "UTC", t.locale, true)}</span>
+              <span className="text-base">{d.number}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
   return (
     <div className="flex flex-col gap-5">
       <Header eyebrow={left} title={t("app.numbers.top_title")} intro={sub} />
       {wide ? (
-        <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1.2fr)] items-start gap-5">
-          {(["four", "sets"] as const).map((f) => (
-            <section key={f} aria-labelledby={`top-${f}`} className="flex flex-col rounded-[18px] border border-nebula bg-ink p-4">
-              <h2 id={`top-${f}`} className="eyebrow m-0 mb-1 text-accent">{t(f === "four" ? "app.numbers.format_four" : "app.numbers.format_sets")}</h2>
-              <PickList picks={asPicks(data, f)} onOpen={setOpen} chosen={shown} compact />
-            </section>
-          ))}
+        // Desktop (board N7, cleaned up 11 Dec): both lists, then the core numbers and the week, on the left;
+        // the reasons beside them, pinned while you scroll, so neither column ends early.
+        <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-6">
+          <div className="flex flex-col gap-5">
+            {(["four", "sets"] as const).map((f) => (
+              <section key={f} aria-labelledby={`top-${f}`} className="flex flex-col rounded-[18px] border border-nebula bg-ink p-4">
+                <h2 id={`top-${f}`} className="eyebrow m-0 mb-1 text-accent">{t(f === "four" ? "app.numbers.format_four" : "app.numbers.format_sets")}</h2>
+                <PickList picks={asPicks(data, f)} onOpen={setOpen} chosen={shown} compact />
+              </section>
+            ))}
+            {more}
+          </div>
           <aside aria-live="polite" className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[18px] border border-accent/30 bg-night p-4">
             <Why full={data} pick={shown} />
           </aside>
@@ -523,39 +560,9 @@ function PassNumbers() {
         <>
           <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
           <PickList picks={asPicks(data, format)} onOpen={setOpen} />
+          {more}
         </>
       )}
-      <p className={help}>{t("app.numbers.resonance_note")}</p>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section aria-labelledby="core-h" className="flex flex-col gap-2">
-          <h2 id="core-h" className="eyebrow m-0 text-accent">{t("app.numbers.core_title")}</h2>
-          <dl className="m-0 grid grid-cols-3 gap-2">
-            {[
-              [t("app.numbers.core_life_path"), String(c.lifePath)],
-              [t("app.numbers.core_kua"), `${c.kua} · ${t(EL_KEYS[c.kuaElement])}`],
-              [t("app.numbers.core_lucky"), data.luckyDigits.join(" ")]
-            ].map(([k, v]) => (
-              <div key={k} className="flex flex-col gap-1 rounded-xl border border-nebula bg-ink p-3">
-                <dt className="text-xs text-haze">{k}</dt>
-                <dd className="m-0 text-base">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section aria-labelledby="wk-h" className="flex flex-col gap-2">
-          <h2 id="wk-h" className="eyebrow m-0 text-accent">{t("app.numbers.week_title")}</h2>
-          <ol className="m-0 flex list-none gap-1.5 p-0">
-            {data.week.map((d) => (
-              <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border border-nebula bg-ink px-0.5 py-2 text-xs">
-                <span className="text-haze">{weekdayOf(new Date(`${d.date}T12:00:00Z`), "UTC", t.locale, true)}</span>
-                <span className="text-base">{d.number}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </div>
 
       <nav aria-label={t("app.numbers.title")} className="grid gap-2 sm:grid-cols-2">
         <NextLink href="/numbers/date" label={t("app.numbers.date_title")} />

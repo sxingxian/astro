@@ -677,6 +677,7 @@ export const app = {
   "app.today.check_in_item": { group: "Today", label: "Waiting: check-in", where: "Right column of Today, desktop", default: "How did your {date} reading turn out?", max: M },
   "app.today.recent_title": { group: "Today", label: "Recent readings: heading", where: "Right column of Today, desktop", default: "Recent readings", max: S },
   "app.today.recent_none": { group: "Today", label: "Recent readings: none", where: "Right column of Today, desktop", default: "Your readings will appear here.", max: M },
+  "app.today.more_title": { group: "Today", label: "More: heading", where: "Right column of Today, desktop, above the birthday and own-deck links", default: "More", max: S },
   "app.today.open_journal": { group: "Today", label: "Open journal link", where: "Right column of Today, desktop", default: "Open journal", max: S },
   "app.today.terms": { group: "Today", label: "Footer: Terms link", where: "Bottom of Today", default: "Terms", max: 20 },
   "app.today.privacy": { group: "Today", label: "Footer: Privacy link", where: "Bottom of Today", default: "Privacy", max: 20 },

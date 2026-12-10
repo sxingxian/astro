@@ -63,10 +63,11 @@ export default function DeskPage() {
         {data.accepted ? (
           <p className="m-0 flex flex-wrap gap-x-2 text-sm text-haze">
             <span>{data.monthTotal.length ? t("app.desk.month_total", { amount: data.monthTotal.map(money).join(" + ") }) : t("app.desk.month_none")}</span>
-            <span aria-hidden="true">·</span>
-            <a href="/desk/earnings">{t("app.desk.earnings_link")}</a>
-            <span aria-hidden="true">·</span>
-            <a href="/desk/profile">{t("app.desk.profile_link")}</a>
+            {/* Desktop: these two sit in the right column, under My log. */}
+            <span aria-hidden="true" className="lg:hidden">·</span>
+            <a href="/desk/earnings" className="lg:hidden">{t("app.desk.earnings_link")}</a>
+            <span aria-hidden="true" className="lg:hidden">·</span>
+            <a href="/desk/profile" className="lg:hidden">{t("app.desk.profile_link")}</a>
           </p>
         ) : null}
       </header>
@@ -95,13 +96,25 @@ export default function DeskPage() {
             {approved && data.lists ? <Lists lists={data.lists} /> : null}
             {approved ? <DeskReviews /> : null}
           </div>
-          <section aria-labelledby="log-h" className="panel flex flex-col gap-3 p-5 lg:p-6">
-            <h2 id="log-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.log_title")}</h2>
-            <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.log_text")}</p>
-            <div className="actions mt-auto">
-              <a className="btn-primary" href="/desk/log">{t("app.desk.log_open")}</a>
-            </div>
-          </section>
+          <div className="flex flex-col gap-6">
+            <section aria-labelledby="log-h" className="panel flex flex-col gap-3 p-5 lg:p-6">
+              <h2 id="log-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.log_title")}</h2>
+              <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.log_text")}</p>
+              <div className="actions mt-auto">
+                <a className="btn-primary" href="/desk/log">{t("app.desk.log_open")}</a>
+              </div>
+            </section>
+            {data.accepted ? (
+              <nav aria-label={t("app.desk.title")} className="panel hidden flex-col px-5 py-1 lg:flex">
+                {([["/desk/earnings", t("app.desk.earnings_link")], ["/desk/profile", t("app.desk.profile_link")]] as const).map(([href, label]) => (
+                  <a key={href} href={href} className="flex min-h-14 items-center justify-between border-b border-accent/10 text-[15px] text-moon no-underline last:border-0">
+                    {label}
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="text-muted" /></svg>
+                  </a>
+                ))}
+              </nav>
+            ) : null}
+          </div>
         </div>
       )}
     </div>
