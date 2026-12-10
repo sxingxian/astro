@@ -33,7 +33,7 @@ export function WaysScene({ lang = "en" }: { lang?: Locale } = {}) {
               </svg>
               <div className="ways-card" data-anim="ways-tarot"><CardFace id={heroCardId} size="md" locale={lang} /></div>
               <div className="ways-card" data-anim="ways-guide"><OracleFace id={guidanceCards.theme} size="md" locale={lang} /></div>
-              <div className="ways-chart"><ChartGrid lang={lang} cell={80} stars={false} anim="ways-cell" /></div>
+              <div className="ways-chart" data-anim="ways-chart"><ChartGrid lang={lang} cell={80} stars={false} anim="ways-cell" /></div>
               <ol className="ways-dots m-0 list-none p-0 font-mono">
                 {SERVICES.map((s, i) => (
                   <li key={s} className="ways-dot"><i />{`0${i + 1} ${copy(`landing.ways.${s}_short`)}`}</li>

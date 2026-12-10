@@ -125,6 +125,8 @@ a { color: var(--astro-accent); }
 .ways-stage { position: relative; width: 440px; height: 520px; margin: 0 auto; perspective: 1100px; }
 .ways-orbit { position: absolute; left: 0; top: 20px; width: 440px; height: 440px; }
 .ways-card, .ways-chart { position: absolute; inset: 0 0 60px; display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; }
+/* Before the scene's script runs, only the tarot card shows. */
+html[data-motion="full"] [data-anim="ways-guide"], html[data-motion="full"] [data-anim="ways-chart"] { opacity: 0; }
 .ways-card > * { scale: 1.45; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .ways-dots { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 22px; font-size: 11px; letter-spacing: 0.04em; color: var(--astro-muted); }
 .ways-dot { display: flex; align-items: center; gap: 7px; }

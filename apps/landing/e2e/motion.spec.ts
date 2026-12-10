@@ -51,6 +51,24 @@ test.describe("default motion", () => {
     expect(clipped).toBe(0);
   });
 
+  test("the three-ways picture shows the right thing at each step", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const opacity = (name: string) => page.locator(`[data-anim="${name}"]`).evaluate((el) => Number(getComputedStyle(el).opacity));
+    const steps = page.locator(".ways-step");
+    const expected = [
+      { "ways-tarot": 1, "ways-guide": 0, "ways-chart": 0 },
+      { "ways-tarot": 0, "ways-guide": 1, "ways-chart": 0 },
+      { "ways-tarot": 0, "ways-guide": 0, "ways-chart": 1 }
+    ];
+    for (const [i, want] of expected.entries()) {
+      await steps.nth(i).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await expect(page.locator("#ways")).toHaveAttribute("data-step", String(i + 1));
+      // The scrubbed timeline catches up a moment after the scroll stops.
+      for (const [name, value] of Object.entries(want)) await expect.poll(() => opacity(name), { message: `${name} at step ${i + 1}` }).toBeCloseTo(value, 1);
+    }
+  });
+
   test("keyboard anchor navigation focuses the target section", async ({ page }) => {
     await page.goto("/");
     await page.locator('.hero-ways a[href="#tarot"]').focus();

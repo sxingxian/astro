@@ -32,27 +32,32 @@ export function buildWays(root: HTMLElement) {
   const centre = q("ways-cell-centre");
   const tarot = q("ways-tarot");
   const guide = q("ways-guide");
+  const chart = q("ways-chart");
   const orbit = q("ways-orbit");
 
   // Where each palace starts: on top of the centre, small.
   const size = cells[0]?.offsetWidth ?? 80;
   const fromCentre = (el: HTMLElement) => ({ x: (2.5 - Number(el.dataset.col)) * size, y: (2.5 - Number(el.dataset.row)) * size });
 
+  // The chart's frame stays hidden until step 3; it sits on top of the two cards, so a visible empty frame would cover them.
   gsap.set(guide, { rotationY: -90, opacity: 0 });
+  gsap.set(chart, { opacity: 0 });
   cells.forEach((c) => gsap.set(c, { ...fromCentre(c), scale: 0.15, opacity: 0 }));
   gsap.set(centre, { opacity: 0 });
 
-  const setStep = (p: number) => (section.dataset.step = p < 0.36 ? "1" : p < 0.7 ? "2" : "3");
+  // Each step sits centred at about 17%, 52% and 87% of the scroll, so each change finishes before its step is centred.
+  const setStep = (p: number) => (section.dataset.step = p < 0.34 ? "1" : p < 0.66 ? "2" : "3");
   const tl = gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: { trigger: steps, start: "top 45%", end: "bottom 55%", scrub: 0.6, onUpdate: (self) => setStep(self.progress) }
   });
   tl.to(orbit, { rotation: 60, transformOrigin: "50% 50%", duration: 1 }, 0)
-    .to(tarot, { rotationY: 90, scale: 0.96, opacity: 0, ease: "power2.in", duration: 0.1 }, 0.3)
-    .to(guide, { rotationY: 0, opacity: 1, ease: "power2.out", duration: 0.1 }, 0.4)
-    .to(guide, { scale: 0.25, opacity: 0, ease: "power2.in", duration: 0.08 }, 0.64);
-  cells.forEach((c, i) => tl.to(c, { x: 0, y: 0, scale: 1, opacity: 1, ease: "power3.out", duration: 0.1 }, 0.68 + i * 0.012));
-  tl.to(centre, { opacity: 1, duration: 0.06 }, 0.86);
+    .to(tarot, { rotationY: 90, scale: 0.96, opacity: 0, ease: "power2.in", duration: 0.1 }, 0.28)
+    .to(guide, { rotationY: 0, opacity: 1, ease: "power2.out", duration: 0.1 }, 0.38)
+    .to(guide, { scale: 0.25, opacity: 0, ease: "power2.in", duration: 0.06 }, 0.6)
+    .to(chart, { opacity: 1, ease: "power2.out", duration: 0.06 }, 0.63);
+  cells.forEach((c, i) => tl.to(c, { x: 0, y: 0, scale: 1, opacity: 1, ease: "power3.out", duration: 0.08 }, 0.63 + i * 0.01));
+  tl.to(centre, { opacity: 1, duration: 0.05 }, 0.77);
 
   return () => {
     delete section.dataset.step;
