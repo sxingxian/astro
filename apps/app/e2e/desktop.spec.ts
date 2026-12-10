@@ -66,6 +66,12 @@ test("every screen has the side menu on desktop and the bottom tabs on phones (r
       if (!menu && immersive(path)) await expect(page.getByRole("link", { name: "Back" }), `${path} at ${width}`).toBeVisible();
     }
   }
+  // Deeper screens get one back link on desktop, drawn by the shell; tab screens have none.
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto(`${reading}/verify`);
+  await expect(page.getByRole("link", { name: "Back", exact: true })).toBeVisible();
+  await page.goto("/account");
+  await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
   // Today on desktop follows mockup D1: greeting, Ask panel, the two spreads and the right-hand column.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/today");

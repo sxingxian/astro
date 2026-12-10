@@ -61,7 +61,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
   }
 
   return (
-    <form data-page onSubmit={pay} noValidate className="flex max-w-[640px] flex-col gap-[18px]">
+    <form data-page onSubmit={pay} noValidate className="flex page-narrow flex-col gap-[18px]">
       <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-medium leading-tight">{t("app.own.ask_heading")}</h1>
       <div className="flex flex-col gap-2">
         <span className="eyebrow">{base === "season" ? spreadName : t("app.own.ask_cards", { spread: spreadName })}</span>

@@ -98,7 +98,7 @@ const positionNames = (t: ReturnType<typeof useSession>["t"], reading: NonNullab
 function Confirming({ view }: { view: PaidView }) {
   const { t } = useSession();
   return (
-    <div data-page className="mx-auto flex max-w-xl flex-col items-center gap-6 py-6 text-center">
+    <div data-page className="mx-auto flex page-narrow flex-col items-center gap-6 py-6 text-center">
       <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={t("app.layout.loading")} className="motion-safe:animate-spin">
         <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(140 178 255 / 0.2)" strokeWidth="3" />
         <path d="M32 6a26 26 0 0 1 26 26" fill="none" stroke="#8CB2FF" strokeWidth="3" strokeLinecap="round" />
@@ -140,7 +140,7 @@ function Progress({ view }: { view: PaidView }) {
       ];
   const revising = view.revised || s === "revise";
   return (
-    <div data-page className="mx-auto flex max-w-xl flex-col gap-5">
+    <div data-page className="mx-auto flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-1.5 text-center">
         <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{revising ? t("app.paid.revising_title") : t("app.paid.writing_title")}</h1>
         <p className="m-0 text-sm text-haze">{revising ? t("app.paid.revising_text") : t("app.paid.writing_text")}</p>
@@ -415,7 +415,7 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
     onChange();
   }
   return (
-    <div data-page className="mx-auto flex max-w-xl flex-col gap-5">
+    <div data-page className="mx-auto flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-2">
         <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading) })}</span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight">“{view.question}”</h1>
@@ -585,7 +585,7 @@ function Refunded({ view }: { view: PaidView }) {
 function Closed() {
   const { t } = useSession();
   return (
-    <div data-page className="flex max-w-xl flex-col gap-4">
+    <div data-page className="flex page-narrow flex-col gap-4">
       <h1 className="m-0 font-display text-4xl font-medium">{t("app.paid.expired_title")}</h1>
       <p className="m-0 leading-relaxed text-haze">{t("app.paid.expired_text")}</p>
       <div className="actions">

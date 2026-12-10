@@ -106,7 +106,7 @@ export default function OwnLogPage() {
   }
 
   return (
-    <form data-page onSubmit={save} noValidate className="flex max-w-[720px] flex-col gap-[18px]">
+    <form data-page onSubmit={save} noValidate className="flex page-narrow flex-col gap-[18px]">
       <header className="flex flex-col gap-1.5">
         <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-medium leading-tight">{t("app.own.log_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.log_lede")}</p>

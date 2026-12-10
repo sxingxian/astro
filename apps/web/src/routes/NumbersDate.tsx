@@ -46,7 +46,7 @@ export default function NumbersDatePage() {
   const picks: Pick[] = !data ? [] : format === "four" ? data.fourDigit.map((p, i) => ({ kind: "four", rank: i + 1, p })) : data.sets.map((p, i) => ({ kind: "sets", rank: i + 1, p }));
 
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-5">
+    <div data-page className="flex page-narrow flex-col gap-5">
       <Header eyebrow={t("app.numbers.date_eyebrow")} title={t("app.numbers.date_title")} intro={t("app.numbers.date_intro")} />
       {error?.status === 402 ? (
         <PassNeeded />

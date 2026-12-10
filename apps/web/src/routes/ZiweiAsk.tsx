@@ -83,7 +83,7 @@ export default function ZiweiAsk() {
   };
 
   return (
-    <div data-page className="flex max-w-[560px] flex-col gap-5">
+    <div data-page className="flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <p className="eyebrow text-accent">{t("app.chart.ask_eyebrow")}</p>
         <h1 className="m-0 font-display text-4xl font-medium">{t("app.chart.ask_title")}</h1>

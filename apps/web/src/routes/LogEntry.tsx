@@ -20,7 +20,7 @@ export default function LogEntryPage() {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: user?.timeZone || "UTC" });
 
   return (
-    <div data-page className="flex max-w-[720px] flex-col gap-6">
+    <div data-page className="flex page-narrow flex-col gap-6">
       <header className="flex flex-col gap-2">
         <p className="eyebrow">{t("app.desk.eyebrow")}</p>
         <h1 className="m-0 font-display text-4xl font-medium leading-tight">{t(id ? "app.log.edit_title" : "app.log.new_title")}</h1>

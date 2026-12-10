@@ -30,7 +30,7 @@ const ITEMS: { tab: ShellTab; href: string; label: AppKey }[] = [
 
 
 /** Back on a deeper screen: one step back in the app when there is one, otherwise the given screen. */
-export function BackLink({ href, label }: { href: string; label: string }) {
+export function BackLink({ href, label, text }: { href: string; label: string; text?: string }) {
   const navigate = useNavigate();
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -39,6 +39,13 @@ export function BackLink({ href, label }: { href: string; label: string }) {
       void navigate(-1);
     }
   };
+  // Desktop: a text link naming where it goes ("‹ Desk"); phones: the round glass arrow in the top bar.
+  if (text)
+    return (
+      <a href={href} onClick={onClick} className="mb-4 hidden min-h-11 items-center gap-1 self-start text-sm text-haze no-underline hover:text-moon lg:inline-flex">
+        <span aria-hidden="true">‹</span> {text}
+      </a>
+    );
   return (
     <a href={href} onClick={onClick} aria-label={label} className="glass glass-circle">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -58,6 +65,8 @@ export function AppShell({ current, back, title, immersive = false, children }: 
   const items = ITEMS.filter((i) => (i.tab !== "chart" || features?.ziwei) && (i.tab !== "numbers" || features?.numbers));
   const phoneTabs = [...items.filter((i) => i.tab !== "account"), ...(reader ? [{ tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }] : [])];
   const phoneCurrent = current === "patterns" ? "journal" : current;
+  // The desktop back link names its tab when it goes to one ("‹ Desk"), otherwise just "Back".
+  const parent = back ? [...ITEMS, { tab: "desk" as const, href: "/desk", label: "app.tabs.desk" as const }].find((i) => i.href === back) : undefined;
   return (
     <div className="lg:flex lg:min-h-dvh">
       <header className={`sticky top-0 z-30 h-14 items-center gap-1 px-2 backdrop-blur lg:hidden ${immersive ? "hidden" : "flex"} ${back ? "bg-night/70" : "border-b border-accent/12 bg-night/95"}`}>
@@ -116,7 +125,10 @@ export function AppShell({ current, back, title, immersive = false, children }: 
         )}
       </aside>
       <div className={`min-w-0 flex-1 ${immersive ? "reading-sky [--bar-offset:0px]" : ""}`}>
-        <div className={`mx-auto w-full max-w-[560px] px-5 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10 ${immersive ? "pb-10" : "pb-28"}`}>{children}</div>
+        <div className={`mx-auto w-full max-w-[560px] px-5 pt-5 lg:mx-0 lg:max-w-[1056px] lg:px-12 lg:pb-16 lg:pt-10 ${immersive ? "pb-10" : "pb-28"}`}>
+          {back && !immersive ? <BackLink href={back} label={t("app.layout.back")} text={parent ? t(parent.label) : t("app.layout.back")} /> : null}
+          {children}
+        </div>
       </div>
       <nav aria-label={t("app.tabs.label")} className={`fixed inset-x-0 bottom-0 z-30 border-t border-accent/15 bg-[#0A0E1A] pb-[env(safe-area-inset-bottom)] lg:hidden ${immersive ? "hidden" : ""}`}>
         <ul className="mx-auto m-0 flex max-w-[560px] list-none p-0">

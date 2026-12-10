@@ -14,7 +14,7 @@ export default function LegalPage({ page }: { page: "terms" | "privacy" | "guide
   if (error) return <Failed error={error} />;
   if (!legal) return <Loading />;
   return (
-      <article data-page className="legal flex max-w-[720px] flex-col gap-6">
+      <article data-page className="legal flex page-narrow flex-col gap-6">
         {/* Legal pages stay English until the lawyer approves a Chinese version (owner, 1 Dec). */}
         {t.locale === "zh" ? <p role="note" className="m-0 rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-sm leading-relaxed">{t("app.legal.english_note")}</p> : null}
         <div lang="en-GB" className="contents">

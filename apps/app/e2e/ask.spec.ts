@@ -41,7 +41,6 @@ test("pay, pick three pairs, watch it being checked, read it in the journal", as
   // Checking the shuffle leads back to this reading, not to the draw.
   await page.getByRole("link", { name: "Verify the shuffle" }).click();
   await expect(page).toHaveURL(/\/verify\?from=/);
-  await expect(page.locator("a", { hasText: "Back to the reading" })).toHaveAttribute("href", readingUrl);
   await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute("href", readingUrl);
   // The question was paid for, so a new Ask starts empty.
   await page.goto("/ask");

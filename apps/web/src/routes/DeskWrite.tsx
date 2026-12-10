@@ -41,13 +41,7 @@ export default function DeskWritePage() {
 
   return (
     <div data-page className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* On a phone the top bar's back arrow does this. */}
-        <a href="/desk" className="hidden text-sm lg:inline">
-          ← {t("app.desk.back")}
-        </a>
-        {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
-      </div>
+      {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">{view.ziwei ? `${view.ziwei.number} · 紫微斗数` : `${view.firstName} · ${spreadOf(t, view.spread ?? "one")}`}</span>
         <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">{view.question ? `“${view.question}”` : view.ziwei ? t(`app.chart.ask_name_${view.ziwei.scope}`) : ""}</h1>

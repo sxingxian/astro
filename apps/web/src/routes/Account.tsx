@@ -113,7 +113,7 @@ export default function AccountPage() {
   const zone = t.locale === "zh" ? zoneZh(user.timeZone) : user.timeZone.split("/").pop()!.replaceAll("_", " ");
 
   return (
-    <div data-page className="flex max-w-[640px] flex-col gap-6">
+    <div data-page className="flex page-narrow flex-col gap-6">
       <header className="flex items-center gap-4">
         <span aria-hidden="true" className="flex size-12 flex-none items-center justify-center rounded-full bg-nebula font-display text-2xl text-accent">{user.name.slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0">
