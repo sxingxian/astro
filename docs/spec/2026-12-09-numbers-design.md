@@ -166,3 +166,11 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 - `GET /numbers/history`: pass only; the kept days, newest first: date, number of the day, Personal Day, #1 four-digit, #1 set.
 - Web: `/numbers/date` (N9), `/numbers/history`, a Numbers chip in Journal's filter row, and the desktop layout (N7: both lists, the reasons in a third column).
 - Next, B3: Portal → Numbers (points per layer, draft/publish, preview; a version starts at each person's next local midnight) and passes in Portal → Orders.
+
+## Part B3 (10 Dec): Portal → Numbers and passes in Orders
+
+- `numbers_weights` (migration 0039): version, personal points, date points (jsonb), created/published by and at. `published_at` empty = the draft (one at most, unique index). A trigger refuses any change to a published version's points or dates, and its deletion (clearing who made it on account deletion is allowed). The portal role may read and write it.
+- Points: `@astro/numbers` `readPersonalPoints` / `readDatePoints` (whole numbers −5 to 5 for every layer and the sounds of 8, 9, 6, 4; unknown or missing keys refused); the tie-break nudge stays fixed. Read back through the same check in the app.
+- Which version a day uses: `weightsFor(db, today, tz)` picks the latest version whose publish moment's local date (in the person's time zone) is before `today`; none → built-in defaults (`w0`). Used by the free number of the day, the full view and the numbers for the date. Kept days are tagged `v1.w<n>`.
+- Portal: permission `numbers.edit` (owner only). `POST /admin/api/numbers` with `save` / `discard` / `copy` (no code) and `publish` (authenticator code). Audit actions `numbers.draft`, `numbers.publish` (with each changed point), `numbers.discard`. Preview worked out in the browser with a preview key.
+- Orders: the 25 newest paid passes (email filter shared), with Open in Stripe. The portal role can read only the listed `daily_pass` columns (not the Stripe session or refund ids).

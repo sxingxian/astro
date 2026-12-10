@@ -35,6 +35,9 @@ importers:
       '@astro/meanings':
         specifier: workspace:*
         version: link:../../packages/meanings
+      '@astro/numbers':
+        specifier: workspace:*
+        version: link:../../packages/numbers
       '@astro/server':
         specifier: workspace:*
         version: link:../../packages/server

@@ -274,6 +274,13 @@
       "when": 1796846178853,
       "tag": "0038_number_day",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796859932118,
+      "tag": "0039_numbers_weights",
+      "breakpoints": true
     }
   ]
 }

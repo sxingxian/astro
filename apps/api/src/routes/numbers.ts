@@ -1,7 +1,7 @@
 import { confirmPasses, passView, startPassCheckout, activePass } from "@astro/app-core/paid/pass";
-import { clearDaysFrom, clearProfile, listDays, nextChangeAt, openProfile, readDay, readProfileRow, saveDay, saveSchema, sealProfile, toProfile, writeProfile } from "@astro/app-core/numbers";
+import { clearDaysFrom, clearProfile, listDays, nextChangeAt, openProfile, readDay, readProfileRow, saveDay, saveSchema, sealProfile, toProfile, weightsFor, writeProfile } from "@astro/app-core/numbers";
 import { localDay } from "@astro/draw";
-import { ALGO_VERSION, dateNumbers, parseYmd, personalFreeNumbers, personalNumbers } from "@astro/numbers";
+import { dateNumbers, parseYmd, personalFreeNumbers, personalNumbers } from "@astro/numbers";
 import { getSetting } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
@@ -73,16 +73,17 @@ export function numbersRoutes(app: App) {
       if (!w) return fail(c, 401, "signed_out");
       const shut = await closed(c, true);
       if (shut) return shut;
-      const row = await readProfileRow(c.get("db")(), w.uid);
+      const db = c.get("db")();
+      const today = localDay(new Date(c.get("now")()), w.tz);
+      const [row, weights] = await Promise.all([readProfileRow(db, w.uid), weightsFor(db, today, w.tz)]);
       c.header("cache-control", "no-store");
       if (!row?.sealed) return fail(c, 404, "no_profile");
       const env = c.get("env");
       const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
-      const today = localDay(new Date(c.get("now")()), w.tz);
       // A birth date later than the person's today can only follow a time-zone change; show nothing rather than fail.
       if (profile.birth > today) return fail(c, 404, "no_profile");
-      // Only the number of the day: the lists (and the seed key) are for the Daily pass (/numbers/today/full).
-      return c.json(personalFreeNumbers({ profile, today }));
+      // Only the number of the day, with the same points as the pass lists, so the two never disagree.
+      return c.json(personalFreeNumbers({ profile, today, weights: weights.personal }));
     } catch (e) {
       return failure(c, e);
     }
@@ -139,12 +140,13 @@ export function numbersRoutes(app: App) {
       if (!pass) return fail(c, 402, "pass_needed");
       if (!row?.sealed) return fail(c, 404, "no_profile");
       // Worked out once a day and kept, so the day's numbers never change and the CPU is spent once.
-      let result = await readDay(db, env.numbersKey!, w.uid, today, ALGO_VERSION);
+      const weights = await weightsFor(db, today, w.tz);
+      let result = await readDay(db, env.numbersKey!, w.uid, today, weights.tag);
       if (!result) {
         const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
         if (profile.birth > today) return fail(c, 404, "no_profile");
-        result = await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed! });
-        await saveDay(db, env.numbersKey!, w.uid, result);
+        result = await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed!, weights: weights.personal });
+        await saveDay(db, env.numbersKey!, w.uid, result, weights.tag);
       }
       return c.json({ pass, ...result });
     } catch (e) {
@@ -184,7 +186,8 @@ export function numbersRoutes(app: App) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !parseYmd(date) || date < today || date > last) return fail(c, 400, "invalid_input");
       c.header("cache-control", "no-store");
       if (!(await activePass(db, w.uid, today))) return fail(c, 402, "pass_needed");
-      return c.json(await dateNumbers({ date, key: c.get("env").numbersSeed! }));
+      const weights = await weightsFor(db, today, w.tz);
+      return c.json(await dateNumbers({ date, key: c.get("env").numbersSeed!, weights: weights.date }));
     } catch (e) {
       return failure(c, e);
     }

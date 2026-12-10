@@ -146,3 +146,31 @@ export async function refundOrder(db: Db, deps: OrderDeps, staff: Staff, id: str
   const to = await ownerEmail(db);
   if (to) await deps.sendMail(manualRefundEmail(to, { amount: money(r.currency, r.amountMinor), account: person?.email ?? "", by: staff.email, reason, at: now }, deps.emailT));
 }
+
+/** A Daily pass as staff see it (Numbers Part B3): no Stripe session or refund ids, never anything the pass opened. */
+export interface PassRow {
+  id: string;
+  email: string;
+  days: number;
+  status: (typeof schema.PASS_STATUSES)[number];
+  currency: "sgd" | "usd";
+  amountMinor: number;
+  stripeMode: "test" | "live";
+  paymentIntent: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  createdAt: Date;
+}
+
+/** The 25 newest Daily passes that reached Stripe's payment (unpaid checkouts left out), optionally one person's. */
+export async function listPasses(db: Db, staff: Staff, q: { email?: string }): Promise<PassRow[]> {
+  allow(staff, "orders.view");
+  const d = schema.dailyPass;
+  return db
+    .select({ id: d.id, email: schema.user.email, days: d.days, status: d.status, currency: d.currency, amountMinor: d.amountMinor, stripeMode: d.stripeMode, paymentIntent: d.paymentIntent, startsOn: d.startsOn, endsOn: d.endsOn, createdAt: d.createdAt })
+    .from(d)
+    .innerJoin(schema.user, eq(schema.user.id, d.userId))
+    .where(and(inArray(d.status, ["paid", "refunding", "refunded"]), q.email ? sql`lower(${schema.user.email}) = lower(${q.email.trim()})` : undefined))
+    .orderBy(desc(d.createdAt), desc(d.id))
+    .limit(PAGE);
+}

@@ -30,7 +30,8 @@ const MATRIX: Record<Action, [boolean, boolean, boolean, boolean]> = {
   "reviews.moderate": [true, true, true, false],
   "reviews.comments": [true, true, false, false],
   // Zi Wei Part D (9 Dec): owner or admin approves "Reads Zi Wei".
-  "readers.ziwei": [true, true, false, false]
+  "readers.ziwei": [true, true, false, false],
+  "numbers.edit": [true, false, false, false]
 };
 const ROLES: Role[] = ["owner", "admin", "moderator", "reader"];
 

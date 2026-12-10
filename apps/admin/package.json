@@ -20,6 +20,7 @@
     "@astro/db": "workspace:*",
     "@astro/draw": "workspace:*",
     "@astro/meanings": "workspace:*",
+    "@astro/numbers": "workspace:*",
     "@astro/server": "workspace:*",
     "@astro/tokens": "workspace:*",
     "@astro/ui": "workspace:*",

@@ -30,7 +30,9 @@ export const ACTIONS = [
   "reviews.moderate",
   "reviews.comments",
   // Zi Wei Dou Shu Part D (owner decision 9 Dec): the owner or an admin approves "Reads Zi Wei".
-  "readers.ziwei"
+  "readers.ziwei",
+  // Numbers Part B3: the points per layer. Owner only (not given to admins).
+  "numbers.edit"
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -1,5 +1,6 @@
-import { and, asc, eq, gte, lt, schema, sql, type AnyDb } from "@astro/db";
-import { type NumbersProfile, type PersonalResult, parseYmd } from "@astro/numbers";
+import { and, asc, desc, eq, gte, isNotNull, lt, schema, sql, type AnyDb } from "@astro/db";
+import { localDay } from "@astro/draw";
+import { ALGO_VERSION, DEFAULT_DATE_POINTS, DEFAULT_PERSONAL_POINTS, type DateWeights, dateWeights, type NumbersProfile, type PersonalResult, type PersonalWeights, parseYmd, personalWeights, readDatePoints, readPersonalPoints } from "@astro/numbers";
 import { decryptKey, encryptKey } from "@astro/server";
 import { z } from "zod";
 
@@ -97,19 +98,19 @@ export const HISTORY_DAYS = 90;
 
 const minusDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
-/** The stored result for one day, if it was opened before with the same algorithm version. */
+/** The stored result for one day, if it was opened before with the same algorithm and points version (`tag`). */
 export async function readDay(db: AnyDb, keyHex: string, userId: string, date: string, version: string): Promise<PersonalResult | null> {
   const [row] = await db.select({ sealed: nd.sealed, version: nd.algoVersion }).from(nd).where(and(eq(nd.userId, userId), eq(nd.localDate, date)));
   return row && row.version === version ? open<PersonalResult>(keyHex, dayAad(userId, date), row.sealed) : null;
 }
 
 /** Keeps the day's result (the first one wins, so two tabs can't disagree) and trims days past the 90. */
-export async function saveDay(db: AnyDb, keyHex: string, userId: string, r: PersonalResult): Promise<void> {
+export async function saveDay(db: AnyDb, keyHex: string, userId: string, r: PersonalResult, tag: string): Promise<void> {
   const sealed = await seal(keyHex, dayAad(userId, r.date), r);
   await db
     .insert(nd)
-    .values({ userId, localDate: r.date, algoVersion: r.version, sealed })
-    .onConflictDoUpdate({ target: [nd.userId, nd.localDate], set: { algoVersion: r.version, sealed }, setWhere: sql`${nd.algoVersion} <> ${r.version}` });
+    .values({ userId, localDate: r.date, algoVersion: tag, sealed })
+    .onConflictDoUpdate({ target: [nd.userId, nd.localDate], set: { algoVersion: tag, sealed }, setWhere: sql`${nd.algoVersion} <> ${tag}` });
   await db.delete(nd).where(and(eq(nd.userId, userId), lt(nd.localDate, minusDays(r.date, HISTORY_DAYS - 1))));
 }
 
@@ -127,4 +128,27 @@ export async function listDays(db: AnyDb, keyHex: string, userId: string, today:
     .orderBy(asc(nd.localDate));
   const days = await Promise.all(rows.filter((r) => r.date <= today).map((r) => open<PersonalResult>(keyHex, dayAad(userId, r.date), r.sealed)));
   return days.reverse();
+}
+
+/* ---------- Points per layer (Part B3) ---------- */
+
+export interface DayWeights {
+  /** What a kept day records, e.g. "v1.w3" (w0: the built-in defaults). */
+  tag: string;
+  personal: PersonalWeights;
+  date: DateWeights;
+}
+
+const w = schema.numbersWeights;
+
+/**
+ * The points a person's `today` uses: the latest version published before that day began in their time zone. So a
+ * publish never changes anyone's numbers mid-day; it starts at their next midnight.
+ */
+export async function weightsFor(db: AnyDb, today: string, tz: string): Promise<DayWeights> {
+  // shortcut: reads the 20 newest versions; if more than 20 were published within a day the oldest of them is missed.
+  const rows = await db.select().from(w).where(isNotNull(w.publishedAt)).orderBy(desc(w.publishedAt)).limit(20);
+  const live = rows.find((r) => localDay(r.publishedAt!, tz) < today);
+  if (!live) return { tag: `${ALGO_VERSION}.w0`, personal: personalWeights(DEFAULT_PERSONAL_POINTS), date: dateWeights(DEFAULT_DATE_POINTS) };
+  return { tag: `${ALGO_VERSION}.w${live.version}`, personal: personalWeights(readPersonalPoints(live.personal)), date: dateWeights(readDatePoints(live.date)) };
 }
