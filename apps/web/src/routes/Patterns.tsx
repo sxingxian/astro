@@ -62,6 +62,8 @@ export default function PatternsPage() {
       ) : null}
 
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2">
+      {/* Early on with no repeats it would be an empty box: the note above already says patterns come later. */}
+      {early && !p.repeats.length ? null : (
       <Panel eyebrow={t("app.patterns.returning")} title={early ? undefined : copy.repeatsTitle}>
         {p.repeats.length ? (
           <ul className="m-0 flex list-none gap-3 p-0">
@@ -75,6 +77,7 @@ export default function PatternsPage() {
         ) : null}
         {early ? null : <p className="m-0 text-sm leading-relaxed text-haze">{copy.repeatsLine}</p>}
       </Panel>
+      )}
 
       <Panel eyebrow={t("app.patterns.elements")} title={early ? undefined : copy.elementsTitle}>
         <ul className="m-0 flex list-none flex-col gap-3 p-0">

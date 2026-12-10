@@ -87,7 +87,8 @@ export default function JournalPage() {
         <a href="/own/new" className="btn-ghost max-sm:w-full">{t("app.journal.log_own")}</a>
       </div>
       <JournalSwitch current="readings" />
-      <nav aria-label={t("app.journal.filter_label")} className="flex flex-wrap gap-2">
+      {/* Phones and tablets: one line that scrolls sideways, edge to edge; desktop: wraps. */}
+      <nav aria-label={t("app.journal.filter_label")} className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
         {FILTERS.filter((f) => f.key !== "ziwei" || features?.ziwei).map((f) => (
           <a key={f.key} href={f.key === "all" ? "/journal" : `/journal?filter=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className="chip">{t(f.label)}</a>
         ))}
