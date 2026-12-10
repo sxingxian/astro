@@ -10,8 +10,9 @@ export const links = {
   signIn: `${APP_URL}/sign-in`,
   terms: `${APP_URL}/terms`,
   privacy: `${APP_URL}/privacy`,
-  deeperAi: `${APP_URL}/deeper?tier=ai`,
-  deeperHuman: `${APP_URL}/deeper?tier=human`
+  // The app's Ask page, with the option already chosen.
+  deeperAi: `${APP_URL}/ask?kind=ai`,
+  deeperHuman: `${APP_URL}/ask?kind=reader`
 } as const;
 
 /** The app's links from a page in one language: from a Chinese page they open the app in Chinese (?lang=zh). */

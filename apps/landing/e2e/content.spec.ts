@@ -24,6 +24,12 @@ test.describe("desktop", () => {
     for (const [i, name] of ["Guidance card", "Tarot", "Zi Wei Dou Shu"].entries()) await expect(ways.nth(i)).toHaveAccessibleName(name);
     expect(await ways.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual(["#guidance", "#tarot", "#ziwei"]);
     await expect(page.getByRole("link", { name: "Build my free chart" }).first()).toHaveAttribute("href", "https://astroapp.midnightpoetry.studio/chart");
+    // "When you want more": each panel opens the app's Ask page with that option chosen.
+    const deeper = page.locator("#deeper a");
+    expect(await deeper.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual([
+      "https://astroapp.midnightpoetry.studio/ask?kind=ai",
+      "https://astroapp.midnightpoetry.studio/ask?kind=reader"
+    ]);
   });
 
   test("questions open and close, and the first starts open", async ({ page }) => {
