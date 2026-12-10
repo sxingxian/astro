@@ -1,5 +1,7 @@
 import { cityById, formatMinutes, searchCities, sunTime, type City, type StoredBirth } from "@astro/ziwei";
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { DatePicker } from "@/components/DatePicker";
+import { TimePicker } from "@/components/TimePicker";
 import { useSession } from "../session";
 import { hourName, hourRange, solarOf } from "./compute";
 
@@ -84,6 +86,7 @@ function CityPicker({ value, onChange }: { value: City | null; onChange: (c: Cit
  */
 export function BirthForm({ initial, submitLabel, note, busy, error, onSubmit, onCancel }: { initial?: StoredBirth | null; submitLabel: string; note: ReactNode; busy?: boolean; error?: string | null; onSubmit: (b: StoredBirth) => void; onCancel?: () => void }) {
   const { t } = useSession();
+  const id = useId();
   const today = new Date().toISOString().slice(0, 10);
   const d = initial?.date;
   const [calendar, setCalendar] = useState<Calendar>(d?.calendar ?? "solar");
@@ -119,7 +122,7 @@ export function BirthForm({ initial, submitLabel, note, busy, error, onSubmit, o
         <span className="text-sm font-semibold text-haze">{t("app.chart.date_label")}</span>
         <Segmented label={t("app.chart.calendar_label")} value={calendar} options={[["solar", t("app.chart.solar")], ["lunar", t("app.chart.lunar")]]} onChange={setCalendar} />
         {calendar === "solar" ? (
-          <input type="date" className="input" min="1900-01-31" max={today} value={solar} onChange={(e) => setSolar(e.target.value)} aria-label={t("app.chart.date_label")} />
+          <DatePicker id={`${id}-date`} label={t("app.chart.date_label")} hideLabel value={solar} onChange={setSolar} min="1900-01-31" max={today} />
         ) : (
           <div className="grid grid-cols-[1.3fr_1fr_1fr] gap-2">
             <input inputMode="numeric" className="input" maxLength={4} placeholder="1992" value={ly} onChange={(e) => setLy(e.target.value.replace(/\D/g, ""))} aria-label={t("app.chart.lunar_year")} />
@@ -151,7 +154,7 @@ export function BirthForm({ initial, submitLabel, note, busy, error, onSubmit, o
             <Segmented label={t("app.chart.time_label")} value={kind} options={[["clock", t("app.chart.time_exact")], ["period", t("app.chart.time_period")]]} onChange={setKind} />
             {kind === "clock" ? (
               <>
-                <input type="time" className="input" value={clock} onChange={(e) => setClock(e.target.value)} aria-label={t("app.chart.time_exact")} />
+                <TimePicker id={`${id}-time`} label={t("app.chart.time_exact")} hideLabel value={clock} onChange={setClock} />
                 {sun && city ? (
                   <p className={help} aria-live="polite">
                     {t("app.chart.sun_line", { city: city.name, time: formatMinutes(sun.minutes), hour: `${hourName(sun.hour)} (${hourRange(sun.hour)})` })}

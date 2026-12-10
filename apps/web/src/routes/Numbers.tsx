@@ -3,6 +3,7 @@ import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { localDay } from "@astro/draw";
 import { expressionNumber, type FourDigitPick, type PersonalResult, type SetPick } from "@astro/numbers";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { DatePicker } from "@/components/DatePicker";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
@@ -132,10 +133,7 @@ function SetupForm({ initial, today, busy, error, onSubmit, onCancel }: { initia
   const shown = problem ?? error;
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <label htmlFor={`${id}-birth`} className="text-sm font-semibold text-haze">{t("app.numbers.birth_label")}</label>
-        <input id={`${id}-birth`} type="date" className="input" min="1900-01-01" max={today} value={birth} onChange={(e) => setBirth(e.target.value)} required />
-      </div>
+      <DatePicker id={`${id}-birth`} label={t("app.numbers.birth_label")} value={birth} onChange={setBirth} min="1900-01-01" max={today} />
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-semibold text-haze">{t("app.numbers.calc_label")}</span>
