@@ -66,7 +66,12 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
     }
   });
 
-  app.get("/health", (c) => c.json({ ok: true }));
+  // `keys`: whether astro-api accepted each feature's data key, so the portal can say why a tab stays hidden. Only
+  // yes/no, never anything about the key itself.
+  app.get("/health", (c) => {
+    const env = c.get("env");
+    return c.json({ ok: true, keys: { ziwei: Boolean(env.ziweiKey), numbers: Boolean(env.numbersKey && env.numbersSeed) } });
+  });
 
   // While paused, everything but health, the landing build's wording, the session read and Stripe's webhook (payments
   // already taken must still be confirmed) answers 503.

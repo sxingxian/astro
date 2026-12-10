@@ -100,9 +100,9 @@ export function checkEnv(raw: RawEnv | undefined): Env | null {
         NEON_WS_PROXY: local ? raw.NEON_WS_PROXY : undefined,
         GUEST_DRAWS: raw.GUEST_DRAWS,
         paid: paidEnv(raw, local),
-        ziweiKey: raw.ZIWEI_DATA_KEY && HEX64.test(raw.ZIWEI_DATA_KEY) ? raw.ZIWEI_DATA_KEY : undefined,
-        numbersKey: raw.NUMBERS_DATA_KEY && HEX64.test(raw.NUMBERS_DATA_KEY) ? raw.NUMBERS_DATA_KEY : undefined,
-        numbersSeed: typeof raw.NUMBERS_SEED_KEY === "string" && raw.NUMBERS_SEED_KEY.length >= 32 && raw.NUMBERS_SEED_KEY.length <= 256 ? raw.NUMBERS_SEED_KEY : undefined
+        ziweiKey: dataKey(raw.ZIWEI_DATA_KEY),
+        numbersKey: dataKey(raw.NUMBERS_DATA_KEY),
+        numbersSeed: typeof raw.NUMBERS_SEED_KEY === "string" && raw.NUMBERS_SEED_KEY.trim().length >= 32 && raw.NUMBERS_SEED_KEY.trim().length <= 256 ? raw.NUMBERS_SEED_KEY.trim() : undefined
       };
     }
   } catch {
@@ -113,6 +113,14 @@ export function checkEnv(raw: RawEnv | undefined): Env | null {
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
+/**
+ * A 64-character hex data key (Zi Wei, Numbers). Pasting into the dashboard can add a space or line break, and some
+ * generators write A–F: neither changes the key, so both are forgiven. Anything else is no key at all.
+ */
+export function dataKey(v: unknown): string | undefined {
+  const k = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return HEX64.test(k) ? k : undefined;
+}
 /** A mode's keys, only if the key really is that mode's (rk_test_ / rk_live_), so the two can never be swapped. */
 function keysFor(raw: RawEnv, mode: StripeMode): StripeKeys | undefined {
   const legacy = raw.STRIPE_SECRET_KEY?.match(/^(?:sk|rk)_(test|live)_/)?.[1] === mode;

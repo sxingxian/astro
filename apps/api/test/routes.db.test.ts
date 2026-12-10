@@ -1,6 +1,7 @@
 import { resetAndMigrate } from "@astro/db/testing";
 import { signPass } from "@astro/server/pass";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { dataKey } from "../src/env";
 import { createApp } from "../src/index";
 import { admin, closeAll, dbUrl, env, fake, http, passFrom, person, tcp } from "./helpers";
 
@@ -27,9 +28,17 @@ describe("data Worker", () => {
     const before = fake.calls();
     const made = dbMade;
     const res = await get("/api/health");
-    expect(await res.json()).toEqual({ ok: true });
+    // Data keys: yes or no only (none are set in this test environment).
+    expect(await res.json()).toEqual({ ok: true, keys: { ziwei: false, numbers: false } });
     expect(fake.calls()).toBe(before);
     expect(dbMade).toBe(made);
+  });
+
+  it("forgives a data key's stray spaces and capital A-F, and refuses anything else", () => {
+    const k = "0123456789abcdef".repeat(4);
+    expect(dataKey(k)).toBe(k);
+    expect(dataKey(` ${k.toUpperCase()}\n`)).toBe(k);
+    for (const bad of [k.slice(1), `${k}0`, `${k.slice(1)}g`, `${k.slice(2)} 0`, "", undefined, 42]) expect(dataKey(bad)).toBeUndefined();
   });
 
   it("signed out: 401, no pass, security headers and no-store", async () => {
