@@ -1,7 +1,7 @@
 import { confirmPasses, passView, startPassCheckout, activePass } from "@astro/app-core/paid/pass";
 import { clearDaysFrom, clearProfile, listDays, nextChangeAt, openProfile, readDay, readProfileRow, saveDay, saveSchema, sealProfile, toProfile, weightsFor, writeProfile } from "@astro/app-core/numbers";
 import { localDay } from "@astro/draw";
-import { dateNumbers, parseYmd, personalFreeNumbers, personalNumbers } from "@astro/numbers";
+import { dateNumbers, parseYmd, personalNumbers } from "@astro/numbers";
 import { getSetting } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
@@ -79,11 +79,19 @@ export function numbersRoutes(app: App) {
       c.header("cache-control", "no-store");
       if (!row?.sealed) return fail(c, 404, "no_profile");
       const env = c.get("env");
-      const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
-      // A birth date later than the person's today can only follow a time-zone change; show nothing rather than fail.
-      if (profile.birth > today) return fail(c, 404, "no_profile");
-      // Only the number of the day, with the same points as the pass lists, so the two never disagree.
-      return c.json(personalFreeNumbers({ profile, today, weights: weights.personal }));
+      // The whole day is worked out once and kept (as for the pass), so the free pick and the lists never disagree.
+      let day = await readDay(db, env.numbersKey!, w.uid, today, weights.tag);
+      if (!day) {
+        const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
+        // A birth date later than the person's today can only follow a time-zone change; show nothing rather than fail.
+        if (profile.birth > today) return fail(c, 404, "no_profile");
+        day = await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed!, weights: weights.personal });
+        await saveDay(db, env.numbersKey!, w.uid, day, weights.tag);
+      }
+      // Free (owner, 10 Dec): the number of the day and the #5 of each list, nothing else.
+      const four = day.fourDigit[4]!;
+      const set = day.sets[4]!;
+      return c.json({ version: day.version, date: day.date, numberOfTheDay: day.numberOfTheDay, personalDay: day.core.personalDay, freePick: { fourDigit: four.value, set: { main: set.main, extra: set.extra } } });
     } catch (e) {
       return failure(c, e);
     }
