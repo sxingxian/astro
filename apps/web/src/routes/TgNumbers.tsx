@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { localTimeZone } from "@/lib/client";
 import { Loading } from "../data";
 import { useSession, useTitle } from "../session";
-import { BackToChat, Remember, TgFrame, TgGate, TgHeader } from "../tg/Frame";
-import { tgPost, useTgSession } from "../tg/session";
+import { BackToChat, Remember, stars, TgFrame, TgGate, TgHeader } from "../tg/Frame";
+import { buyPass, tgPost, useTgSession, type TgPass, type TgState } from "../tg/session";
 import { secureStorage } from "../tg/telegram";
-import { About, DayView, Disclaimer, SetupForm, type Profile, type Today } from "./Numbers";
+import { About, DayView, Disclaimer, FullView, PassList, SetupForm, type Full, type Profile, type Today } from "./Numbers";
 
-// Numbers inside Telegram (a Metadosi bot's Mini App): the free number of the day and free pick. The birth date goes
+// Numbers inside Telegram (a Metadosi bot's Mini App): the free number of the day and free pick, and with a Daily pass
+// (bought for Stars in the bot, checked by Metadosi at launch) everything the pass opens for today. The birth date goes
 // with each request and isn't stored by Astro; only the phone remembers it (Telegram's secure storage), when the person
 // ticks Remember. Numbers stay on this page: never in chat messages, reminders or images (spec 2026-12-09-numbers §8).
 
@@ -26,14 +27,15 @@ function readProfile(raw: string | null): Profile | null {
   }
 }
 
-function NumbersView({ token }: { token: string }) {
+function NumbersView({ token, pass, refresh }: { token: string; pass: TgPass; refresh: () => Promise<TgState> }) {
   const { t } = useSession();
   const tz = localTimeZone();
   const today = localDay(new Date(), tz);
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [day, setDay] = useState<Today | null>(null);
+  const [day, setDay] = useState<Today | Full | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
@@ -43,7 +45,7 @@ function NumbersView({ token }: { token: string }) {
   const load = async (p: Profile) => {
     setBusy(true);
     setError(null);
-    const r = await tgPost<Today>("/api/tg/numbers/today", token, { ...p, understood: true, timeZone: tz });
+    const r = await tgPost<Today | Full>("/api/tg/numbers/today", token, { ...p, understood: true, timeZone: tz });
     setBusy(false);
     if (r.status === 401) return void setExpired(true);
     if (!r.ok) return void setError(t(r.status === 400 ? "app.numbers.error_date" : "app.numbers.error_save"));
@@ -60,6 +62,19 @@ function NumbersView({ token }: { token: string }) {
     });
     // Once, on opening the page.
   }, []);
+  // A new session after buying a pass: today's view again, now with the pass.
+  useEffect(() => {
+    if (profile && day) void load(profile);
+  }, [token]);
+
+  const buy = async (days: 14 | 30) => {
+    setWaiting(false);
+    const r = await buyPass("numbers", token, days, refresh);
+    if (r === "expired") setExpired(true);
+    if (r === "waiting") setWaiting(true);
+    return r === "failed" || r === "paused" ? ("failed" as const) : null;
+  };
+  const forSale = pass.prices[14] !== null || pass.prices[30] !== null;
 
   if (expired) {
     return (
@@ -109,8 +124,15 @@ function NumbersView({ token }: { token: string }) {
 
   return (
     <>
-      <TgHeader eyebrow={t("app.numbers.eyebrow")} title={t("app.numbers.title")} />
-      <DayView data={day} />
+      {"pass" in day ? (
+        <FullView data={day} />
+      ) : (
+        <>
+          <TgHeader eyebrow={t("app.numbers.eyebrow")} title={t("app.numbers.title")} />
+          <DayView data={day} />
+          {forSale ? <PassList pass={{ prices: { "14": pass.prices[14], "30": pass.prices[30] }, state: "open" }} waiting={waiting} priceText={stars} onBuy={buy} /> : null}
+        </>
+      )}
       <About />
       <Disclaimer />
       <div className="flex flex-wrap gap-2 border-t border-nebula pt-5">
@@ -125,6 +147,6 @@ function NumbersView({ token }: { token: string }) {
 export default function TgNumbers() {
   const { t, features } = useSession();
   useTitle(t("app.numbers.meta"));
-  const state = useTgSession("numbers");
-  return <TgFrame>{features?.numbers ? <TgGate state={state}>{(token) => <NumbersView token={token} />}</TgGate> : <TgGate state={{ status: "off" }}>{() => null}</TgGate>}</TgFrame>;
+  const { state, refresh } = useTgSession("numbers");
+  return <TgFrame>{features?.numbers ? <TgGate state={state}>{(token, pass) => <NumbersView token={token} pass={pass} refresh={refresh} />}</TgGate> : <TgGate state={{ status: "off" }}>{() => null}</TgGate>}</TgFrame>;
 }

@@ -1,5 +1,6 @@
 import { saveSchema, toProfile, weightsFor } from "@astro/app-core/numbers";
 import { isTimeZone, localDay } from "@astro/draw";
+import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
 import { personalNumbers } from "@astro/numbers";
 import { getSettings } from "@astro/server";
 import { z } from "zod";
@@ -28,6 +29,15 @@ const SessionBody = z.strictObject({
   initData: z.string().min(1).max(4096)
 });
 const Uuid = z.uuid();
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const Stars = z.number().int().min(1).max(10_000).nullable();
+/** Metadosi's launch answer: the person, and their Daily pass and its prices (null: not for sale to them). */
+const LaunchAnswer = z.object({
+  person: z.uuid(),
+  lang: z.string().max(16).nullable().optional(),
+  pass: z.object({ endsOn: z.string().regex(DAY), daysLeft: z.number().int().min(1).max(10_000) }).nullable().optional(),
+  prices: z.object({ 14: Stars, 30: Stars }).optional()
+});
 
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
@@ -46,10 +56,12 @@ export interface TgSession {
   feature: Feature;
   bot: number;
   exp: number;
+  /** The last day of the person's Daily pass (Metadosi's answer at launch), or null. */
+  passUntil: string | null;
 }
 
 export async function signSession(partnerKey: string, s: TgSession): Promise<string> {
-  const body = b64u(enc.encode(JSON.stringify({ p: s.person, f: s.feature, b: s.bot, e: s.exp })));
+  const body = b64u(enc.encode(JSON.stringify({ p: s.person, f: s.feature, b: s.bot, e: s.exp, u: s.passUntil })));
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await tokenKey(partnerKey), enc.encode(body)));
   return `${body}.${b64u(mac)}`;
 }
@@ -61,15 +73,17 @@ export async function readSession(partnerKey: string, token: string | undefined,
   if (!m) return null;
   try {
     if (!(await crypto.subtle.verify("HMAC", await tokenKey(partnerKey), unb64u(m[2]!), enc.encode(m[1]!)))) return null;
-    const v = JSON.parse(new TextDecoder().decode(unb64u(m[1]!))) as { p?: unknown; f?: unknown; b?: unknown; e?: unknown };
+    const v = JSON.parse(new TextDecoder().decode(unb64u(m[1]!))) as { p?: unknown; f?: unknown; b?: unknown; e?: unknown; u?: unknown };
     if (!Uuid.safeParse(v.p).success || v.f !== feature || typeof v.b !== "number" || typeof v.e !== "number" || v.e * 1000 <= now) return null;
-    return { person: v.p as string, feature, bot: v.b, exp: v.e };
+    return { person: v.p as string, feature, bot: v.b, exp: v.e, passUntil: typeof v.u === "string" && DAY.test(v.u) ? v.u : null };
   } catch {
     return null;
   }
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
+/** The only links Telegram opens as a payment sheet inside a Mini App. */
+const INVOICE_LINK = /^https:\/\/t\.me\/(?:\$|invoice\/)[A-Za-z0-9_-]{1,128}$/;
 const partnerKeyOf = (c: C) => {
   const k = c.env?.PARTNER_METADOSI_KEY;
   return typeof k === "string" && HEX64.test(k) ? k : null;
@@ -93,6 +107,14 @@ async function limited(c: C): Promise<boolean> {
 const bearer = (c: C) => c.req.header("authorization")?.match(/^Bearer (\S+)$/)?.[1];
 
 const NumbersBody = saveSchema.extend({ timeZone: z.string().max(64).refine(isTimeZone) }).strict();
+const InvoiceBody = SessionBody.extend({ days: z.union([z.literal(14), z.literal(30)]) });
+const DayBody = z.strictObject({ timeZone: z.string().max(64).refine(isTimeZone), locale: z.enum(["en", "zh"]) });
+
+/** The session's pass, if it covers `today` (the page's local date): its last day and the days left, today included. */
+export function passOn(s: TgSession, today: string): { endsOn: string; daysLeft: number } | null {
+  if (!s.passUntil || s.passUntil < today) return null;
+  return { endsOn: s.passUntil, daysLeft: Math.round((Date.parse(s.passUntil) - Date.parse(today)) / 86_400_000) + 1 };
+}
 
 export function tgRoutes(app: App) {
   /** Telegram's launch data in, a 30-minute session out (or why not). */
@@ -111,15 +133,64 @@ export function tgRoutes(app: App) {
         const code = res?.error === "off" ? "off" : res?.error === "unauthorized" || res?.error === "bad_request" ? "unauthorized" : "server_error";
         return fail(c, code === "off" ? 404 : code === "unauthorized" ? 401 : 502, code);
       }
-      const data = res.data as { person?: unknown; lang?: unknown } | undefined;
-      const person = Uuid.safeParse(data?.person);
-      if (!person.success) return fail(c, 502, "server_error");
+      const answer = LaunchAnswer.safeParse(res.data);
+      if (!answer.success) return fail(c, 502, "server_error");
+      const { person, lang, pass, prices } = answer.data;
       const exp = Math.floor(c.get("now")() / 1000) + TG_SESSION_S;
-      const token = await signSession(key, { person: person.data, feature, bot, exp });
-      return c.json({ token, expiresAt: new Date(exp * 1000).toISOString(), lang: typeof data?.lang === "string" ? data.lang.slice(0, 16) : null });
+      const token = await signSession(key, { person, feature, bot, exp, passUntil: pass?.endsOn ?? null });
+      c.header("cache-control", "no-store");
+      return c.json({ token, expiresAt: new Date(exp * 1000).toISOString(), lang: lang ?? null, pass: pass ?? null, prices: prices ?? { 14: null, 30: null } });
     } catch (e) {
       console.error("astro-api: tg session failed", e instanceof Error ? e.name : "error");
       return fail(c, 500, "server_error");
+    }
+  });
+
+  /**
+   * A Daily pass for Stars: the page's launch data goes to Metadosi again (`passInvoice`), which checks it like a launch
+   * and answers with a Telegram invoice link at the bot's price. The page opens it as Telegram's own payment sheet.
+   */
+  app.post("/tg/pass/invoice", async (c) => {
+    try {
+      if (!sameOrigin(c)) return fail(c, 403, "forbidden");
+      if (await limited(c)) return fail(c, 429, "rate_limited");
+      const key = partnerKeyOf(c);
+      if (!key || !c.env?.METADOSI) return fail(c, 503, "not_connected");
+      const body = InvoiceBody.safeParse(await c.req.json().catch(() => null));
+      if (!body.success) return fail(c, 400, "invalid_input");
+      const { bot, feature, initData, days } = body.data;
+      const session = await readSession(key, bearer(c), feature, c.get("now")());
+      if (!session || session.bot !== bot) return fail(c, 401, "session_expired");
+      if (!(await featureOn(c, feature))) return fail(c, 404, "off");
+      const res = await askPartner(c.env.METADOSI, key, "passInvoice", { bot, feature, initData, days });
+      const link = (res?.data as { link?: unknown } | undefined)?.link;
+      if (res?.ok === true && typeof link === "string" && INVOICE_LINK.test(link)) return c.json({ link });
+      const code = res?.error === "unauthorized" || res?.error === "bad_request" ? "session_expired" : res?.error === "not_for_sale" || res?.error === "off" ? "paused" : res?.error === "rate_limited" ? "rate_limited" : "server_error";
+      return fail(c, code === "session_expired" ? 401 : code === "paused" ? 409 : code === "rate_limited" ? 429 : 502, code);
+    } catch (e) {
+      console.error("astro-api: tg invoice failed", e instanceof Error ? e.name : "error");
+      return fail(c, 500, "server_error");
+    }
+  });
+
+  /** The Zi Wei daily insight's Lean on lines, with a Daily pass. The chart stays on the phone: only the lines come here. */
+  app.post("/tg/ziwei/day", async (c) => {
+    try {
+      if (!sameOrigin(c)) return fail(c, 403, "forbidden");
+      if (await limited(c)) return fail(c, 429, "rate_limited");
+      const key = partnerKeyOf(c);
+      if (!key) return fail(c, 503, "not_connected");
+      const now = c.get("now")();
+      const session = await readSession(key, bearer(c), "ziwei", now);
+      if (!session) return fail(c, 401, "session_expired");
+      if (!(await featureOn(c, "ziwei"))) return fail(c, 404, "off");
+      const body = DayBody.parse(await c.req.json().catch(() => null));
+      const pass = passOn(session, localDay(new Date(now), body.timeZone));
+      if (!pass) return fail(c, 402, "no_pass");
+      c.header("cache-control", "no-store");
+      return c.json({ lines: dayLeanOnWith(body.locale), endsOn: pass.endsOn });
+    } catch (e) {
+      return failure(c, e);
     }
   });
 
@@ -142,10 +213,13 @@ export function tgRoutes(app: App) {
       if (body.birth > today) return fail(c, 400, "invalid_input");
       const weights = await weightsFor(c.get("db")(), today, body.timeZone);
       const day = await personalNumbers({ userId: `${PARTNER}:${session.person}`, profile: toProfile(body), today, key: c.get("env").numbersSeed!, weights: weights.personal });
+      c.header("cache-control", "no-store");
+      // With a Daily pass (Metadosi's, checked at launch): everything the pass opens for today, worked out, not kept.
+      const pass = passOn(session, today);
+      if (pass) return c.json({ pass, ...day });
       // Free (owner, 10 Dec): the number of the day and the #5 of each list, nothing else.
       const four = day.fourDigit[4]!;
       const set = day.sets[4]!;
-      c.header("cache-control", "no-store");
       return c.json({ version: day.version, date: day.date, numberOfTheDay: day.numberOfTheDay, personalDay: day.core.personalDay, freePick: { fourDigit: four.value, set: { main: set.main, extra: set.extra } } });
     } catch (e) {
       return failure(c, e);

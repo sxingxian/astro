@@ -105,3 +105,31 @@ describe("secure storage", () => {
     expect(await got).toBe("from https://web.telegram.org");
   });
 });
+
+describe("payment sheet", () => {
+  const fire = (f: Fake, type: string, data: Record<string, unknown>) =>
+    (f.win.Telegram as { WebView: { receiveEvent: (t: string, d: unknown) => void } }).WebView.receiveEvent(type, data);
+
+  it("opens an invoice link by its slug and resolves with how it closed, ignoring other invoices", async () => {
+    const f = fakeWindow(`https://astroapp.example/tg/numbers?b=1${hash()}`);
+    const tg = await load();
+    tg.captureLaunch();
+    const closed = tg.openInvoice("https://t.me/$AbC-1_x");
+    expect(f.posted.at(-1)).toEqual({ type: "web_app_open_invoice", data: { slug: "AbC-1_x" } });
+    fire(f, "invoice_closed", { slug: "other", status: "paid" });
+    fire(f, "invoice_closed", { slug: "AbC-1_x", status: "cancelled" });
+    expect(await closed).toBe("cancelled");
+  });
+
+  it("refuses any other link, and old Telegram apps", async () => {
+    fakeWindow(`https://astroapp.example/tg/numbers?b=1${hash("ios", "6.0")}`);
+    let tg = await load();
+    tg.captureLaunch();
+    expect(await tg.openInvoice("https://t.me/$AbC")).toBe("failed");
+    const f = fakeWindow(`https://astroapp.example/tg/numbers?b=1${hash()}`);
+    tg = await load();
+    tg.captureLaunch();
+    for (const bad of ["https://evil.example/$AbC", "https://t.me/AbC", "http://t.me/$AbC", "https://t.me/$A/../x"]) expect(await tg.openInvoice(bad)).toBe("failed");
+    expect(f.posted.some((p) => p.type === "web_app_open_invoice")).toBe(false);
+  });
+});

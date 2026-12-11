@@ -1,32 +1,74 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { postJson, type ApiResult } from "@/lib/client";
-import { launchData } from "./telegram";
+import { launchData, openInvoice } from "./telegram";
 
 export type TgFeature = "ziwei" | "numbers";
-export type TgState = { status: "loading" } | { status: "ok"; token: string } | { status: "outside" | "off" | "failed" };
+/** The Daily pass as the bot's side (Metadosi) sees it at launch, and its prices in Stars (null: not for sale to them). */
+export interface TgPass {
+  active: { endsOn: string; daysLeft: number } | null;
+  prices: { 14: number | null; 30: number | null };
+}
+export type TgState = { status: "loading" } | { status: "ok"; token: string; pass: TgPass } | { status: "outside" | "off" | "failed" };
+
+interface SessionAnswer { token?: string; pass?: TgPass["active"]; prices?: TgPass["prices"] }
+
+const botOf = () => Number(new URLSearchParams(window.location.search).get("b"));
+
+function ask(feature: TgFeature): Promise<TgState> {
+  const launch = launchData();
+  const bot = botOf();
+  if (!launch || !Number.isSafeInteger(bot) || bot <= 0) return Promise.resolve({ status: "outside" });
+  return postJson<SessionAnswer>("/api/tg/session", { bot, feature, initData: launch.initData }).then((r) => {
+    if (r.ok && typeof r.data.token === "string") {
+      return { status: "ok", token: r.data.token, pass: { active: r.data.pass ?? null, prices: r.data.prices ?? { 14: null, 30: null } } };
+    }
+    return { status: r.status === 404 ? "off" : r.status === 401 ? "outside" : "failed" };
+  });
+}
 
 /**
  * Who is asking, for a /tg page: Telegram's launch data goes to the data Worker, which asks the bot's side (Metadosi)
- * and answers with a 30-minute token. The token lives in this page's memory only.
+ * and answers with a 30-minute token and the person's Daily pass. The token lives in this page's memory only.
+ * `refresh` asks again (after a payment).
  */
-export function useTgSession(feature: TgFeature): TgState {
+export function useTgSession(feature: TgFeature): { state: TgState; refresh: () => Promise<TgState> } {
   const [state, setState] = useState<TgState>({ status: "loading" });
   useEffect(() => {
-    const launch = launchData();
-    const bot = Number(new URLSearchParams(window.location.search).get("b"));
-    if (!launch || !Number.isSafeInteger(bot) || bot <= 0) return void setState({ status: "outside" });
     let live = true;
-    void postJson<{ token?: string }>("/api/tg/session", { bot, feature, initData: launch.initData }).then((r) => {
-      if (!live) return;
-      if (r.ok && typeof r.data.token === "string") setState({ status: "ok", token: r.data.token });
-      else setState({ status: r.status === 404 ? "off" : r.status === 401 ? "outside" : "failed" });
-    });
+    void ask(feature).then((s) => live && setState(s));
     return () => {
       live = false;
     };
   }, [feature]);
-  return state;
+  const refresh = useCallback(async () => {
+    const s = await ask(feature);
+    if (s.status === "ok") setState(s);
+    return s;
+  }, [feature]);
+  return { state, refresh };
 }
 
 /** A request with the page's token. */
 export const tgPost = <T,>(path: string, token: string, body: unknown): Promise<ApiResult<T>> => postJson<T>(path, body, { authorization: `Bearer ${token}` });
+
+export type BuyOutcome = "paid" | "waiting" | "cancelled" | "paused" | "expired" | "failed";
+
+/**
+ * Buys a Daily pass: an invoice link from the bot's side, Telegram's payment sheet, then the session again until the
+ * pass shows (the bot hears of the payment a moment after the sheet closes).
+ */
+export async function buyPass(feature: TgFeature, token: string, days: 14 | 30, refresh: () => Promise<TgState>): Promise<BuyOutcome> {
+  const launch = launchData();
+  if (!launch) return "expired";
+  const r = await tgPost<{ link?: string }>("/api/tg/pass/invoice", token, { bot: botOf(), feature, initData: launch.initData, days });
+  if (!r.ok || typeof r.data.link !== "string") return r.status === 401 ? "expired" : r.status === 409 ? "paused" : "failed";
+  const closed = await openInvoice(r.data.link);
+  if (closed === "cancelled") return "cancelled";
+  if (closed === "failed") return "failed";
+  for (let i = 0; i < 5; i++) {
+    await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+    const s = await refresh();
+    if (s.status === "ok" && s.pass.active) return "paid";
+  }
+  return "waiting";
+}

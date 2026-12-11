@@ -52,7 +52,9 @@ describe("session", () => {
     expect(calls[0]!.method).toBe("verifyLaunch");
     expect(calls[0]!.args).toEqual({ bot: 2, feature: "numbers", initData: INIT });
     expect(await verify(KEY, calls[0]!, Date.now())).toBe(true);
-    expect(await readSession(KEY, body.token, "numbers", clock)).toEqual({ person: PERSON, feature: "numbers", bot: 2, exp: Math.floor(clock / 1000) + TG_SESSION_S });
+    expect(await readSession(KEY, body.token, "numbers", clock)).toEqual({ person: PERSON, feature: "numbers", bot: 2, exp: Math.floor(clock / 1000) + TG_SESSION_S, passUntil: null });
+    expect(body.pass).toBeNull();
+    expect(body.prices).toEqual({ 14: null, 30: null });
   });
 
   it("is off while Telegram readings or the feature are off, without asking Metadosi", async () => {
@@ -84,7 +86,7 @@ describe("session", () => {
 
 describe("tokens", () => {
   it("refuse tampering, another page, expiry and another key", async () => {
-    const token = await signSession(KEY, { person: PERSON, feature: "numbers", bot: 2, exp: 2_000_000_000 });
+    const token = await signSession(KEY, { person: PERSON, feature: "numbers", bot: 2, exp: 2_000_000_000, passUntil: null });
     expect(await readSession(KEY, token, "numbers", clock)).not.toBeNull();
     expect(await readSession(KEY, token, "ziwei", clock)).toBeNull();
     expect(await readSession("cd".repeat(32), token, "numbers", clock)).toBeNull();
@@ -143,5 +145,77 @@ describe("Numbers for a Telegram person", () => {
     for (const bad of [{ ...details, birth: "2026-12-10" }, { ...details, understood: false }, { ...details, name: "x" }, { ...details, timeZone: "Mars/Base" }]) {
       expect((await today(bad, token)).status).toBe(400);
     }
+  });
+});
+
+describe("Daily pass (Metadosi's, for Stars)", () => {
+  const withPass = { ok: true, data: { person: PERSON, lang: "en", pass: { endsOn: "2026-12-22", daysLeft: 14 }, prices: { 14: 150, 30: 250 } } };
+
+  it("comes back from the launch check and rides in the token, for the pass and its prices only", async () => {
+    answer = withPass;
+    const body = await json(await session());
+    expect(body.pass).toEqual({ endsOn: "2026-12-22", daysLeft: 14 });
+    expect(body.prices).toEqual({ 14: 150, 30: 250 });
+    expect((await readSession(KEY, body.token, "numbers", clock))?.passUntil).toBe("2026-12-22");
+    answer = { ok: true, data: { person: PERSON, pass: { endsOn: "22 Dec", daysLeft: 1 } } };
+    expect((await session()).status).toBe(502);
+    answer = { ok: true, data: { person: PERSON, prices: { 14: 0, 30: 250 } } };
+    expect((await session()).status).toBe(502);
+  });
+
+  it("opens the whole of today's Numbers while it runs, and still stores nothing", async () => {
+    answer = withPass;
+    const token = (await json(await session())).token;
+    const res = await post("/api/tg/numbers/today", details, { authorization: `Bearer ${token}` });
+    const got = await json(res);
+    expect(got.pass).toEqual({ endsOn: "2026-12-22", daysLeft: 14 });
+    expect(got.fourDigit).toHaveLength(5);
+    expect(got.core.lifePath).toBeTypeOf("number");
+    const rows = await admin`select (select count(*) from number_day) + (select count(*) from numbers_profile) as n`;
+    expect(Number(rows[0]?.n)).toBe(0);
+    // After its last day: the free view again.
+    clock += 14 * 86_400_000;
+    const later = await json(await post("/api/tg/numbers/today", details, { authorization: `Bearer ${await signSession(KEY, { person: PERSON, feature: "numbers", bot: 2, exp: Math.floor(clock / 1000) + 60, passUntil: "2026-12-22" })}` }));
+    clock -= 14 * 86_400_000;
+    expect(later.freePick).toBeDefined();
+    expect(later.fourDigit).toBeUndefined();
+  });
+
+  it("gives Zi Wei's daily lines only with a pass, by palace, with no chart sent", async () => {
+    const day = (token: string, body: unknown = { timeZone: "Asia/Singapore", locale: "en" }) => post("/api/tg/ziwei/day", body, { authorization: `Bearer ${token}` });
+    const none = (await json(await session("ziwei"))).token;
+    expect((await day(none)).status).toBe(402);
+    answer = withPass;
+    const token = (await json(await session("ziwei"))).token;
+    const res = await day(token);
+    expect(res.status).toBe(200);
+    const body = await json(res);
+    expect(Object.keys(body.lines)).toHaveLength(12);
+    expect(body.endsOn).toBe("2026-12-22");
+    expect((await day(token, { timeZone: "Asia/Singapore", locale: "en", chart: {} })).status).toBe(400);
+    const numbersToken = (await json(await session())).token;
+    expect((await day(numbersToken)).status).toBe(401);
+  });
+
+  it("gets a Stars invoice link from Metadosi with the launch data again, and checks the link", async () => {
+    const token = (await json(await session())).token;
+    calls.length = 0;
+    const invoice = (body: Record<string, unknown> = {}) => post("/api/tg/pass/invoice", { bot: 2, feature: "numbers", initData: INIT, days: 30, ...body }, { authorization: `Bearer ${token}` });
+    answer = { ok: true, data: { link: "https://t.me/$AbC-123_x" } };
+    const res = await invoice();
+    expect(res.status).toBe(200);
+    expect((await json(res)).link).toBe("https://t.me/$AbC-123_x");
+    expect(calls[0]!.method).toBe("passInvoice");
+    expect(calls[0]!.args).toEqual({ bot: 2, feature: "numbers", initData: INIT, days: 30 });
+    expect(await verify(KEY, calls[0]!, Date.now())).toBe(true);
+    answer = { ok: true, data: { link: "https://evil.example/pay" } };
+    expect((await invoice()).status).toBe(502);
+    answer = { ok: false, error: "not_for_sale" };
+    expect((await invoice()).status).toBe(409);
+    answer = { ok: false, error: "unauthorized" };
+    expect((await invoice()).status).toBe(401);
+    expect((await invoice({ days: 7 })).status).toBe(400);
+    expect((await invoice({ bot: 3 })).status).toBe(401);
+    expect((await post("/api/tg/pass/invoice", { bot: 2, feature: "numbers", initData: INIT, days: 30 })).status).toBe(401);
   });
 });

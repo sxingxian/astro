@@ -151,3 +151,30 @@ export const secureStorage = {
     return (await ask("web_app_secure_storage_save_key", "secure_storage_key_saved", "secure_storage_failed", { key, value })) !== null;
   }
 };
+
+export type InvoiceStatus = "paid" | "cancelled" | "failed" | "pending";
+const INVOICE_LINK = /^https:\/\/t\.me\/(?:\$|invoice\/)([A-Za-z0-9_-]{1,128})$/;
+
+/**
+ * Opens Telegram's own payment sheet for an invoice link (Mini Apps 6.1) and resolves when it closes. "failed" also
+ * when this Telegram app can't open it, or never answers (10 minutes).
+ */
+export function openInvoice(link: string): Promise<InvoiceStatus> {
+  const slug = INVOICE_LINK.exec(link)?.[1];
+  if (!slug || !launch || !atLeast("6.1")) return Promise.resolve("failed");
+  return new Promise((resolve) => {
+    const finish = (s: InvoiceStatus) => {
+      clearTimeout(timer);
+      handlers.get("invoice_closed")?.delete(h);
+      resolve(s);
+    };
+    const h: Handler = (d) => {
+      if (d.slug !== slug) return;
+      finish(d.status === "paid" || d.status === "cancelled" || d.status === "pending" ? d.status : "failed");
+    };
+    const timer = setTimeout(() => finish("failed"), 10 * 60_000);
+    if (!handlers.has("invoice_closed")) handlers.set("invoice_closed", new Set());
+    handlers.get("invoice_closed")!.add(h);
+    if (!post("web_app_open_invoice", { slug })) finish("failed");
+  });
+}

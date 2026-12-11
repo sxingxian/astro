@@ -1,19 +1,21 @@
-import type { StoredBirth } from "@astro/ziwei";
+import type { Palace, StoredBirth } from "@astro/ziwei";
 import { useEffect, useMemo, useState } from "react";
 import { localTimeZone } from "@/lib/client";
 import { Loading } from "../data";
 import { useSession, useTitle } from "../session";
-import { BackToChat, Remember, TgFrame, TgGate, TgHeader } from "../tg/Frame";
-import { useTgSession } from "../tg/session";
+import { BackToChat, Remember, stars, TgFrame, TgGate, TgHeader } from "../tg/Frame";
+import { buyPass, tgPost, useTgSession, type TgPass, type TgState } from "../tg/session";
 import { secureStorage } from "../tg/telegram";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
+import { DailyInsight } from "../ziwei/DailyInsight";
 import { MonthReading } from "../ziwei/MonthReading";
 
 // Zi Wei Dou Shu inside Telegram (a Metadosi bot's Mini App). The chart and this month's reading are worked out here,
 // on the phone, from Astro's published text, exactly as for a guest. The server is asked only who this is. Birth
 // details are remembered only in Telegram's secure storage on the phone, and only when the person ticks Remember.
+// With a Daily pass (bought for Stars in the bot), the daily insight's lines come from the server; the chart never does.
 
 const KEY = "astro_ziwei_birth";
 
@@ -28,8 +30,28 @@ function readBirth(raw: string | null): StoredBirth | null {
   }
 }
 
-function Chart() {
+function Chart({ token, pass, refresh }: { token: string; pass: TgPass; refresh: () => Promise<TgState> }) {
   const { t } = useSession();
+  const [lines, setLines] = useState<Record<Palace, string> | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!pass.active) return;
+    let live = true;
+    void tgPost<{ lines: Record<Palace, string> }>("/api/tg/ziwei/day", token, { timeZone: localTimeZone(), locale: t.locale === "zh" ? "zh" : "en" }).then((r) => {
+      if (live && r.ok) setLines(r.data.lines);
+    });
+    return () => {
+      live = false;
+    };
+  }, [token, pass.active, t.locale]);
+  const buy = async (days: 14 | 30) => {
+    setWaiting(false);
+    const r = await buyPass("ziwei", token, days, refresh);
+    if (r === "expired") setExpired(true);
+    if (r === "waiting") setWaiting(true);
+    return r === "failed" || r === "paused" ? t("app.chart.pass_paused") : null;
+  };
   // undefined: still reading the phone's storage.
   const [birth, setBirth] = useState<StoredBirth | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
@@ -51,6 +73,14 @@ function Chart() {
   }, [built]);
 
   if (birth === undefined) return <Loading />;
+  if (expired) {
+    return (
+      <>
+        <p role="status" className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm leading-relaxed text-moon">{t("app.tg.expired")}</p>
+        <BackToChat />
+      </>
+    );
+  }
 
   const show = (b: StoredBirth) => {
     if (!chartFor(b)) return setError(t("app.chart.error_date"));
@@ -90,6 +120,12 @@ function Chart() {
       <TgHeader eyebrow={t("app.chart.eyebrow")} title={t("app.chart.title")} />
       <ChartGrid chart={built.chart} now={month.timing} />
       <MonthReading chart={built.chart} month={month} />
+      <DailyInsight
+        chart={built.chart}
+        today={localToday(localTimeZone())}
+        now={month.timing}
+        tg={{ active: pass.active, prices: pass.prices, lines, priceText: stars, buy, waiting }}
+      />
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.chart.footer")}</p>
       <p className="m-0 text-[12.5px] leading-relaxed text-haze">{t("app.tg.ziwei_privacy")}</p>
       <div className="flex flex-wrap gap-2 border-t border-nebula pt-5">
@@ -104,6 +140,6 @@ function Chart() {
 export default function TgZiwei() {
   const { t, features } = useSession();
   useTitle(t("app.chart.meta"));
-  const state = useTgSession("ziwei");
-  return <TgFrame>{features?.ziwei ? <TgGate state={state}>{() => <Chart />}</TgGate> : <TgGate state={{ status: "off" }}>{() => null}</TgGate>}</TgFrame>;
+  const { state, refresh } = useTgSession("ziwei");
+  return <TgFrame>{features?.ziwei ? <TgGate state={state}>{(token, pass) => <Chart token={token} pass={pass} refresh={refresh} />}</TgGate> : <TgGate state={{ status: "off" }}>{() => null}</TgGate>}</TgFrame>;
 }
