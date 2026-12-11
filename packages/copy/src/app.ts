@@ -1627,4 +1627,11 @@ export const app = {
   "app.tg.numbers_privacy": { group: "Telegram", label: "Numbers privacy note", where: "Telegram Numbers page", default: "Your birth date goes to Astro only to work out today's numbers. It isn't stored there. No AI is used.", max: L },
   "app.tg.adult": { group: "Telegram", label: "18 or older tick", where: "Telegram Numbers set-up", default: "I'm 18 or older.", max: M },
   "app.tg.see_numbers": { group: "Telegram", label: "Show my numbers", where: "Telegram Numbers set-up button", default: "Show my numbers", max: S },
+  "app.tg.ask_title": { group: "Telegram", label: "AI reading: title", where: "Telegram Zi Wei page, under the chart", default: "An AI reading", max: S },
+  "app.tg.ask_intro": { group: "Telegram", label: "AI reading: intro", where: "Telegram Zi Wei page, under the chart", default: "Pick what it should read and pay with Stars. The reading arrives in the chat in a few minutes.", max: L },
+  "app.tg.ask_note": { group: "Telegram", label: "AI reading: what's sent", where: "Telegram Zi Wei page, above the price", default: "Astro's AI gets only the finished chart and your question, never your birth details. Two more AIs check the reading. If it can't be finished, your Stars come back by themselves.", max: L },
+  "app.tg.ask_sent": { group: "Telegram", label: "AI reading: paid", where: "Telegram Zi Wei page, after paying", default: "Thank you. Astro is writing and checking your reading. It will arrive in the chat in a few minutes.", max: L },
+  "app.tg.ask_limit": { group: "Telegram", label: "AI reading: daily limit", where: "Telegram Zi Wei page", default: "That's all the AI readings for today. Please try again tomorrow.", max: M },
+  "app.tg.ask_paused": { group: "Telegram", label: "AI reading: resting", where: "Telegram Zi Wei page", default: "AI readings are resting just now. Nothing was charged. Please try again later.", max: M },
+  "app.tg.ask_failed": { group: "Telegram", label: "AI reading: didn't go through", where: "Telegram Zi Wei page", default: "That didn't go through, and nothing was charged. Please try again.", max: M },
 } as const satisfies Record<`app.${string}`, EntrySpec>;

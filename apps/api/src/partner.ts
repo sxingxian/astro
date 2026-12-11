@@ -2,7 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { DrawError } from "@astro/app-core/draw/errors";
 import { forgetPartnerPerson, getReading, pick, startPartnerDraw, type Actor } from "@astro/app-core/draw/service";
 import { drawnCards } from "@astro/app-core/paid/cards";
-import { forgetPartnerOrders, insightStatus, orderInsight, partnerCardsPicked, PARTNER_QUESTION_MAX, quoteInsight, type InsightRefusal } from "@astro/app-core/paid/partner";
+import { forgetPartnerOrders, insightStatus, orderInsight, partnerCardsPicked, payPartnerZiwei, PARTNER_QUESTION_MAX, quoteInsight, type InsightRefusal } from "@astro/app-core/paid/partner";
 import type { Send } from "@astro/app-core/paid/types";
 import type { AnyDb } from "@astro/db";
 import { isTimeZone } from "@astro/draw";
@@ -47,7 +47,10 @@ const Args = {
       timeZone: Zone
     })
     .strict(),
-  insightStatus: z.object({ person: Subject, orderId: z.uuid() }).strict()
+  insightStatus: z.object({ person: Subject, orderId: z.uuid() }).strict(),
+  // A Zi Wei AI reading (Metadosi step 3): the order was made from Astro's page in Telegram (routes/tg.ts) with the
+  // chart; the partner says it's paid, and it goes to writing. The outcome comes back like a tarot one (insightStatus).
+  payZiwei: z.object({ person: Subject, orderId: z.uuid(), charge: z.string().regex(/^[\x21-\x7e]{1,255}$/), stars: z.number().int().min(1).max(100_000) }).strict()
 } as const;
 export type Method = keyof typeof Args;
 
@@ -132,6 +135,14 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
       const a = args.data as z.infer<typeof Args.insightStatus>;
       const r = await insightStatus(deps.db, `${PARTNER}:${a.person}`, a.orderId);
       return r ? { ok: true, data: r } : { ok: false, error: "not_found" };
+    }
+    // A paid Zi Wei order is accepted even if switched off or paused meanwhile: the person has paid, and if it can't be
+    // written the usual refund follows. Refused (so the partner refunds) only when there's no order for this payment.
+    if (method === "payZiwei") {
+      if (!deps.send) return { ok: false, error: "paused" };
+      const a = args.data as z.infer<typeof Args.payZiwei>;
+      const r = await payPartnerZiwei(deps.db, deps.send, `${PARTNER}:${a.person}`, a, new Date(deps.now()));
+      return r.ok ? { ok: true, data: { orderId: a.orderId, status: r.status } } : { ok: false, error: r.refused };
     }
     if (!on) return { ok: false, error: "off" };
     if (paused) return { ok: false, error: "maintenance" };

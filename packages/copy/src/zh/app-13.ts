@@ -17,4 +17,11 @@ export const zhApp13: Partial<Record<keyof typeof app, string>> = {
   "app.tg.numbers_privacy": "你的出生日期只会发送给 Astro 来计算今天的数字，不会被保存，也不使用 AI。",
   "app.tg.adult": "我已年满 18 岁。",
   "app.tg.see_numbers": "查看我的数字",
+  "app.tg.ask_title": "AI 解读",
+  "app.tg.ask_intro": "选择要解读的内容，用 Telegram 星星付款。几分钟后解读会发到聊天里。",
+  "app.tg.ask_note": "Astro 的 AI 只会收到排好的命盘和你的问题，不会收到你的出生资料。另外两个 AI 会检查解读。如果无法完成，你的星星会自动退回。",
+  "app.tg.ask_sent": "谢谢。Astro 正在撰写并检查你的解读，几分钟后会发到聊天里。",
+  "app.tg.ask_limit": "今天的 AI 解读已经用完了。请明天再试。",
+  "app.tg.ask_paused": "AI 解读暂时休息中，没有扣款。请稍后再试。",
+  "app.tg.ask_failed": "没有成功，也没有扣款。请再试一次。",
 };

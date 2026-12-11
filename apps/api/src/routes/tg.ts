@@ -1,6 +1,9 @@
 import { saveSchema, toProfile, weightsFor } from "@astro/app-core/numbers";
 import { isTimeZone, localDay } from "@astro/draw";
+import { createPartnerZiwei, quoteZiwei } from "@astro/app-core/paid/partner";
+import { sealSnapshot, timingSchema } from "@astro/app-core/paid/ziwei";
 import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
+import { chartProblems, MAX_CHART_JSON, type ZiweiChart } from "@astro/ziwei";
 import { personalNumbers } from "@astro/numbers";
 import { getSettings } from "@astro/server";
 import { z } from "zod";
@@ -36,7 +39,8 @@ const LaunchAnswer = z.object({
   person: z.uuid(),
   lang: z.string().max(16).nullable().optional(),
   pass: z.object({ endsOn: z.string().regex(DAY), daysLeft: z.number().int().min(1).max(10_000) }).nullable().optional(),
-  prices: z.object({ 14: Stars, 30: Stars }).optional()
+  prices: z.object({ 14: Stars, 30: Stars }).optional(),
+  readings: z.object({ decade: Stars, year: Stars, question: Stars }).optional()
 });
 
 const enc = new TextEncoder();
@@ -108,6 +112,14 @@ const bearer = (c: C) => c.req.header("authorization")?.match(/^Bearer (\S+)$/)?
 
 const NumbersBody = saveSchema.extend({ timeZone: z.string().max(64).refine(isTimeZone) }).strict();
 const InvoiceBody = SessionBody.extend({ days: z.union([z.literal(14), z.literal(30)]) });
+const OrderBody = SessionBody.omit({ feature: true }).extend({
+  scope: z.enum(["decade", "year", "question"]),
+  question: z.string().max(280),
+  chart: z.unknown(),
+  timing: timingSchema,
+  timeZone: z.string().max(64).refine(isTimeZone),
+  locale: z.enum(["en", "zh"])
+}).strict();
 const DayBody = z.strictObject({ timeZone: z.string().max(64).refine(isTimeZone), locale: z.enum(["en", "zh"]) });
 
 /** The session's pass, if it covers `today` (the page's local date): its last day and the days left, today included. */
@@ -135,11 +147,11 @@ export function tgRoutes(app: App) {
       }
       const answer = LaunchAnswer.safeParse(res.data);
       if (!answer.success) return fail(c, 502, "server_error");
-      const { person, lang, pass, prices } = answer.data;
+      const { person, lang, pass, prices, readings } = answer.data;
       const exp = Math.floor(c.get("now")() / 1000) + TG_SESSION_S;
       const token = await signSession(key, { person, feature, bot, exp, passUntil: pass?.endsOn ?? null });
       c.header("cache-control", "no-store");
-      return c.json({ token, expiresAt: new Date(exp * 1000).toISOString(), lang: lang ?? null, pass: pass ?? null, prices: prices ?? { 14: null, 30: null } });
+      return c.json({ token, expiresAt: new Date(exp * 1000).toISOString(), lang: lang ?? null, pass: pass ?? null, prices: prices ?? { 14: null, 30: null }, readings: readings ?? { decade: null, year: null, question: null } });
     } catch (e) {
       console.error("astro-api: tg session failed", e instanceof Error ? e.name : "error");
       return fail(c, 500, "server_error");
@@ -191,6 +203,50 @@ export function tgRoutes(app: App) {
       return c.json({ lines: dayLeanOnWith(body.locale), endsOn: pass.endsOn });
     } catch (e) {
       return failure(c, e);
+    }
+  });
+
+  /**
+   * A Zi Wei AI reading for Stars (Metadosi step 3): the chart and today's timing from the phone, the scope and a
+   * question. Checked here first (chart shape, safety screen, on sale, limits); then Metadosi checks the launch data
+   * again and makes the Stars invoice at the bot's price (`ziweiInvoice`); then the order waits here, sealed, for the
+   * payment (`payZiwei`). The reading is written and checked as in the app, and Metadosi sends it in the chat.
+   */
+  app.post("/tg/ziwei/order", async (c) => {
+    try {
+      if (!sameOrigin(c)) return fail(c, 403, "forbidden");
+      if (await limited(c)) return fail(c, 429, "rate_limited");
+      const key = partnerKeyOf(c);
+      const env = c.get("env");
+      if (!key || !c.env?.METADOSI || !env.ziweiKey) return fail(c, 503, "not_connected");
+      const body = OrderBody.safeParse(await c.req.json().catch(() => null));
+      if (!body.success) return fail(c, 400, "invalid_input");
+      const { bot, initData, scope, question, chart, timing, timeZone, locale } = body.data;
+      const now = new Date(c.get("now")());
+      const session = await readSession(key, bearer(c), "ziwei", now.getTime());
+      if (!session || session.bot !== bot) return fail(c, 401, "session_expired");
+      if (!(await featureOn(c, "ziwei"))) return fail(c, 404, "off");
+      const today = localDay(now, timeZone);
+      if (JSON.stringify(chart ?? null).length > MAX_CHART_JSON || chartProblems(chart, today).length) return fail(c, 400, "invalid_chart");
+      if (!env.paid) return fail(c, 409, "paused");
+      const db = c.get("db")();
+      const subject = `${PARTNER}:${session.person}`;
+      const quote = await quoteZiwei(db, subject, scope, question, now);
+      if (!quote.ok) return fail(c, quote.refused === "support" ? 422 : 409, quote.refused);
+      const orderId = crypto.randomUUID();
+      const res = await askPartner(c.env.METADOSI, key, "ziweiInvoice", { bot, feature: "ziwei", initData, scope, orderId });
+      const data = res?.data as { link?: unknown; stars?: unknown } | undefined;
+      if (res?.ok !== true || typeof data?.link !== "string" || !INVOICE_LINK.test(data.link) || typeof data.stars !== "number" || !Number.isInteger(data.stars) || data.stars < 1 || data.stars > 10_000) {
+        const code = res?.error === "unauthorized" || res?.error === "bad_request" ? "session_expired" : res?.error === "not_for_sale" || res?.error === "off" ? "paused" : res?.error === "limit" || res?.error === "rate_limited" ? "limit" : "server_error";
+        return fail(c, code === "session_expired" ? 401 : code === "server_error" ? 502 : 409, code);
+      }
+      const sealed = await sealSnapshot(env.ziweiKey, orderId, { chart: chart as ZiweiChart, timing, asOf: today });
+      await createPartnerZiwei(db, subject, { orderId, scope, question, sealed, stars: data.stars, timeZone, locale }, now);
+      c.header("cache-control", "no-store");
+      return c.json({ link: data.link });
+    } catch (e) {
+      console.error("astro-api: tg ziwei order failed", e instanceof Error ? e.name : "error");
+      return fail(c, 500, "server_error");
     }
   });
 

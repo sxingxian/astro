@@ -1,16 +1,19 @@
-import type { Palace, StoredBirth } from "@astro/ziwei";
+import { palaceText, ziweiLibrary } from "@astro/meanings/ziwei";
+import { BRANCH_ZH, BRANCHES, STEM_ZH, type Palace, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
+import type { Timing } from "@astro/ziwei/engine";
 import { useEffect, useMemo, useState } from "react";
 import { localTimeZone } from "@/lib/client";
 import { Loading } from "../data";
 import { useSession, useTitle } from "../session";
 import { BackToChat, Remember, stars, TgFrame, TgGate, TgHeader } from "../tg/Frame";
-import { buyPass, tgPost, useTgSession, type TgPass, type TgState } from "../tg/session";
+import { buyPass, orderZiwei, tgPost, useTgSession, type OrderOutcome, type TgPass, type TgReadings, type TgState, type ZiweiScope } from "../tg/session";
 import { secureStorage } from "../tg/telegram";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
 import { DailyInsight } from "../ziwei/DailyInsight";
 import { MonthReading } from "../ziwei/MonthReading";
+import { AskState } from "./Ask";
 
 // Zi Wei Dou Shu inside Telegram (a Metadosi bot's Mini App). The chart and this month's reading are worked out here,
 // on the phone, from Astro's published text, exactly as for a guest. The server is asked only who this is. Birth
@@ -30,7 +33,89 @@ function readBirth(raw: string | null): StoredBirth | null {
   }
 }
 
-function Chart({ token, pass, refresh }: { token: string; pass: TgPass; refresh: () => Promise<TgState> }) {
+/**
+ * A Zi Wei AI reading for Stars: this ten-year period, this year or a question. Only the finished chart and today's
+ * timing are sent; the reading is written and checked at Astro and arrives in the chat.
+ */
+function AskAi({ token, chart, timing, readings, onExpired }: { token: string; chart: ZiweiChart; timing: Timing; readings: TgReadings; onExpired: () => void }) {
+  const { t } = useSession();
+  const scopes = (["decade", "year", "question"] as const).filter((s) => readings[s] !== null);
+  const [scope, setScope] = useState<ZiweiScope>(scopes[0] ?? "decade");
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<OrderOutcome | null>(null);
+  if (!scopes.length) return null;
+  const price = readings[scope];
+  const lib = ziweiLibrary(t.locale === "zh" ? "zh" : "en");
+  const palaceOf = (b: (typeof BRANCHES)[number]) => palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name;
+  const note =
+    scope === "decade"
+      ? t("app.chart.scope_decade_note", { from: String(timing.decade.range[0]), to: String(timing.decade.range[1]), palace: palaceOf(timing.decade.branch) })
+      : scope === "year"
+        ? t("app.chart.scope_year_note", { year: `${STEM_ZH[timing.year.stem]}${BRANCH_ZH[timing.year.yearBranch]}`, palace: palaceOf(timing.year.branch) })
+        : t("app.chart.scope_question_note");
+  const pay = async () => {
+    if (busy || price === null || (scope === "question" && !question.trim())) return;
+    setBusy(true);
+    setOutcome(null);
+    const r = await orderZiwei(token, { scope, question, chart, timing: { decade: timing.decade, year: timing.year }, locale: t.locale === "zh" ? "zh" : "en" });
+    setBusy(false);
+    if (r === "expired") return onExpired();
+    setOutcome(r === "cancelled" ? null : r);
+  };
+  if (outcome === "sent") {
+    return (
+      <section className="flex flex-col gap-3 rounded-2xl border border-nebula bg-ink p-4">
+        <h2 className="m-0 font-display text-2xl font-medium">{t("app.tg.ask_title")}</h2>
+        <p role="status" className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm leading-relaxed text-moon">{t("app.tg.ask_sent")}</p>
+        <BackToChat />
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby="tg-ask" className="flex flex-col gap-4 rounded-2xl border border-nebula bg-ink p-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="tg-ask" className="m-0 font-display text-2xl font-medium">{t("app.tg.ask_title")}</h2>
+        <p className="m-0 text-sm leading-relaxed text-haze">{t("app.tg.ask_intro")}</p>
+      </div>
+      {scopes.length > 1 ? (
+        <div role="radiogroup" aria-label={t("app.chart.ask_what")} className={`glass grid gap-0.5 rounded-full p-[3px] ${scopes.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+          {scopes.map((s) => (
+            <button key={s} type="button" role="radio" aria-checked={s === scope} onClick={() => (setScope(s), setOutcome(null))} className={`min-h-10 rounded-full border-0 text-sm font-medium text-moon ${s === scope ? "glass-lens" : "bg-transparent"}`}>
+              {t(`app.chart.scope_${s}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <p className="m-0 text-[13px] leading-relaxed text-haze">{note}</p>
+      {scope === "question" ? (
+        <div className="field">
+          <label htmlFor="tg-zw-q">{t("app.chart.ask_question")}</label>
+          <textarea id="tg-zw-q" className="input min-h-[84px] resize-none py-2.5" rows={3} maxLength={280} value={question} onChange={(e) => (setQuestion(e.target.value), setOutcome(null))} />
+        </div>
+      ) : null}
+      <p className="m-0 text-[12.5px] leading-relaxed text-haze">{t("app.tg.ask_note")}</p>
+      {outcome === "support" ? (
+        <AskState state="support" limit={0} resetsAt="" onEdit={() => (setOutcome(null), setQuestion(""))} />
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {price !== null ? (
+            <div className="flex justify-between text-sm text-haze">
+              <span>{t(`app.chart.ask_name_${scope}`)}</span>
+              <span className="text-moon">{stars(price)}</span>
+            </div>
+          ) : null}
+          {outcome ? <p role="alert" className="m-0 text-sm text-error">{t(outcome === "limit" ? "app.tg.ask_limit" : outcome === "paused" ? "app.tg.ask_paused" : "app.tg.ask_failed")}</p> : null}
+          <button type="button" disabled={busy || price === null || (scope === "question" && !question.trim())} onClick={() => void pay()} className="btn-primary min-h-12">
+            {t("app.chart.pass_buy")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Chart({ token, pass, readings, refresh }: { token: string; pass: TgPass; readings: TgReadings; refresh: () => Promise<TgState> }) {
   const { t } = useSession();
   const [lines, setLines] = useState<Record<Palace, string> | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -126,6 +211,7 @@ function Chart({ token, pass, refresh }: { token: string; pass: TgPass; refresh:
         now={month.timing}
         tg={{ active: pass.active, prices: pass.prices, lines, priceText: stars, buy, waiting }}
       />
+      <AskAi token={token} chart={built.chart} timing={month.timing} readings={readings} onExpired={() => setExpired(true)} />
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.chart.footer")}</p>
       <p className="m-0 text-[12.5px] leading-relaxed text-haze">{t("app.tg.ziwei_privacy")}</p>
       <div className="flex flex-wrap gap-2 border-t border-nebula pt-5">
@@ -141,5 +227,5 @@ export default function TgZiwei() {
   const { t, features } = useSession();
   useTitle(t("app.chart.meta"));
   const { state, refresh } = useTgSession("ziwei");
-  return <TgFrame>{features?.ziwei ? <TgGate state={state}>{(token, pass) => <Chart token={token} pass={pass} refresh={refresh} />}</TgGate> : <TgGate state={{ status: "off" }}>{() => null}</TgGate>}</TgFrame>;
+  return <TgFrame>{features?.ziwei ? <TgGate state={state}>{(token, pass, readings) => <Chart token={token} pass={pass} readings={readings} refresh={refresh} />}</TgGate> : <TgGate state={{ status: "off" }}>{() => null}</TgGate>}</TgFrame>;
 }

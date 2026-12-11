@@ -137,13 +137,89 @@ export async function untoldOrders(db: AnyDb, now: Date, limit: number): Promise
 
 /**
  * Forget: a partner person's finished orders keep only their payment record (stars, status, dates), as the app keeps
- * payments; the question and the insight go. An order still being written is left to finish first.
+ * payments; the question and the insight go, and a Zi Wei order's sealed chart is replaced with random bytes nobody can
+ * open (the column can't be empty for a Zi Wei row). An order still being written, or waiting for its payment, is left
+ * to finish first.
  */
 export async function forgetPartnerOrders(db: AnyDb, subject: string): Promise<number> {
   const rows = await db
     .update(pr)
-    .set({ question: "", draft: null, checks: null })
-    .where(and(eq(pr.partnerSubject, subject), inArray(pr.status, ["ready", "refunded", "refunding"])))
+    .set({
+      question: "",
+      draft: null,
+      checks: null,
+      ziweiSealed: sql`case when ${pr.service} = 'ziwei' then decode(md5(random()::text) || md5(random()::text), 'hex') else ${pr.ziweiSealed} end`
+    })
+    .where(and(eq(pr.partnerSubject, subject), inArray(pr.status, ["ready", "refunded", "refunding", "expired"])))
     .returning({ id: pr.id });
   return rows.length;
+}
+
+/* ---------- Zi Wei AI readings for a partner person (Metadosi step 3, 11 Dec) ---------- */
+
+export type ZiweiPartnerScope = "decade" | "year" | "question";
+
+/**
+ * Whether a partner person may order a Zi Wei AI reading now, before any invoice: the question passes the safety
+ * screen, Zi Wei AI readings are on sale in Astro, the AI services are up, and the shared partner limit isn't reached.
+ */
+export async function quoteZiwei(db: AnyDb, subject: string, scope: ZiweiPartnerScope, question: string, now: Date): Promise<{ ok: true } | { ok: false; refused: InsightRefusal }> {
+  if (scope === "question" && (!question.trim() || screenQuestion(question) === "support")) return { ok: false, refused: "support" };
+  const { ziwei_ai_on_sale: onSale } = await getSettings(db, ["ziwei_ai_on_sale"] as const);
+  if (!onSale) return { ok: false, refused: "paused" };
+  return quoteInsight(db, subject, scope === "question" ? question : "decade", now);
+}
+
+/**
+ * A Zi Wei order waiting for its Stars: the chart (sealed, as the app seals one) and today's timing, from the person's
+ * phone. Payment then comes through the partner (`payPartnerZiwei`); unpaid ones expire after an hour like any checkout.
+ */
+export async function createPartnerZiwei(
+  db: AnyDb,
+  subject: string,
+  input: { orderId: string; scope: ZiweiPartnerScope; question: string; sealed: Uint8Array; stars: number; timeZone: string; locale: "en" | "zh" },
+  now: Date
+): Promise<void> {
+  await db.insert(pr).values({
+    id: input.orderId,
+    partnerSubject: subject,
+    kind: "ai",
+    service: "ziwei",
+    ziweiScope: input.scope,
+    ziweiSealed: input.sealed,
+    spread: null,
+    question: input.scope === "question" ? input.question.trim() : "",
+    currency: "xtr",
+    amountMinor: input.stars,
+    stripeMode: "live",
+    timeZone: input.timeZone,
+    localDay: localDay(now, input.timeZone),
+    locale: input.locale,
+    held: false,
+    createdAt: now,
+    progressAt: now
+  });
+}
+
+/**
+ * The partner was paid for a Zi Wei order: it goes straight to writing (no cards). Idempotent on the charge id; refused
+ * when the order isn't this person's, isn't waiting for this payment, or the charge belongs to another order.
+ */
+export async function payPartnerZiwei(
+  db: AnyDb,
+  send: Send,
+  subject: string,
+  input: { orderId: string; charge: string; stars: number },
+  now: Date
+): Promise<{ ok: true; status: InsightStatus } | { ok: false; refused: "exists" | "not_found" }> {
+  const [had] = await db.select({ id: pr.id, status: pr.status, subject: pr.partnerSubject }).from(pr).where(eq(pr.partnerCharge, input.charge));
+  if (had) return had.id === input.orderId && had.subject === subject ? { ok: true, status: statusOf(had.status) } : { ok: false, refused: "exists" };
+  const moved = await db
+    .update(pr)
+    .set({ partnerCharge: input.charge, status: "writing", step: "write", tries: 0, paidAt: now, progressAt: now })
+    .where(and(eq(pr.id, input.orderId), eq(pr.partnerSubject, subject), eq(pr.service, "ziwei"), eq(pr.amountMinor, input.stars), inArray(pr.status, ["awaiting_payment", "expired"]), isNull(pr.partnerCharge)))
+    .returning({ id: pr.id });
+  if (!moved.length) return { ok: false, refused: "not_found" };
+  await send({ readingId: input.orderId, step: "write", tries: 0 });
+  return { ok: true, status: "writing" };
 }
