@@ -281,6 +281,13 @@
       "when": 1796859932118,
       "tag": "0039_numbers_weights",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796997238969,
+      "tag": "0040_partner_credit",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,8 @@ export const PARTNER = "metadosi";
 const MAX_SKEW_MS = 60_000;
 
 const Subject = z.uuid();
+/** Metadosi's id for one use of a card-bought reading. Stars charges never look like this. */
+const CREDIT_CHARGE = /^mdc_[A-Za-z0-9_-]{43}$/;
 const Zone = z.string().max(64).refine(isTimeZone);
 const Question = z.string().trim().min(1).max(PARTNER_QUESTION_MAX);
 const Args = {
@@ -42,11 +44,16 @@ const Args = {
       spread: z.enum(["one", "three"]),
       question: Question,
       charge: z.string().regex(/^[\x21-\x7e]{1,255}$/),
-      stars: z.number().int().min(1).max(100_000),
+      // Paid in Stars (the Telegram charge id), or with a reading bought from Metadosi by card: `credit` is that
+      // reading's share of the pack price in SGD cents, and the charge is Metadosi's credit-use id (mdc_…).
+      stars: z.number().int().min(1).max(100_000).optional(),
+      credit: z.object({ currency: z.literal("sgd"), minor: z.number().int().min(1).max(100_000) }).strict().optional(),
       deck: z.enum(["astro", "astro_marseille"]),
       timeZone: Zone
     })
-    .strict(),
+    .strict()
+    .refine((a) => (a.stars === undefined) !== (a.credit === undefined), "pay one way")
+    .refine((a) => (a.credit !== undefined) === CREDIT_CHARGE.test(a.charge), "credit charge"),
   insightStatus: z.object({ person: Subject, orderId: z.uuid() }).strict(),
   // A Zi Wei AI reading (Metadosi step 3): the order was made from Astro's page in Telegram (routes/tg.ts) with the
   // chart; the partner says it's paid, and it goes to writing. The outcome comes back like a tarot one (insightStatus).
@@ -171,7 +178,8 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
         const q = await quoteInsight(deps.db, subject, a.question.trim(), now);
         return q.ok ? { ok: true, data: {} } : { ok: false, error: q.refused };
       }
-      const o = await orderInsight(deps.db, subject, a, now);
+      const paid = a.credit ? { currency: "sgd" as const, minor: a.credit.minor } : { currency: "xtr" as const, minor: a.stars! };
+      const o = await orderInsight(deps.db, subject, { spread: a.spread, question: a.question, charge: a.charge, paid, deck: a.deck, timeZone: a.timeZone }, now);
       return o.ok ? { ok: true, data: { orderId: o.orderId, sessionId: o.sessionId, status: o.status } } : { ok: false, error: o.refused };
     }
     // getReading: the reading with Astro's published meanings, and the shuffle's reveal once it's complete.

@@ -11,7 +11,7 @@ import type { Send } from "./types";
 
 /**
  * A partner's paid reading (spec 2026-12-10, revised): a partner person asks a question, picks 1 or 3 cards and pays in
- * Telegram Stars on the partner's side. Astro then shuffles a new deck for it (a `paid` draw, not the free daily one),
+ * Telegram Stars on the partner's side, or uses a reading they bought from the partner by card (11 Dec). Astro then shuffles a new deck for it (a `paid` draw, not the free daily one),
  * the person picks through the partner, and Astro runs its usual writer and two checkers; there's no Stripe and no
  * email. The partner is told when it's ready or refunded (it fetches the result itself) and refunds the Stars on a refund.
  */
@@ -24,6 +24,12 @@ export const PARTNER_QUESTION_MAX = 280;
 export type InsightRefusal = "paused" | "limit" | "support" | "exists";
 export type InsightStatus = "picking" | "writing" | "ready" | "refunded";
 export type PartnerSpread = "one" | "three";
+/**
+ * How the partner was paid for a reading: Telegram Stars (xtr, whole Stars; the charge is Telegram's charge id), or a
+ * reading the person bought from the partner by card (sgd cents, that reading's share of the pack price; the charge
+ * is the partner's credit-use id, mdc_…). Either way Astro never takes or returns the money: the partner does.
+ */
+export type PartnerPaid = { currency: "xtr" | "sgd"; minor: number };
 
 const pr = schema.paidReading;
 const DAY_MS = 24 * 60 * 60_000;
@@ -51,7 +57,7 @@ export async function quoteInsight(db: AnyDb, subject: string, question: string,
 export async function orderInsight(
   db: AnyDb,
   subject: string,
-  input: { spread: PartnerSpread; question: string; charge: string; stars: number; deck: DrawDeckId; timeZone: string },
+  input: { spread: PartnerSpread; question: string; charge: string; paid: PartnerPaid; deck: DrawDeckId; timeZone: string },
   now: Date
 ): Promise<{ ok: true; orderId: string; sessionId: string; status: InsightStatus } | { ok: false; refused: InsightRefusal }> {
   const existing = async () => {
@@ -73,7 +79,7 @@ export async function orderInsight(
       with r as (
         insert into paid_reading (partner_subject, partner_charge, kind, spread, question, currency, amount_minor, stripe_mode, status,
           draw_session_id, time_zone, local_day, locale, held, created_at, paid_at, progress_at)
-        values (${subject}, ${input.charge}, 'ai', ${input.spread}, ${question}, 'xtr', ${input.stars}, 'live', 'picking',
+        values (${subject}, ${input.charge}, 'ai', ${input.spread}, ${question}, ${input.paid.currency}, ${input.paid.minor}, 'live', 'picking',
           gen_random_uuid(), ${input.timeZone}, ${day}::date, 'en', false, ${at}::timestamptz, ${at}::timestamptz, ${at}::timestamptz)
         on conflict (partner_charge) do nothing
         returning id, draw_session_id
