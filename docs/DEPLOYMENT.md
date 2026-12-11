@@ -1391,3 +1391,20 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0028, Settings → Readings → Daily pass).
 
 **Check afterwards:** in the bot, as a signed-up person, open Numbers, buy a 14-day pass with Stars: the page shows today's top 5 lists within a few seconds. Open Zi Wei: the daily insight shows Lean on, Help and Go easy.
+
+## 57. Telegram pages: Zi Wei AI readings for Stars (Metadosi, step 3)
+
+> **Why:** owner decision (11 Dec): Zi Wei AI readings (this ten-year period, this year, or a question) are also sold inside the Metadosi bots, for Telegram Stars. Real-reader readings stay in the app only.
+
+**How it works, in short**
+
+- The chart is worked out on the person's phone, so the order starts on `/tg/ziwei`: the page sends `POST /api/tg/ziwei/order` with its token, Telegram's launch data, the scope, the question, the finished chart and today's decade and year timing. Never the birth details.
+- The api checks the chart's shape, the question (the same safety screen as the app), that **Zi Wei AI readings are on sale** (Portal setting, shared with the app) and the AI services, then asks Metadosi for a Stars invoice (`ziweiInvoice`, signed, launch data checked again). Only then is a `paid_reading` row created: `service ziwei`, `currency xtr`, the Stars price, the partner id, no user, the chart **sealed** with `ZIWEI_DATA_KEY` as for app orders, status `awaiting_payment` (expires after an hour like any checkout).
+- When the Stars arrive, Metadosi calls `payZiwei` (signed; idempotent on the Telegram charge id; accepted even if Telegram readings were switched off meanwhile, since the person has paid). The row goes to `writing` and the usual writer and two checkers run. Metadosi is told when it's ready or refunded and fetches it with `insightStatus`, then sends it in the chat. A failed reading is refunded in Stars by Metadosi.
+- Forget (a person's `forgetPerson`) also replaces a finished Zi Wei order's sealed chart with random bytes.
+
+**Before "merge":** nothing. No database change (`paid_reading` already allows partner Zi Wei rows), no new secret. `ZIWEI_DATA_KEY` must already be set (it is, for app readings).
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0029, Settings → Readings → Zi Wei → AI readings for Stars).
+
+**Check afterwards:** in the bot, as a signed-up person, open Zi Wei, build the chart, pick **This year** under **An AI reading**, pay with Stars. The page says the reading is on its way; within a few minutes the bot sends "Your Zi Wei reading · This year". In the Portal, the reading shows like other paid readings, with Stars as its currency.

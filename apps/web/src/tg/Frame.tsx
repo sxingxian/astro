@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Loading } from "../data";
 import { useSession } from "../session";
-import type { TgPass, TgState } from "./session";
+import type { TgPass, TgReadings, TgState } from "./session";
 import { closePage } from "./telegram";
 
 /** A /tg page's frame: no app tabs or menu (Telegram has its own top bar), the app's night sky and width. */
@@ -26,10 +26,10 @@ export const BackToChat = () => (
 );
 
 /** Until the session is known, and when the page can't be used: a short reason and the way back to the chat. */
-export function TgGate({ state, children }: { state: TgState; children: (token: string, pass: TgPass) => ReactNode }) {
+export function TgGate({ state, children }: { state: TgState; children: (token: string, pass: TgPass, readings: TgReadings) => ReactNode }) {
   const { t } = useSession();
   if (state.status === "loading") return <Loading />;
-  if (state.status === "ok") return <>{children(state.token, state.pass)}</>;
+  if (state.status === "ok") return <>{children(state.token, state.pass, state.readings)}</>;
   const text = t(state.status === "outside" ? "app.tg.outside" : state.status === "off" ? "app.tg.off" : "app.tg.failed");
   return (
     <div className="flex flex-col gap-4">
