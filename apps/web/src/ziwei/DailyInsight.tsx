@@ -20,16 +20,34 @@ interface PassInfo {
 }
 
 /**
+ * Inside Telegram (routes/TgZiwei.tsx): the pass comes from the bot's side at launch, its price is in Stars, buying opens
+ * Telegram's payment sheet, and there's no Journal to save to.
+ */
+export interface TgDaily {
+  active: PassInfo["active"];
+  prices: { 14: number | null; 30: number | null };
+  lines: Record<Palace, string> | null;
+  priceText: (n: number) => string;
+  /** Buys the pass; an error to show, or null. */
+  buy: (days: 14 | 30) => Promise<string | null>;
+  waiting: boolean;
+}
+
+/**
  * Z5: today's palace and the next five days for everyone with a chart; with a Daily pass, Lean on / Help / Go easy. The
  * day's Lean on lines come from the server, only with a pass; the rest is worked out here.
  */
-export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: string; now: Timing }) {
+export function DailyInsight({ chart, today, now, tg }: { chart: ZiweiChart; today: string; now: Timing; tg?: TgDaily }) {
   const { t } = useSession();
   const locale = t.locale === "zh" ? "zh" : "en";
   const lib = ziweiLibrary(locale);
-  const back = new URLSearchParams(window.location.search).get("pass") === "back";
-  const { data: pass } = useData<PassInfo>(back ? "/api/ziwei/pass?back=1" : "/api/ziwei/pass");
-  const { data: day } = useData<{ lines: Record<Palace, string>; endsOn: string }>(pass?.active ? "/api/ziwei/day" : null);
+  const back = tg ? tg.waiting : new URLSearchParams(window.location.search).get("pass") === "back";
+  const { data: appPass } = useData<PassInfo>(tg ? null : back ? "/api/ziwei/pass?back=1" : "/api/ziwei/pass");
+  const pass: PassInfo | null | undefined = tg
+    ? { active: tg.active, currency: "sgd", prices: tg.prices, state: tg.prices[14] !== null || tg.prices[30] !== null ? "open" : "paused" }
+    : appPass;
+  const { data: appDay } = useData<{ lines: Record<Palace, string>; endsOn: string }>(!tg && pass?.active ? "/api/ziwei/day" : null);
+  const day = tg ? (tg.lines ? { lines: tg.lines } : undefined) : appDay;
   const strip = useMemo(() => {
     try {
       return dayStrip(chart, today, 5);
@@ -53,6 +71,11 @@ export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: 
   const buy = async () => {
     setBusy(true);
     setError(null);
+    if (tg) {
+      const failed = await tg.buy(chosen === "d14" ? 14 : 30);
+      setBusy(false);
+      return void setError(failed);
+    }
     const res = await postJson<{ url?: string }>("/api/ziwei/pass/checkout", { days: chosen === "d14" ? 14 : 30 });
     if (res.ok && res.data.url) return window.location.assign(res.data.url);
     setBusy(false);
@@ -99,7 +122,7 @@ export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: 
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="m-0 text-[13px] text-haze">{left <= 1 ? t("app.chart.pass_last") : t("app.chart.pass_left", { n: String(left) })}</p>
-              <button
+              {tg ? null : <button
                 type="button"
                 disabled={saved}
                 onClick={() => {
@@ -109,7 +132,7 @@ export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: 
                 className="btn-ghost min-h-10 px-4 text-sm"
               >
                 {t(saved ? "app.chart.saved_day" : "app.chart.save_day")}
-              </button>
+              </button>}
             </div>
           </>
         ) : null
@@ -131,7 +154,7 @@ export function DailyInsight({ chart, today, now }: { chart: ZiweiChart; today: 
           {price !== null ? (
             <div className="flex justify-between text-sm text-haze">
               <span>{t(chosen === "d14" ? "app.chart.pass_name_d14" : "app.chart.pass_name_d30")}</span>
-              <span className="text-moon">{formatMoney(price, offer.currency)}</span>
+              <span className="text-moon">{tg ? tg.priceText(price) : formatMoney(price, offer.currency)}</span>
             </div>
           ) : null}
           {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}

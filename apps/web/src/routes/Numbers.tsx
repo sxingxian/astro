@@ -264,10 +264,19 @@ interface Pass {
   state: "open" | "paused";
 }
 
-type Full = PersonalResult & { pass: NonNullable<Pass["active"]> };
+export type Full = PersonalResult & { pass: NonNullable<Pass["active"]> };
 
-/** What the Daily pass adds, and buying one (board N2). The price comes from the server; Stripe takes the payment. */
-function PassList({ pass, waiting }: { pass: Pass; waiting: boolean }) {
+/**
+ * What the Daily pass adds, and buying one (board N2). The price comes from the server; Stripe takes the payment. In
+ * Telegram (routes/TgNumbers.tsx) the price is in Stars and `onBuy` opens Telegram's payment sheet instead.
+ */
+export function PassList({ pass, waiting, priceText, onBuy }: {
+  pass: { prices: Pass["prices"]; state: Pass["state"]; currency?: Pass["currency"] };
+  waiting: boolean;
+  priceText?: (amount: number) => string;
+  /** Telegram: buys the pass and says what went wrong, if anything. */
+  onBuy?: (days: 14 | 30) => Promise<"verify" | "failed" | null>;
+}) {
   const { t } = useSession();
   const [days, setDays] = useState<"14" | "30">(pass.prices["30"] !== null ? "30" : "14");
   const [busy, setBusy] = useState(false);
@@ -278,6 +287,11 @@ function PassList({ pass, waiting }: { pass: Pass; waiting: boolean }) {
   const buy = async () => {
     setBusy(true);
     setError(null);
+    if (onBuy) {
+      const failed = await onBuy(Number(days) as 14 | 30);
+      setBusy(false);
+      return void setError(failed);
+    }
     const res = await postJson<{ url: string }>("/api/pass/checkout", { days: Number(days) });
     const url = res.ok ? checkoutUrl(res.data.url) : null;
     if (url) return window.location.assign(url);
@@ -290,7 +304,8 @@ function PassList({ pass, waiting }: { pass: Pass; waiting: boolean }) {
       <div className="flex flex-col">
         <h2 id="pass-h" className="eyebrow m-0 mb-1 text-accent">{t("app.numbers.pass_title")}</h2>
         <ul className="m-0 list-none p-0">
-          {PASS_KEYS.map((k) => (
+          {/* Telegram has no page for other dates (nothing is kept there), so it isn't offered. */}
+          {PASS_KEYS.filter((k) => !onBuy || k !== "app.numbers.pass_date").map((k) => (
             <li key={k} className="flex min-h-11 items-center gap-3 border-b border-nebula text-haze">
               <Lock />
               <span className="text-sm text-moon">{t(k)}</span>
@@ -311,7 +326,7 @@ function PassList({ pass, waiting }: { pass: Pass; waiting: boolean }) {
           {price !== null ? (
             <p className="m-0 flex justify-between text-sm text-haze">
               <span>{t(days === "14" ? "app.numbers.pass_name_14" : "app.numbers.pass_name_30")}</span>
-              <span className="text-moon">{formatMoney(price, pass.currency)}</span>
+              <span className="text-moon">{priceText ? priceText(price) : formatMoney(price, pass.currency ?? "sgd")}</span>
             </p>
           ) : null}
           <button type="button" disabled={busy || price === null} onClick={() => void buy()} className="btn-primary min-h-12">{t("app.numbers.pass_buy")}</button>
@@ -515,14 +530,19 @@ const useWide = () =>
 
 /** With a Daily pass (boards N3, N7): the top 5 in both formats, the reasons, the core numbers and the week ahead. */
 function PassNumbers() {
+  const { data, error } = useData<Full>("/api/numbers/today/full");
+  if (error) return <Failed error={error} />;
+  if (!data) return <Loading />;
+  return <FullView data={data} links />;
+}
+
+/** Everything the pass opens for one day. `links`: the app's own pages for the date and the history (not in Telegram). */
+export function FullView({ data, links = false }: { data: Full; links?: boolean }) {
   const { t, user } = useSession();
   const tz = user?.timeZone ?? localTimeZone();
   const wide = useWide();
-  const { data, error } = useData<Full>("/api/numbers/today/full");
   const [format, setFormat] = useState<"four" | "sets">("four");
   const [open, setOpen] = useState<Pick | null>(null);
-  if (error) return <Failed error={error} />;
-  if (!data) return <Loading />;
   if (open && !wide) return <Why full={data} pick={open} onBack={() => setOpen(null)} />;
   const c = data.core;
   const left = data.pass.daysLeft <= 1 ? t("app.numbers.pass_last") : t("app.numbers.pass_left", { n: String(data.pass.daysLeft) });
@@ -588,10 +608,12 @@ function PassNumbers() {
         </>
       )}
 
-      <nav aria-label={t("app.numbers.title")} className="grid gap-2 sm:grid-cols-2">
-        <NextLink href="/numbers/date" label={t("app.numbers.date_title")} />
-        <NextLink href="/numbers/history" label={t("app.numbers.history_title")} />
-      </nav>
+      {links ? (
+        <nav aria-label={t("app.numbers.title")} className="grid gap-2 sm:grid-cols-2">
+          <NextLink href="/numbers/date" label={t("app.numbers.date_title")} />
+          <NextLink href="/numbers/history" label={t("app.numbers.history_title")} />
+        </nav>
+      ) : null}
     </div>
   );
 }

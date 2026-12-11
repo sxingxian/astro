@@ -1374,3 +1374,20 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 1. Open `https://astroapp.midnightpoetry.studio/tg/ziwei` in a normal browser: it says to open it from the Telegram bot, and nothing else loads.
 2. Response headers on `/tg/ziwei` show the `/tg/*` CSP with `frame-ancestors https://web.telegram.org`. If the SPA fallback doesn't pick up the `_headers` rule, tell Claude.
 3. In the bot: `/ziwei` → **Open my chart** → enter birth details → chart and this month's reading. `/numbers` → tick 18+ → today's free view.
+
+## 56. Telegram pages: the Daily pass for Stars (Metadosi, step 2)
+
+> **Why:** owner decision (11 Dec): the Daily pass is also sold inside the Metadosi bots, for Telegram Stars. On `/tg/numbers` it opens the full view for today (top 5 lists, reasons, core numbers, the week); on `/tg/ziwei` it opens the daily insight (Lean on, Help, Go easy).
+
+**How it works, in short**
+
+- The pass lives in **Metadosi**, not here: Metadosi takes the Stars and keeps the pass. When a page opens, `verifyLaunch` now also answers with the pass's last day and the prices the person may buy at; the 30-minute page token carries that last day. Nothing about a Telegram pass is stored in this database, and nothing changes for passes bought in the app.
+- Buying: the page sends `POST /api/tg/pass/invoice` with its token and Telegram's launch data; the api forwards it to Metadosi (`passInvoice`, signed), which checks it like a launch and answers with a Telegram invoice link (only `https://t.me/$…` or `https://t.me/invoice/…` are accepted). The page opens Telegram's own payment sheet, then asks for a new session until the pass shows.
+- `POST /api/tg/numbers/today` returns the full day while the pass runs (still worked out per request, never kept). `POST /api/tg/ziwei/day` returns the day's Lean on lines by palace only with a pass; the chart never leaves the phone.
+- In Telegram, "numbers for another date" and the 90-day history aren't offered (nothing is kept for Telegram people).
+
+**Before "merge":** nothing. No database change, no new secret.
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0028, Settings → Readings → Daily pass).
+
+**Check afterwards:** in the bot, as a signed-up person, open Numbers, buy a 14-day pass with Stars: the page shows today's top 5 lists within a few seconds. Open Zi Wei: the daily insight shows Lean on, Help and Go easy.
