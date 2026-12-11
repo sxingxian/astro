@@ -1407,4 +1407,4 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 
 **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0029, Settings → Readings → Zi Wei → AI readings for Stars).
 
-**Check afterwards:** in the bot, as a signed-up person, open Zi Wei, build the chart, pick **This year** under **An AI reading**, pay with Stars. The page says the reading is on its way; within a few minutes the bot sends "Your Zi Wei reading · This year". In the Portal, the reading shows like other paid readings, with Stars as its currency.
+**Check afterwards:** in the bot, as a signed-up person, open Zi Wei, build the chart, pick **This year** under **An AI reading**, pay with Stars. The page says the reading is on its way; within a few minutes the bot sends "Your Zi Wei reading · This year".
