@@ -1408,3 +1408,20 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0029, Settings → Readings → Zi Wei → AI readings for Stars).
 
 **Check afterwards:** in the bot, as a signed-up person, open Zi Wei, build the chart, pick **This year** under **An AI reading**, pay with Stars. The page says the reading is on its way; within a few minutes the bot sends "Your Zi Wei reading · This year".
+
+## 58. Telegram: tarot readings bought by card (Metadosi web shop)
+
+> **Why:** owner decision (11 Dec): Metadosi sells tarot reading packs by card on its own web shop (Stripe on Metadosi's account, Managed Payments). In the bot, a person can use one of those readings instead of paying Stars for **Ask a question**.
+
+**How it works, in short**
+
+- Nothing changes for the person in Astro: Metadosi still calls `orderInsight` once it has been paid, and Astro shuffles a paid deck, the person picks, and the usual writer and two checkers run.
+- `orderInsight` now takes **either** `stars` (as before, with Telegram's charge id) **or** `credit: { currency: "sgd", minor }` with a charge id of the shape `mdc_…` (Metadosi's id for that one use of a reading). Mixing the two, or a charge id of the wrong shape, is refused. The row is saved with `currency sgd` and the reading's share of the pack price in cents, so Astro's own order list shows real money. It is still a partner order: no Stripe here, no email, no refund from Astro.
+- On a failed reading Astro marks it refunded and tells Metadosi as before; Metadosi gives the reading back to the person's pack. A refund of the card payment itself is done in Metadosi (Activity → Payments).
+- Migration `0040_partner_credit` widens `paid_reading_partner_check`: a partner row may be `xtr` (any charge id) or `sgd` (only an `mdc_…` charge id).
+
+**Before "merge":** nothing. The migration runs in the astro-api build, and nothing sends credit orders until the Metadosi side is merged and switched on.
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0030, Settings → Card sales → Tarot readings).
+
+**Check afterwards:** buy a tarot pack on the Metadosi shop, then in the bot ask a question and tap **Use 1 of your readings**. Astro's Admin → Orders shows the order as Telegram, in S$.

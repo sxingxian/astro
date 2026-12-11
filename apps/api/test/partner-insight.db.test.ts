@@ -126,6 +126,25 @@ describe("partner paid reading: paid", () => {
     expect(await order(randomUUID(), "one", charge)).toEqual({ ok: false, error: "exists" });
   });
 
+  it("takes a reading bought from the partner by card (sgd, mdc_ charge), once; the charge shape must match how it was paid", async () => {
+    const person = randomUUID();
+    const charge = `mdc_${"A1b2_C3d4-".repeat(4)}xyz`;
+    const args = { person, spread: "one", question: Q, charge, credit: { currency: "sgd", minor: 182 }, deck: "astro", timeZone: "Asia/Singapore" };
+    const a = (await call<{ orderId: string; sessionId: string; status: string }>("orderInsight", args)) as Ordered;
+    expect(a.data.status).toBe("picking");
+    expect(await row(a.data.orderId)).toMatchObject({ status: "picking", currency: "sgd", amount_minor: 182, user_id: null });
+    expect(await call("orderInsight", args)).toEqual(a);
+    // Both ways, neither way, a Stars charge with a credit, or a credit charge with Stars: refused before anything happens.
+    expect(await call("orderInsight", { ...args, stars: 25 })).toEqual({ ok: false, error: "bad_request" });
+    const none = { ...args, credit: undefined };
+    expect(await call("orderInsight", none)).toEqual({ ok: false, error: "bad_request" });
+    expect(await call("orderInsight", { ...args, charge: `stxt_${randomUUID()}` })).toEqual({ ok: false, error: "bad_request" });
+    expect(await call("orderInsight", { ...none, charge: `mdc_${"B".repeat(43)}`, stars: 25 })).toEqual({ ok: false, error: "bad_request" });
+    expect(await call("orderInsight", { ...args, charge: `mdc_${"C".repeat(43)}`, credit: { currency: "usd", minor: 182 } })).toEqual({ ok: false, error: "bad_request" });
+    // The database holds the same line: a partner row in sgd needs a credit charge.
+    await expect(admin`update paid_reading set partner_charge = ${`stxt_${randomUUID()}`} where id = ${a.data.orderId}`).rejects.toThrow(/paid_reading_partner_check/);
+  });
+
   it("starts writing once on a repeated last pick", async () => {
     const person = randomUUID();
     const o = (await order(person)) as Ordered;
