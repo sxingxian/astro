@@ -45,9 +45,10 @@ const Args = {
       question: Question,
       charge: z.string().regex(/^[\x21-\x7e]{1,255}$/),
       // Paid in Stars (the Telegram charge id), or with a reading bought from Metadosi by card: `credit` is that
-      // reading's share of the pack price in SGD cents, and the charge is Metadosi's credit-use id (mdc_…).
+      // reading's share of the pack price in cents (SGD in Singapore, USD elsewhere, as the pack was bought), and the
+      // charge is Metadosi's credit-use id (mdc_…).
       stars: z.number().int().min(1).max(100_000).optional(),
-      credit: z.object({ currency: z.literal("sgd"), minor: z.number().int().min(1).max(100_000) }).strict().optional(),
+      credit: z.object({ currency: z.enum(["sgd", "usd"]), minor: z.number().int().min(1).max(100_000) }).strict().optional(),
       deck: z.enum(["astro", "astro_marseille"]),
       timeZone: Zone
     })
@@ -178,7 +179,7 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
         const q = await quoteInsight(deps.db, subject, a.question.trim(), now);
         return q.ok ? { ok: true, data: {} } : { ok: false, error: q.refused };
       }
-      const paid = a.credit ? { currency: "sgd" as const, minor: a.credit.minor } : { currency: "xtr" as const, minor: a.stars! };
+      const paid = a.credit ? { currency: a.credit.currency, minor: a.credit.minor } : { currency: "xtr" as const, minor: a.stars! };
       const o = await orderInsight(deps.db, subject, { spread: a.spread, question: a.question, charge: a.charge, paid, deck: a.deck, timeZone: a.timeZone }, now);
       return o.ok ? { ok: true, data: { orderId: o.orderId, sessionId: o.sessionId, status: o.status } } : { ok: false, error: o.refused };
     }

@@ -648,8 +648,8 @@ export const paidReading = pgTable(
     check(
       "paid_reading_partner_check",
       // Paid on the partner's side: in Telegram Stars (xtr, the charge id), or with a reading bought from the partner by
-      // card (sgd, the reading's share of the pack price; the charge is the partner's credit-use id, mdc_…).
-      sql`${t.partnerSubject} is null or (${t.partnerSubject} ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and ${t.kind} = 'ai' and not ${t.held} and char_length(${t.partnerCharge}) between 1 and 255 and (${t.currency} = 'xtr' or (${t.currency} = 'sgd' and ${t.partnerCharge} ~ '^mdc_[A-Za-z0-9_-]{43}$')))`
+      // card (sgd or usd, the reading's share of the pack price; the charge is the partner's credit-use id, mdc_…).
+      sql`${t.partnerSubject} is null or (${t.partnerSubject} ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and ${t.kind} = 'ai' and not ${t.held} and char_length(${t.partnerCharge}) between 1 and 255 and (${t.currency} = 'xtr' or (${t.currency} in ('sgd', 'usd') and ${t.partnerCharge} ~ '^mdc_[A-Za-z0-9_-]{43}$')))`
     ),
     check("paid_reading_xtr_check", sql`${t.currency} <> 'xtr' or ${t.partnerSubject} is not null`),
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
