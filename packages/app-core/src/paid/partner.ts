@@ -26,10 +26,10 @@ export type InsightStatus = "picking" | "writing" | "ready" | "refunded";
 export type PartnerSpread = "one" | "three";
 /**
  * How the partner was paid for a reading: Telegram Stars (xtr, whole Stars; the charge is Telegram's charge id), or a
- * reading the person bought from the partner by card (sgd cents, that reading's share of the pack price; the charge
+ * reading the person bought from the partner by card (sgd or usd cents, that reading's share of the pack price; the charge
  * is the partner's credit-use id, mdc_…). Either way Astro never takes or returns the money: the partner does.
  */
-export type PartnerPaid = { currency: "xtr" | "sgd"; minor: number };
+export type PartnerPaid = { currency: "xtr" | "sgd" | "usd"; minor: number };
 
 const pr = schema.paidReading;
 const DAY_MS = 24 * 60 * 60_000;

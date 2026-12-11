@@ -1419,6 +1419,7 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 - `orderInsight` now takes **either** `stars` (as before, with Telegram's charge id) **or** `credit: { currency: "sgd", minor }` with a charge id of the shape `mdc_…` (Metadosi's id for that one use of a reading). Mixing the two, or a charge id of the wrong shape, is refused. The row is saved with `currency sgd` and the reading's share of the pack price in cents, so Astro's own order list shows real money. It is still a partner order: no Stripe here, no email, no refund from Astro.
 - On a failed reading Astro marks it refunded and tells Metadosi as before; Metadosi gives the reading back to the person's pack. A refund of the card payment itself is done in Metadosi (Activity → Payments).
 - Migration `0040_partner_credit` widens `paid_reading_partner_check`: a partner row may be `xtr` (any charge id) or `sgd` (only an `mdc_…` charge id).
+- Migration `0041_partner_credit_usd` (11 Dec): Metadosi now sells packs in SGD in Singapore and USD elsewhere, as Astro does, so `credit.currency` may be `sgd` or `usd`, and a partner row may be `usd` with an `mdc_…` charge id too. Merge this before Metadosi's change that sells USD packs; until then a USD reading is refused and Metadosi gives it back.
 
 **Before "merge":** nothing. The migration runs in the astro-api build, and nothing sends credit orders until the Metadosi side is merged and switched on.
 
