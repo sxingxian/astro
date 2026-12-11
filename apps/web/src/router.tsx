@@ -50,6 +50,8 @@ const DrawSeason = lazy(() => import("./routes/DrawSeason"));
 const Guidance = lazy(() => import("./routes/Guidance"));
 const SeasonReading = lazy(() => import("./routes/SeasonReading"));
 const Invite = lazy(() => import("./routes/Invite"));
+const TgZiwei = lazy(() => import("./routes/TgZiwei"));
+const TgNumbers = lazy(() => import("./routes/TgNumbers"));
 const Offer = lazy(() => import("./routes/Offer"));
 const SignInPage = lazy(() => import("./routes/Auth").then((m) => ({ default: m.SignInPage })));
 const SignUpPage = lazy(() => import("./routes/Auth").then((m) => ({ default: m.SignUpPage })));
@@ -241,7 +243,10 @@ export const router = createBrowserRouter([
           { path: "/sign-up", element: <SignUpPage /> },
           { path: "/forgot-password", element: <ForgotPage /> },
           { path: "/reset-password", element: <ResetPage /> },
-          { path: "/two-step", element: <TwoStepPage /> }
+          { path: "/two-step", element: <TwoStepPage /> },
+          // Inside Telegram (a Metadosi bot's Mini App): no app frame, Telegram has its own.
+          { path: "/tg/ziwei", element: <TgZiwei /> },
+          { path: "/tg/numbers", element: <TgNumbers /> }
         ]
       }
     ]

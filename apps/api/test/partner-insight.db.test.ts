@@ -79,7 +79,7 @@ describe("partner paid reading: before payment", () => {
     // Paid readings not set up (no queue): offered nowhere.
     const base = { method: "quoteInsight" as const, args: { person, question: Q }, ts: Date.now(), nonce: randomUUID().replace(/-/g, "") };
     expect(await handlePartnerCall({ ...deps(), send: undefined }, { ...base, sig: await sign(KEY, base) })).toEqual({ ok: false, error: "paused" });
-    expect(await call("status", {})).toEqual({ ok: true, data: { on: true, paused: false, insights: true } });
+    expect(await call("status", {})).toEqual({ ok: true, data: { on: true, paused: false, insights: true, ziwei: false, numbers: false } });
   });
 });
 

@@ -8,6 +8,12 @@
   Cross-Origin-Opener-Policy: same-origin
   X-Robots-Tag: noindex
 
+# The Telegram pages (Metadosi's bots open them as Mini Apps). Telegram's web client shows them in a frame, so only
+# web.telegram.org may frame them; everything else in the policy is the same as above.
+/tg/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors https://web.telegram.org; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

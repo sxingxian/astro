@@ -84,7 +84,7 @@ function CityPicker({ value, onChange }: { value: City | null; onChange: (c: Cit
  * Z1: date (solar or lunar), time (exact or a two-hour period, or "I don't know"), city and Calculate as. Works the
  * sun-time line out as the person types; hands back `StoredBirth` and never sends anything itself.
  */
-export function BirthForm({ initial, submitLabel, note, busy, error, onSubmit, onCancel }: { initial?: StoredBirth | null; submitLabel: string; note: ReactNode; busy?: boolean; error?: string | null; onSubmit: (b: StoredBirth) => void; onCancel?: () => void }) {
+export function BirthForm({ initial, submitLabel, note, extra, busy, error, onSubmit, onCancel }: { initial?: StoredBirth | null; submitLabel: string; note: ReactNode; extra?: ReactNode; busy?: boolean; error?: string | null; onSubmit: (b: StoredBirth) => void; onCancel?: () => void }) {
   const { t } = useSession();
   const id = useId();
   const today = new Date().toISOString().slice(0, 10);
@@ -191,6 +191,8 @@ export function BirthForm({ initial, submitLabel, note, busy, error, onSubmit, o
             <Segmented label={t("app.chart.calc_label")} value={calcAs} options={[["male", t("app.chart.calc_male")], ["female", t("app.chart.calc_female")]]} onChange={setCalcAs} />
             <p className={help}>{t("app.chart.calc_help")}</p>
           </div>
+
+          {extra}
 
           <div className="flex items-start gap-3 rounded-2xl border border-nebula bg-ink px-4 py-3">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="mt-0.5 flex-none text-accent"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>

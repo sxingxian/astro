@@ -1347,3 +1347,30 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 3. The fixed line at the bottom is still there.
 
 **Workers Free:** the free view now works out the whole day on the first visit (about 3 ms; under 10 ms on a cold start) and reads it back after that.
+
+## 55. Zi Wei and Numbers inside the Telegram bot (Metadosi, step 1: free views)
+
+> **Why:** owner decision (11 Dec): the Metadosi bot offers Zi Wei and Numbers like tarot. In the bot, `/ziwei` and `/numbers` (or their buttons) open a Telegram page served by this app at `/tg/ziwei` and `/tg/numbers`. Step 1 is free only: the Zi Wei chart and monthly reading, and the free Numbers view (number of the day, personal day, free pick). Daily pass and AI readings come later.
+
+**How it works, in short**
+
+- Telegram hands the page signed launch data. The page sends it, unread, to `POST /api/tg/session`; the api forwards it over the **METADOSI** service binding (`verifyLaunch`, signed with `PARTNER_METADOSI_KEY` like every partner call). Metadosi checks Telegram's signature with the bot's token (the token never leaves Metadosi) and the bot's own switches, and answers with the random partner person id only. No Telegram id, name or phone number reaches Astro.
+- The api answers with a 30-minute token held in page memory (never a cookie or storage), for that one feature.
+- **Zi Wei:** the chart is worked out in the phone, as on the website. Nothing is sent to the server.
+- **Numbers:** the birth details are sent with each request to `POST /api/tg/numbers/today` and **nothing is stored** (no profile, no kept day). Same rules as the app: 18+ tick, disclaimer, no game names, no AI, nothing in chat or reminders.
+- Birth details are remembered only if the person ticks "Remember on this phone": Telegram's secure storage (phone Keychain/Keystore). Telegram Desktop and Web keep nothing. "Forget" removes it.
+- `/tg/*` gets its own Content-Security-Policy (no Turnstile; only Telegram Web may frame it).
+
+**Before "merge":** nothing. No database change, no new secret (uses `PARTNER_METADOSI_KEY` and the METADOSI binding from §42).
+
+**After the merge (about 5 minutes):**
+
+1. Wait until **astro-api** shows **Success**.
+2. Zi Wei and Numbers each show in Telegram only when: **Settings → Telegram readings** is on, the feature itself is on (Zi Wei / Numbers switches) and its keys are set. The partner status now tells Metadosi about each one.
+3. Then the Metadosi side (its PR, migration 0027, Settings → Readings per bot).
+
+**Check afterwards:**
+
+1. Open `https://astroapp.midnightpoetry.studio/tg/ziwei` in a normal browser: it says to open it from the Telegram bot, and nothing else loads.
+2. Response headers on `/tg/ziwei` show the `/tg/*` CSP with `frame-ancestors https://web.telegram.org`. If the SPA fallback doesn't pick up the `_headers` rule, tell Claude.
+3. In the bot: `/ziwei` → **Open my chart** → enter birth details → chart and this month's reading. `/numbers` → tick 18+ → today's free view.
