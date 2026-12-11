@@ -7,7 +7,7 @@ import { zh } from "../src/zh/index.ts";
 
 const entries = Object.values(catalogue).filter((e) => e.surface !== "legal");
 // English words allowed on a Chinese screen: names, abbreviations and things people type.
-const ALLOWED = new Set(["Astro", "Midnight", "Poetry", "Studio", "Stripe", "CSV", "PNG", "PDF", "JSON", "SOS", "DELETE", "TA", "QQ", "AI", "Medieval", "Feathers", "Marseille", "GeoNames", "CC", "BY"]);
+const ALLOWED = new Set(["Astro", "Midnight", "Poetry", "Studio", "Stripe", "CSV", "PNG", "PDF", "JSON", "SOS", "DELETE", "TA", "QQ", "AI", "Medieval", "Feathers", "Marseille", "Telegram", "GeoNames", "CC", "BY"]);
 
 describe("Chinese wording", () => {
   it("has every non-legal key and nothing else", () => {

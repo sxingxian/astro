@@ -2,7 +2,7 @@ import { formatMoney } from "@astro/app-core/paid/money";
 import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { localDay } from "@astro/draw";
 import { expressionNumber, type FourDigitPick, type PersonalResult, type SetPick } from "@astro/numbers";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { DatePicker } from "@/components/DatePicker";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
@@ -16,7 +16,7 @@ import { checkoutUrl } from "./Ask";
 
 type CalculateAs = "male" | "female";
 
-interface Profile {
+export interface Profile {
   birth: string;
   calculateAs: CalculateAs;
   expression: number | null;
@@ -28,7 +28,7 @@ interface Me {
   nextChangeAt: string | null;
 }
 
-interface Today {
+export interface Today {
   date: string;
   numberOfTheDay: number;
   personalDay: number;
@@ -63,7 +63,7 @@ const Lock = () => (
 );
 
 /** "About these numbers" (board N6): how they're made, what they can't do, and the helpline. */
-function About() {
+export function About() {
   const { t } = useSession();
   return (
     <details className="group rounded-[18px] border border-nebula bg-ink px-4 py-3">
@@ -111,7 +111,16 @@ export function Segmented<V extends string>({ label, value, options, onChange }:
 }
 
 /** Set-up and edit form (board N5). The name never leaves this device: only its Expression number is sent. */
-function SetupForm({ initial, today, busy, error, onSubmit, onCancel }: { initial: Profile | null; today: string; busy: boolean; error: string | null; onSubmit: (p: Profile) => void; onCancel?: () => void }) {
+export function SetupForm({ initial, today, busy, error, onSubmit, onCancel, adult = false, privacy, submitLabel, extra }: {
+  initial: Profile | null; today: string; busy: boolean; error: string | null; onSubmit: (p: Profile) => void; onCancel?: () => void;
+  /** Telegram (no accounts there): also ask "I'm 18 or older". */
+  adult?: boolean;
+  /** A privacy note in place of the account one, and the button's own text. */
+  privacy?: string;
+  submitLabel?: string;
+  /** Shown above the privacy note (Telegram's "Remember on this phone"). */
+  extra?: ReactNode;
+}) {
   const { t } = useSession();
   const id = useId();
   const [birth, setBirth] = useState(initial?.birth ?? "");
@@ -119,6 +128,7 @@ function SetupForm({ initial, today, busy, error, onSubmit, onCancel }: { initia
   const [name, setName] = useState("");
   const [sounds, setSounds] = useState(initial?.sounds ?? true);
   const [understood, setUnderstood] = useState(initial !== null);
+  const [grown, setGrown] = useState(!adult || initial !== null);
   const [problem, setProblem] = useState<string | null>(null);
   const typed = useMemo(() => (name.trim() ? expressionNumber(name) : undefined), [name]);
   // Editing with the name left blank keeps the saved number.
@@ -126,7 +136,7 @@ function SetupForm({ initial, today, busy, error, onSubmit, onCancel }: { initia
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!birth || !understood) return setProblem(t("app.numbers.error_fields"));
+    if (!birth || !understood || !grown) return setProblem(t("app.numbers.error_fields"));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth < "1900-01-01" || birth > today) return setProblem(t("app.numbers.error_date"));
     setProblem(null);
     onSubmit({ birth, calculateAs: calc, expression, sounds });
@@ -171,14 +181,23 @@ function SetupForm({ initial, today, busy, error, onSubmit, onCancel }: { initia
         <span className="text-[13.5px] leading-relaxed text-moon">{t("app.numbers.understood")}</span>
       </label>
 
+      {adult ? (
+        <label className="flex min-h-11 cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={grown} onChange={(e) => setGrown(e.target.checked)} className="mt-0.5 size-5 flex-none accent-accent" />
+          <span className="text-[13.5px] leading-relaxed text-moon">{t("app.tg.adult")}</span>
+        </label>
+      ) : null}
+
+      {extra}
+
       <p className="m-0 flex items-start gap-2 text-[12.5px] leading-relaxed text-haze">
         <Lock />
-        {t("app.numbers.privacy")}
+        {privacy ?? t("app.numbers.privacy")}
       </p>
 
       {shown ? <p role="alert" className="m-0 text-sm text-error">{shown}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy} className="btn-primary min-h-12 flex-1">{t(initial ? "app.numbers.save_changes" : "app.numbers.save")}</button>
+        <button type="submit" disabled={busy} className="btn-primary min-h-12 flex-1">{submitLabel ?? t(initial ? "app.numbers.save_changes" : "app.numbers.save")}</button>
         {onCancel ? <button type="button" onClick={onCancel} className="btn-ghost">{t("app.numbers.cancel")}</button> : null}
       </div>
     </form>
@@ -187,10 +206,15 @@ function SetupForm({ initial, today, busy, error, onSubmit, onCancel }: { initia
 
 /** The free view (board N2): the number of the day, then what the Daily pass adds. */
 function DayCard() {
-  const { t } = useSession();
   const { data, error } = useData<Today>("/api/numbers/today");
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
+  return <DayView data={data} />;
+}
+
+/** The number of the day and the free pick (also on Telegram's Numbers page). */
+export function DayView({ data }: { data: Today }) {
+  const { t } = useSession();
   const line = PD_KEYS[data.personalDay - 1];
   const pick = data.freePick;
   return (

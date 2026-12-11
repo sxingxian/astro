@@ -94,6 +94,8 @@ export interface PartnerDeps {
   appUrl?: string;
   /** The paid readings queue; missing while paid readings aren't set up, and then insights aren't offered. */
   send?: Send;
+  /** Whether this Worker has the keys Zi Wei and Numbers need (the portal switches are read here). */
+  keys?: { ziwei: boolean; numbers: boolean };
 }
 
 /** A drawn card's picture, as the app draws it: public, the same for everyone, never tied to a reading. */
@@ -114,8 +116,9 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
   if (!args.success) return { ok: false, error: "bad_request" };
 
   try {
-    const { maintenance_mode: paused, telegram_partner_on: on } = await getSettings(deps.db, ["maintenance_mode", "telegram_partner_on"] as const);
-    if (method === "status") return { ok: true, data: { on, paused, insights: !!deps.send } };
+    const { maintenance_mode: paused, telegram_partner_on: on, ziwei_enabled: zw, numbers_enabled: nb } = await getSettings(deps.db, ["maintenance_mode", "telegram_partner_on", "ziwei_enabled", "numbers_enabled"] as const);
+    // Zi Wei and Numbers open as pages in Telegram (routes/tg.ts); the partner only needs to know whether they're on.
+    if (method === "status") return { ok: true, data: { on, paused, insights: !!deps.send, ziwei: zw && !!deps.keys?.ziwei, numbers: nb && !!deps.keys?.numbers } };
     // Forgetting works even while switched off or paused: it only deletes.
     if (method === "forgetPerson") {
       const a = args.data as z.infer<typeof Args.forgetPerson>;
@@ -192,11 +195,18 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
  */
 export function partnerTeller(binding: RawEnv["METADOSI"], key: string | undefined): ((orderId: string) => Promise<boolean>) | undefined {
   if (!binding || !key || !HEX64.test(key)) return undefined;
-  return async (orderId) => {
-    const base = { method: "insightDone", args: { orderId }, ts: Date.now(), nonce: crypto.randomUUID().replaceAll("-", "") };
-    const res = (await binding.call({ ...base, sig: await sign(key, base as Pick<Envelope, "ts" | "nonce" | "method" | "args">) })) as { ok?: unknown } | null;
-    return res?.ok === true;
-  };
+  return async (orderId) => (await askPartner(binding, key, "insightDone", { orderId }))?.ok === true;
+}
+
+/**
+ * One signed call to Metadosi's `AstroEvents` (the same envelope as its calls here). Returns its answer as it came, or
+ * null when the link isn't set up; the caller checks the shape. May throw if the binding does.
+ */
+export async function askPartner(binding: RawEnv["METADOSI"], key: string | undefined, method: string, args: Record<string, unknown>): Promise<{ ok?: unknown; error?: unknown; data?: unknown } | null> {
+  if (!binding || !key || !HEX64.test(key)) return null;
+  const base = { method, args, ts: Date.now(), nonce: crypto.randomUUID().replaceAll("-", "") };
+  const res = await binding.call({ ...base, sig: await sign(key, base as Pick<Envelope, "ts" | "nonce" | "method" | "args">) });
+  return res && typeof res === "object" ? (res as { ok?: unknown; error?: unknown; data?: unknown }) : null;
 }
 
 /** The service binding's entrypoint (wrangler: the partner's `services` binding names `entrypoint: "TarotPartner"`). */
@@ -214,7 +224,8 @@ export class TarotPartner extends WorkerEntrypoint<RawEnv> {
         now: Date.now,
         limit: limiter ? async (k) => (await limiter.limit({ key: k })).success : undefined,
         appUrl: env.APP_URL,
-        send: readings ? async (m, opts) => void (await readings.send(m, opts)) : undefined
+        send: readings ? async (m, opts) => void (await readings.send(m, opts)) : undefined,
+        keys: { ziwei: Boolean(env.ziweiKey), numbers: Boolean(env.numbersKey && env.numbersSeed) }
       },
       input
     );

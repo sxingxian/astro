@@ -50,9 +50,24 @@ describe("partner calls: who may call", () => {
     expect(await call("status", {})).toEqual({ ok: false, error: "rate_limited" });
     limited = false;
     await on(false);
-    expect(await call("status", {})).toEqual({ ok: true, data: { on: false, paused: false, insights: false } });
+    expect(await call("status", {})).toEqual({ ok: true, data: { on: false, paused: false, insights: false, ziwei: false, numbers: false } });
     expect(await call("startDraw", { person: randomUUID(), spread: "one", timeZone: "Asia/Singapore", deck: "astro" })).toEqual({ ok: false, error: "off" });
     expect(await call("forgetPerson", { person: randomUUID() })).toEqual({ ok: true, data: { deleted: 0 } });
+  });
+});
+
+describe("partner status: Zi Wei and Numbers", () => {
+  it("says each is on only with its portal switch and its keys", async () => {
+    const set = (k: string, v: boolean) => admin`insert into app_setting (key, value) values (${k}, ${v}::text::jsonb) on conflict (key) do update set value = excluded.value`;
+    const status = async (keys?: { ziwei: boolean; numbers: boolean }) =>
+      ((await handlePartnerCall({ ...deps(), keys }, await envelope("status", {}))) as PartnerResult<{ ziwei: boolean; numbers: boolean }>);
+    await Promise.all([set("ziwei_enabled", true), set("numbers_enabled", false)]);
+    expect(await status({ ziwei: true, numbers: true })).toMatchObject({ ok: true, data: { ziwei: true, numbers: false } });
+    expect(await status({ ziwei: false, numbers: true })).toMatchObject({ ok: true, data: { ziwei: false, numbers: false } });
+    await set("numbers_enabled", true);
+    expect(await status({ ziwei: true, numbers: true })).toMatchObject({ ok: true, data: { ziwei: true, numbers: true } });
+    expect(await status()).toMatchObject({ ok: true, data: { ziwei: false, numbers: false } });
+    await Promise.all([set("ziwei_enabled", false), set("numbers_enabled", false)]);
   });
 });
 

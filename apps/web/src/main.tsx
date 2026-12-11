@@ -4,7 +4,11 @@ import { RouterProvider } from "react-router";
 import { router } from "./router";
 import { SessionProvider } from "./session";
 import { reloadOnce } from "./stale";
+import { captureLaunch } from "./tg/telegram";
 import "./styles.css";
+
+// Inside Telegram (the /tg pages): take the launch data out of the address before anything else reads it.
+captureLaunch();
 
 // A screen's file from before the latest deploy is gone: load the page again to get the new build.
 window.addEventListener("vite:preloadError", () => void reloadOnce());
