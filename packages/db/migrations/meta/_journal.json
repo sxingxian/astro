@@ -295,6 +295,13 @@
       "when": 1797003828057,
       "tag": "0041_partner_credit_usd",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797397477913,
+      "tag": "0042_numbers_taste",
+      "breakpoints": true
     }
   ]
 }

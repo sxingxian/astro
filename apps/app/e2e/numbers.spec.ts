@@ -53,6 +53,23 @@ test("Numbers: set up once, then the free number of the day, in its own tab", as
   await expect(free.getByText(/^\d{4}$/)).toBeVisible();
   await expect(free.getByText(/^(\d{1,2} ){5}\d{1,2}$/)).toBeVisible();
   await expect(free.getByText(/^extra number \d{1,2}$/)).toBeAttached();
+  // "Feels right" / "Not for me" on the free pick: kept on the server, taken back by tapping again.
+  const yes = free.getByRole("button", { name: "Feels right" }).first();
+  await yes.click();
+  await expect(yes).toHaveAttribute("aria-pressed", "true");
+  await expect(free.getByText("Noted. Your lists lean this way from tomorrow. This shapes which numbers feel like yours; it doesn't change any draw.")).toBeVisible();
+  await free.getByRole("button", { name: "Not for me" }).last().click();
+  await page.reload();
+  await expect(free.getByRole("button", { name: "Feels right" }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(free.getByRole("button", { name: "Not for me" }).last()).toHaveAttribute("aria-pressed", "true");
+  await free.getByRole("button", { name: "Not for me" }).last().click();
+  await expect(free.getByRole("button", { name: "Not for me" }).last()).toHaveAttribute("aria-pressed", "false");
+  // Reset my taste clears every mark, after a confirm.
+  await page.getByRole("button", { name: "Reset my taste" }).click();
+  await page.getByRole("button", { name: "Clear my marks" }).click();
+  await expect(page.getByText("Your marks are cleared.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reset my taste" })).toHaveCount(0);
+  await expect(free.getByRole("button", { name: "Feels right" }).first()).toHaveAttribute("aria-pressed", "false");
   // The top 5 lists stay behind the pass.
   await expect(page.getByText("With a Daily pass")).toBeVisible();
   await expect(page.getByText("A pass doesn't make any number more likely to come up in a draw: every number has the same chance.")).toBeVisible();
@@ -121,8 +138,12 @@ test("Numbers: a Daily pass opens the top 5, the reasons and the week ahead", as
   await expect(page.getByRole("heading", { level: 1, name: /Why this number/ })).toBeFocused();
   await expect(page.getByRole("heading", { name: /^Digit \d/ }).first()).toBeVisible();
   await expect(page.getByText("Resonance shows how well a number fits your profile today. It says nothing about any draw: every number has the same chance.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How does this set feel to you?" })).toBeVisible();
+  await page.getByRole("button", { name: "Not for me" }).click();
+  await expect(page.getByRole("button", { name: "Not for me" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "‹ Your top 5" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your top 5 today" })).toBeVisible();
+  await expect(list.getByRole("button").first()).toContainText("Not for me"); // the marked row says so
 
   // Numbers for the date: the same for everyone, today to 6 days ahead.
   await page.getByRole("link", { name: "Numbers for the date" }).click();

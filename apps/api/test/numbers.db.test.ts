@@ -99,7 +99,7 @@ describe("the free number of the day", () => {
     expect(Object.keys(body).sort()).toEqual(["date", "freePick", "numberOfTheDay", "personalDay", "version"]);
     const full = await personalNumbers({ userId: p.uid, profile: details as never, today: "2026-12-09", key: SEED });
     // Free (owner, 10 Dec): the #5 four-digit number and the #5 set of 6 + extra; the pass keeps #1–#4 and the reasons.
-    expect(body).toEqual({ version: "v1", date: "2026-12-09", numberOfTheDay: full.numberOfTheDay, personalDay: 5, freePick: { fourDigit: full.fourDigit[4]!.value, set: { main: full.sets[4]!.main, extra: full.sets[4]!.extra } } });
+    expect(body).toEqual({ version: "v1", date: "2026-12-09", numberOfTheDay: full.numberOfTheDay, personalDay: 5, freePick: { fourDigit: full.fourDigit[4]!.value, set: { main: full.sets[4]!.main, extra: full.sets[4]!.extra }, marks: { fourDigit: 0, set: 0 } } });
     expect(body.numberOfTheDay).toBe(5); // the spec's worked example: Personal Day 5
     // No other pick, score or core number leaks into the free answer.
     const text = JSON.stringify(body);
@@ -153,7 +153,7 @@ describe("switch, keys and data", () => {
     expect(await json(await call("GET", "/api/export?part=numbers", p.cookie))).toEqual({ rows: [], next: null });
     await save(p.cookie);
     const page = await json(await call("GET", "/api/export?part=numbers", p.cookie));
-    expect(page.rows).toEqual([{ ...details, firstSaved: "2026-12-09", lastChanged: "2026-12-09", days: [] }]);
+    expect(page.rows).toEqual([{ ...details, firstSaved: "2026-12-09", lastChanged: "2026-12-09", days: [], marks: [] }]);
   });
 
   it("goes when the account goes, and the portal's role can't read it", async () => {
@@ -161,7 +161,104 @@ describe("switch, keys and data", () => {
     await save(p.cookie);
     await admin`delete from "user" where id = ${p.uid}`;
     expect(await admin`select 1 from numbers_profile where user_id = ${p.uid}`).toHaveLength(0);
-    const [grant] = await admin`select has_table_privilege('astro_admin', 'numbers_profile', 'select') as can, has_table_privilege('astro_admin', 'number_day', 'select') as days`;
-    expect(grant).toEqual({ can: false, days: false });
+    const [grant] = await admin`select has_table_privilege('astro_admin', 'numbers_profile', 'select') as can, has_table_privilege('astro_admin', 'number_day', 'select') as days, has_table_privilege('astro_admin', 'numbers_taste', 'select') as taste`;
+    expect(grant).toEqual({ can: false, days: false, taste: false });
+  });
+});
+
+describe("Feels right / Not for me", () => {
+  const mark = (cookie: string, format: string, rank: number, vote: number) => call("POST", "/api/numbers/mark", cookie, { format, rank, vote });
+  const giveAPass = (uid: string) =>
+    admin`insert into daily_pass (user_id, days, status, currency, amount_minor, stripe_mode, time_zone, starts_on, ends_on, paid_at) values (${uid}, 30, 'paid', 'sgd', 900, 'live', 'Asia/Singapore', '2026-12-01', '2026-12-30', now())`;
+  const tasteRow = async (uid: string) => (await admin`select sealed from numbers_taste where user_id = ${uid}`)[0];
+
+  it("lets a free account mark only the free pick, after seeing it, and takes a mark back", async () => {
+    const p = await person();
+    await save(p.cookie);
+    expect((await mark(p.cookie, "four", 5, 1)).status).toBe(409); // today not opened yet
+    await call("GET", "/api/numbers/today", p.cookie);
+    expect((await mark(p.cookie, "four", 1, 1)).status).toBe(402); // #1–#4 need a pass
+    const res = await mark(p.cookie, "four", 5, 1);
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ ok: true, freeMarks: { fourDigit: 1, set: 0 } });
+    expect((await mark(p.cookie, "sets", 5, -1)).status).toBe(200);
+    expect((await json(await call("GET", "/api/numbers/today", p.cookie))).freePick.marks).toEqual({ fourDigit: 1, set: -1 });
+    expect((await json(await call("GET", "/api/numbers/me", p.cookie))).taste).toBe(true);
+    // Taken back: with no marks left the row goes.
+    await mark(p.cookie, "four", 5, 0);
+    await mark(p.cookie, "sets", 5, 0);
+    expect(await tasteRow(p.uid)).toBeUndefined();
+    for (const b of [{ format: "four", rank: 6, vote: 1 }, { format: "four", rank: 0, vote: 1 }, { format: "x", rank: 1, vote: 1 }, { format: "four", rank: 1, vote: 2 }, { format: "four", rank: 1, vote: 1, digits: [9] }])
+      expect((await call("POST", "/api/numbers/mark", p.cookie, b)).status).toBe(400);
+    expect((await call("POST", "/api/numbers/mark", "", { format: "four", rank: 5, vote: 1 })).status).toBe(401);
+  });
+
+  it("leaves today's lists alone and shapes tomorrow's, saying why", async () => {
+    const p = await person();
+    await save(p.cookie);
+    await giveAPass(p.uid);
+    const today = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+    expect(today.marks).toEqual({ four: {}, sets: {} });
+    const pick = today.fourDigit[0].value as string;
+    expect((await mark(p.cookie, "four", 1, 1)).status).toBe(200);
+    expect((await mark(p.cookie, "four", 2, -1)).status).toBe(200);
+    const again = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+    expect(again.fourDigit).toEqual(today.fourDigit); // today's kept day doesn't move
+    expect(again.marks).toEqual({ four: { 1: 1, 2: -1 }, sets: {} });
+
+    // The sealed row holds no plain dates or numbers.
+    const raw = Buffer.from((await tasteRow(p.uid))!.sealed as Uint8Array).toString("latin1");
+    expect(raw).not.toContain("2026");
+    expect(raw).not.toContain(pick);
+
+    clock = Date.parse("2026-12-10T08:00:00Z");
+    try {
+      const next = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+      expect(next.marks).toEqual({ four: {}, sets: {} });
+      const taste = Array(10).fill(0);
+      for (const d of new Set(pick.split("").map(Number))) taste[d] += 1;
+      for (const d of new Set((today.fourDigit[1].value as string).split("").map(Number))) taste[d] -= 1;
+      const want = await personalNumbers({ userId: p.uid, profile: details as never, today: "2026-12-10", key: SEED, taste: taste.some(Boolean) ? taste : undefined });
+      expect(next.fourDigit).toEqual(want.fourDigit);
+      const reasons = next.digits.flatMap((d: { why: [string, number][] }) => d.why.filter(([r]) => r === "taste"));
+      expect(reasons.length).toBeGreaterThan(0);
+    } finally {
+      clock = Date.parse("2026-12-09T08:00:00Z");
+    }
+  });
+
+  it("drops today's marks when the details change, all of them on reset or turning off, and exports them", async () => {
+    const p = await person();
+    await save(p.cookie);
+    await call("GET", "/api/numbers/today", p.cookie);
+    await mark(p.cookie, "four", 5, 1);
+    const page = await json(await call("GET", "/api/export?part=numbers", p.cookie));
+    expect(page.rows[0].marks).toEqual([expect.objectContaining({ date: "2026-12-09", list: "4-digit", rank: 5, mark: "feels right" })]);
+    expect(page.rows[0].marks[0].digits.length).toBeGreaterThan(0);
+
+    expect((await save(p.cookie, { ...details, sounds: false, understood: true })).status).toBe(200); // free change on day one
+    expect(await tasteRow(p.uid)).toBeUndefined();
+
+    await call("GET", "/api/numbers/today", p.cookie);
+    await mark(p.cookie, "four", 5, 1);
+    expect((await call("DELETE", "/api/numbers/taste", p.cookie, {})).status).toBe(200);
+    expect(await tasteRow(p.uid)).toBeUndefined();
+    expect((await json(await call("GET", "/api/numbers/me", p.cookie))).taste).toBe(false);
+
+    await mark(p.cookie, "four", 5, 1);
+    expect(await tasteRow(p.uid)).toBeDefined();
+    expect((await call("DELETE", "/api/numbers/me", p.cookie, {})).status).toBe(200);
+    expect(await tasteRow(p.uid)).toBeUndefined();
+  });
+
+  it("can't be opened under another person's id", async () => {
+    const p = await person();
+    await save(p.cookie);
+    await call("GET", "/api/numbers/today", p.cookie);
+    await mark(p.cookie, "four", 5, 1);
+    const q = await person();
+    await save(q.cookie);
+    await admin`insert into numbers_taste (user_id, sealed) values (${q.uid}, ${(await tasteRow(p.uid))!.sealed as Uint8Array})`;
+    expect((await call("GET", "/api/numbers/me", q.cookie)).status).toBe(500);
   });
 });

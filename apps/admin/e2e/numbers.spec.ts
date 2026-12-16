@@ -26,7 +26,7 @@ test("the owner drafts, previews and publishes Numbers points with a code; admin
   const next = Number(await lifePath.inputValue()) === 5 ? "4" : "5";
   await lifePath.fill(next);
   await page.getByLabel("Cantonese sound of 4, draft points").first().fill("9");
-  await expect(page.getByText("Every point must be a whole number from -5 to 5.")).toBeVisible();
+  await expect(page.getByText("Every point must be a whole number from -5 to 5, and Your taste from 0 to 5.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
   await page.getByLabel("Cantonese sound of 4, draft points").first().fill("-2");
   await page.getByRole("button", { name: "Save draft" }).click();

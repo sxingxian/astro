@@ -1036,6 +1036,22 @@ export const numberDay = pgTable(
 );
 
 /**
+ * "Feels right" / "Not for me" marks on Numbers picks (16 Dec): one sealed row per person (NUMBERS_DATA_KEY, AAD
+ * `numbers_taste:<uid>`), the last 90 days of marks. They shape the person's lists from the next day; never staff-visible.
+ */
+export const numbersTaste = pgTable(
+  "numbers_taste",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sealed: bytea("sealed").notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow()
+  },
+  (t) => [check("numbers_taste_sealed_check", sql`octet_length(${t.sealed}) between 29 and 65536`)]
+);
+
+/**
  * Numbers points per layer (Part B3), owner-edited in the portal. Versions 1, 2, 3…; `published_at` empty is the draft
  * (at most one). Published versions never change. A day uses the latest version published before that day began in
  * the person's time zone; with none, the engine's own defaults ("w0").

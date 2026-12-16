@@ -15,7 +15,8 @@ export type PersonalReason =
   | "dayFeedsKua"
   | "dayClashesKua"
   | "loShuMissing"
-  | "sounds";
+  | "sounds"
+  | "taste";
 
 export type DateReason =
   | "universalDay"
@@ -45,6 +46,8 @@ export interface PersonalWeights {
   dayClashesKua: number;
   loShuMissing: number;
   sounds: Sounds;
+  /** Most points the person's own "Feels right" / "Not for me" marks can add to or take from one digit (0 turns them off). */
+  taste: number;
   /** Largest random nudge added to a candidate's score so ties break and lists vary by person and day. */
   jitter: number;
 }
@@ -79,6 +82,7 @@ export const DEFAULT_PERSONAL_WEIGHTS: PersonalWeights = {
   dayClashesKua: -1,
   loShuMissing: 1,
   sounds: DEFAULT_SOUNDS,
+  taste: 3,
   jitter: 0.75,
 };
 
@@ -123,6 +127,8 @@ export interface PersonalContext extends CoreNumbers {
   dayStem: number;
   /** Whether the person keeps Cantonese sounds on. */
   sounds: boolean;
+  /** Net "Feels right" (+1) / "Not for me" (−1) marks per digit 0–9 from earlier days; capped by the taste weight. */
+  taste?: readonly number[];
 }
 
 export function personalDigitScores(p: PersonalContext, w: PersonalWeights): DigitScore<PersonalReason>[] {
@@ -143,6 +149,7 @@ export function personalDigitScores(p: PersonalContext, w: PersonalWeights): Dig
   if (CONTROLS[day] === el) for (const x of HETU[day]) add(x, w.dayClashesKua, "dayClashesKua");
   for (const x of p.loShuMissing) add(x, w.loShuMissing, "loShuMissing");
   if (p.sounds) for (const [digit, points] of Object.entries(w.sounds)) add(Number(digit), points ?? 0, "sounds");
+  if (p.taste) for (let d = 0; d < 10; d++) add(d, Math.max(-w.taste, Math.min(w.taste, Math.trunc(p.taste[d] ?? 0))), "taste");
   return s;
 }
 

@@ -128,11 +128,17 @@ function checkDay(s: string, what: string): Ymd {
 // Seed messages use y-m-d without leading zeros (kept from the prototype the spec's examples came from).
 const plain = ({ y, m, d }: Ymd) => `${y}-${m}-${d}`;
 
-function personalScores(profile: NumbersProfile, birth: Ymd, day: Ymd, weights: PersonalWeights) {
+function checkTaste(t: readonly number[] | undefined): readonly number[] | undefined {
+  if (t === undefined) return undefined;
+  if (!Array.isArray(t) || t.length !== 10 || !t.every((v) => Number.isInteger(v) && Math.abs(v) <= 10_000)) throw new RangeError("taste must be 10 whole numbers");
+  return t;
+}
+
+function personalScores(profile: NumbersProfile, birth: Ymd, day: Ymd, weights: PersonalWeights, taste?: readonly number[]) {
   const core = coreNumbers(birth, day);
   const kua = kuaNumber(birth, profile.calculateAs);
   const stem = dayStemIndex(day);
-  const digits = personalDigitScores({ ...core, kua, expression: profile.expression, dayStem: stem, sounds: profile.sounds }, weights);
+  const digits = personalDigitScores({ ...core, kua, expression: profile.expression, dayStem: stem, sounds: profile.sounds, taste }, weights);
   const anchors: Anchors = { a: root(core.lifePath), b: core.personalDay, day: birth.d, month: birth.m };
   return { core, kua, stem, digits, anchors };
 }
@@ -144,15 +150,18 @@ export async function personalNumbers(args: {
   today: string;
   key: string;
   weights?: PersonalWeights;
+  /** Net marks per digit from earlier days (see PersonalContext.taste). */
+  taste?: readonly number[];
 }): Promise<PersonalResult> {
   const { userId, profile, key } = args;
   const weights = args.weights ?? DEFAULT_PERSONAL_WEIGHTS;
+  const taste = checkTaste(args.taste);
   if (typeof userId !== "string" || userId.length === 0 || userId.length > 128) throw new RangeError("userId is required");
   const birth = checkProfile(profile);
   const day = checkDay(args.today, "today");
   if (formatYmd(birth) > formatYmd(day)) throw new RangeError("birth is after today");
 
-  const { core, kua, stem, digits, anchors } = personalScores(profile, birth, day, weights);
+  const { core, kua, stem, digits, anchors } = personalScores(profile, birth, day, weights, taste);
   const rand = seededRand(await hmacSeed(key, `${userId}|${plain(birth)}|${profile.calculateAs}|${plain(day)}|${ALGO_VERSION}`));
   // Order matters: the 4-digit picks draw from the generator first, then the sets.
   const fourDigit = fourDigitPicks(digits, anchors, weights.jitter, rand);
@@ -161,7 +170,7 @@ export async function personalNumbers(args: {
   const week = [];
   for (let i = 1; i <= 7; i++) {
     const d = addDays(day, i);
-    const w = personalScores(profile, birth, d, weights);
+    const w = personalScores(profile, birth, d, weights, taste);
     week.push({ date: formatYmd(d), number: numberOfTheDay(w.digits, w.anchors), personalDay: w.core.personalDay });
   }
 
@@ -189,12 +198,13 @@ export async function personalNumbers(args: {
  * The free view on its own: the number of the day and its Personal Day, without working out the lists (no key, no
  * jitter, a fraction of the CPU). Always equal to `personalFree(await personalNumbers(...))` for the same inputs.
  */
-export function personalFreeNumbers(args: { profile: NumbersProfile; today: string; weights?: PersonalWeights }): PersonalFree {
+export function personalFreeNumbers(args: { profile: NumbersProfile; today: string; weights?: PersonalWeights; taste?: readonly number[] }): PersonalFree {
   const weights = args.weights ?? DEFAULT_PERSONAL_WEIGHTS;
+  const taste = checkTaste(args.taste);
   const birth = checkProfile(args.profile);
   const day = checkDay(args.today, "today");
   if (formatYmd(birth) > formatYmd(day)) throw new RangeError("birth is after today");
-  const { core, digits, anchors } = personalScores(args.profile, birth, day, weights);
+  const { core, digits, anchors } = personalScores(args.profile, birth, day, weights, taste);
   return { version: ALGO_VERSION, date: formatYmd(day), numberOfTheDay: numberOfTheDay(digits, anchors), personalDay: core.personalDay };
 }
 

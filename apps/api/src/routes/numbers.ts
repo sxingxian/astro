@@ -1,7 +1,8 @@
 import { confirmPasses, passView, startPassCheckout, activePass } from "@astro/app-core/paid/pass";
-import { clearDaysFrom, clearProfile, listDays, nextChangeAt, openProfile, readDay, readProfileRow, saveDay, saveSchema, sealProfile, toProfile, weightsFor, writeProfile } from "@astro/app-core/numbers";
+import { clearDaysFrom, clearMarks, clearProfile, listDays, markSchema, marksOn, nextChangeAt, openProfile, pickMask, readDay, readMarks, readProfileRow, saveDay, saveSchema, sealProfile, tasteFor, toProfile, weightsFor, writeMark, writeProfile } from "@astro/app-core/numbers";
+import type { AnyDb } from "@astro/db";
 import { localDay } from "@astro/draw";
-import { dateNumbers, parseYmd, personalNumbers } from "@astro/numbers";
+import { dateNumbers, parseYmd, personalNumbers, type PersonalResult } from "@astro/numbers";
 import { getSetting } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
@@ -14,6 +15,23 @@ async function closed(c: C, needSwitch: boolean): Promise<Response | null> {
   if (!env.numbersKey || (needSwitch && !env.numbersSeed)) return fail(c, 503, "numbers_unavailable");
   if (needSwitch && !(await getSetting(c.get("db")(), "numbers_enabled"))) return fail(c, 404, "not_found");
   return null;
+}
+
+/**
+ * The person's whole day: kept the first time it's opened, so it never changes mid-day and the CPU is spent once.
+ * Their "Feels right" marks from earlier days shape it. Null when there are no details (or a birth date after `today`,
+ * which only a time-zone change can cause).
+ */
+async function dayOf(c: C, db: AnyDb, uid: string, sealedProfile: Uint8Array, today: string, tz: string): Promise<PersonalResult | null> {
+  const env = c.get("env");
+  const weights = await weightsFor(db, today, tz);
+  const kept = await readDay(db, env.numbersKey!, uid, today, weights.tag);
+  if (kept) return kept;
+  const [profile, marks] = await Promise.all([openProfile(env.numbersKey!, uid, sealedProfile), readMarks(db, env.numbersKey!, uid)]);
+  if (profile.birth > today) return null;
+  const day = await personalNumbers({ userId: uid, profile, today, key: env.numbersSeed!, weights: weights.personal, taste: tasteFor(marks, today) });
+  await saveDay(db, env.numbersKey!, uid, day, weights.tag);
+  return day;
 }
 
 /**
@@ -31,8 +49,8 @@ export function numbersRoutes(app: App) {
       const next = nextChangeAt(row, c.get("now")());
       c.header("cache-control", "no-store");
       if (!row?.sealed) return c.json({ profile: null, nextChangeAt: next?.toISOString() ?? null });
-      const profile = await openProfile(c.get("env").numbersKey!, w.uid, row.sealed);
-      return c.json({ profile, savedAt: row.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
+      const [profile, marks] = await Promise.all([openProfile(c.get("env").numbersKey!, w.uid, row.sealed), readMarks(c.get("db")(), c.get("env").numbersKey!, w.uid)]);
+      return c.json({ profile, savedAt: row.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null, taste: marks.length > 0 });
     } catch (e) {
       return failure(c, e);
     }
@@ -50,8 +68,10 @@ export function numbersRoutes(app: App) {
       const saved = await writeProfile(db, user.uid, sealed, now);
       const next = nextChangeAt(saved ?? (await readProfileRow(db, user.uid)), now.getTime());
       if (!saved) return fail(c, 409, "change_limit", { nextChangeAt: next?.toISOString() ?? null });
-      // Today's stored numbers were worked out from the old details.
-      await clearDaysFrom(db, user.uid, localDay(now, user.tz));
+      // Today's stored numbers were worked out from the old details, and today's marks were on those numbers.
+      const today = localDay(now, user.tz);
+      await clearDaysFrom(db, user.uid, today);
+      await clearMarks(db, c.get("env").numbersKey!, user.uid, today);
       return c.json({ ok: true, savedAt: saved.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
     })
   );
@@ -75,27 +95,58 @@ export function numbersRoutes(app: App) {
       if (shut) return shut;
       const db = c.get("db")();
       const today = localDay(new Date(c.get("now")()), w.tz);
-      const [row, weights] = await Promise.all([readProfileRow(db, w.uid), weightsFor(db, today, w.tz)]);
+      const row = await readProfileRow(db, w.uid);
       c.header("cache-control", "no-store");
       if (!row?.sealed) return fail(c, 404, "no_profile");
-      const env = c.get("env");
       // The whole day is worked out once and kept (as for the pass), so the free pick and the lists never disagree.
-      let day = await readDay(db, env.numbersKey!, w.uid, today, weights.tag);
-      if (!day) {
-        const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
-        // A birth date later than the person's today can only follow a time-zone change; show nothing rather than fail.
-        if (profile.birth > today) return fail(c, 404, "no_profile");
-        day = await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed!, weights: weights.personal });
-        await saveDay(db, env.numbersKey!, w.uid, day, weights.tag);
-      }
-      // Free (owner, 10 Dec): the number of the day and the #5 of each list, nothing else.
+      const day = await dayOf(c, db, w.uid, row.sealed, today, w.tz);
+      if (!day) return fail(c, 404, "no_profile");
+      // Free (owner, 10 Dec): the number of the day and the #5 of each list (and the person's marks on those), nothing else.
       const four = day.fourDigit[4]!;
       const set = day.sets[4]!;
-      return c.json({ version: day.version, date: day.date, numberOfTheDay: day.numberOfTheDay, personalDay: day.core.personalDay, freePick: { fourDigit: four.value, set: { main: set.main, extra: set.extra } } });
+      const on = marksOn(await readMarks(db, c.get("env").numbersKey!, w.uid), today);
+      return c.json({ version: day.version, date: day.date, numberOfTheDay: day.numberOfTheDay, personalDay: day.core.personalDay, freePick: { fourDigit: four.value, set: { main: set.main, extra: set.extra }, marks: { fourDigit: on.four[5] ?? 0, set: on.sets[5] ?? 0 } } });
     } catch (e) {
       return failure(c, e);
     }
   });
+
+  /**
+   * "Feels right" / "Not for me" on one of today's picks (vote 0 takes it back). Ranks 1–4 need a pass; #5 is the free
+   * pick. Shapes the person's lists from tomorrow; it changes nothing about any draw.
+   */
+  app.post(
+    "/numbers/mark",
+    mutation(markSchema, async (c, { user, body }) => {
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const db = c.get("db")();
+      const env = c.get("env");
+      const today = localDay(new Date(c.get("now")()), user.tz);
+      const row = await readProfileRow(db, user.uid);
+      if (!row?.sealed) return fail(c, 404, "no_profile");
+      if (body.rank < 5 && !(await activePass(db, user.uid, today))) return fail(c, 402, "pass_needed");
+      // Only a pick the person was shown today: the kept day (with today's points) must exist.
+      const day = await readDay(db, env.numbersKey!, user.uid, today, (await weightsFor(db, today, user.tz)).tag);
+      const mask = day ? pickMask(day, body.format, body.rank) : null;
+      if (mask === null) return fail(c, 409, "no_day");
+      const marks = await writeMark(db, env.numbersKey!, user.uid, today, body.format, body.rank, body.vote, mask);
+      const on = marksOn(marks, today);
+      // The free pick's answer carries only its own two marks (named like the free view's fields).
+      return c.json(body.rank < 5 ? { ok: true, marks: on } : { ok: true, freeMarks: { fourDigit: on.four[5] ?? 0, set: on.sets[5] ?? 0 } });
+    })
+  );
+
+  /** "Reset my taste": every mark goes; tomorrow's lists stop leaning on them. */
+  app.delete(
+    "/numbers/taste",
+    mutation(z.object({}), async (c, { user }) => {
+      const shut = await closed(c, false);
+      if (shut) return shut;
+      await clearMarks(c.get("db")(), c.get("env").numbersKey!, user.uid);
+      return c.json({ ok: true });
+    })
+  );
 
   /** The Daily pass: the active one and what's for sale. Sold only while Numbers is on (Zi Wei joins in its Part C). */
   app.get("/pass", async (c) => {
@@ -147,16 +198,9 @@ export function numbersRoutes(app: App) {
       const [pass, row] = await Promise.all([activePass(db, w.uid, today), readProfileRow(db, w.uid)]);
       if (!pass) return fail(c, 402, "pass_needed");
       if (!row?.sealed) return fail(c, 404, "no_profile");
-      // Worked out once a day and kept, so the day's numbers never change and the CPU is spent once.
-      const weights = await weightsFor(db, today, w.tz);
-      let result = await readDay(db, env.numbersKey!, w.uid, today, weights.tag);
-      if (!result) {
-        const profile = await openProfile(env.numbersKey!, w.uid, row.sealed);
-        if (profile.birth > today) return fail(c, 404, "no_profile");
-        result = await personalNumbers({ userId: w.uid, profile, today, key: env.numbersSeed!, weights: weights.personal });
-        await saveDay(db, env.numbersKey!, w.uid, result, weights.tag);
-      }
-      return c.json({ pass, ...result });
+      const result = await dayOf(c, db, w.uid, row.sealed, today, w.tz);
+      if (!result) return fail(c, 404, "no_profile");
+      return c.json({ pass, ...result, marks: marksOn(await readMarks(db, env.numbersKey!, w.uid), today) });
     } catch (e) {
       return failure(c, e);
     }

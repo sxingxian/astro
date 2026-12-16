@@ -22,7 +22,8 @@ const PERSONAL_LABEL: Record<(typeof PERSONAL_LAYERS)[number], string> = {
   kuaDrain: "Element it feeds",
   dayFeedsKua: "Day element feeds it",
   dayClashesKua: "Day element clashes with it",
-  loShuMissing: "Lo Shu missing"
+  loShuMissing: "Lo Shu missing",
+  taste: "Your taste: most points a person's marks give a digit (0–5; 0 = off)"
 };
 const DATE_LABEL: Record<(typeof DATE_LAYERS)[number], string> = {
   universalDay: "Universal Day",
@@ -37,7 +38,7 @@ const DATE_LABEL: Record<(typeof DATE_LAYERS)[number], string> = {
 const MESSAGES: Record<string, string> = {
   no_changes: "The draft is the same as the live points: nothing to publish.",
   no_draft: "There's no saved draft to publish.",
-  invalid_points: `Every point must be a whole number from ${POINT_MIN} to ${POINT_MAX}.`
+  invalid_points: `Every point must be a whole number from ${POINT_MIN} to ${POINT_MAX}, and Your taste from 0 to ${POINT_MAX}.`
 };
 const PREVIEW_KEY = "portal-preview";
 
@@ -52,7 +53,7 @@ const toDraft = (v: VersionView): Draft => {
 function fromDraft(d: Draft): { personal: PersonalPoints; date: DatePoints } | null {
   const ok = (s: string | undefined) => /^-?\d$/.test((s ?? "").trim()) && Number(s) >= POINT_MIN && Number(s) <= POINT_MAX;
   const build = (vals: Record<string, string>, layers: readonly string[]) => {
-    if (![...layers, ...SOUND_DIGITS.map((x) => `sound${x}`)].every((k) => ok(vals[k]))) return null;
+    if (![...layers, ...SOUND_DIGITS.map((x) => `sound${x}`)].every((k) => ok(vals[k]) && (k !== "taste" || Number(vals[k]) >= 0))) return null;
     return { ...Object.fromEntries(layers.map((k) => [k, Number(vals[k])])), sounds: Object.fromEntries(SOUND_DIGITS.map((x) => [x, Number(vals[`sound${x}`])])) };
   };
   const personal = build(d.personal, PERSONAL_LAYERS);
