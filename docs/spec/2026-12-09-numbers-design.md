@@ -179,3 +179,13 @@ Born 14 May 1990, male, on Wed 09 Dec 2026: Life Path 11, PY 2, PM 5, PD 5, Kua 
 
 - The free view (`GET /numbers/today`) also returns `freePick`: the **#5** four-digit number and the **#5** set (6 main + extra), named "Your free pick today" with the generic format labels. No resonance, reasons or other picks.
 - It works out the whole day once (`personalNumbers` with the day's points version) and keeps it in `number_day` for everyone who opens Numbers, not only pass holders; history shows those days to pass holders. The privacy notice's Numbers line now mentions the kept days.
+
+## Feels right / Not for me (16 Dec, owner)
+
+The owner asked about feeding past draw results into the lists. Declined: draws are independent, so past results carry no information about future ones, and selling picks as improved by them would be a misleading claim (§1). The honest alternative, agreed: personal feedback.
+
+- **Marks:** `POST /numbers/mark { format: "four" | "sets", rank: 1–5, vote: 1 | -1 | 0 }`. Ranks 1–4 need an active pass; #5 (the free pick) needs only details. The day must already be kept (`number_day` with today's points version), so only picks the person was shown can be marked; 409 `no_day` otherwise. One mark per pick per day; vote 0 removes it.
+- **Storage:** `numbers_taste` (migration 0042): one row per person, the marks sealed with `NUMBERS_DATA_KEY`, AAD `numbers_taste:<uid>`, each mark `[date, format, rank, vote, digit mask]`; trimmed to 90 days on each write; portal role revoked. `DELETE /numbers/taste` clears it; `DELETE /numbers/me` and account deletion too; `PUT /numbers/me` drops today's marks. Export: `marks` in the `numbers` part.
+- **Effect:** `tasteFor(marks, today)`: net votes per digit over the 90 days **before** today. The engine adds `clamp(net, ±taste)` per digit as reason `taste`, where `taste` is a personal points layer (0–5, default 3; `readPersonalPoints` gives versions without it the default). No marks or all-zero → identical results to before. The seed is unchanged.
+- **Payloads:** `/numbers/today` → `freePick.marks: { fourDigit, set }` (−1/0/1); `/numbers/today/full` → `marks: { four: { rank: vote }, sets: {...} }` for today; `/numbers/me` → `taste: boolean`. Telegram's pages don't get marks and show no buttons.
+- **Wording:** "Noted. Your lists lean this way from tomorrow. This shapes which numbers feel like yours; it doesn't change any draw." Never results, hits, "lucky" or "did it win?".

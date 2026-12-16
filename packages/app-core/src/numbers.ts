@@ -85,10 +85,11 @@ export async function writeProfile(db: AnyDb, userId: string, sealed: Uint8Array
   return rows[0] ?? null;
 }
 
-/** "Turn Numbers off": the details and every stored day go; the dates stay so the change limit still holds. */
+/** "Turn Numbers off": the details, every stored day and the marks go; the dates stay so the change limit still holds. */
 export async function clearProfile(db: AnyDb, userId: string): Promise<void> {
   await db.update(p).set({ sealed: null }).where(eq(p.userId, userId));
   await db.delete(nd).where(eq(nd.userId, userId));
+  await db.delete(schema.numbersTaste).where(eq(schema.numbersTaste.userId, userId));
 }
 
 /* ---------- Stored days (Part B2): what a pass holder saw, kept 90 days ---------- */
@@ -151,4 +152,72 @@ export async function weightsFor(db: AnyDb, today: string, tz: string): Promise<
   const live = rows.find((r) => localDay(r.publishedAt!, tz) < today);
   if (!live) return { tag: `${ALGO_VERSION}.w0`, personal: personalWeights(DEFAULT_PERSONAL_POINTS), date: dateWeights(DEFAULT_DATE_POINTS) };
   return { tag: `${ALGO_VERSION}.w${live.version}`, personal: personalWeights(readPersonalPoints(live.personal)), date: dateWeights(readDatePoints(live.date)) };
+}
+
+/* ---------- "Feels right" / "Not for me" (16 Dec) ---------- */
+
+export type PickFormat = "four" | "sets";
+/** One mark: the person's local date, which list, the rank (1–5), +1 or −1, and the digits in that pick as a 10-bit mask. */
+export type Mark = [date: string, format: PickFormat, rank: number, vote: 1 | -1, mask: number];
+
+export const markSchema = z.strictObject({
+  format: z.enum(["four", "sets"]),
+  rank: z.number().int().min(1).max(5),
+  /** 0 takes the mark away. */
+  vote: z.union([z.literal(1), z.literal(-1), z.literal(0)])
+});
+
+const tt = schema.numbersTaste;
+const tasteAad = (userId: string) => `numbers_taste:${userId}`;
+
+/** Which digits a pick holds (each once): a 4-digit number's digits, or the digits of a set's six main numbers. */
+export function pickMask(r: PersonalResult, format: PickFormat, rank: number): number | null {
+  const digits = format === "four" ? r.fourDigit[rank - 1]?.value.split("").map(Number) : r.sets[rank - 1]?.main.flatMap((n) => String(n).split("").map(Number));
+  return digits ? digits.reduce((m, d) => m | (1 << d), 0) : null;
+}
+
+export async function readMarks(db: AnyDb, keyHex: string, userId: string): Promise<Mark[]> {
+  const [row] = await db.select({ sealed: tt.sealed }).from(tt).where(eq(tt.userId, userId));
+  return row ? (await open<{ marks: Mark[] }>(keyHex, tasteAad(userId), row.sealed)).marks : [];
+}
+
+/**
+ * Sets (or with vote 0, removes) one mark for `today` and drops marks past the 90 days.
+ * shortcut: read-then-write, so two marks sent in the same instant can lose one; a person taps one at a time.
+ */
+export async function writeMark(db: AnyDb, keyHex: string, userId: string, today: string, format: PickFormat, rank: number, vote: 1 | -1 | 0, mask: number): Promise<Mark[]> {
+  const from = minusDays(today, HISTORY_DAYS - 1);
+  const marks = (await readMarks(db, keyHex, userId)).filter((m) => m[0] >= from && !(m[0] === today && m[1] === format && m[2] === rank));
+  if (vote) marks.push([today, format, rank, vote, mask]);
+  if (!marks.length) {
+    await db.delete(tt).where(eq(tt.userId, userId));
+    return marks;
+  }
+  const sealed = await seal(keyHex, tasteAad(userId), { marks });
+  const now = new Date();
+  await db.insert(tt).values({ userId, sealed, updatedAt: now }).onConflictDoUpdate({ target: tt.userId, set: { sealed, updatedAt: now } });
+  return marks;
+}
+
+/** "Reset my taste", "Turn Numbers off" and changed details (today's marks only). */
+export async function clearMarks(db: AnyDb, keyHex: string, userId: string, fromDate?: string): Promise<void> {
+  if (!fromDate) return void (await db.delete(tt).where(eq(tt.userId, userId)));
+  const marks = (await readMarks(db, keyHex, userId)).filter((m) => m[0] < fromDate);
+  if (!marks.length) return void (await db.delete(tt).where(eq(tt.userId, userId)));
+  await db.update(tt).set({ sealed: await seal(keyHex, tasteAad(userId), { marks }), updatedAt: new Date() }).where(eq(tt.userId, userId));
+}
+
+/** Net marks per digit from the 90 days before `today` (today's own marks start counting tomorrow); undefined if none. */
+export function tasteFor(marks: Mark[], today: string): number[] | undefined {
+  const from = minusDays(today, HISTORY_DAYS);
+  const t = Array<number>(10).fill(0);
+  for (const [date, , , vote, mask] of marks) if (date >= from && date < today) for (let d = 0; d < 10; d++) if (mask & (1 << d)) t[d] = (t[d] ?? 0) + vote;
+  return t.some(Boolean) ? t : undefined;
+}
+
+/** Today's marks as { four: { rank: vote }, sets: { rank: vote } }, for the screens. */
+export function marksOn(marks: Mark[], today: string): Record<PickFormat, Record<number, 1 | -1>> {
+  const out: Record<PickFormat, Record<number, 1 | -1>> = { four: {}, sets: {} };
+  for (const [date, format, rank, vote] of marks) if (date === today) out[format][rank] = vote;
+  return out;
 }

@@ -26,15 +26,63 @@ export interface Profile {
 interface Me {
   profile: Profile | null;
   nextChangeAt: string | null;
+  /** Whether the person has any "Feels right" / "Not for me" marks. */
+  taste?: boolean;
 }
+
+/** A "Feels right" (1) or "Not for me" (−1) mark, or none (0). */
+type Vote = 1 | -1 | 0;
+type Marks = Record<"four" | "sets", Record<number, 1 | -1>>;
 
 export interface Today {
   date: string;
   numberOfTheDay: number;
   personalDay: number;
   /** Free (owner, 10 Dec): the #5 of each list; the pass has the full top 5. */
-  freePick: { fourDigit: string; set: { main: number[]; extra: number } };
+  freePick: { fourDigit: string; set: { main: number[]; extra: number }; marks?: { fourDigit: Vote; set: Vote } };
 }
+
+/** Sends one mark; the answer has today's marks. Only the app's own accounts can mark (not Telegram). */
+async function sendMark<T>(format: "four" | "sets", rank: number, vote: Vote): Promise<T | null> {
+  const res = await postJson<T>("/api/numbers/mark", { format, rank, vote });
+  return res.ok ? res.data : null;
+}
+
+/**
+ * "Feels right" / "Not for me" on one pick (16 Dec). It shapes the person's lists from tomorrow and changes nothing about
+ * any draw; tapping the chosen answer again takes it back.
+ */
+function Feel({ question, value, onMark }: { question: string; value: Vote; onMark: (v: Vote) => Promise<boolean> }) {
+  const { t } = useSession();
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const choose = async (v: 1 | -1) => {
+    setBusy(true);
+    setFailed(false);
+    setFailed(!(await onMark(value === v ? 0 : v)));
+    setBusy(false);
+  };
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className="m-0 text-[15px] font-semibold">{question}</h3>
+      <div className="grid grid-cols-2 gap-2">
+        {([[1, "app.numbers.feel_yes"], [-1, "app.numbers.feel_no"]] as const).map(([v, key]) => (
+          <button key={v} type="button" aria-pressed={value === v} disabled={busy} onClick={() => void choose(v)} className={`btn-ghost min-h-11 ${value === v ? "border-accent bg-accent/12 text-moon" : ""}`}>
+            {t(key)}
+          </button>
+        ))}
+      </div>
+      <p role="status" className={`${help} ${failed ? "text-error" : ""}`}>{failed ? t("app.numbers.feel_failed") : value ? t("app.numbers.feel_noted") : ""}</p>
+    </section>
+  );
+}
+
+/** The small tag on a marked row. */
+const MarkTag = ({ vote }: { vote: 1 | -1 }) => {
+  const { t } = useSession();
+  return <span className={`rounded-full px-2 py-0.5 text-[11.5px] ${vote > 0 ? "bg-accent/15 text-accent" : "bg-nebula text-haze"}`}>{t(vote > 0 ? "app.numbers.feel_yes" : "app.numbers.feel_no")}</span>;
+};
 
 const PD_KEYS = ["app.numbers.pd_1", "app.numbers.pd_2", "app.numbers.pd_3", "app.numbers.pd_4", "app.numbers.pd_5", "app.numbers.pd_6", "app.numbers.pd_7", "app.numbers.pd_8", "app.numbers.pd_9"] as const;
 const PASS_KEYS = ["app.numbers.pass_four", "app.numbers.pass_sets", "app.numbers.pass_why", "app.numbers.pass_core", "app.numbers.pass_date", "app.numbers.pass_week"] as const;
@@ -217,6 +265,14 @@ export function DayView({ data }: { data: Today }) {
   const { t } = useSession();
   const line = PD_KEYS[data.personalDay - 1];
   const pick = data.freePick;
+  const [marks, setMarks] = useState(pick.marks);
+  useEffect(() => setMarks(pick.marks), [pick.marks]); // refreshed from the server (e.g. after Reset my taste)
+  // The free pick is #5 of each list.
+  const mark = (format: "four" | "sets") => async (v: Vote) => {
+    const out = await sendMark<{ freeMarks: { fourDigit: Vote; set: Vote } }>(format, 5, v);
+    if (out) setMarks(out.freeMarks);
+    return !!out;
+  };
   return (
     <>
     <section aria-labelledby="nd-h" className="flex items-center gap-4 rounded-[18px] border border-nebula bg-ink p-4">
@@ -252,6 +308,12 @@ export function DayView({ data }: { data: Today }) {
         </div>
       </dl>
       <p className={help}>{t("app.numbers.free_pick_note")}</p>
+      {marks ? (
+        <div className="mt-2 flex flex-col gap-4 border-t border-nebula pt-4">
+          <Feel question={t("app.numbers.feel_q_four", { n: pick.fourDigit })} value={marks.fourDigit} onMark={mark("four")} />
+          <Feel question={t("app.numbers.feel_q_set")} value={marks.set} onMark={mark("sets")} />
+        </div>
+      ) : null}
     </section>
     </>
   );
@@ -264,7 +326,7 @@ interface Pass {
   state: "open" | "paused";
 }
 
-export type Full = PersonalResult & { pass: NonNullable<Pass["active"]> };
+export type Full = PersonalResult & { pass: NonNullable<Pass["active"]>; marks?: Marks };
 
 /**
  * What the Daily pass adds, and buying one (board N2). The price comes from the server; Stripe takes the payment. In
@@ -354,7 +416,7 @@ function useReason(full: Full) {
   const c = full.core;
   const el = t(EL_KEYS[c.kuaElement]);
   const day = t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) });
-  return (reason: PersonalResult["digits"][number]["why"][number][0], digit: number): string => {
+  return (reason: PersonalResult["digits"][number]["why"][number][0], digit: number, points: number): string => {
     switch (reason) {
       case "lifePath": return t("app.numbers.r_life_path", { n: String(c.lifePath) });
       case "personalDay": return t("app.numbers.r_personal_day", { n: String(c.personalDay) });
@@ -369,6 +431,7 @@ function useReason(full: Full) {
       case "dayClashesKua": return t("app.numbers.r_day_clashes_kua", { day });
       case "loShuMissing": return t("app.numbers.r_lo_shu_missing");
       case "sounds": return SOUND_KEYS[digit] ? t(SOUND_KEYS[digit]) : "";
+      case "taste": return t(points > 0 ? "app.numbers.r_taste_up" : "app.numbers.r_taste_down", { d: String(digit) });
     }
   };
 }
@@ -389,7 +452,7 @@ function DigitBlock({ full, digit, reason }: { full: Full; digit: number; reason
         <ul className="m-0 flex list-none flex-col p-0">
           {d.why.map(([r, pts], i) => (
             <li key={i} className="flex min-h-9 items-center justify-between gap-3 border-b border-nebula/60 text-[13.5px] text-haze last:border-0">
-              <span>{reason(r, digit)}</span>
+              <span>{reason(r, digit, pts)}</span>
               <span className={pts < 0 ? "text-error" : "text-moon"}>{signed(pts)}</span>
             </li>
           ))}
@@ -402,7 +465,7 @@ function DigitBlock({ full, digit, reason }: { full: Full; digit: number; reason
 }
 
 /** Why this number (board N4): every point behind one pick, the feng shui of the day, and the digits that just missed. */
-function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack?: () => void }) {
+function Why({ full, pick, onBack, vote, onMark }: { full: Full; pick: Pick; onBack?: () => void; vote?: Vote; onMark?: (v: Vote) => Promise<boolean> }) {
   const { t } = useSession();
   const reason = useReason(full);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -446,6 +509,7 @@ function Why({ full, pick, onBack }: { full: Full; pick: Pick; onBack?: () => vo
           {near.map((d) => <DigitBlock key={d.i} full={full} digit={d.i} reason={reason} />)}
         </section>
       ) : null}
+      {onMark ? <Feel key={`${pick.kind}${pick.rank}`} question={pick.kind === "four" ? t("app.numbers.feel_q_four", { n: pick.p.value }) : t("app.numbers.feel_q_set")} value={vote ?? 0} onMark={onMark} /> : null}
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.numbers.why_note")}</p>
     </div>
   );
@@ -455,7 +519,7 @@ const asPicks = (r: { fourDigit: FourDigitPick[]; sets: SetPick[] }, format: "fo
   format === "four" ? r.fourDigit.map((p, i) => ({ kind: "four", rank: i + 1, p })) : r.sets.map((p, i) => ({ kind: "sets", rank: i + 1, p }));
 
 /** A top 5 list, ranked by resonance. With `onOpen`, each row opens its reasons; `chosen` marks the one shown. */
-export function PickList({ picks, onOpen, chosen, compact = false }: { picks: Pick[]; onOpen?: (p: Pick) => void; chosen?: Pick | null; compact?: boolean }) {
+export function PickList({ picks, onOpen, chosen, compact = false, marks }: { picks: Pick[]; onOpen?: (p: Pick) => void; chosen?: Pick | null; compact?: boolean; marks?: Record<number, 1 | -1> }) {
   const { t } = useSession();
   const row = "flex min-h-[60px] w-full items-center gap-3 border-0 border-b border-solid border-nebula px-1 text-left text-moon";
   return (
@@ -473,6 +537,7 @@ export function PickList({ picks, onOpen, chosen, compact = false }: { picks: Pi
                     <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.p.extra) })}</span>
                   </span>
                 ) : null}
+                {marks?.[pick.rank] ? <MarkTag vote={marks[pick.rank]!} /> : null}
               </span>
               <span aria-hidden="true" className="h-1 rounded bg-nebula">
                 <span className="block h-1 rounded bg-accent" style={{ width: `${pick.p.resonance}%` }} />
@@ -543,7 +608,21 @@ export function FullView({ data, links = false }: { data: Full; links?: boolean 
   const wide = useWide();
   const [format, setFormat] = useState<"four" | "sets">("four");
   const [open, setOpen] = useState<Pick | null>(null);
-  if (open && !wide) return <Why full={data} pick={open} onBack={() => setOpen(null)} />;
+  const [marks, setMarks] = useState(data.marks);
+  useEffect(() => setMarks(data.marks), [data.marks]);
+  // Marks come only with the app's own answer (not Telegram's), so only there can a pick be marked.
+  const markFor = (p: Pick) =>
+    marks
+      ? {
+          vote: (marks[p.kind][p.rank] ?? 0) as Vote,
+          onMark: async (v: Vote) => {
+            const out = await sendMark<{ marks: Marks }>(p.kind, p.rank, v);
+            if (out) setMarks(out.marks);
+            return !!out;
+          }
+        }
+      : {};
+  if (open && !wide) return <Why full={data} pick={open} onBack={() => setOpen(null)} {...markFor(open)} />;
   const c = data.core;
   const left = data.pass.daysLeft <= 1 ? t("app.numbers.pass_last") : t("app.numbers.pass_left", { n: String(data.pass.daysLeft) });
   const sub = [formatDate(data.date, tz, t.locale), t("app.numbers.personal_day", { n: String(c.personalDay) }), t("app.numbers.day_element", { stem: c.dayStem, el: t(EL_KEYS[c.dayElement]) })].join(" · ");
@@ -591,19 +670,19 @@ export function FullView({ data, links = false }: { data: Full; links?: boolean 
             {(["four", "sets"] as const).map((f) => (
               <section key={f} aria-labelledby={`top-${f}`} className="flex flex-col rounded-[18px] border border-nebula bg-ink p-4">
                 <h2 id={`top-${f}`} className="eyebrow m-0 mb-1 text-accent">{t(f === "four" ? "app.numbers.format_four" : "app.numbers.format_sets")}</h2>
-                <PickList picks={asPicks(data, f)} onOpen={setOpen} chosen={shown} compact />
+                <PickList picks={asPicks(data, f)} onOpen={setOpen} chosen={shown} compact marks={marks?.[f]} />
               </section>
             ))}
             {more}
           </div>
           <aside aria-live="polite" className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[18px] border border-accent/30 bg-night p-4">
-            <Why full={data} pick={shown} />
+            <Why full={data} pick={shown} {...markFor(shown)} />
           </aside>
         </div>
       ) : (
         <>
           <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
-          <PickList picks={asPicks(data, format)} onOpen={setOpen} />
+          <PickList picks={asPicks(data, format)} onOpen={setOpen} marks={marks?.[format]} />
           {more}
         </>
       )}
@@ -653,6 +732,8 @@ function AccountNumbers() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [turningOff, setTurningOff] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [reset, setReset] = useState(false);
   const tz = user?.timeZone ?? localTimeZone();
   if (loadError) return <Failed error={loadError} />;
   if (!data) return <Loading />;
@@ -676,6 +757,16 @@ function AccountNumbers() {
     setBusy(false);
     setTurningOff(false);
     if (!res.ok) return setError(t("app.numbers.error_save"));
+    refreshData();
+  };
+
+  const resetTaste = async () => {
+    setBusy(true);
+    const res = await postJson("/api/numbers/taste", {}, {}, "DELETE");
+    setBusy(false);
+    setResetting(false);
+    if (!res.ok) return setError(t("app.numbers.error_save"));
+    setReset(true);
     refreshData();
   };
 
@@ -706,8 +797,19 @@ function AccountNumbers() {
         <div className="flex flex-col gap-3 border-t border-nebula pt-5">
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => { setError(null); setEditing(true); }} className="btn-ghost">{t("app.numbers.edit")}</button>
+            {data.taste && !resetting ? <button type="button" onClick={() => { setError(null); setReset(false); setResetting(true); }} className="btn-ghost">{t("app.numbers.taste_reset")}</button> : null}
             {turningOff ? null : <button type="button" onClick={() => setTurningOff(true)} className="btn-ghost border-error/60 text-error">{t("app.numbers.off")}</button>}
           </div>
+          {resetting ? (
+            <div role="alertdialog" aria-labelledby="nb-reset" className="flex flex-col gap-3 rounded-2xl border border-nebula bg-ink p-4">
+              <p id="nb-reset" className="m-0 text-sm leading-relaxed">{t("app.numbers.taste_reset_confirm")}</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={busy} onClick={() => void resetTaste()} className="btn-primary flex-1">{t("app.numbers.taste_reset_yes")}</button>
+                <button type="button" onClick={() => setResetting(false)} className="btn-ghost flex-1">{t("app.numbers.cancel")}</button>
+              </div>
+            </div>
+          ) : null}
+          {reset ? <p role="status" className="m-0 text-sm text-haze">{t("app.numbers.taste_reset_done")}</p> : null}
           {turningOff ? (
             <div role="alertdialog" aria-labelledby="nb-off" className="flex flex-col gap-3 rounded-2xl border border-error/40 bg-ink p-4">
               <p id="nb-off" className="m-0 text-sm leading-relaxed">{t("app.numbers.off_confirm")}</p>

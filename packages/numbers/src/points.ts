@@ -9,7 +9,7 @@ import { DEFAULT_DATE_WEIGHTS, DEFAULT_PERSONAL_WEIGHTS, type DateWeights, type 
 export const POINT_MIN = -5;
 export const POINT_MAX = 5;
 export const SOUND_DIGITS = ["8", "9", "6", "4"] as const;
-export const PERSONAL_LAYERS = ["lifePath", "personalDay", "expression", "personalYear", "personalMonth", "birthDay", "kuaOwn", "kuaFeeder", "kuaDrain", "dayFeedsKua", "dayClashesKua", "loShuMissing"] as const;
+export const PERSONAL_LAYERS = ["lifePath", "personalDay", "expression", "personalYear", "personalMonth", "birthDay", "kuaOwn", "kuaFeeder", "kuaDrain", "dayFeedsKua", "dayClashesKua", "loShuMissing", "taste"] as const;
 export const DATE_LAYERS = ["universalDay", "weekdayPlanet", "universalMonth", "universalYear", "dayOfMonth", "stemElement", "branchElement", "feedsStem"] as const;
 
 type Sounds = Record<(typeof SOUND_DIGITS)[number], number>;
@@ -33,7 +33,13 @@ function read<K extends string>(raw: unknown, layers: readonly K[]): Record<K, n
 }
 
 /** Throws a RangeError naming the first bad or unknown point. */
-export const readPersonalPoints = (raw: unknown): PersonalPoints => read(raw, PERSONAL_LAYERS);
+export function readPersonalPoints(raw: unknown): PersonalPoints {
+  // Versions published before the taste layer (16 Dec) have no `taste`: they keep its default.
+  const o = raw && typeof raw === "object" && !Array.isArray(raw) && !("taste" in raw) ? { ...raw, taste: DEFAULT_PERSONAL_WEIGHTS.taste } : raw;
+  const p = read(o, PERSONAL_LAYERS);
+  if (p.taste < 0) throw new RangeError("taste must be a whole number from 0 to 5");
+  return p;
+}
 export const readDatePoints = (raw: unknown): DatePoints => read(raw, DATE_LAYERS);
 
 const soundsOf = (s: PersonalWeights["sounds"]): Sounds => Object.fromEntries(SOUND_DIGITS.map((d) => [d, s[Number(d)] ?? 0])) as Sounds;

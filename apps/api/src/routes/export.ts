@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, schema } from "@astro/db";
 import { exportPage } from "@astro/app-core/export";
 import { addCount } from "@astro/app-core/trust";
-import { listDays, openProfile as openNumbers, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
+import { listDays, openProfile as openNumbers, readMarks, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
 import { localDay } from "@astro/draw";
 import { openProfile, readProfileRow } from "@astro/app-core/ziwei";
 import { entriesForExport } from "@astro/app-core/ziwei-journal";
@@ -35,14 +35,16 @@ export function exportRoutes(app: App) {
         return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10) }] : [], next: null });
       }
       if (q.data.part === "numbers") {
-        // Numbers details in plain JSON (one row, or none), with the days kept from a Daily pass (up to 90).
+        // Numbers details in plain JSON (one row, or none), with the days kept from a Daily pass (up to 90) and the marks.
         const db = c.get("db")();
         const row = await readNumbersRow(db, w.uid);
         const key = c.get("env").numbersKey;
         const profile = row?.sealed && key ? await openNumbers(key, w.uid, row.sealed) : null;
         const days = profile ? await listDays(db, key!, w.uid, localDay(new Date(c.get("now")()), w.tz)) : [];
+        // "Feels right" / "Not for me" marks, with the digits each one counted for.
+        const marks = profile ? (await readMarks(db, key!, w.uid)).map(([date, format, rank, vote, mask]) => ({ date, list: format === "four" ? "4-digit" : "6 + extra", rank, mark: vote > 0 ? "feels right" : "not for me", digits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => mask & (1 << d)) })) : [];
         c.header("cache-control", "no-store");
-        return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10), days }] : [], next: null });
+        return c.json({ rows: profile ? [{ ...profile, firstSaved: row!.savedAt.toISOString().slice(0, 10), lastChanged: row!.changedAt.toISOString().slice(0, 10), days, marks }] : [], next: null });
       }
       if (q.data.part === "passes") {
         // Daily passes that were paid (Stripe ids and unpaid checkouts left out).

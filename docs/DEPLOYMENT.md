@@ -1426,3 +1426,21 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Then the Metadosi side (its migration 0030, Settings → Card sales → Tarot readings).
 
 **Check afterwards:** buy a tarot pack on the Metadosi shop, then in the bot ask a question and tap **Use 1 of your readings**. Astro's Admin → Orders shows the order as Telegram, in S$.
+
+## 59. Numbers: "Feels right" / "Not for me" marks
+
+> **Why:** owner decision (16 Dec). Past draw results can't improve any pick (every draw is independent), so Numbers improves the honest way: people mark picks that feel right or not, and their own lists lean that way from the next day. Nothing here says or implies better odds.
+
+**How it works, in short**
+
+- At the end of **Why this number** (pass holders, all 10 picks) and under **Your free pick today** (everyone, the #5 of each list) there are two buttons: **Feels right** and **Not for me**. Tapping the chosen one again takes the mark back. Marked rows show a small tag.
+- Each mark gives every digit in that pick +1 or −1 (each digit once; for a set, the digits of its six main numbers). From the next day those net marks become a **Your taste** layer in the digit scores, shown in the reasons ("You marked numbers with 9 as feeling right · +2"). Today's lists never change: they're kept the first time they're opened.
+- Marks are kept 90 days in one sealed row per person (`numbers_taste`, under `NUMBERS_DATA_KEY`; the portal's role can't read it). **Reset my taste** on the Numbers tab clears them; **Turn Numbers off** and deleting the account delete them; changing the details drops that day's marks; **Download my data** includes them.
+- **Portal → Numbers** has a new personal layer, **Your taste**: the most points marks can give one digit (0–5, default 3; 0 turns the effect off while keeping the buttons). Versions published before this keep the default 3.
+- Migration `0042_numbers_taste`. The privacy notice's Numbers line now mentions the marks; if you edited it in **Portal → Text → Legal**, add the words about marks there too.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Numbers tab, tap **Feels right** under your free pick; the note under the buttons appears. Tomorrow, open a pick's reasons: the digits you marked show the new line.
