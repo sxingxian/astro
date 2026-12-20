@@ -132,8 +132,8 @@ export function writeRoutes(app: App) {
   app.put(
     "/account/guidance",
     mutation(z.object({ choice: z.enum(GUIDANCE_CHOICES) }), async (c, { user, body }) => {
-      await setGuidanceRole(c.get("db")(), user.uid, body.choice);
-      return c.json({ ok: true, choice: body.choice });
+      const { kept } = await setGuidanceRole(c.get("db")(), user.uid, body.choice, new Date(c.get("now")()));
+      return c.json({ ok: true, choice: body.choice, kept });
     })
   );
 

@@ -13,6 +13,7 @@ export const zhApp10: Partial<Record<keyof typeof app, string>> = {
   "app.guidance.explain_advice": "建议：在塔罗牌之后抽。它告诉你如何面对牌所显示的一切。",
   "app.guidance.explain_none": "不抽：只抽塔罗牌。下次抽牌前可以重新选择。",
   "app.guidance.save_failed": "没能保存你的选择，请再试一次。",
+  "app.guidance.kept": "你正在进行的解读已经抽了牌，所以会保留它的指引卡。这个选择从下次抽牌开始生效。",
   "app.guidance.today_plus": "+ 一张指引卡",
   "app.guidance.sheet_title": "什么是指引卡？",
   "app.guidance.sheet_text": "一张来自 Astro 自有 52 张神谕牌的牌，与你的塔罗牌一起解读。塔罗牌承载解读，指引卡为它添上色彩。",

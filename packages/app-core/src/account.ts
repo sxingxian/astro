@@ -1,8 +1,9 @@
 import { GUIDANCE_CHOICES, isDrawDeck, type DrawDeckId, type GuidanceChoice } from "@astro/cards";
-import { and, eq, isNull, lt, ne, or, schema, type AnyDb } from "@astro/db";
+import { and, eq, isNull, lt, ne, or, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { isBirthday, isTimeZone } from "@astro/draw";
 import { HttpError } from "@astro/server";
 import { deckOfferedSql, guidanceOfferedSql } from "./deck-choice";
+import { sealGuidance } from "./draw/guidance";
 
 const WEEK = 7 * 86_400_000;
 
@@ -63,8 +64,50 @@ export async function setDeck(db: AnyDb, userId: string, deck: DrawDeckId): Prom
 }
 
 /** The guidance card role chosen on Today (Theme, Advice or None), used from the next draw. Only while it's offered. */
-export async function setGuidanceRole(db: AnyDb, userId: string, choice: GuidanceChoice): Promise<void> {
+export async function setGuidanceRole(db: AnyDb, userId: string, choice: GuidanceChoice, now: Date = new Date()): Promise<{ kept: number }> {
   if (!GUIDANCE_CHOICES.includes(choice)) throw new RangeError("not a guidance choice");
   const updated = await db.update(schema.user).set({ guidanceRole: choice }).where(and(eq(schema.user.id, userId), guidanceOfferedSql)).returning({ id: schema.user.id });
   if (!updated.length) throw new HttpError(409, "guidance_off");
+  return applyGuidanceToOpenReadings(db, userId, choice, now);
+}
+
+/**
+ * Opening a draw starts it and seals its guidance card, so a choice changed afterwards must reach readings that are
+ * open but untouched: no tarot card and no guidance card picked yet. Nothing has been seen, so swapping the role,
+ * removing the card or sealing a fresh one is fair. A reading with any card picked keeps its guidance card; `kept`
+ * counts those whose card differs from the new choice, so Today can say the choice applies from the next draw.
+ * Daily draws and seasonal spreads only (paid readings carry their own card; own-deck logs choose theirs).
+ */
+async function applyGuidanceToOpenReadings(db: AnyDb, userId: string, choice: GuidanceChoice, now: Date): Promise<{ kept: number }> {
+  const open = rowsOf<{ id: string; untouched: boolean; role: string | null }>(
+    await db.execute(sql`
+      select s.id, s.status = 'picking'
+          and not exists (select 1 from draw_deck d where d.session_id = s.id and cardinality(d.picks) > 0)
+          and not exists (select 1 from guidance_card g where g.session_id = s.id and (g.pick is not null or g.source <> 'sealed')) as untouched,
+        (select g.role from guidance_card g where g.session_id = s.id) as role
+      from draw_session s
+      where s.user_id = ${userId} and s.status = 'picking' and s.kind in ('daily', 'season')`)
+  );
+  let kept = 0;
+  for (const r of open) {
+    const want = choice === "none" ? null : choice;
+    if (r.role === want) continue;
+    if (!r.untouched) {
+      kept++;
+      continue;
+    }
+    // Each step re-checks that nothing has been picked, so a pick landing meanwhile wins and the card stays.
+    const untouched = sql`not exists (select 1 from draw_deck d where d.session_id = ${r.id}::uuid and cardinality(d.picks) > 0)`;
+    if (!want) await db.execute(sql`delete from guidance_card where session_id = ${r.id}::uuid and pick is null and ${untouched}`);
+    else if (r.role) await db.execute(sql`update guidance_card set role = ${want} where session_id = ${r.id}::uuid and pick is null and ${untouched}`);
+    else {
+      const g = await sealGuidance(want);
+      await db.execute(sql`
+        insert into guidance_card (session_id, role, source, "order", salt, fingerprint, created_at)
+        select ${r.id}::uuid, ${want}, 'sealed', ${`{${g.order.join(",")}}`}::text[], ${g.salt}, ${g.fingerprint}, ${now.toISOString()}::timestamptz
+        where ${untouched}
+        on conflict (session_id) do nothing`);
+    }
+  }
+  return { kept };
 }
