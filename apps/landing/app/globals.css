@@ -120,19 +120,20 @@ a { color: var(--astro-accent); }
   html[data-motion="full"] .ways-copy { opacity: 0.45; transition: opacity 0.4s ease; }
   html[data-motion="full"] .ways[data-step="1"] .ways-step:nth-child(1) .ways-copy,
   html[data-motion="full"] .ways[data-step="2"] .ways-step:nth-child(2) .ways-copy,
-  html[data-motion="full"] .ways[data-step="3"] .ways-step:nth-child(3) .ways-copy { opacity: 1; }
+  html[data-motion="full"] .ways[data-step="3"] .ways-step:nth-child(3) .ways-copy,
+  html[data-motion="full"] .ways[data-step="4"] .ways-step:nth-child(4) .ways-copy { opacity: 1; }
 }
 .ways-stage { position: relative; width: 440px; height: 520px; margin: 0 auto; perspective: 1100px; }
 .ways-orbit { position: absolute; left: 0; top: 20px; width: 440px; height: 440px; }
 .ways-card, .ways-chart { position: absolute; inset: 0 0 60px; display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; }
 /* Before the scene's script runs, only the tarot card shows. */
-html[data-motion="full"] [data-anim="ways-guide"], html[data-motion="full"] [data-anim="ways-chart"] { opacity: 0; }
+html[data-motion="full"] [data-anim="ways-oracle"], html[data-motion="full"] [data-anim="ways-guide"], html[data-motion="full"] [data-anim="ways-chart"] { opacity: 0; }
 .ways-card > * { scale: 1.45; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .ways-dots { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 22px; font-size: 11px; letter-spacing: 0.04em; color: var(--astro-muted); }
 .ways-dot { display: flex; align-items: center; gap: 7px; }
 .ways-dot i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #2A3550; transition: background-color 0.3s ease; }
-.ways[data-step="1"] .ways-dot:nth-child(1) i, .ways[data-step="2"] .ways-dot:nth-child(2) i, .ways[data-step="3"] .ways-dot:nth-child(3) i { background: var(--astro-accent); }
-.ways[data-step="1"] .ways-dot:nth-child(1), .ways[data-step="2"] .ways-dot:nth-child(2), .ways[data-step="3"] .ways-dot:nth-child(3) { color: var(--astro-moon); }
+.ways[data-step="1"] .ways-dot:nth-child(1) i, .ways[data-step="2"] .ways-dot:nth-child(2) i, .ways[data-step="3"] .ways-dot:nth-child(3) i, .ways[data-step="4"] .ways-dot:nth-child(4) i { background: var(--astro-accent); }
+.ways[data-step="1"] .ways-dot:nth-child(1), .ways[data-step="2"] .ways-dot:nth-child(2), .ways[data-step="3"] .ways-dot:nth-child(3), .ways[data-step="4"] .ways-dot:nth-child(4) { color: var(--astro-moon); }
 
 /* Tarot picture: a card beside the deck, the picked card (two sides, for the turn) and a reversed clarifier. */
 .tarot-art { display: flex; align-items: flex-end; justify-content: center; gap: 18px; min-height: 300px; }

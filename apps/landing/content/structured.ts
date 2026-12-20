@@ -1,11 +1,10 @@
 import { wording, type Locale } from "./copy";
 import { homeFaq, serviceFaq } from "./faq";
-import { APP_URL, pageHref, type PageId } from "./site";
+import { APP_URL, NAV_KEY, pageHref, type PageId } from "./site";
 
 export const SITE = "https://astro.midnightpoetry.studio";
 const ORG = `${SITE}/#organization`;
 const IN_LANGUAGE: Record<Locale, string> = { en: "en", zh: "zh-Hans" };
-const NAV_KEY = { tarot: "landing.header.nav_tarot", guide: "landing.header.nav_guidance", ziwei: "landing.header.nav_ziwei" } as const;
 
 /**
  * Structured data for search engines (schema.org JSON-LD), in the page's language and from the same published wording

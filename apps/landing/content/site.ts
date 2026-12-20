@@ -23,12 +23,15 @@ export function linksFor(lang: Locale): Record<keyof typeof links, string> {
 }
 
 /** The site's pages: the home page and one page per way to read, each in English and Chinese. */
-export const PAGE_IDS = ["home", "tarot", "guide", "ziwei"] as const;
+export const PAGE_IDS = ["home", "tarot", "oracle", "guide", "ziwei"] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 export type ServiceId = Exclude<PageId, "home">;
-export const SERVICES: readonly ServiceId[] = ["tarot", "guide", "ziwei"];
+/** In the app's order (spec 2026-12-20 §4): Tarot, Oracle, Tarot + Oracle (guidance cards), then Zi Wei Dou Shu. */
+export const SERVICES: readonly ServiceId[] = ["tarot", "oracle", "guide", "ziwei"];
+/** Each way's name, as the menu shows it. */
+export const NAV_KEY = { tarot: "landing.header.nav_tarot", oracle: "landing.header.nav_oracle", guide: "landing.header.nav_guidance", ziwei: "landing.header.nav_ziwei" } as const;
 
-const PATHS: Record<PageId, string> = { home: "/", tarot: "/tarot/", guide: "/guidance-cards/", ziwei: "/zi-wei-dou-shu/" };
+const PATHS: Record<PageId, string> = { home: "/", tarot: "/tarot/", oracle: "/oracle-cards/", guide: "/guidance-cards/", ziwei: "/zi-wei-dou-shu/" };
 
 /** A page's address in one language: "/tarot/" or "/zh/tarot/". */
 export function pageHref(page: PageId, lang: Locale): string {
@@ -67,5 +70,7 @@ export type SamplePalace = (typeof sampleChart)[number]["palace"];
 export const heroCardId = "the-star";
 export const tarotCards = { picked: "the-hermit", reversed: "six-of-cups" } as const;
 export const guidanceCards = { theme: "oracle-courage", advice: "oracle-clarity", tarot: ["the-magician", "temperance", "the-world"] } as const;
+/** Oracle three in the pictures: Keep, Release, Embrace. */
+export const oracleThree = ["oracle-gratitude", "oracle-rest", "oracle-becoming"] as const;
 
 export const threadExample = { cardId: "the-star", suitPcts: [38, 24, 21, 17] } as const;

@@ -1,7 +1,6 @@
 import { wording, type Locale } from "@/content/copy";
-import { linksFor, pageHref, SERVICES, type PageId } from "@/content/site";
+import { linksFor, NAV_KEY, pageHref, SERVICES, type PageId } from "@/content/site";
 
-const NAV_KEY = { tarot: "landing.header.nav_tarot", guide: "landing.header.nav_guidance", ziwei: "landing.header.nav_ziwei" } as const;
 
 export function Footer({ lang = "en", page = "home" }: { lang?: Locale; page?: PageId } = {}) {
   const { copy, version } = wording(lang);

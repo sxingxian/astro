@@ -51,15 +51,16 @@ test.describe("default motion", () => {
     expect(clipped).toBe(0);
   });
 
-  test("the three-ways picture shows the right thing at each step", async ({ page }) => {
+  test("the ways picture shows the right thing at each step", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     const opacity = (name: string) => page.locator(`[data-anim="${name}"]`).evaluate((el) => Number(getComputedStyle(el).opacity));
     const steps = page.locator(".ways-step");
     const expected = [
-      { "ways-tarot": 1, "ways-guide": 0, "ways-chart": 0 },
-      { "ways-tarot": 0, "ways-guide": 1, "ways-chart": 0 },
-      { "ways-tarot": 0, "ways-guide": 0, "ways-chart": 1 }
+      { "ways-tarot": 1, "ways-oracle": 0, "ways-guide": 0, "ways-chart": 0 },
+      { "ways-tarot": 0, "ways-oracle": 1, "ways-guide": 0, "ways-chart": 0 },
+      { "ways-tarot": 0, "ways-oracle": 0, "ways-guide": 1, "ways-chart": 0 },
+      { "ways-tarot": 0, "ways-oracle": 0, "ways-guide": 0, "ways-chart": 1 }
     ];
     for (const [i, want] of expected.entries()) {
       await steps.nth(i).evaluate((el) => el.scrollIntoView({ block: "center" }));

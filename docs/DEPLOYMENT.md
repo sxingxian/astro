@@ -1685,3 +1685,31 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 
 **Smaller app download (also in this PR):** the app's first download carried the portal's notes for every line of wording (label, where it shows, length limit), which the app never uses. It now carries only the wording itself: about 20 KB less to load on every first visit (Draw today's card: 200 KB down to 180 KB, gzipped), which also brings it back under the app's 200 KB budget that the new lines had just tipped over. Nothing to do; the portal's **Text** pages are unchanged.
 
+## 70. Three ways to read, Part D (oracle cards on the landing site)
+
+> **Why:** spec `docs/spec/2026-12-20-three-ways-design.md` §18. The landing site gets an Oracle cards page in English and Chinese, and Oracle becomes its own way on the home page.
+
+**How it works, in short**
+
+- New pages **astro.midnightpoetry.studio/oracle-cards/** and **/zh/oracle-cards/**, built like the Tarot and Guidance cards pages: what an oracle reading is, what's free, how it works and five questions.
+- The menu, footer and "Also in Astro" links list **Tarot · Oracle cards · Guidance cards · Zi Wei Dou Shu**.
+- The home page's ways section now has four steps (**Four ways to read**): on a computer, the picture turns from the Star into an oracle card, then the guidance card, then the Zi Wei chart.
+- The guidance cards page and home step now say Theme, Advice **or Both**.
+- The sitemap lists the new pages, and search engines that take IndexNow are told on the next landing deploy, as for the other pages. New share images for the page in both languages.
+- **New portal wording:** **Portal → Text → Landing → Oracle cards page** (33 lines), **Three ways** (5 lines for the Oracle step, plus "Four ways to read"), and **Header** ("Menu: oracle cards"), English and 中文.
+
+**Before "merge":** nothing. Merge Part C (#162) first if it's still open: the deploy notes are numbered after it.
+
+**After the merge (about 5 minutes, all in the browser):**
+
+1. Wait until the landing site's deployment (**Workers & Pages → astro-landing**) shows **Success**.
+2. **Portal → Text → Landing → Oracle cards page**: read the 33 lines in English and 中文; edit and **Publish** anything you like. If you had published your own wording for "Three ways to read" or the Guidance card step, check those too, since your published words stay as they are.
+3. Publishing landing wording rebuilds the landing site as before.
+
+**Check afterwards:**
+
+1. Open **astro.midnightpoetry.studio/oracle-cards/** and **/zh/oracle-cards/**: heading, table, questions, and links to the other three ways.
+2. On the home page, scroll the ways section on a computer: Tarot, Oracle, Guidance card, Zi Wei Dou Shu, with the picture changing at each.
+3. **astro.midnightpoetry.studio/sitemap.xml** lists both new pages.
+
+**Workers Free:** nothing changes; the landing site is static pages.
