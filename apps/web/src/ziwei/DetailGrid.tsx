@@ -1,9 +1,9 @@
 import { auxStarText, palaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
 import {
-  BOSHI_ZH, BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, flyFrom, laiyin, selfMutagens, starBranch, STEM_MUTAGENS, BUREAU_ZH, CHANGSHENG_ZH, isYangStem, JIANGQIAN_ZH, MINOR_ZH, MOVING_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, PALACES, STAR_ZH, STEM_ZH, STEMS, SUIQIAN_ZH,
+  BOSHI_ZH, BRANCH_ZH, tenGod, TEN_GOD_ZH, BRANCHES, BRIGHTNESS_ZH, flyFrom, laiyin, selfMutagens, starBranch, STEM_MUTAGENS, BUREAU_ZH, CHANGSHENG_ZH, isYangStem, JIANGQIAN_ZH, MINOR_ZH, MOVING_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, PALACES, STAR_ZH, STEM_ZH, STEMS, SUIQIAN_ZH,
   type AuxStar, type Branch, type ChartPalace, type MainStar, type Mutagen, type Palace, type Star, type StarPlacement, type ZiweiChart
 } from "@astro/ziwei";
-import { chartDetail, chartLayers, type ChartDetail, type ChartLayer, type PalaceDetail } from "@astro/ziwei/engine";
+import { chartDetail, chartLayers, luckPeriods, type ChartDetail, type ChartLayer, type LuckPeriods, type PalaceDetail } from "@astro/ziwei/engine";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useSession } from "../session";
 import { MutagenChip, MutagenLegend, SPOT, type ChartNow, type ChartOwner, type Lang } from "./ChartGrid";
@@ -154,7 +154,10 @@ function Centre({ chart, d, lib, lang, now, owner }: { chart: ZiweiChart; d: Cha
       <dl aria-label={t("app.chart.pillars")} className="m-0 grid grid-cols-4 gap-2.5 lg:gap-4">
         {d.pillars.map((x, i) => (
           <div key={pillarNames[i]} className="flex flex-col-reverse items-center gap-0.5">
-            <dd lang="zh" className="m-0 text-sm leading-tight lg:text-lg">{STEM_ZH[x.stem]}<br />{BRANCH_ZH[x.branch]}</dd>
+            <dd lang="zh" className="m-0 text-sm leading-tight lg:text-lg">
+              <span className="block text-[9px] text-haze lg:text-[10.5px]">{i === 2 ? t("app.chart.day_master") : TEN_GOD_ZH[tenGod(d.pillars[2]!.stem, x.stem)]}</span>
+              {STEM_ZH[x.stem]}<br />{BRANCH_ZH[x.branch]}
+            </dd>
             <dt className="text-[9.5px] text-muted lg:text-[11px]">{t(pillarNames[i]!)}</dt>
           </div>
         ))}
@@ -275,6 +278,33 @@ function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartN
           </div>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** E4: 八字 大运, the eight ten-year luck pillars with their 十神 (against the day stem), the current one outlined. */
+function Luck({ luck, day, nowYear }: { luck: LuckPeriods; day: ChartDetail["pillars"][number]; nowYear: number | null }) {
+  const { t } = useSession();
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className={H3}>{t("app.chart.luck_title")}</h3>
+      <ol className="m-0 grid list-none grid-cols-8 gap-1 p-0">
+        {luck.pillars.map((p) => {
+          const on = nowYear !== null && nowYear >= p.year && nowYear < p.year + 10;
+          return (
+            <li key={p.year} aria-current={on ? "true" : undefined} className={`flex flex-col items-center gap-px rounded-[10px] py-1.5 ${on ? "border-[1.5px] border-accent bg-[#111A2E]" : "border border-nebula"}`}>
+              <span lang="zh" className="text-[9px] text-haze lg:text-[10.5px]">{TEN_GOD_ZH[tenGod(day.stem, p.stem)]}</span>
+              <span lang="zh" className="text-[15px] leading-tight lg:text-lg">{STEM_ZH[p.stem]}<br />{BRANCH_ZH[p.branch]}</span>
+              <span className="text-[9.5px] text-haze lg:text-[11px]">{t("app.chart.tl_age", { age: String(p.age) })}</span>
+              <span className="text-[9.5px] text-muted lg:text-[11px]">{p.year}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="m-0 text-[12px] leading-relaxed text-haze">
+        {t("app.chart.luck_start", { years: String(luck.after.years), months: String(luck.after.months), year: String(luck.pillars[0]!.year), direction: t(luck.forward ? "app.chart.luck_forward" : "app.chart.luck_backward") })}{" "}
+        {t("app.chart.luck_note", { day: STEM_ZH[day.stem] })}
+      </p>
     </div>
   );
 }
@@ -402,6 +432,13 @@ export default function DetailView(props: {
     }
   }, [chart, when]);
   const [lens, setLens] = useState<Lens>("trines");
+  const luck = useMemo(() => {
+    try {
+      return luckPeriods(chart);
+    } catch {
+      return null;
+    }
+  }, [chart]);
   const { ref, size } = useSize();
   if (!d) return <>{simple(<p role="status" className="m-0 rounded-xl bg-accent/8 px-3 py-2 text-[13px] text-moon">{t("app.chart.detail_off")}</p>)}</>;
   const lib = ziweiLibrary(lang);
@@ -446,6 +483,7 @@ export default function DetailView(props: {
         {lens === "trines" ? null : <p className="m-0 text-[12px] leading-relaxed text-haze">{t(lens === "four" ? "app.chart.lens_key_four" : "app.chart.lens_key_flying")}</p>}
         <LayerKey layers={layers} />
         <Timeline chart={chart} now={now} when={when} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
+        {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} /> : null}
       </div>
       <section aria-live="polite" className="flex max-w-[792px] flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5 xl:sticky xl:top-10">
         {words}

@@ -1520,3 +1520,23 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
 
 **Check afterwards:** on the Chart tab, choose **Detailed**, then **Flying**. Four arrows leave the Life palace, and their stars show 飞 chips.
+
+## 63. Zi Wei: 八字 luck periods (大运) and 十神 on the detailed chart (Part E4)
+
+> **Why:** owner, 20 Dec ("add the list within the left out"). Plan `claude/zi-wei-detailed-chart-plan.md`.
+
+**How it works, in short**
+
+- **The detailed chart's centre** shows each pillar's **十神** above its stem (年, 月 and 时 against the day stem; the day pillar says **Self / 日主**).
+- **Under the timeline, a Luck periods (八字 大运) row** shows the eight ten-year pillars. Each has its 十神, age and start year, and the current one is outlined.
+- **A line under the row** says when the periods start and which way they run, and that 八字 is a separate system shown alongside.
+- **Worked out from the chart's own date and two-hour period.** No birth minute is needed, so it also shows on the Reader Desk and in Telegram. The solar term is placed to within two hours (about ten days of the start age).
+- **Tests check it** against the lunar-typescript library on every reference chart: same pillars, start within 20 days. That library is used only in tests, so the app doesn't grow (the engine is still 151 KB gzipped).
+- **Portal → Text:** 6 new lines under "Zi Wei chart".
+- No migration; no server change.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Chart tab, choose **Detailed** and scroll under the timeline. The eight luck periods show, with the current one outlined.

@@ -44,5 +44,11 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.lens_key_flying": "箭头：所选宫位的天干飞出四化的去处。点别的宫位就从那里飞。",
   "app.chart.d_laiyin": "生年{stem}干，来因宫在{palace}：{list}。",
   "app.chart.d_flying": "本宫{stem}干飞化：{list}。",
-  "app.chart.d_self": "本宫{stem}干自化：{list}。"
+  "app.chart.d_self": "本宫{stem}干自化：{list}。",
+  "app.chart.day_master": "日主",
+  "app.chart.luck_title": "八字大运",
+  "app.chart.luck_start": "出生后 {years} 年 {months} 个月起运（{year} 年），{direction}。",
+  "app.chart.luck_forward": "顺行",
+  "app.chart.luck_backward": "逆行",
+  "app.chart.luck_note": "八字是另一套体系，这里并列显示。十神以日干{day}为准。"
 };
