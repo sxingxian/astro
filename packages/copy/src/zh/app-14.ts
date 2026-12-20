@@ -35,5 +35,14 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.key_year": "流年的宫位与四化",
   "app.chart.d_layer_decade": "{from}–{to} 岁：这里是大限的{palace}。大限天干{stem}：{list}。",
   "app.chart.d_layer_year": "{year} 年：这里是流年的{palace}。流年天干{stem}：{list}。",
-  "app.chart.d_moving": "此宫流曜：{stars}"
+  "app.chart.d_moving": "此宫流曜：{stars}",
+  "app.chart.lens_label": "看盘方式",
+  "app.chart.lens_trines": "三合",
+  "app.chart.lens_four": "四化",
+  "app.chart.lens_flying": "飞星",
+  "app.chart.lens_key_four": "箭头：生年四化从来因宫出发。“自”表示该宫天干化了宫内的星（自化）。",
+  "app.chart.lens_key_flying": "箭头：所选宫位的天干飞出四化的去处。点别的宫位就从那里飞。",
+  "app.chart.d_laiyin": "生年{stem}干，来因宫在{palace}：{list}。",
+  "app.chart.d_flying": "本宫{stem}干飞化：{list}。",
+  "app.chart.d_self": "本宫{stem}干自化：{list}。"
 };
