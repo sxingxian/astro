@@ -1,3 +1,4 @@
+import { glossesEn } from "./glosses-en";
 import { inPalaceEnD } from "./in-palace/en-d";
 import { inPalaceEnC } from "./in-palace/en-c";
 import { inPalaceEnB } from "./in-palace/en-b";
@@ -232,5 +233,6 @@ export const ziweiEn: ZiweiLibrary = {
       wu: "South", wei: "South by west", shen: "West by south", you: "West", xu: "West by north", hai: "North by west"
     },
     polarity: { yang_male: "Yang male", yin_male: "Yin male", yang_female: "Yang female", yin_female: "Yin female" }
-  }
+  },
+  glosses: glossesEn
 };

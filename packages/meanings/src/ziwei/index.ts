@@ -1,10 +1,10 @@
 import { AUX_STARS, BRANCHES, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace } from "@astro/ziwei";
 import { ziweiEn } from "./en";
-import { POLARITIES, type AuxStarText, type MainStarText, type MutagenText, type PalaceText, type StarInPalaceText, type ZiweiLibrary } from "./types";
+import { POLARITIES, type AuxStarText, type Glosses, type MainStarText, type MutagenText, type PalaceText, type StarInPalaceText, type ZiweiLibrary } from "./types";
 import { ziweiZh } from "./zh";
 
 export { POLARITIES } from "./types";
-export type { AuxStarText, Labels, Polarity, MainStarText, MutagenText, PalaceText, StarInPalaceText, TimingTexts, ZiweiLibrary } from "./types";
+export type { AuxStarText, Glosses, Labels, Polarity, MainStarText, MutagenText, PalaceText, StarInPalaceText, TimingTexts, ZiweiLibrary } from "./types";
 export { dailyReading, monthlyReading, palaceStarsLine, type ReadingLine, type TimingReading } from "./compose";
 
 /**
@@ -13,6 +13,9 @@ export { dailyReading, monthlyReading, palaceStarsLine, type ReadingLine, type T
  * history as card meanings.
  */
 export const ZIWEI_PREFIX = "ziwei.";
+
+/** The gloss sets, in the order the portal lists them. */
+export const GLOSS_SETS = ["minor", "changsheng", "boshi", "jiangqian", "suiqian", "tenGod"] as const;
 
 export const ziweiLibrary = (locale: "en" | "zh"): ZiweiLibrary => (locale === "zh" ? ziweiZh : ziweiEn);
 
@@ -53,8 +56,15 @@ export const ZIWEI_FIELDS: readonly ZiweiField[] = [
   ...BRIGHTNESS.map((b) => ({ key: k("label", `brightness_${b}`, "text"), label: `brightness ${b}`, max: 20 })),
   ...BUREAUS.map((b) => ({ key: k("label", `bureau_${b}`, "text"), label: `bureau ${b}`, max: 30 })),
   ...BRANCHES.map((b) => ({ key: k("label", `direction_${b}`, "text"), label: `direction ${b}`, max: 30 })),
-  ...POLARITIES.map((x) => ({ key: k("label", `polarity_${x}`, "text"), label: `${x.replace("_", " ")}`, max: 20 }))
+  ...POLARITIES.map((x) => ({ key: k("label", `polarity_${x}`, "text"), label: `${x.replace("_", " ")}`, max: 20 })),
+  ...GLOSS_SETS.flatMap((set) => Object.keys(ziweiEn.glosses[set]).map((id) => ({ key: k("gloss", `${set}_${id}`, "text"), label: `${set} ${id}: gloss`, max: 70 })))
 ];
+
+/** Applies gloss overrides set by set; a set's keys are the English library's (the same in both languages). */
+const glossesWith = (lib: ZiweiLibrary, o: (kind: string, id: string, field: string) => string | undefined): Glosses =>
+  Object.fromEntries(
+    GLOSS_SETS.map((set) => [set, Object.fromEntries(Object.entries(lib.glosses[set]).map(([id, text]) => [id, o("gloss", `${set}_${id}`, "text") ?? text]))])
+  ) as unknown as Glosses;
 
 const keywords = (text: string | undefined, fallback: readonly [string, string, string]): readonly [string, string, string] => {
   if (text === undefined) return fallback;
@@ -91,7 +101,8 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
       bureau: Object.fromEntries(BUREAUS.map((b) => [b, o("label", `bureau_${b}`, "text") ?? lib.labels.bureau[b]])) as ZiweiLibrary["labels"]["bureau"],
       direction: Object.fromEntries(BRANCHES.map((b) => [b, o("label", `direction_${b}`, "text") ?? lib.labels.direction[b]])) as ZiweiLibrary["labels"]["direction"],
       polarity: Object.fromEntries(POLARITIES.map((x) => [x, o("label", `polarity_${x}`, "text") ?? lib.labels.polarity[x]])) as ZiweiLibrary["labels"]["polarity"]
-    }
+    },
+    glosses: glossesWith(lib, o)
   };
 }
 
