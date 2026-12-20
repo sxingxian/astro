@@ -63,6 +63,20 @@ export function MonthReading({ chart, month, save = false }: { chart: ZiweiChart
     }
   };
 
+  // English only: the same image with English names in front and Chinese small underneath (tick "Chinese names" off).
+  const plain = {
+    ...share,
+    label: t("app.share.zw_label_plain"),
+    ziwei: {
+      ...share.ziwei,
+      cellTop: palace,
+      cellSub: PALACE_ZH[r.palace],
+      month: t(lunar.leap ? "app.share.zw_month_short_leap" : "app.share.zw_month_short", { month: String(lunar.month) }),
+      monthSub: share.ziwei.month,
+      titleAlt: ""
+    }
+  };
+
   const part = (title: string, body: string, m?: Mutagen, line?: ReadingLine | null) => (
     <div className="flex flex-col gap-1">
       <h3 className="eyebrow text-accent">{title}</h3>
@@ -97,6 +111,7 @@ export function MonthReading({ chart, month, save = false }: { chart: ZiweiChart
         hasLines
         label={t("app.share.zw_button")}
         copy={{ title: t("app.share.zw_title"), lines: t("app.share.zw_lines"), linesNote: t("app.share.zw_lines_note"), privateNote: t("app.share.zw_private") }}
+        alt={locale === "zh" ? undefined : { label: t("app.share.zw_cn"), note: t("app.share.zw_cn_note"), input: plain }}
       />
     </section>
   );
