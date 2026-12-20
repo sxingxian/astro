@@ -6,6 +6,9 @@ export interface DashboardCounts {
   readings: number;
   readingsOne: number;
   readingsThree: number;
+  /** Three ways to read (spec 2026-12-20 §10): Tarot + Oracle readings (with a guidance card) and Oracle readings. No person recorded. */
+  readingsWithOracle: number;
+  readingsOracle: number;
   signUps: number;
   signUpsTwoStep: number;
   /** Signed-in people who started a reading in the range. */
@@ -37,6 +40,9 @@ export async function getDashboard(db: Db, range: DashboardRange, now = new Date
       (select count(*)::int from draw_session where status = 'complete' and completed_at >= ${since}::timestamptz) as "readings",
       (select count(*)::int from draw_session where status = 'complete' and spread = 'one' and completed_at >= ${since}::timestamptz) as "readingsOne",
       (select count(*)::int from draw_session where status = 'complete' and spread = 'three' and completed_at >= ${since}::timestamptz) as "readingsThree",
+      (select count(*)::int from draw_session s where s.status = 'complete' and s.spread not like 'oracle%' and s.completed_at >= ${since}::timestamptz
+        and exists (select 1 from guidance_card g left join paid_reading p on p.id = g.paid_reading_id where g.session_id = s.id or p.draw_session_id = s.id)) as "readingsWithOracle",
+      (select count(*)::int from draw_session where status = 'complete' and spread like 'oracle%' and completed_at >= ${since}::timestamptz) as "readingsOracle",
       (select count(*)::int from "user" where created_at >= ${since}::timestamptz) as "signUps",
       (select count(*)::int from "user" where created_at >= ${since}::timestamptz and two_factor_enabled) as "signUpsTwoStep",
       (select count(distinct user_id)::int from draw_session where user_id is not null and created_at >= ${since}::timestamptz) as "activePeople",

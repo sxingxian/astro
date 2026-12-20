@@ -81,12 +81,13 @@ export async function paidGuidance(db: AnyDb, readingId: string): Promise<Guidan
 }
 
 /**
- * True when a reader may take this reading: it has no guidance card, or the reader reads oracle cards. Readers who turn
+ * True when a reader may take this reading: it has no guidance card and isn't an Oracle reading (spec 2026-12-20 §7),
+ * or the reader reads oracle cards. Readers who turn
  * the setting off keep what they hold or were offered; this only gates new hands (claims, routing, assignment).
  * `idSql` is the paid reading's id column and `readerSql` the reader's id, both written out in full.
  */
 export const oracleReaderOkSql = (idSql: string, readerSql: SQL) =>
-  sql`(not exists (select 1 from guidance_card g where g.paid_reading_id = ${sql.raw(idSql)}) or coalesce((select p.reads_oracle from reader_profile p where p.user_id = ${readerSql}), false))`;
+  sql`((not exists (select 1 from guidance_card g where g.paid_reading_id = ${sql.raw(idSql)}) and not exists (select 1 from paid_reading o where o.id = ${sql.raw(idSql)} and o.service = 'oracle')) or coalesce((select p.reads_oracle from reader_profile p where p.user_id = ${readerSql}), false))`;
 
 /**
  * True when nothing is waiting on the guidance card: none, or already drawn. A paid reading's writing and its hand-off

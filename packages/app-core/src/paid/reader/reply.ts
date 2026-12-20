@@ -1,7 +1,7 @@
 import { GUIDANCE_ROLES, type GuidanceRole } from "@astro/cards";
 import { emailWording } from "../../copy";
 import { and, eq, gt, rowsOf, schema, sql, type AnyDb } from "@astro/db";
-import { followUpAnsweredEmail, getSettings, HttpError, noContact, readerFollowUpEmail, readerReadyEmail } from "@astro/server";
+import { emailSpread, followUpAnsweredEmail, getSettings, HttpError, noContact, readerFollowUpEmail, readerReadyEmail } from "@astro/server";
 import { screenQuestion } from "../screen";
 import { parseDraft, type Draft } from "../replies";
 import type { Send } from "../types";
@@ -10,7 +10,7 @@ import { recordEarning } from "./earnings";
 
 const DAY = 24 * 3_600_000;
 /** Where the person reads it: a Zi Wei reading on the Chart's reading page, a tarot one under Ask. */
-const readingPath = (service: "tarot" | "ziwei") => (service === "ziwei" ? "/chart/reading/" : "/ask/");
+const readingPath = (service: "tarot" | "ziwei" | "oracle") => (service === "ziwei" ? "/chart/reading/" : "/ask/");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A reply refused for contact details, naming the box that holds them ("paragraph_2", "closing"). */
@@ -142,7 +142,7 @@ export async function deliver(
   const [person] = rowsOf<{ email: string; locale: string }>(await db.execute(sql`select email, locale from "user" where id = ${r.userId}`));
   if (person)
     await deps.notify
-      .mail(readerReadyEmail(person.email, r.service === "ziwei" ? "ziwei" : (r.spread ?? "one"), new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}${readingPath(r.service)}${readingId}`, await emailWording(db, person.locale)))
+      .mail(readerReadyEmail(person.email, emailSpread(r.service, r.spread), new Date(`${r.day}T12:00:00Z`), `${deps.notify.appUrl}${readingPath(r.service)}${readingId}`, await emailWording(db, person.locale)))
       .catch(() => console.error("astro-api: reader-ready email not sent", readingId));
   return true;
 }

@@ -27,9 +27,10 @@ test("AI reading with an Advice card: chosen on Ask, drawn after the tarot, show
   await page.goto("/ask");
   await page.getByLabel("Your question").fill("How do I handle the change at work?");
   await page.getByRole("radio", { name: /Three pairs/ }).click();
-  const add = page.getByRole("switch", { name: "Add a guidance card" });
-  await expect(add).toHaveAttribute("aria-checked", "false");
-  await add.click();
+  // Read with: Tarot + Oracle adds the guidance card (spec 2026-12-20 §4).
+  const readWith = page.getByRole("radiogroup", { name: "Read with" });
+  await expect(readWith.getByRole("radio", { name: "Tarot", exact: true })).toHaveAttribute("aria-checked", "true");
+  await readWith.getByRole("radio", { name: "Tarot + Oracle" }).click();
   const roles = page.getByRole("radiogroup", { name: "Guidance card role" });
   await expect(roles.getByRole("radio")).toHaveCount(3);
   await expect(roles.getByRole("radio", { name: "Advice" })).toHaveAttribute("aria-checked", "true");
@@ -52,7 +53,7 @@ test("AI reading with an Advice card: chosen on Ask, drawn after the tarot, show
 
   // Remembered for the next Ask.
   await page.goto("/ask");
-  await expect(page.getByRole("switch", { name: "Add a guidance card" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("a real reader who reads oracle cards: the person draws it last, the reader chooses Theme before sending", async ({ page, browser }) => {
@@ -63,13 +64,13 @@ test("a real reader who reads oracle cards: the person draws it last, the reader
   await page.goto("/ask");
   await page.getByLabel("Your question").fill("Should I move cities?");
   await page.getByText("A real reader", { exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
   // Any reader and tarot-only readers can't add one; the oracle reader carries the tag.
   await expect(page.getByText("Any reader reads tarot only.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: /^Daniel/ }).click();
   await expect(page.getByText("Daniel reads tarot only.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Mei/ }).getByText("Reads oracle cards")).toBeVisible();
   await page.getByRole("button", { name: /^Mei/ }).click();
-  await page.getByRole("switch", { name: "Add a guidance card" }).click();
   await expect(page.getByText("Mei decides whether it's the theme or the advice. You draw the card yourself, after your tarot cards.")).toBeVisible();
   const count = page.getByRole("radiogroup", { name: "How many guidance cards" });
   await expect(count.getByRole("radio", { name: "One card" })).toHaveAttribute("aria-checked", "true");
@@ -122,7 +123,7 @@ test("AI reading with Both: the Theme card before the tarot, the Advice card aft
   await page.goto("/ask");
   await page.getByLabel("Your question").fill("What should I focus on this week?");
   await page.getByRole("radiogroup", { name: "Spread" }).getByRole("radio", { name: /One card/ }).click();
-  await page.getByRole("switch", { name: "Add a guidance card" }).click();
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
   await page.getByRole("radiogroup", { name: "Guidance card role" }).getByRole("radio", { name: "Both" }).click();
   await expect(page.getByText("A Theme card before your tarot and an Advice card after it. You draw both yourself.")).toBeVisible();
   await page.getByRole("button", { name: /^Pay .* and pick cards$/ }).click();

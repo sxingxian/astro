@@ -1685,3 +1685,35 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 
 **Smaller app download (also in this PR):** the app's first download carried the portal's notes for every line of wording (label, where it shows, length limit), which the app never uses. It now carries only the wording itself: about 20 KB less to load on every first visit (Draw today's card: 200 KB down to 180 KB, gzipped), which also brings it back under the app's 200 KB budget that the new lines had just tipped over. Nothing to do; the portal's **Text** pages are unchanged.
 
+## 69. Three ways to read, Part C (paid Oracle readings)
+
+> **Why:** spec `docs/spec/2026-12-20-three-ways-design.md` §7, §8, §11, §17, boards W6 and W9. Oracle readings can now be bought: an AI or a real reader reads Astro Oracle cards on their own, and AI can read a draw logged from the person's own oracle deck.
+
+**How it works, in short**
+
+- **Ask → Read with:** **Tarot · Oracle · Tarot + Oracle** (only the ways you offer). It replaces the old "Add a guidance card" switch: Tarot + Oracle is a tarot reading with guidance cards. Ask remembers the last choice; Today's switch isn't changed by it.
+- **Oracle:** One card or Oracle three (Keep · Release · Embrace), at the **same price** as a tarot reading of the same spread (no new prices). The person always draws the cards; they are always upright. No guidance card.
+- **Real readers:** "Any oracle reader" and readers with **I read oracle cards** on. Tarot-only readers are shown greyed. If no oracle reader is taking requests, only the AI reading is offered, and the payment is refused if tried.
+- **The Desk:** an Oracle request names its spread, shows each card in its position with "Drawn by Alex · Astro Oracle · upright" and Astro's message.
+- **Your own oracle deck:** Log a draw → Oracle now has **Who reads it: Myself · AI reading**, and the draw's page offers the AI reading. One card costs as One card, two or three as Three pairs. The AI reads only the card names and the person's own words.
+- **Portal:** Orders shows "Oracle · One card" or "Oracle · Oracle three" and has a **Service** filter (Tarot · Oracle · Zi Wei). Assigning an Oracle request greys out tarot-only readers. The dashboard adds **Oracle readings** (and how many tarot readings had guidance cards), counts only.
+- Emails say "Oracle card" or "Oracle three". Challenge this reading works on Oracle readings at the existing challenge price.
+- Migration `0046_paid_oracle`: `oracle` allowed as a paid reading's service (the person always draws its cards), Ask's remembered way to read, and a guard so a paid Oracle reading never carries a guidance card.
+- **New portal wording:** **Portal → Text → Three ways to read** (13 new lines) and **Text → Emails → Reading ready** (2 new lines), English and 中文.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Text → Three ways to read**: read the new Ask, Desk and Log lines (they start "Ask:", "Desk:" and "Own oracle deck") in English and 中文; **Publish** any edits. Do the same for **Emails → Reading ready** ("Spread name: oracle card", "Spread name: Oracle three").
+3. Oracle readings follow the switch you already have: **Portal → Site settings → Offer oracle readings**. With it off, Ask shows no Oracle; own oracle deck logs can still be read by AI.
+
+**Check afterwards (in the app, signed in, with Offer oracle readings on):**
+
+1. **Ask → Read with → Oracle → Oracle three → AI reading**: pay with a test card, draw three cards (Keep, Release, Embrace), and the reading arrives with the three oracle cards above it.
+2. **Ask → Oracle → A real reader**: tarot-only readers are greyed with "Reads tarot only"; an oracle reader can be chosen.
+3. **Journal → Log a draw → Oracle**: type two cards, choose **AI reading**, pay; the reading shows your two cards and their words.
+4. **Portal → Orders → Service: Oracle** lists these readings.
+
+**Workers Free:** no new requests. A paid Oracle reading seals one 52-card shuffle at payment, the same cost as the Oracle three draw already measured (1.7 ms median CPU).

@@ -32,14 +32,21 @@ export function ReadModeSwitch({ t, modes, initial, onChange }: { t: T; modes: R
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label={t("app.read.label")} data-testid="read-mode" className="glass grid gap-0.5 rounded-full p-[3px]" style={{ gridTemplateColumns: modes.map((m) => (m === "both" ? "1.35fr" : "1fr")).join(" ") }}>
-        {modes.map((m) => (
-          <button key={m} type="button" role="radio" aria-checked={m === mode} onClick={() => void pick(m)} className={`min-h-11 rounded-full border-0 px-1.5 text-sm font-medium text-moon ${m === mode ? "glass-lens" : "bg-transparent"}`}>
-            {t(`app.read.${m}`)}
-          </button>
-        ))}
-      </div>
+      <ReadModeRow t={t} modes={modes} mode={mode} onPick={(m) => void pick(m)} />
       {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.read.save_failed")}</p> : null}
+    </div>
+  );
+}
+
+/** The switch itself, shared by Today (saved on each tap) and Ask (kept with the request until it's paid for). */
+export function ReadModeRow({ t, modes, mode, onPick }: { t: T; modes: ReadMode[]; mode: ReadMode; onPick: (mode: ReadMode) => void }) {
+  return (
+    <div role="radiogroup" aria-label={t("app.read.label")} data-testid="read-mode" className="glass grid gap-0.5 rounded-full p-[3px]" style={{ gridTemplateColumns: modes.map((m) => (m === "both" ? "1.35fr" : "1fr")).join(" ") }}>
+      {modes.map((m) => (
+        <button key={m} type="button" role="radio" aria-checked={m === mode} onClick={() => onPick(m)} className={`min-h-11 rounded-full border-0 px-1.5 text-sm font-medium text-moon ${m === mode ? "glass-lens" : "bg-transparent"}`}>
+          {t(`app.read.${m}`)}
+        </button>
+      ))}
     </div>
   );
 }
