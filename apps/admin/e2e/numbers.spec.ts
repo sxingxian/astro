@@ -23,10 +23,22 @@ test("the owner drafts, previews and publishes Numbers points with a code; admin
   const preview = page.getByRole("region", { name: "Preview" });
   await expect(preview.getByRole("heading", { name: /^Live/ })).toBeVisible();
   await expect(preview).toContainText("Number of the day");
+  // The pattern workings for the test birth date and day: only here, never in the app.
+  await preview.getByLabel("Date of birth").fill("1990-05-14");
+  await preview.getByLabel("Day").fill("2026-12-20");
+  await expect(preview.getByRole("heading", { name: "Pattern workings · 1990-05-14 · 2026-12-20" })).toBeVisible();
+  await expect(preview.getByLabel(/The 12 digits folded to 4/)).toContainText("1 4 0 5 1 9 9 0 2 0 1 2");
+  await expect(preview.getByText("1091", { exact: true })).toBeVisible();
+  await expect(preview.getByText("6546", { exact: true })).toBeVisible();
+  await expect(preview.getByText("8908", { exact: true })).toBeVisible();
+  await expect(preview.getByText("8719", { exact: true })).toBeVisible();
+  const methods = page.getByRole("region", { name: "Pattern methods · last 4 weeks" });
+  await expect(methods.getByRole("row")).toHaveCount(4);
+  await expect(methods.getByRole("button", { name: "Copy suggestions to the draft" })).toBeVisible();
   const next = Number(await lifePath.inputValue()) === 5 ? "4" : "5";
   await lifePath.fill(next);
   await page.getByLabel("Cantonese sound of 4, draft points").first().fill("9");
-  await expect(page.getByText("Every point must be a whole number from -5 to 5, and Your taste from 0 to 5.")).toBeVisible();
+  await expect(page.getByText("Every point must be a whole number from -5 to 5; Your taste, the pattern points and Learning from 0 to 5.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
   await page.getByLabel("Cantonese sound of 4, draft points").first().fill("-2");
   await page.getByRole("button", { name: "Save draft" }).click();

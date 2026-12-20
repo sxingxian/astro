@@ -23,6 +23,8 @@ export interface FourDigitPick {
   /** Which whole-number bonuses it got. */
   sumIsA: boolean;
   sumIsB: boolean;
+  /** Points from being one of today's pattern numbers (shown to people only as "Today's pattern"). */
+  pattern?: number;
 }
 
 const KEEP = 300;
@@ -32,7 +34,7 @@ const KEEP = 300;
  * to anchor a, +2 when they reduce to anchor b, −4 for four of a kind) plus jitter; then the best are taken that have
  * at most two of any digit, aren't a reshuffle of an earlier pick, and differ from every earlier pick in two places.
  */
-export function fourDigitPicks(ds: Scores, anchors: Anchors, jitter: number, rand: Rand): FourDigitPick[] {
+export function fourDigitPicks(ds: Scores, anchors: Anchors, jitter: number, rand: Rand, extra?: ReadonlyMap<number, number>): FourDigitPick[] {
   const a = reduce(anchors.a);
   const cand = new Float64Array(10000);
   let top: number[] = [];
@@ -47,6 +49,7 @@ export function fourDigitPicks(ds: Scores, anchors: Anchors, jitter: number, ran
     if (r === a) sc += 2;
     if (r === anchors.b) sc += 2;
     if (d0 === d1 && d1 === d2 && d2 === d3) sc -= 4;
+    if (extra) sc += extra.get(n) ?? 0;
     sc += rand() * jitter;
     cand[n] = sc;
     // Bounded selection: keep roughly the best KEEP without sorting all 10,000.
@@ -74,7 +77,8 @@ export function fourDigitPicks(ds: Scores, anchors: Anchors, jitter: number, ran
   const best = cand[Number(picks[0])] as number;
   return picks.map((value) => {
     const r = reduce([...value].reduce((x, ch) => x + Number(ch), 0));
-    return { value, resonance: Math.round(((cand[Number(value)] as number) / best) * 100), sumIsA: r === a, sumIsB: r === anchors.b };
+    const pattern = extra?.get(Number(value));
+    return { value, resonance: Math.round(((cand[Number(value)] as number) / best) * 100), sumIsA: r === a, sumIsB: r === anchors.b, ...(pattern ? { pattern } : {}) };
   });
 }
 

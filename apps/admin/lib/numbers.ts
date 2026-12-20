@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, schema, sql, type Db } from "@astro/db";
+import { and, desc, eq, gte, isNotNull, isNull, schema, sql, type Db } from "@astro/db";
 import { DATE_LAYERS, DEFAULT_DATE_POINTS, DEFAULT_PERSONAL_POINTS, PERSONAL_LAYERS, SOUND_DIGITS, readDatePoints, readPersonalPoints, type DatePoints, type PersonalPoints } from "@astro/numbers";
 import { can, HttpError, type AuditEntry, type Role } from "@astro/server";
 
@@ -54,6 +54,24 @@ export async function weightsState(db: Db, staff: Staff): Promise<WeightsState> 
   const views = rows.map((r) => ({ ...readPoints(r), version: r.version, publishedAt: r.publishedAt?.toISOString() ?? null, by: r.by }));
   const history = views.filter((v) => v.publishedAt);
   return { live: history[0] ?? DEFAULTS, draft: views.find((v) => !v.publishedAt) ?? null, history: history.slice(0, 50) };
+}
+
+/** One week of how the pattern methods landed, across everyone: counts only (no people, no numbers). */
+export interface MethodWeek {
+  week: string;
+  method: "heart" | "mirror" | "opposite";
+  shown: number;
+  yes: number;
+  no: number;
+}
+
+/** The last 8 weeks of pattern method counts, newest first. */
+export async function methodWeeks(db: Db, staff: Staff, today = new Date()): Promise<MethodWeek[]> {
+  allow(staff);
+  const mw = schema.numbersMethodWeek;
+  const from = new Date(today.getTime() - 63 * 86_400_000).toISOString().slice(0, 10);
+  const rows = await db.select({ week: mw.weekStart, method: mw.method, shown: mw.shown, yes: mw.yes, no: mw.no }).from(mw).where(gte(mw.weekStart, from)).orderBy(desc(mw.weekStart), mw.method);
+  return rows as MethodWeek[];
 }
 
 /** Keeps the draft (creating it as the next version if there's none). No code needed: nothing changes for anyone yet. */

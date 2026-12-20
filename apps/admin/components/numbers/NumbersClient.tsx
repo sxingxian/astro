@@ -1,12 +1,12 @@
 "use client";
 
-import { DATE_LAYERS, PERSONAL_LAYERS, POINT_MAX, POINT_MIN, SOUND_DIGITS, dateNumbers, personalNumbers, personalWeights, type CalculateAs, type DatePoints, type PersonalPoints, type PersonalResult } from "@astro/numbers";
+import { DATE_LAYERS, PATTERN_METHODS, PERSONAL_LAYERS, POINT_MAX, POINT_MIN, SOUND_DIGITS, dateNumbers, parseYmd, patternNumbers, personalNumbers, personalWeights, type CalculateAs, type DatePoints, type PatternMethod, type PersonalPoints, type PersonalResult } from "@astro/numbers";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FormError } from "../FormError";
 import { StepUpDialog } from "../StepUpDialog";
 import { postJson } from "@/lib/client";
-import type { VersionView, WeightsState } from "@/lib/numbers";
+import type { MethodWeek, VersionView, WeightsState } from "@/lib/numbers";
 
 // Portal → Numbers (board N8): points per layer with a draft, publish and history, and a preview worked out here.
 
@@ -23,8 +23,16 @@ const PERSONAL_LABEL: Record<(typeof PERSONAL_LAYERS)[number], string> = {
   dayFeedsKua: "Day element feeds it",
   dayClashesKua: "Day element clashes with it",
   loShuMissing: "Lo Shu missing",
-  taste: "Your taste: most points a person's marks give a digit (0–5; 0 = off)"
+  taste: "Your taste: most points a person's marks give a digit (0–5; 0 = off)",
+  patternHeart: "Today's heart (12-digit triangle, 0–5)",
+  patternMirror: "Mirror of the heart (+5, 0–5)",
+  patternOpposite: "Opposite of the heart (9 −, 0–5)",
+  patternLearn: "Learning: most a person's marks move a method (0–5; 0 = off)"
 };
+/** Points that can't go below 0. */
+const ZERO_UP = new Set(["taste", "patternHeart", "patternMirror", "patternOpposite", "patternLearn"]);
+const METHOD_LABEL: Record<PatternMethod, string> = { heart: "Heart", mirror: "Mirror", opposite: "Opposite" };
+const METHOD_KEY = { heart: "patternHeart", mirror: "patternMirror", opposite: "patternOpposite" } as const;
 const DATE_LABEL: Record<(typeof DATE_LAYERS)[number], string> = {
   universalDay: "Universal Day",
   weekdayPlanet: "Weekday planet",
@@ -38,7 +46,7 @@ const DATE_LABEL: Record<(typeof DATE_LAYERS)[number], string> = {
 const MESSAGES: Record<string, string> = {
   no_changes: "The draft is the same as the live points: nothing to publish.",
   no_draft: "There's no saved draft to publish.",
-  invalid_points: `Every point must be a whole number from ${POINT_MIN} to ${POINT_MAX}, and Your taste from 0 to ${POINT_MAX}.`
+  invalid_points: `Every point must be a whole number from ${POINT_MIN} to ${POINT_MAX}; Your taste, the pattern points and Learning from 0 to ${POINT_MAX}.`
 };
 const PREVIEW_KEY = "portal-preview";
 
@@ -53,7 +61,7 @@ const toDraft = (v: VersionView): Draft => {
 function fromDraft(d: Draft): { personal: PersonalPoints; date: DatePoints } | null {
   const ok = (s: string | undefined) => /^-?\d$/.test((s ?? "").trim()) && Number(s) >= POINT_MIN && Number(s) <= POINT_MAX;
   const build = (vals: Record<string, string>, layers: readonly string[]) => {
-    if (![...layers, ...SOUND_DIGITS.map((x) => `sound${x}`)].every((k) => ok(vals[k]) && (k !== "taste" || Number(vals[k]) >= 0))) return null;
+    if (![...layers, ...SOUND_DIGITS.map((x) => `sound${x}`)].every((k) => ok(vals[k]) && (!ZERO_UP.has(k) || Number(vals[k]) >= 0))) return null;
     return { ...Object.fromEntries(layers.map((k) => [k, Number(vals[k])])), sounds: Object.fromEntries(SOUND_DIGITS.map((x) => [x, Number(vals[`sound${x}`])])) };
   };
   const personal = build(d.personal, PERSONAL_LAYERS);
@@ -94,6 +102,104 @@ function PointsTable({ set, live, draft, onChange }: { set: Set; live: VersionVi
 }
 
 /** Live and draft side by side for one test profile and date. Worked out in this browser; nothing is saved. */
+/** How the test profile's pattern numbers are worked out. People never see this; their reasons say "Today's pattern". */
+function Workings({ birth, day, live, draft }: { birth: string; day: string; live?: PersonalResult; draft?: PersonalResult | null }) {
+  const b = parseYmd(birth);
+  const d = parseYmd(day);
+  if (!b || !d || birth > day) return null;
+  const p = patternNumbers(b, d);
+  const rank = (r: PersonalResult | null | undefined, v: string) => {
+    const i = r?.fourDigit.findIndex((x) => x.value === v) ?? -1;
+    return i >= 0 ? i + 1 : null;
+  };
+  const where = (v: string) => [rank(live, v) && `#${rank(live, v)} live`, rank(draft, v) && `#${rank(draft, v)} in draft`].filter(Boolean).join(" · ");
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-[rgba(140,178,255,0.16)] p-3">
+      <h3 className="m-0 text-sm font-semibold">Pattern workings · {birth} · {day}</h3>
+      <pre aria-label="The 12 digits folded to 4: each row adds neighbouring digits and keeps the last digit" className="m-0 overflow-x-auto text-center font-mono text-xs leading-relaxed text-haze">
+        {p.rows.map((r) => r.join(" ")).join("\n")}
+      </pre>
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {(
+          [
+            ["Today's heart (birth date + today, folded)", p.heart],
+            ["Mirror (+5 to each digit)", p.mirror],
+            ["Opposite (each digit from 9)", p.opposite],
+            ["Birth number (birth date folded; no bonus)", p.birth]
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-haze">{k}</dt>
+            <dd className="m-0 font-mono">
+              <span>{v}</span>
+              {where(v) ? <span className="ml-2 font-sans text-xs text-accent">{where(v)}</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 text-xs text-muted">People never see these workings. When one of these numbers reaches their top 5, its reasons say only &ldquo;One of today&apos;s pattern numbers&rdquo;.</p>
+    </div>
+  );
+}
+
+/** Suggested points per method from the last 4 weeks: up 1 when marks lean clearly to Feels right, down 1 when they lean to Not for me. */
+function suggest(weeks: MethodWeek[], live: PersonalPoints): Record<PatternMethod, { shown: number; yes: number; no: number; now: number; next: number | null }> {
+  const from = new Date(Date.now() - 28 * 86_400_000).toISOString().slice(0, 10);
+  return Object.fromEntries(
+    PATTERN_METHODS.map((m) => {
+      const rows = weeks.filter((w) => w.method === m && w.week >= from);
+      const sum = (k: "shown" | "yes" | "no") => rows.reduce((a, r) => a + r[k], 0);
+      const [shown, yes, no] = [sum("shown"), sum("yes"), sum("no")];
+      const now = live[METHOD_KEY[m]];
+      // shortcut: fixed thresholds (30 showings, 20 marks, a 0.3 lean); tune once real counts come in.
+      const lean = yes + no >= 20 ? (yes - no) / (yes + no) : 0;
+      const next = shown < 30 || yes + no < 20 ? null : Math.max(0, Math.min(POINT_MAX, now + (lean >= 0.3 ? 1 : lean <= -0.3 ? -1 : 0)));
+      return [m, { shown, yes, no, now, next }];
+    })
+  ) as Record<PatternMethod, { shown: number; yes: number; no: number; now: number; next: number | null }>;
+}
+
+function MethodWeeks({ weeks, live, onCopy, busy }: { weeks: MethodWeek[]; live: PersonalPoints; onCopy: (next: Partial<Record<PatternMethod, number>>) => void; busy: boolean }) {
+  const s = suggest(weeks, live);
+  const changes = Object.fromEntries(PATTERN_METHODS.flatMap((m) => (s[m].next !== null && s[m].next !== s[m].now ? [[m, s[m].next]] : [])));
+  return (
+    <section className="panel flex flex-col gap-3 p-5" aria-labelledby="pm-h">
+      <div className="flex flex-col gap-1">
+        <h2 id="pm-h" className="m-0 text-base font-semibold">Pattern methods · last 4 weeks</h2>
+        <p className="m-0 text-sm text-haze">Across everyone, counts only: how often each method&apos;s number reached a top 5, and how people marked them. This shows what people like, not what wins.</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px] border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-2 font-normal">Method</th>
+              <th className="py-2 text-right font-normal">In a top 5</th>
+              <th className="py-2 text-right font-normal">Feels right</th>
+              <th className="py-2 text-right font-normal">Not for me</th>
+              <th className="py-2 text-right font-normal">Points now → suggested</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PATTERN_METHODS.map((m) => (
+              <tr key={m} className="border-t border-[rgba(140,178,255,0.12)]">
+                <td className="py-2">{METHOD_LABEL[m]}</td>
+                <td className="py-2 text-right font-mono">{s[m].shown}</td>
+                <td className="py-2 text-right font-mono">{s[m].yes}</td>
+                <td className="py-2 text-right font-mono">{s[m].no}</td>
+                <td className="py-2 text-right font-mono">{s[m].next === null ? <span className="font-sans text-xs text-muted">Not enough yet</span> : `${s[m].now} → ${s[m].next}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="m-0 text-xs text-muted">A suggestion needs at least 30 showings and 20 marks in 4 weeks. Copying puts it in the draft; publishing still asks for your code.</p>
+      <div>
+        <button type="button" className="btn" disabled={busy || !Object.keys(changes).length} onClick={() => onCopy(changes)}>Copy suggestions to the draft</button>
+      </div>
+    </section>
+  );
+}
+
 function Preview({ live, draft }: { live: VersionView; draft: { personal: PersonalPoints; date: DatePoints } | null }) {
   const [birth, setBirth] = useState("1990-05-14");
   const [calculateAs, setCalculateAs] = useState<CalculateAs>("male");
@@ -150,11 +256,12 @@ function Preview({ live, draft }: { live: VersionView; draft: { personal: Person
         {col(out?.live, out?.dateLive, `Live (v${live.version})`)}
         {col(draft ? out?.draft : null, out?.dateDraft, "Draft")}
       </div>
+      <Workings birth={input.birth} day={input.day} live={out?.live} draft={draft ? out?.draft : null} />
     </section>
   );
 }
 
-export function NumbersClient({ initial, on }: { initial: WeightsState; on: boolean }) {
+export function NumbersClient({ initial, on, weeks }: { initial: WeightsState; on: boolean; weeks: MethodWeek[] }) {
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial.draft ?? initial.live));
   const [asking, setAsking] = useState(false);
@@ -216,6 +323,8 @@ export function NumbersClient({ initial, on }: { initial: WeightsState; on: bool
       </section>
 
       <Preview live={state.live} draft={points} />
+
+      <MethodWeeks weeks={weeks} live={state.live.personal} busy={busy} onCopy={(next) => setDraft((d) => ({ ...d, personal: { ...d.personal, ...Object.fromEntries(Object.entries(next).map(([m, v]) => [METHOD_KEY[m as PatternMethod], String(v)])) } }))} />
 
       <section className="panel flex flex-col gap-3 p-5" aria-labelledby="hist-h">
         <h2 id="hist-h" className="m-0 text-base font-semibold">History</h2>
