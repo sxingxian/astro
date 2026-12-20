@@ -4,7 +4,7 @@ import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReadi
 import { confirmChallenge, requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
 import { askGuidance, pickPaidGuidance, themeFirst } from "@astro/app-core/paid/guidance";
-import { GUIDANCE_ROLES } from "@astro/cards";
+import { GUIDANCE_SEALS } from "@astro/cards";
 import { deleteReview, postReview, readerReviews } from "@astro/app-core/reviews";
 import { readerOptions } from "@astro/app-core/paid/reader/checkout";
 import type { Notify } from "@astro/app-core/paid/reader/desk";
@@ -54,7 +54,7 @@ const askBody = z.object({
   readerId: z.string().min(1).max(64).nullish(),
   pickedBy: z.enum(["person", "reader"]).default("person"),
   // A guidance card: AI readings give the role; a chosen oracle reader's reading gives null (the reader sets it).
-  guidance: z.object({ role: z.enum(GUIDANCE_ROLES).nullable() }).nullish()
+  guidance: z.object({ role: z.enum(GUIDANCE_SEALS).nullable() }).nullish()
 });
 
 /** Paid questions: the Ask screen's options, and starting a checkout. */

@@ -21,7 +21,7 @@ import { useMeaning } from "../meaning";
 import { useSession, useTitle, type T } from "../session";
 import { GlassBar } from "../shell/GlassBar";
 import { formatDate } from "@astro/copy/dates";
-import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { GuidanceBlock, guidanceAt, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 import { oracleName } from "@astro/cards";
 
@@ -136,7 +136,7 @@ export default function ReadingPage() {
   if ((isOracle || (g && g.source === "sealed" && g.picked)) && !oracle) return <Loading />;
   // The guidance card sits before the tarot's meaning as the Theme, after it as the Advice (spec 2026-12-09 §6.3).
   const guidanceBlock = (role: "theme" | "advice", band = false) =>
-    g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={reading.sessionId} oracle={oracle} t={tr} band={band} /> : null;
+    guidanceAt(g, role) ? <GuidanceBlock guidance={guidanceAt(g, role)!} pair={role === "advice" && g?.then ? g : undefined} sessionId={reading.sessionId} oracle={oracle} t={tr} band={band} /> : null;
   // Astro Marseille's cards show its line art, Marseille numeral and French title over Astro's name (boards B3, B4).
   const face = (cardId: string) => deckFace(tr, reading.deck, cardId, marseille?.art);
 

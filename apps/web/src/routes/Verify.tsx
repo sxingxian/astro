@@ -53,7 +53,7 @@ export default function VerifyPage() {
             return <VerifyCheck key={r.stage} title={marseille && r.stage === "majors" ? t("app.deck.am.trumps_label") : t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => (isOracleCard(cid) ? oracleName(cid, t.locale) : cardName(cid, t.locale)))} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
           })}
         </div>}
-        {/* The guidance card's own seal (spec 2026-12-09 §6.3, board G10): every oracle card is upright. */}
+        {/* The guidance card's own seal (spec 2026-12-09 §6.3, board G10): every oracle card is upright. Both: one seal, two picks. */}
         {reading.guidance?.reveal && reading.guidance.card && reading.guidance.fingerprint ? (
           <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2" data-testid="verify-guidance">
             <VerifyCheck
@@ -63,7 +63,7 @@ export default function VerifyPage() {
               orientations={reading.guidance.reveal.order.map(() => "upright" as const)}
               salt={reading.guidance.reveal.salt}
               fingerprint={reading.guidance.fingerprint}
-              picks={[reading.guidance.card.position]}
+              picks={reading.guidance.then?.card ? [reading.guidance.card.position, reading.guidance.then.card.position] : [reading.guidance.card.position]}
             />
           </div>
         ) : null}

@@ -33,14 +33,14 @@ export const user = pgTable("user", {
   /** The deck Astro's own sealed draws use (Astro Marseille); guests always draw "astro". */
   deck: text("deck", { enum: ["astro", "astro_marseille"] }).notNull().default("astro"),
   /** The guidance card role chosen on Today (guidance card, 9 Dec): kept for the next draw. */
-  guidanceRole: text("guidance_role", { enum: ["theme", "advice", "none"] }).notNull().default("advice"),
+  guidanceRole: text("guidance_role", { enum: ["theme", "advice", "both", "none"] }).notNull().default("advice"),
   /** The Ask page's remembered guidance choice: a role for AI readings, "none" when it's off. */
-  paidGuidance: text("paid_guidance", { enum: ["theme", "advice", "none"] }).notNull().default("none"),
+  paidGuidance: text("paid_guidance", { enum: ["theme", "advice", "both", "none"] }).notNull().default("none"),
   /** The name of the person's own oracle deck, last typed on Log a draw (60 characters at most). */
   oracleDeckName: text("oracle_deck_name"),
   /** How they read cards on Today (three ways, 20 Dec): tarot only, oracle, or tarot with guidance cards. */
   readMode: text("read_mode", { enum: ["tarot", "oracle", "both"] }).notNull().default("tarot")
-}, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
+}, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'both', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'both', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
   "session",
@@ -206,7 +206,8 @@ export const guidanceCard = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     sessionId: uuid("session_id").unique().references(() => drawSession.id, { onDelete: "cascade" }),
     paidReadingId: uuid("paid_reading_id").unique().references((): AnyPgColumn => paidReading.id, { onDelete: "cascade" }),
-    role: text("role", { enum: ["theme", "advice"] }),
+    /** Theme or Advice; Both (spec 2026-12-20 §6): `pick` is the Theme card and `advice_pick` the Advice card, from this one shuffle. */
+    role: text("role", { enum: ["theme", "advice", "both"] }),
     source: text("source", { enum: ["sealed", "own_deck"] }).notNull(),
     order: text("order").array(),
     salt: text("salt"),
@@ -217,12 +218,20 @@ export const guidanceCard = pgTable(
     message: text("message"),
     createdAt: ts("created_at").notNull().defaultNow(),
     pickedAt: ts("picked_at"),
+    /** Both: the Advice card's place in the same shuffle, picked after the tarot. */
+    advicePick: smallint("advice_pick"),
+    advicePickedAt: ts("advice_picked_at"),
     /** Drawn by Astro at random because the person left it (a paid reading's 7-day or, reader-picked, 24-hour rule). */
     autoPicked: boolean("auto_picked").notNull().default(false)
   },
   (t) => [
     check("guidance_card_link_check", sql`(${t.sessionId} is null) <> (${t.paidReadingId} is null)`),
-    check("guidance_card_role_check", sql`${t.role} is null or ${t.role} in ('theme', 'advice')`),
+    check("guidance_card_role_check", sql`${t.role} is null or ${t.role} in ('theme', 'advice', 'both')`),
+    // Both: sealed only; the Advice card comes after the Theme card and is never the same card.
+    check(
+      "guidance_card_both_check",
+      sql`(${t.advicePick} is null) = (${t.advicePickedAt} is null) and (${t.role} = 'both' or ${t.advicePick} is null) and (${t.role} is distinct from 'both' or ${t.source} = 'sealed') and (${t.advicePick} is null or (${t.pick} is not null and ${t.advicePick} between 0 and 51 and ${t.advicePick} <> ${t.pick}))`
+    ),
     check("guidance_card_role_set_check", sql`${t.role} is not null or ${t.paidReadingId} is not null`),
     check("guidance_card_source_check", sql`${t.source} in ('sealed', 'own_deck')`),
     check(

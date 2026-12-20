@@ -11,7 +11,7 @@ import { api } from "../api";
 import { Failed, Loading, useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
-import { oracleName, type GuidanceRole } from "@astro/cards";
+import { oracleName, type GuidanceRole, type GuidanceSeal } from "@astro/cards";
 import { useOracle } from "../oracle";
 import { spreadOf, timeLeft } from "./Desk";
 
@@ -271,13 +271,14 @@ function CheckBox({ view, check, setCheck, t }: { view: DeskRequest; check: bool
  * The person's guidance card on the Desk (board G14): the card they drew with Astro's message, and "Read it as:
  * Theme · Advice". The role is saved on each tap; only the reader holding the request can set it, until it's sent.
  */
-function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: GuidanceRole | null; onRole?: (r: GuidanceRole) => void }) {
+function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: GuidanceSeal | null; onRole?: (r: GuidanceRole) => void }) {
   const { t } = useSession();
   const g = view.guidance!;
   const oracle = useOracle(Boolean(g.cardId));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const m = g.cardId && oracle ? oracle.meaning(g.cardId) : null;
+  // Two cards (Both, spec 2026-12-20 §6): Astro set the roles, the first drawn is the Theme, the second the Advice.
+  const two = g.role === "both";
   async function choose(r: GuidanceRole) {
     if (!onRole || busy || r === role) return;
     setBusy(true);
@@ -288,21 +289,35 @@ function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: Guidan
     else setFailed(true);
   }
   const note = role === "theme" ? t("app.guidance.desk_role_theme", { name: view.firstName }) : role === "advice" ? t("app.guidance.desk_role_advice", { name: view.firstName }) : t("app.guidance.desk_role_unset", { name: view.firstName });
+  const card = (id: string | null | undefined, label?: string) => {
+    if (!id) return <p className="m-0 text-sm text-haze">{t("app.guidance.desk_not_drawn", { name: view.firstName })}</p>;
+    const m = oracle ? oracle.meaning(id) : null;
+    return (
+      <div className="flex gap-3.5">
+        {oracle ? <oracle.Face id={id} size="sm" locale={t.locale} className="!h-[92px] !w-[58px] !p-1 [&_.oracle-name]:hidden" /> : <span aria-hidden="true" className="oracle-back block h-[92px] w-[58px] flex-none" />}
+        <div className="flex min-w-0 flex-col gap-1">
+          {label ? <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{label}</span> : null}
+          <p className="m-0 text-[17px] font-semibold">{oracleName(id, t.locale)}</p>
+          <p className="m-0 text-xs text-muted">{t("app.guidance.desk_drawn_by", { name: view.firstName })}</p>
+          {m ? <p className="m-0 text-[13px] leading-relaxed text-haze">{m.message}</p> : null}
+        </div>
+      </div>
+    );
+  };
+  if (two) {
+    return (
+      <section aria-labelledby="desk-g-h" data-testid="desk-guidance" className="panel flex flex-col gap-3 border-t-2 border-t-gold/60 p-4">
+        <h2 id="desk-g-h" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t("app.guidance.both_title")}</h2>
+        {card(g.cardId, t("app.guidance.theme"))}
+        {card(g.adviceCardId, t("app.guidance.advice"))}
+        <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.guidance.desk_role_both", { name: view.firstName })}</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="desk-g-h" data-testid="desk-guidance" className="panel flex flex-col gap-3 border-t-2 border-t-gold/60 p-4">
       <h2 id="desk-g-h" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t(role === "theme" ? "app.guidance.label_theme" : role === "advice" ? "app.guidance.label_advice" : "app.guidance.label_unset")}</h2>
-      {g.cardId ? (
-        <div className="flex gap-3.5">
-          {oracle ? <oracle.Face id={g.cardId} size="sm" locale={t.locale} className="!h-[92px] !w-[58px] !p-1 [&_.oracle-name]:hidden" /> : <span aria-hidden="true" className="oracle-back block h-[92px] w-[58px] flex-none" />}
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="m-0 text-[17px] font-semibold">{oracleName(g.cardId, t.locale)}</p>
-            <p className="m-0 text-xs text-muted">{t("app.guidance.desk_drawn_by", { name: view.firstName })}</p>
-            {m ? <p className="m-0 text-[13px] leading-relaxed text-haze">{m.message}</p> : null}
-          </div>
-        </div>
-      ) : (
-        <p className="m-0 text-sm text-haze">{t("app.guidance.desk_not_drawn", { name: view.firstName })}</p>
-      )}
+      {card(g.cardId)}
       {onRole ? (
         <>
           <span id="desk-g-role" className="text-sm font-medium text-haze">{t("app.guidance.desk_read_as")}</span>
@@ -331,7 +346,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const [check, setCheck] = useState(view.checkDefault);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ code: string; box?: string } | null>(null);
-  const [role, setRole] = useState<GuidanceRole | null>(view.guidance?.role ?? null);
+  const [role, setRole] = useState<GuidanceSeal | null>(view.guidance?.role ?? null);
   const needsRole = Boolean(view.guidance) && !role;
   const saved = useAutosave(`/api/desk/${encodeURIComponent(view.id)}/draft`, draft, !busy);
   const max = three || zw ? 4_000 : 2_000;

@@ -55,6 +55,9 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
     ), g as (
       select s.id as session_id, gc."order"[gc.pick + 1] as card_id, s.completed_at from s join guidance_card gc on gc.session_id = s.id where gc.pick is not null
       union all
+      -- Both: the Advice card counts too.
+      select s.id, gc."order"[gc.advice_pick + 1], s.completed_at from s join guidance_card gc on gc.session_id = s.id where gc.advice_pick is not null
+      union all
       select o.id, d."order"[p + 1], o.completed_at
       from every o join draw_deck d on d.session_id = o.id and d.stage = 'oracle' cross join lateral unnest(d.picks) as p
     ), c as (

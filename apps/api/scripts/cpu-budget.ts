@@ -396,6 +396,13 @@ try {
       return p.cookie;
     };
     await check("POST /api/draw/start fresh (with a guidance card)", async () => ({ method: "POST", path: "/api/draw/start", cookie: await withGuidance(), body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
+    // Both (Part B, 20 Dec): the same one shuffle, with a Theme and an Advice pick from it.
+    const withBoth = async () => {
+      const cookie = await withGuidance();
+      await call({ method: "PUT", path: "/api/account/guidance", cookie, body: () => ({ choice: "both" }) });
+      return cookie;
+    };
+    await check("POST /api/draw/start fresh (Both guidance cards)", async () => ({ method: "POST", path: "/api/draw/start", cookie: await withBoth(), body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
     await setSetting("guidance_cards", false);
     // Oracle readings (three ways, 20 Dec): one 52-card Astro Oracle shuffle, then three cards picked; Today reads four draws.
     await setSetting("oracle_readings", true);

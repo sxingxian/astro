@@ -34,7 +34,7 @@ export interface JournalItem {
   /** Set when a sealed draw was shuffled from Astro Marseille, for the Journal's tag. */
   drawDeck?: "astro_marseille";
   /** The reading's guidance card (spec 2026-12-09): an Astro Oracle id once drawn, or the person's own typed card. */
-  guidance?: { role: "theme" | "advice" | null; card: string | null; typed: string | null };
+  guidance?: { role: "theme" | "advice" | "both" | null; card: string | null; typed: string | null; then?: string | null };
 }
 
 export const NOTE_MAX = 2000;
@@ -79,8 +79,9 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
         where d.session_id = ${s.id} and d.stage in ('single', 'majors', 'oracle') limit 1)`,
       // An own oracle deck's typed cards, in drawing order (they have no draw_deck).
       typed: sql<string[] | null>`case when ${s.spread} = 'oracle_own' then (select array_agg(o.card_name order by o.position) from own_oracle_card o where o.session_id = ${s.id}) end`,
-      guidance: sql<{ role: "theme" | "advice" | null; card: string | null; typed: string | null } | null>`(select json_build_object('role', g.role,
-        'card', case when g.pick is not null then g."order"[g.pick + 1] end, 'typed', g.card_name) from guidance_card g where g.session_id = "draw_session"."id")`
+      guidance: sql<{ role: "theme" | "advice" | "both" | null; card: string | null; typed: string | null; then?: string | null } | null>`(select json_build_object('role', g.role,
+        'card', case when g.pick is not null then g."order"[g.pick + 1] end, 'typed', g.card_name,
+        'then', case when g.advice_pick is not null then g."order"[g.advice_pick + 1] end) from guidance_card g where g.session_id = "draw_session"."id")`
     })
     .from(s)
     .leftJoin(schema.readingNote, eq(schema.readingNote.sessionId, s.id))
@@ -109,7 +110,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { guidance?: { role: "theme" | "advice" | null; card: string | null; typed: string | null } | null; typed?: string[] | null; id: string; localDay: string; spread: JournalItem["spread"]; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
+type ListRow = { guidance?: { role: "theme" | "advice" | "both" | null; card: string | null; typed: string | null; then?: string | null } | null; typed?: string[] | null; id: string; localDay: string; spread: JournalItem["spread"]; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);

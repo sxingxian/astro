@@ -7,7 +7,8 @@ beforeAll(() => {
 });
 
 describe("published wording in the built page", () => {
-  it("shows overrides, keeps markup as text, and shows the version in the footer", async () => {
+  // The first test pays for loading the page modules and all the wording cold (over 5 s on a busy CI runner).
+  it("shows overrides, keeps markup as text, and shows the version in the footer", { timeout: 20_000 }, async () => {
     const { Hero } = await import("./Hero");
     const { Footer } = await import("./Footer");
     const hero = renderToStaticMarkup(<Hero sky={null} />);

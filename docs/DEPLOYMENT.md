@@ -1649,3 +1649,39 @@ Turning it off stops new oracle readings. Readings already started can still be 
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set. Days already opened today keep their numbers; the bonus starts with each person's next new day.
 
 **Check afterwards:** Portal → Numbers → Preview: set a birth date and day, and check the workings appear under the two columns.
+
+## 68. Three ways to read, Part B (Tarot + Oracle: Both)
+
+> **Why:** owner decision 3 (20 Dec), plan `claude/oracle-expansion-plan.md`, spec `docs/spec/2026-12-20-three-ways-design.md` §6, §16, boards W5 and W6. Tarot + Oracle can now draw **two** guidance cards: a **Theme** card before the tarot and an **Advice** card after it, from the same 52.
+
+**How it works, in short**
+
+- **Today → Tarot + Oracle:** the role row is now **Theme · Advice · Both**, kept for next time.
+- **Both:** the Theme card is drawn first, then the tarot, then the Advice card from the same sealed shuffle. The Theme card's place shows dimmed and can't be picked again, so the two are never the same card.
+- **The reading:** the Theme card above the tarot, the Advice card below it, and **Read both messages** opens the two together. Journal shows "Guidance · Hope · Patience"; share images show both on one gold line; **Verify** checks both picks against one seal; **Download my data** includes both.
+- **Ask, AI reading:** **Theme · Advice · Both**. The reading is written once both cards are drawn, opening with the theme and closing with the advice.
+- **Ask, a reader who reads oracle cards:** **One card** (the reader chooses Theme or Advice, as now) or **Two cards** (the first drawn is the Theme, the second the Advice; the reader doesn't choose). Any reader and tarot-only readers: no guidance cards, as now.
+- No extra cost. Logging a draw from your own deck still takes one guidance card.
+- **New portal wording:** **Portal → Text → Guidance card** (18 new lines, English and 中文). Ask's AI options now read **Theme · Advice · Both** with one note under them for each choice; the old "Theme · drawn first" and "Advice · drawn last" lines are gone.
+- Migration `0045_guidance_both`: `both` allowed for the guidance role, Ask's remembered choice and a guidance card; `advice_pick` and `advice_picked_at` on `guidance_card`, with a guard that keeps the two picks apart.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Text → Guidance card**: read the new lines (Both, the two-card notes on Ask, "Read both messages", the Desk note for two cards) in English and 中文. Edit and **Publish** anything you like.
+
+Nothing to switch on: Both appears wherever guidance cards are offered (**Portal → Site settings → Guidance cards → Offer guidance cards**).
+
+**Check afterwards (in the app, signed in):**
+
+1. **Today → Tarot + Oracle**: the role row shows **Theme · Advice · Both**. Choose **Both**; it is kept when you reload.
+2. **Draw today's card**: draw the Theme card, then your tarot card, then the Advice card (the Theme card's place is dimmed). The reading shows both; **Read both messages** opens the two; **Verify** shows the oracle seal with two picks.
+3. **Ask → AI reading → Add a guidance card → Both**: pay with a test card; draw the Theme card, the tarot, then the Advice card; the reading is written after the second card.
+4. **Ask → A real reader** who reads oracle cards **→ Two cards**: after the person draws both, the reader's Desk shows both cards marked Theme and Advice, with no role switch.
+
+**Workers Free:** no new Worker requests. Both seals the same single 52-card shuffle as one guidance card (measured locally: 1.6 ms median CPU to start a draw with Both, against 1.5 ms with one card); the second pick is one small database update.
+
+**Smaller app download (also in this PR):** the app's first download carried the portal's notes for every line of wording (label, where it shows, length limit), which the app never uses. It now carries only the wording itself: about 20 KB less to load on every first visit (Draw today's card: 200 KB down to 180 KB, gzipped), which also brings it back under the app's 200 KB budget that the new lines had just tipped over. Nothing to do; the portal's **Text** pages are unchanged.
+

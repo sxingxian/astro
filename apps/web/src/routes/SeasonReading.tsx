@@ -18,7 +18,7 @@ import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/l
 import { Failed, Loading, useData } from "../data";
 import { useMarseille } from "../marseille";
 import { useMeaning } from "../meaning";
-import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { GuidanceBlock, guidanceAt, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
@@ -41,7 +41,7 @@ export default function SeasonReadingPage() {
   if (error) return <Failed error={error} />;
   if (!data || (marseilleDeck && !marseille) || (g && g.source === "sealed" && g.picked && !oracle)) return <Loading />;
   // The guidance card before the positions as the Theme, after them as the Advice (spec 2026-12-09 §6.3).
-  const guidanceBlock = (role: "theme" | "advice") => (g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={data.reading.sessionId} oracle={oracle} t={t} /> : null);
+  const guidanceBlock = (role: "theme" | "advice") => (guidanceAt(g, role) ? <GuidanceBlock guidance={guidanceAt(g, role)!} pair={role === "advice" && g?.then ? g : undefined} sessionId={data.reading.sessionId} oracle={oracle} t={t} /> : null);
   const { reading, note, aiReadings, options } = data;
   if (reading.status !== "complete") {
     go(`/season/draw/${encodeURIComponent(reading.season ?? "")}`, { replace: true });

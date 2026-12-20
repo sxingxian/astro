@@ -302,3 +302,32 @@ Where the build is simpler than, or differs from, the plan above:
 - **Patterns:** the tarot numbers leave oracle readings out; the oracle cards block counts guidance cards and oracle
   readings together.
 - **Deployment steps:** DEPLOYMENT §65 (§60–§64 went to the Zi Wei detailed chart). Parts B and C take the next numbers.
+
+## 16. As built (Part B, Both, 20 Dec 2026)
+
+- **One row, two picks.** `guidance_card.role` takes `both`; `pick` is the Theme card and the new `advice_pick` (with
+  `advice_picked_at`) the Advice card, from the same 52-card seal. A check keeps them apart: `advice_pick` only on
+  `both`, only after `pick`, never the same place, and `both` only on sealed cards. No `paid_reading.guidance_count`:
+  a reader's **Two cards** is simply role `both` set at checkout (One card stays role null until the reader sets it).
+- **`user.guidance_role` and `user.paid_guidance`** take `both`. Today's role row is **Theme · Advice · Both**; Ask
+  offers **Theme · Advice · Both** for AI readings and **One card · Two cards** for a reader who reads oracle cards.
+- **Picking:** the first guidance pick is the Theme card (before the tarot); the next one, at another place and only
+  once the tarot is done, is the Advice card. Repeating the Theme pick is a retry. The fan dims the Theme card's place
+  for the Advice draw (still reachable by arrow keys, but it can't be picked). The seal's order is revealed on Verify
+  only once both cards are drawn, so the second card can't be chosen by name.
+- **Paid:** an AI reading with Both writes once both cards are drawn; a reader's request reaches the reader once both
+  are drawn. The reader sees both cards on the Desk with their roles and no role switch. The 7-day (AI) and 24-hour
+  (reader picks) random draw fills whichever card is missing, never the same place twice.
+- **AI prompt:** two guidance lines (theme, then advice); the writer opens with the theme and closes with the advice.
+  The paragraph limit stays at 7 (one per position, plus one for each guidance card fits every paid spread).
+- **Reading:** the Theme row above, the Advice row below; **Read both messages** on the Advice row opens one sheet with
+  the two. Journal chip "Guidance · Hope · Patience"; share line "Theme · Hope  ·  Advice · Patience"; Verify shows one
+  oracle seal with both picks; Download my data gives `role: both`, `card` and `adviceCard`; Patterns counts both.
+- **Logs stay one card.** Logging a draw (own deck) still offers one guidance card, Theme or Advice.
+- **Wording:** Ask's AI options use the short role names with a note per choice (board W6), replacing "Theme · drawn
+  first" and "Advice · drawn last".
+- **Bundle budget:** the new lines tipped `/draw/one` over the 200 KB first-load budget (200.1 KB). The app's Vite
+  build now ships only each wording line's default (`{ key: { default } }`), not the portal's label, place and limit:
+  `/draw/one` 179.6 KB, `/today` 152.2 KB.
+- **Deployment steps:** DEPLOYMENT §68 (§66 went to Zi Wei E6, §67 to Numbers patterns). Migration
+  `0045_guidance_both` (0044 went to Numbers patterns).

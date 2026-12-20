@@ -325,8 +325,8 @@ export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: St
   if (!session || session.status === "deleted") throw new DrawError("not_found");
   const plan = planOf(session);
   if (!plan) throw new DrawError("not_found");
-  // A Theme guidance card is drawn first: the tarot waits for it.
-  if (session.guidance?.role === "theme" && session.guidance.source === "sealed" && session.guidance.pick === null) throw new DrawError("wrong_stage");
+  // A Theme guidance card (alone or the first of Both) is drawn first: the tarot waits for it.
+  if ((session.guidance?.role === "theme" || session.guidance?.role === "both") && session.guidance.source === "sealed" && session.guidance.pick === null) throw new DrawError("wrong_stage");
   const stageIndex = plan.findIndex((p) => p.stage === stage);
   if (stageIndex < 0) throw new DrawError("wrong_stage");
   const spec = plan[stageIndex]!;

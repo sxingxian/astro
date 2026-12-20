@@ -131,7 +131,7 @@ export default function TodayPage() {
   const guidance: GuidanceChoiceId = stored === "none" ? "advice" : stored; // Tarot + Oracle always has a role
   const guidanceOn = Boolean(user && data.guidance?.offered && mode === "both");
   // "+ a guidance card" on the draws that will get one: only before they start, in Tarot + Oracle.
-  const plus = (today: StartResult | null) => (guidanceOn && !today ? ` ${t("app.guidance.today_plus")}` : "");
+  const plus = (today: StartResult | null) => (guidanceOn && !today ? ` ${t(guidance === "both" ? "app.guidance.today_plus_both" : "app.guidance.today_plus")}` : "");
   const due = data.due.map((d) => ({ ...d, completedAt: new Date(d.completedAt) }));
   const zone = user?.timeZone ?? null;
   const footer = (
@@ -206,7 +206,7 @@ export default function TodayPage() {
                 }}
               />
             ) : null}
-            {guidanceOn ? <GuidanceChoice t={t} initial={guidance} onChange={setGuidanceNow} choices={["theme", "advice"]} /> : null}
+            {guidanceOn ? <GuidanceChoice t={t} initial={guidance} onChange={setGuidanceNow} choices={["theme", "advice", "both"]} /> : null}
 
             {mode === "oracle" ? (
               <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6" data-testid="oracle-draws">

@@ -50,7 +50,7 @@ const pickTarot = (cookie: string, id: string, stage: string, positions: number[
 const pickGuidance = (cookie: string, id: string, position: number) => call(`/api/ask/${id}/guidance`, { method: "POST", body: { position }, cookie });
 const row = async (id: string) => (await admin<{ status: string; draw_session_id: string | null; refund_reason: string | null }[]>`select status, draw_session_id, refund_reason from paid_reading where id = ${id}`)[0]!;
 const card = async (id: string) =>
-  (await admin<{ role: string | null; order: string[]; salt: string; fingerprint: string; pick: number | null; auto_picked: boolean }[]>`select role, "order", salt, fingerprint, pick, auto_picked from guidance_card where paid_reading_id = ${id}`)[0];
+  (await admin<{ role: string | null; order: string[]; salt: string; fingerprint: string; pick: number | null; advice_pick: number | null; auto_picked: boolean }[]>`select role, "order", salt, fingerprint, pick, advice_pick, auto_picked from guidance_card where paid_reading_id = ${id}`)[0];
 const code = (p: Promise<unknown>) => p.then(() => 200, (e: { status?: number; code?: string }) => `${e.status ?? ""} ${e.code ?? ""}`.trim());
 const guidanceOn = (on = true) => admin`insert into app_setting (key, value) values ('guidance_cards', ${JSON.stringify(on)}::jsonb) on conflict (key) do update set value = excluded.value`;
 
@@ -162,6 +162,60 @@ describe("AI readings", () => {
     expect((await pickGuidance(p.cookie, id, 3)).status).toBe(200);
     expect((await row(id)).status).toBe("writing");
   });
+});
+
+describe("Both (spec 2026-12-20 §6)", () => {
+  it("refuses Both where it can't be: a tarot-only reader, or no guidance cards", async () => {
+    const p = await person();
+    const ann = await reader("Ann", false);
+    expect(await errorOf(await ask(p.cookie, { kind: "reader", readerId: ann.uid, pickedBy: "reader", guidance: { role: "both" } }))).toBe("422 guidance_reader");
+    await guidanceOn(false);
+    expect(await errorOf(await ask((await person()).cookie, { guidance: { role: "both" } }))).toBe("422 guidance_off");
+  });
+
+  it("AI: Theme before the tarot, Advice after, and writing waits for the second; the writer gets both", async () => {
+    const p = await person();
+    const id = await buy(p.cookie, { spread: "one", guidance: { role: "both" } });
+    expect((await view(p.cookie, id)).guidance).toMatchObject({ role: "theme", picked: false, then: { role: "advice", picked: false } });
+    expect(await errorOf(await pickTarot(p.cookie, id, "single", [4]))).toBe("409 wrong_stage");
+    expect((await json<{ card: { role: string } }>(await pickGuidance(p.cookie, id, 2))).card.role).toBe("theme");
+    expect(await errorOf(await pickGuidance(p.cookie, id, 5))).toBe("409 wrong_stage");
+    expect((await pickTarot(p.cookie, id, "single", [4])).status).toBe(200);
+    expect((await row(id)).status).toBe("picking");
+    // The Theme pick repeated is a retry; it doesn't move the reading on.
+    expect((await json<{ card: { role: string } }>(await pickGuidance(p.cookie, id, 2))).card.role).toBe("theme");
+    expect((await row(id)).status).toBe("picking");
+    expect((await json<{ card: { role: string } }>(await pickGuidance(p.cookie, id, 5))).card.role).toBe("advice");
+    expect((await row(id)).status).toBe("writing");
+    expect(await drawnGuidance(http, id, null)).toMatchObject({ role: "theme", then: { role: "advice", name: expect.any(String) } });
+    expect((await admin<{ paid_guidance: string }[]>`select paid_guidance from "user" where id = ${p.uid}`)[0]!.paid_guidance).toBe("both");
+  });
+
+  it("reader, two cards: the person draws both, the reader can't change their roles, and the sweep draws a missing one", async () => {
+    const p = await person();
+    const mei = await reader();
+    const id = await buy(p.cookie, { kind: "reader", readerId: mei.uid, pickedBy: "reader", guidance: { role: "both" } });
+    expect((await card(id))!.role).toBe("both");
+    expect((await pickGuidance(p.cookie, id, 0)).status).toBe(200);
+    expect((await row(id)).status).toBe("picking");
+    expect((await pickGuidance(p.cookie, id, 1)).status).toBe(200);
+    expect((await row(id)).status).toBe("offered");
+    // Two cards: Astro sets the roles, so the reader's switch leaves them alone.
+    await accept(http, mei.uid, id, new Date(now));
+    expect(await code(setGuidanceRole(http, mei.uid, id, "advice", new Date(now)))).toBe("409 not_held");
+    expect((await deskRequest(http, mei.uid, id)).guidance).toMatchObject({ role: "both", cardId: expect.any(String), adviceCardId: expect.any(String) });
+
+    const q = await person();
+    const left = await buy(q.cookie, { kind: "reader", readerId: mei.uid, pickedBy: "reader", guidance: { role: "both" } });
+    expect((await pickGuidance(q.cookie, left, 3)).status).toBe(200);
+    expect((await sweep(deps(), new Date(now + 25 * H))).autoPicked).toBe(1);
+    const g = (await card(left))!;
+    expect(g).toMatchObject({ pick: 3, auto_picked: true });
+    expect(g.advice_pick).not.toBeNull();
+    expect(g.advice_pick).not.toBe(3);
+    expect((await row(left)).status).toBe("offered");
+  });
+
 });
 
 describe("real readers", () => {

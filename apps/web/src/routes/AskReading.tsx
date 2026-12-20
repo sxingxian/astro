@@ -19,7 +19,7 @@ import { Failed, Loading, useData } from "../data";
 import { useMarseilleArt } from "../marseille";
 import { useSession, useTitle } from "../session";
 import { clearAskDraft } from "../ask-draft";
-import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
+import { GuidanceBlock, guidanceAt, shareGuidance } from "../guidance/GuidanceBlock";
 import { FollowUp } from "../paid/FollowUp";
 import { Steps, timeOf, when, type Step } from "../paid/Steps";
 import { useOracle } from "../oracle";
@@ -215,16 +215,18 @@ function CardRow({ cards, deck }: { cards: Card[]; deck?: CardDeck }) {
 
 /**
  * A paid reading's guidance card (spec 2026-12-09 §6.3, §6.4): a Theme card sits before the tarot cards and any
- * other after them. Before a real reader delivers, its role isn't shown, only who decides it.
+ * other after them. Before a real reader delivers, its role isn't shown, only who decides it. Both: the Theme card
+ * before, the Advice card after.
  */
 function PaidGuidance({ view, at }: { view: PaidView; at: "before" | "after" }) {
   const { t } = useSession();
-  const g = view.guidance;
-  const oracle = useOracle(Boolean(g?.card));
-  if (!g || (g.role === "theme" ? "before" : "after") !== at) return null;
-  const waiting = view.kind === "reader" && !view.reply;
+  const all = view.guidance;
+  const oracle = useOracle(Boolean(all?.card));
+  const g = guidanceAt(all, at === "before" ? "theme" : "advice");
+  if (!g) return null;
+  const waiting = view.kind === "reader" && !view.reply && !all?.then;
   const note = g.drawnForYou ? t("app.guidance.paid_drawn_for_you") : waiting ? t("app.guidance.paid_reader_decides") : null;
-  return <GuidanceBlock guidance={g} sessionId="" drawHref={`/ask/${encodeURIComponent(view.id)}/pick`} oracle={oracle} t={t} note={note} />;
+  return <GuidanceBlock guidance={g} pair={at === "after" && all?.then ? all : undefined} sessionId="" drawHref={`/ask/${encodeURIComponent(view.id)}/pick`} oracle={oracle} t={t} note={note} />;
 }
 
 /** The Share button for a delivered paid reading: its question and first paragraph are off until ticked. */

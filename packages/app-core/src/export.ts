@@ -139,7 +139,10 @@ function readingRow(row: ReadingRow) {
     guidance: r.guidance
       ? r.guidance.source === "own_deck"
         ? { role: r.guidance.role, source: "own_deck", ...r.guidance.typed }
-        : { role: r.guidance.role, source: "astro_oracle", card: r.guidance.card?.id ?? null, fingerprint: r.guidance.fingerprint }
+        : r.guidance.then
+          ? // Both: the Theme card and the Advice card, from one seal.
+            { role: "both", source: "astro_oracle", card: r.guidance.card?.id ?? null, adviceCard: r.guidance.then.card?.id ?? null, fingerprint: r.guidance.fingerprint }
+          : { role: r.guidance.role, source: "astro_oracle", card: r.guidance.card?.id ?? null, fingerprint: r.guidance.fingerprint }
       : null,
     notes: row.note,
     checkIn: row.checkIn ? { outcome: row.checkIn.outcome, note: row.checkIn.note } : null

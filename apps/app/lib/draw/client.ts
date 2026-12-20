@@ -16,14 +16,20 @@ export interface StartState {
   /** The deck being drawn from, for the fan's wording (80 cards for Astro Marseille); Astro's when not given. */
   deck?: CardDeck;
   decks: DeckState[];
-  /** The reading's guidance card (spec 2026-12-09): Theme is drawn before the tarot, Advice after it. */
-  guidance?: { role: "theme" | "advice" | null; source: "sealed" | "own_deck"; size: number; fingerprint: string | null; picked: boolean } | null;
+  /** The reading's guidance card (spec 2026-12-09): Theme is drawn before the tarot, Advice after it. Both: `then` is the Advice card. */
+  guidance?: GuidanceState | null;
 }
+type GuidanceState = { role: "theme" | "advice" | null; source: "sealed" | "own_deck"; size: number; fingerprint: string | null; picked: boolean; then?: GuidanceState };
 
 /** Where a reading goes to draw its sealed guidance card. */
 export const guidancePath = (sessionId: string) => `/guidance/${encodeURIComponent(sessionId)}`;
-/** True when the guidance card is a sealed one still to draw in this role. */
-export const guidanceDue = (s: Pick<StartState, "guidance">, role: "theme" | "advice") => s.guidance?.source === "sealed" && s.guidance.role === role && !s.guidance.picked;
+/** The guidance card to draw next: the card itself, or with Both (spec 2026-12-20 §6) its Advice card once the Theme card is drawn. */
+export const guidanceSlot = <G extends { picked: boolean; then?: G }>(g: G | null | undefined): G | null => (g ? (g.then && g.picked ? g.then : g) : null);
+/** True when the guidance card due next is a sealed one still to draw in this role. */
+export const guidanceDue = (s: Pick<StartState, "guidance">, role: "theme" | "advice") => {
+  const g = guidanceSlot(s.guidance);
+  return g?.source === "sealed" && g.role === role && !g.picked;
+};
 
 export type StartOutcome =
   | { kind: "ready"; state: StartState }

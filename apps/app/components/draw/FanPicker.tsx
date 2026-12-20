@@ -13,6 +13,8 @@ interface Props {
   selected: number[];
   limit: number;
   locked?: boolean;
+  /** Places already drawn from this deck (Both's Theme card, when drawing its Advice card): shown dim, can't be picked. */
+  taken?: number[];
   label: string;
   onToggle: (position: number) => void;
 }
@@ -33,6 +35,7 @@ interface CardProps {
   lifted: boolean;
   tabStop: boolean;
   locked: boolean;
+  taken: boolean;
   transition: string;
   g: FanGeometry;
   label: string;
@@ -56,6 +59,8 @@ const FanCard = memo(function FanCard(p: CardProps) {
       data-lifted={p.lifted ? "" : undefined}
       tabIndex={p.tabStop ? 0 : -1}
       disabled={p.locked}
+      // Still focusable, so arrow keys move past it; picking it does nothing.
+      aria-disabled={p.taken || undefined}
       style={{
         top: p.g.cardTop,
         width: p.g.cardW,
@@ -65,7 +70,7 @@ const FanCard = memo(function FanCard(p: CardProps) {
         transform: `rotate(${p.angle.toFixed(2)}deg) translateY(${(-p.lift).toFixed(1)}px)`,
         zIndex: p.lifted ? 400 : p.i,
         // Opacity, not visibility: off-arc cards stay focusable, so arrow keys can still reach them.
-        opacity: p.visible ? 1 : 0,
+        opacity: p.visible ? (p.taken ? 0.35 : 1) : 0,
         pointerEvents: "none",
         transition: p.transition
       }}
@@ -90,7 +95,7 @@ const FanCard = memo(function FanCard(p: CardProps) {
  * The whole fan turns as one layer (the ring), so turning never restarts 78 card animations; cards animate only
  * when they lift or settle.
  */
-export function FanPicker({ size, selected, limit, locked = false, label, onToggle, back = "tarot" }: Props) {
+export function FanPicker({ size, selected, limit, locked = false, taken, label, onToggle, back = "tarot" }: Props) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -217,7 +222,7 @@ export function FanPicker({ size, selected, limit, locked = false, label, onTogg
   };
 
   const toggle = (i: number) => {
-    if (locked) return;
+    if (locked || taken?.includes(i)) return;
     const isPicked = selected.includes(i);
     if (isPicked || selected.length < limit || limit === 1) onToggle(i);
   };
@@ -385,6 +390,7 @@ export function FanPicker({ size, selected, limit, locked = false, label, onTogg
                 lifted={i === focus && fanned}
                 tabStop={i === tabStop}
                 locked={locked}
+                taken={Boolean(taken?.includes(i))}
                 transition={cardTransition ?? `transform 800ms cubic-bezier(.22,1,.36,1) ${i * 6}ms`}
                 g={g}
                 label={t("app.draw.card_n", { n: String(i + 1), total: String(size) })}
