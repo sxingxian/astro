@@ -5,7 +5,7 @@
 import { astro } from "iztro";
 import { getHeavenlyStemAndEarthlyBranchBySolarDate, lunar2solar, solar2lunar } from "lunar-lite";
 import {
-  BRANCHES, BRANCH_BY_ZH, BRIGHTNESS_BY_ZH, BUREAU_BY_ZH, MUTAGENS, MUTAGEN_BY_ZH, PALACE_BY_ZH, STAR_BY_ZH, STEM_BY_ZH,
+  BRANCHES, BRANCH_BY_ZH, BRIGHTNESS_BY_ZH, STEMS, BUREAU_BY_ZH, MUTAGENS, MUTAGEN_BY_ZH, PALACE_BY_ZH, STAR_BY_ZH, STEM_BY_ZH,
   AUX_STARS, MAIN_STARS, MINOR_ZH, CHANGSHENG_ZH, BOSHI_ZH, JIANGQIAN_ZH, SUIQIAN_ZH,
   type AuxStar, type Branch, type CalcAs, type MainStar, type Mutagen, type Star, type Stem,
   type MinorStar, type ChangSheng, type BoShi, type JiangQian, type SuiQian, MOVING_ZH, type MovingStar
@@ -285,5 +285,71 @@ export function chartLayers(chart: ZiweiChart, year: number): { decade: ChartLay
   return {
     decade: age < first ? null : { ...layer(h.decadal), moving: movingOf(h.decadal.stars ?? [], "运") },
     year: { ...layer(h.yearly), yearBranch: must(BRANCH_BY_ZH[h.yearly.earthlyBranch], "year branch"), moving: movingOf(h.yearly.stars ?? [], "流") }
+  };
+}
+
+/** 八字 大运: the eight ten-year luck pillars, from the month pillar, and when they start. */
+export interface LuckPeriods {
+  /** Forwards for a yang year and male, or a yin year and female; backwards otherwise. */
+  forward: boolean;
+  /** Time from birth to the first pillar: 3 days to the solar term count as a year, 1 day as 4 months. */
+  after: { years: number; months: number; days: number };
+  /** Pillars with the age (Chinese count, by Gregorian year) and Gregorian year each starts. */
+  pillars: { stem: Stem; branch: Branch; age: number; year: number }[];
+}
+
+const HOUR_OF_SLOT = (i: number) => (i === 0 ? 0 : i === 12 ? 23 : 2 * i - 1);
+
+/**
+ * 大运 from the chart's own date and two-hour period, so it needs no birth minute: the month pillar is read at the
+ * start of each period, which places the solar term to within two hours (about ten days of the start age).
+ */
+export function luckPeriods(chart: ZiweiChart): LuckPeriods {
+  const at = (iso: string, slot: number) => {
+    const [a, b, c] = ymd(iso);
+    return getHeavenlyStemAndEarthlyBranchBySolarDate(`${a}-${b}-${c}`, slot);
+  };
+  const g0 = at(chart.solarDate, chart.hour);
+  const yearStem = must(STEM_BY_ZH[must(g0.yearly[0], "stem")], "year stem");
+  const forward = (STEMS.indexOf(yearStem) % 2 === 0) === (chart.calcAs === "male");
+  const month = g0.monthly.join("");
+  // Walk the two-hour periods away from birth until the month pillar changes.
+  const day0 = Date.parse(`${chart.solarDate}T00:00:00Z`);
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const hoursAt = (ms: number, slot: number) => (ms - day0) / 3_600_000 + HOUR_OF_SLOT(slot);
+  let hours = 0;
+  walk: for (let k = 0; k <= 40; k++) {
+    const ms = day0 + (forward ? k : -k) * 86_400_000;
+    const slots = forward ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+    for (const s of slots) {
+      const h = hoursAt(ms, s);
+      const birth = hoursAt(day0, chart.hour);
+      if (forward ? h <= birth : h > birth) continue;
+      if (at(iso(ms), s).monthly.join("") !== month) {
+        // Forwards: the first period of the next month. Backwards: the period just after this one opens this month.
+        const next = s === 12 ? hoursAt(ms + 86_400_000, 0) : hoursAt(ms, s + 1);
+        hours = forward ? h - birth : birth - next;
+        break walk;
+      }
+    }
+  }
+  // 1 hour to the term = 5 days of life; a year is 360 of those days and a month 30.
+  const life = Math.max(0, Math.round(hours * 5));
+  const after = { years: Math.floor(life / 360), months: Math.floor((life % 360) / 30), days: life % 30 };
+  const [y, m, d] = ymd(chart.solarDate);
+  const start = new Date(Date.UTC(y + after.years, m - 1 + after.months, d + after.days));
+  const firstYear = start.getUTCFullYear();
+  const ms = STEMS.indexOf(must(STEM_BY_ZH[must(g0.monthly[0], "m stem")], "month stem"));
+  const mb = BRANCHES.indexOf(must(BRANCH_BY_ZH[must(g0.monthly[1], "m branch")], "month branch"));
+  const step = forward ? 1 : -1;
+  return {
+    forward,
+    after,
+    pillars: Array.from({ length: 8 }, (_, i) => ({
+      stem: STEMS[(((ms + step * (i + 1)) % 10) + 10) % 10]!,
+      branch: BRANCHES[(((mb + step * (i + 1)) % 12) + 12) % 12]!,
+      age: firstYear - y + 1 + 10 * i,
+      year: firstYear + 10 * i
+    }))
   };
 }

@@ -301,4 +301,4 @@ Where the build is simpler than, or differs from, the plan above:
   Zi Wei) rather than a separate All · Tarot · Oracle switch, so the Journal keeps one way of filtering.
 - **Patterns:** the tarot numbers leave oracle readings out; the oracle cards block counts guidance cards and oracle
   readings together.
-- **Deployment steps:** DEPLOYMENT §63 (§60–§62 went to the Zi Wei detailed chart). Parts B and C take the next numbers.
+- **Deployment steps:** DEPLOYMENT §64 (§60–§63 went to the Zi Wei detailed chart). Parts B and C take the next numbers.
