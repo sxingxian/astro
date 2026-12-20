@@ -12,6 +12,7 @@ import { type Ymd, BRANCHES, STEMS, addDays, dayBranchIndex, dayStemIndex, forma
 import { type CalculateAs, type Element, BRANCH_ELEMENT, STEM_ELEMENT, kuaNumber } from "./fengshui.ts";
 import { coreNumbers, root, universalNumbers } from "./numerology.ts";
 import { type Anchors, type FourDigitPick, type SetPick, fourDigitPicks, luckyDigits, numberOfTheDay, setPicks } from "./picks.ts";
+import { type PatternMethod, PATTERN_METHODS, patternNumbers } from "./patterns.ts";
 import { hmacSeed, seededRand } from "./random.ts";
 import {
   type DateReason,
@@ -29,6 +30,7 @@ import {
 } from "./scores.ts";
 
 export { expressionNumber } from "./numerology.ts";
+export { fold, patternNumbers, PATTERN_METHODS, type PatternMethod, type Patterns } from "./patterns.ts";
 export { kuaNumber, type CalculateAs, type Element } from "./fengshui.ts";
 export { parseYmd, formatYmd, lunarYear, MIN_YEAR, MAX_YEAR, type Ymd } from "./calendar.ts";
 export {
@@ -134,6 +136,22 @@ function checkTaste(t: readonly number[] | undefined): readonly number[] | undef
   return t;
 }
 
+const LEARN_KEY: Record<PatternMethod, "patternHeart" | "patternMirror" | "patternOpposite"> = { heart: "patternHeart", mirror: "patternMirror", opposite: "patternOpposite" };
+
+/** value → bonus for today's pattern numbers (when two methods give the same number, the bigger bonus). */
+function patternBonus(birth: Ymd, day: Ymd, w: PersonalWeights, learn?: Partial<Record<PatternMethod, number>>): Map<number, number> {
+  const p = patternNumbers(birth, day);
+  const out = new Map<number, number>();
+  for (const m of PATTERN_METHODS) {
+    const l = learn?.[m] ?? 0;
+    if (!Number.isInteger(l) || Math.abs(l) > 100) throw new RangeError("learn must be whole numbers");
+    const pts = Math.max(0, w[LEARN_KEY[m]] + Math.max(-w.patternLearn, Math.min(w.patternLearn, l)));
+    const n = Number(p[m]);
+    if (pts > (out.get(n) ?? 0)) out.set(n, pts);
+  }
+  return out;
+}
+
 function personalScores(profile: NumbersProfile, birth: Ymd, day: Ymd, weights: PersonalWeights, taste?: readonly number[]) {
   const core = coreNumbers(birth, day);
   const kua = kuaNumber(birth, profile.calculateAs);
@@ -152,6 +170,8 @@ export async function personalNumbers(args: {
   weights?: PersonalWeights;
   /** Net marks per digit from earlier days (see PersonalContext.taste). */
   taste?: readonly number[];
+  /** What the person's marks on pattern numbers have taught each method (whole points; capped by patternLearn). */
+  learn?: Partial<Record<PatternMethod, number>>;
 }): Promise<PersonalResult> {
   const { userId, profile, key } = args;
   const weights = args.weights ?? DEFAULT_PERSONAL_WEIGHTS;
@@ -164,7 +184,7 @@ export async function personalNumbers(args: {
   const { core, kua, stem, digits, anchors } = personalScores(profile, birth, day, weights, taste);
   const rand = seededRand(await hmacSeed(key, `${userId}|${plain(birth)}|${profile.calculateAs}|${plain(day)}|${ALGO_VERSION}`));
   // Order matters: the 4-digit picks draw from the generator first, then the sets.
-  const fourDigit = fourDigitPicks(digits, anchors, weights.jitter, rand);
+  const fourDigit = fourDigitPicks(digits, anchors, weights.jitter, rand, patternBonus(birth, day, weights, args.learn));
   const sets = setPicks(digits, anchors, weights.jitter, rand);
 
   const week = [];

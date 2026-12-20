@@ -1600,7 +1600,57 @@ Turning it off stops new oracle readings. Readings already started can still be 
 
 **Workers Free:** no new Worker requests. An oracle reading shuffles 52 cards in the same single database call as a tarot draw (measured locally: 1.7 ms median CPU to start Oracle three, 2.6 ms for Today with oracle readings, 0.8 ms to change the way to read). Oracle faces and meanings are the same small files the guidance card already loads.
 
-## 67. Three ways to read, Part B (Tarot + Oracle: Both)
+## 66. Zi Wei: AI readings use the detailed chart (Part E6)
+
+> **Why:** owner, 20 Dec, item 5 of the added list. Plan `claude/zi-wei-detailed-chart-plan.md`.
+
+**How it works, in short**
+
+- **At checkout, the app sends what only it can work out:** each palace's minor stars and four spirits, and the decade's and year's moving stars (运禄 … 流禄 …).
+  - The server accepts known keys only. Anything else is refused, so nothing free-form can reach the AI.
+  - The detail is sealed with the reading's chart under `ZIWEI_DATA_KEY`, like the chart.
+- **The AI writer and both checkers now also see:**
+  - the minor stars, with their short meanings, and the spirits of the palace being read;
+  - the moving stars of the decade and the year;
+  - where the birth year's transformations start (来因宫), and every 自化;
+  - where the palace being read sends its own transformations (飞星).
+  - The writer is told these are secondary: use a few, briefly.
+- **Still never sent to the AI:** name, birth date, time or place, 八字, or the sex label.
+- **Readings bought before this, or from an older copy of the app, still work.** They get 来因, 自化 and 飞星 (worked out from the chart) but no minor stars.
+- **About 500–700 more tokens per reading.**
+- **Real readers:** they already see the detailed chart on their Desk (Part E1), so nothing changes for them.
+- No migration; no new settings.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** buy a Zi Wei year reading in test mode. The reading may mention a minor or moving star (流禄, 天喜 …) alongside the main ones.
+
+## 67. Numbers: pattern numbers, a 2-year daily record and learning
+
+> **Why:** owner decision (20 Dec). Four classic digit methods join the 4-digit ranking, worked from the person's own dates (never from draw results). How they're worked out is shown only in the portal, each day is recorded for 2 years, and the methods learn from people's marks over the weeks. Nothing here says or implies better odds.
+
+**How it works, in short**
+
+- **Pattern numbers**, worked out each day from the person's birth date and today's date: **today's heart** (the 8 birth digits and today's day and month, 12 digits, folded to 4 by adding neighbours and keeping the last digit), its **mirror** (+5 to each digit) and its **opposite** (each digit from 9). Each gets a small whole-number bonus in the 4-digit ranking, so one reaches someone's top 5 now and then (about 1 day in 12 at the default 2 points). The **birth number** (the birth date folded) never changes, so it gets no bonus and is shown only in the portal.
+- **What people see:** nothing new, except that a pattern number in their top 5 has one plain line in its reasons: "One of today's pattern numbers · +2". The method and the workings are never sent to the app.
+- **Learning:** a Feels right / Not for me mark on a pattern number also teaches its method, for that person: +1 or −1 per mark, fading by half every 180 days (about a twentieth after 2 years). From the next day, the method's bonus for them moves by that much, capped by **Learning** in Portal → Numbers. Reset my taste clears it.
+- **Daily record:** for each day a person opens Numbers, one small sealed row (`numbers_record`, under `NUMBERS_DATA_KEY`): that day's pattern numbers, which reached the top 5, and their marks on them. Kept 2 years. In Download my data; deleted when Numbers is turned off or the account is deleted; a day's record is dropped when the details change. The portal's database role can't read it.
+- **Weekly counts** (`numbers_method_week`): per week and method, how often its number reached a top 5 and how many Feels right / Not for me marks it got. Counts only, no people or numbers; the portal can read them.
+- **Portal → Numbers:**
+  - four new points rows: Today's heart, Mirror, Opposite (0–5, default 2) and Learning (0–5, default 2; 0 turns learning off). Versions published before this read them as 2.
+  - **Preview** shows the pattern workings for the test birth date and day: every row of the fold, the four numbers, and where they land in the live and draft top 5.
+  - **Pattern methods · last 4 weeks:** the counts and a suggested change per method (up 1 when marks lean clearly to Feels right, down 1 when they lean to Not for me; needs 30 showings and 20 marks). **Copy suggestions to the draft**, then save and publish with your code as usual.
+- Migration `0044_numbers_patterns`. The privacy notice's Numbers line now mentions the 2-year record; if you edited it in **Portal → Text → Legal**, add that sentence there too.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set. Days already opened today keep their numbers; the bonus starts with each person's next new day.
+
+**Check afterwards:** Portal → Numbers → Preview: set a birth date and day, and check the workings appear under the two columns.
+
+## 68. Three ways to read, Part B (Tarot + Oracle: Both)
 
 > **Why:** owner decision 3 (20 Dec), plan `claude/oracle-expansion-plan.md`, spec `docs/spec/2026-12-20-three-ways-design.md` §6, §16, boards W5 and W6. Tarot + Oracle can now draw **two** guidance cards: a **Theme** card before the tarot and an **Advice** card after it, from the same 52.
 
@@ -1613,7 +1663,7 @@ Turning it off stops new oracle readings. Readings already started can still be 
 - **Ask, a reader who reads oracle cards:** **One card** (the reader chooses Theme or Advice, as now) or **Two cards** (the first drawn is the Theme, the second the Advice; the reader doesn't choose). Any reader and tarot-only readers: no guidance cards, as now.
 - No extra cost. Logging a draw from your own deck still takes one guidance card.
 - **New portal wording:** **Portal → Text → Guidance card** (18 new lines, English and 中文). Ask's AI options now read **Theme · Advice · Both** with one note under them for each choice; the old "Theme · drawn first" and "Advice · drawn last" lines are gone.
-- Migration `0044_guidance_both` (becomes `0045_guidance_both` if the Numbers patterns PR, §66, merges first): `both` allowed for the guidance role, Ask's remembered choice and a guidance card; `advice_pick` and `advice_picked_at` on `guidance_card`, with a guard that keeps the two picks apart.
+- Migration `0045_guidance_both`: `both` allowed for the guidance role, Ask's remembered choice and a guidance card; `advice_pick` and `advice_picked_at` on `guidance_card`, with a guard that keeps the two picks apart.
 
 **Before "merge":** nothing.
 

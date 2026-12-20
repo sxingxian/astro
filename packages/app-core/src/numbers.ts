@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, isNotNull, lt, schema, sql, type AnyDb } from "@astro/db";
 import { localDay } from "@astro/draw";
+import { PATTERN_METHODS, type PatternMethod, type Patterns } from "@astro/numbers";
 import { ALGO_VERSION, DEFAULT_DATE_POINTS, DEFAULT_PERSONAL_POINTS, type DateWeights, dateWeights, type NumbersProfile, type PersonalResult, type PersonalWeights, parseYmd, personalWeights, readDatePoints, readPersonalPoints } from "@astro/numbers";
 import { decryptKey, encryptKey } from "@astro/server";
 import { z } from "zod";
@@ -85,11 +86,12 @@ export async function writeProfile(db: AnyDb, userId: string, sealed: Uint8Array
   return rows[0] ?? null;
 }
 
-/** "Turn Numbers off": the details, every stored day and the marks go; the dates stay so the change limit still holds. */
+/** "Turn Numbers off": the details, every stored day, the marks and the records go; the dates stay so the change limit still holds. */
 export async function clearProfile(db: AnyDb, userId: string): Promise<void> {
   await db.update(p).set({ sealed: null }).where(eq(p.userId, userId));
   await db.delete(nd).where(eq(nd.userId, userId));
   await db.delete(schema.numbersTaste).where(eq(schema.numbersTaste.userId, userId));
+  await db.delete(schema.numbersRecord).where(eq(schema.numbersRecord.userId, userId));
 }
 
 /* ---------- Stored days (Part B2): what a pass holder saw, kept 90 days ---------- */
@@ -154,11 +156,20 @@ export async function weightsFor(db: AnyDb, today: string, tz: string): Promise<
   return { tag: `${ALGO_VERSION}.w${live.version}`, personal: personalWeights(readPersonalPoints(live.personal)), date: dateWeights(readDatePoints(live.date)) };
 }
 
-/* ---------- "Feels right" / "Not for me" (16 Dec) ---------- */
+/* ---------- "Feels right" / "Not for me" (16 Dec), and pattern learning (20 Dec) ---------- */
 
 export type PickFormat = "four" | "sets";
-/** One mark: the person's local date, which list, the rank (1–5), +1 or −1, and the digits in that pick as a 10-bit mask. */
-export type Mark = [date: string, format: PickFormat, rank: number, vote: 1 | -1, mask: number];
+/**
+ * One mark: the person's local date, which list, the rank (1–5), +1 or −1, the digits in that pick as a 10-bit mask,
+ * and which pattern methods gave that number (bit 0 heart, 1 mirror, 2 opposite; 0 for none).
+ */
+export type Mark = [date: string, format: PickFormat, rank: number, vote: 1 | -1, mask: number, methods?: number];
+/** What marks have taught each method: a value that halves every LEARN_HALF_LIFE days, and the date it was last set. */
+type Learned = Partial<Record<PatternMethod, [value: number, date: string]>>;
+interface Taste {
+  marks: Mark[];
+  methods?: Learned;
+}
 
 export const markSchema = z.strictObject({
   format: z.enum(["four", "sets"]),
@@ -169,6 +180,11 @@ export const markSchema = z.strictObject({
 
 const tt = schema.numbersTaste;
 const tasteAad = (userId: string) => `numbers_taste:${userId}`;
+/** Marks on pattern numbers fade: worth half after this many days, about a twentieth after 2 years. */
+export const LEARN_HALF_LIFE = 180;
+const daysBetween = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
+const faded = ([v, at]: [number, string], on: string) => v * 0.5 ** (Math.max(0, daysBetween(at, on)) / LEARN_HALF_LIFE);
+const bitsOf = (methods: number) => PATTERN_METHODS.filter((_, i) => methods & (1 << i));
 
 /** Which digits a pick holds (each once): a 4-digit number's digits, or the digits of a set's six main numbers. */
 export function pickMask(r: PersonalResult, format: PickFormat, rank: number): number | null {
@@ -176,35 +192,60 @@ export function pickMask(r: PersonalResult, format: PickFormat, rank: number): n
   return digits ? digits.reduce((m, d) => m | (1 << d), 0) : null;
 }
 
-export async function readMarks(db: AnyDb, keyHex: string, userId: string): Promise<Mark[]> {
+/** Which of today's pattern methods gave this 4-digit number (bits as in Mark). */
+export function methodsOf(p: Patterns, value: string): number {
+  return PATTERN_METHODS.reduce((b, m, i) => (p[m] === value ? b | (1 << i) : b), 0);
+}
+
+async function readTaste(db: AnyDb, keyHex: string, userId: string): Promise<Taste> {
   const [row] = await db.select({ sealed: tt.sealed }).from(tt).where(eq(tt.userId, userId));
-  return row ? (await open<{ marks: Mark[] }>(keyHex, tasteAad(userId), row.sealed)).marks : [];
+  return row ? open<Taste>(keyHex, tasteAad(userId), row.sealed) : { marks: [] };
+}
+
+export const readMarks = async (db: AnyDb, keyHex: string, userId: string): Promise<Mark[]> => (await readTaste(db, keyHex, userId)).marks;
+
+async function writeTaste(db: AnyDb, keyHex: string, userId: string, t: Taste): Promise<void> {
+  if (!t.marks.length && !Object.keys(t.methods ?? {}).length) return void (await db.delete(tt).where(eq(tt.userId, userId)));
+  const sealed = await seal(keyHex, tasteAad(userId), t);
+  const now = new Date();
+  await db.insert(tt).values({ userId, sealed, updatedAt: now }).onConflictDoUpdate({ target: tt.userId, set: { sealed, updatedAt: now } });
+}
+
+/** Adds `delta` (a change of vote) to each method in `methods`, as of `date`. */
+function learn(t: Taste, methods: number, delta: number, date: string): void {
+  if (!methods || !delta) return;
+  t.methods ??= {};
+  for (const m of bitsOf(methods)) {
+    const v = (t.methods[m] ? faded(t.methods[m], date) : 0) + delta;
+    if (Math.abs(v) < 0.05) delete t.methods[m];
+    else t.methods[m] = [Math.round(v * 1000) / 1000, date];
+  }
 }
 
 /**
- * Sets (or with vote 0, removes) one mark for `today` and drops marks past the 90 days.
+ * Sets (or with vote 0, removes) one mark for `today`, drops marks past the 90 days, and teaches the pattern methods
+ * that gave the pick. Returns today's marks and the vote it replaced.
  * shortcut: read-then-write, so two marks sent in the same instant can lose one; a person taps one at a time.
  */
-export async function writeMark(db: AnyDb, keyHex: string, userId: string, today: string, format: PickFormat, rank: number, vote: 1 | -1 | 0, mask: number): Promise<Mark[]> {
+export async function writeMark(db: AnyDb, keyHex: string, userId: string, today: string, format: PickFormat, rank: number, vote: 1 | -1 | 0, mask: number, methods = 0): Promise<{ marks: Mark[]; before: 1 | -1 | 0 }> {
+  const t = await readTaste(db, keyHex, userId);
   const from = minusDays(today, HISTORY_DAYS - 1);
-  const marks = (await readMarks(db, keyHex, userId)).filter((m) => m[0] >= from && !(m[0] === today && m[1] === format && m[2] === rank));
-  if (vote) marks.push([today, format, rank, vote, mask]);
-  if (!marks.length) {
-    await db.delete(tt).where(eq(tt.userId, userId));
-    return marks;
-  }
-  const sealed = await seal(keyHex, tasteAad(userId), { marks });
-  const now = new Date();
-  await db.insert(tt).values({ userId, sealed, updatedAt: now }).onConflictDoUpdate({ target: tt.userId, set: { sealed, updatedAt: now } });
-  return marks;
+  const same = (m: Mark) => m[0] === today && m[1] === format && m[2] === rank;
+  const before = t.marks.find(same)?.[3] ?? 0;
+  t.marks = t.marks.filter((m) => m[0] >= from && !same(m));
+  if (vote) t.marks.push(methods ? [today, format, rank, vote, mask, methods] : [today, format, rank, vote, mask]);
+  learn(t, methods, vote - before, today);
+  await writeTaste(db, keyHex, userId, t);
+  return { marks: t.marks, before };
 }
 
-/** "Reset my taste", "Turn Numbers off" and changed details (today's marks only). */
+/** "Reset my taste", "Turn Numbers off" (everything) and changed details (marks from `fromDate`, and what they taught). */
 export async function clearMarks(db: AnyDb, keyHex: string, userId: string, fromDate?: string): Promise<void> {
   if (!fromDate) return void (await db.delete(tt).where(eq(tt.userId, userId)));
-  const marks = (await readMarks(db, keyHex, userId)).filter((m) => m[0] < fromDate);
-  if (!marks.length) return void (await db.delete(tt).where(eq(tt.userId, userId)));
-  await db.update(tt).set({ sealed: await seal(keyHex, tasteAad(userId), { marks }), updatedAt: new Date() }).where(eq(tt.userId, userId));
+  const t = await readTaste(db, keyHex, userId);
+  for (const m of t.marks) if (m[0] >= fromDate) learn(t, m[5] ?? 0, -m[3], m[0]);
+  t.marks = t.marks.filter((m) => m[0] < fromDate);
+  await writeTaste(db, keyHex, userId, t);
 }
 
 /** Net marks per digit from the 90 days before `today` (today's own marks start counting tomorrow); undefined if none. */
@@ -215,9 +256,94 @@ export function tasteFor(marks: Mark[], today: string): number[] | undefined {
   return t.some(Boolean) ? t : undefined;
 }
 
+/** What marks on pattern numbers have taught each method by `today`, in whole points (the engine caps them). */
+export async function learnedFor(db: AnyDb, keyHex: string, userId: string, today: string): Promise<{ marks: Mark[]; learn: Partial<Record<PatternMethod, number>> }> {
+  const t = await readTaste(db, keyHex, userId);
+  const learn: Partial<Record<PatternMethod, number>> = {};
+  for (const m of PATTERN_METHODS) {
+    const v = t.methods?.[m] ? Math.round(faded(t.methods[m], today)) : 0;
+    if (v) learn[m] = v;
+  }
+  return { marks: t.marks, learn };
+}
+
 /** Today's marks as { four: { rank: vote }, sets: { rank: vote } }, for the screens. */
 export function marksOn(marks: Mark[], today: string): Record<PickFormat, Record<number, 1 | -1>> {
   const out: Record<PickFormat, Record<number, 1 | -1>> = { four: {}, sets: {} };
   for (const [date, format, rank, vote] of marks) if (date === today) out[format][rank] = vote;
   return out;
 }
+
+/* ---------- The daily record (20 Dec): kept 2 years, never shown in the app ---------- */
+
+export const RECORD_DAYS = 730;
+const nr = schema.numbersRecord;
+const recordAad = (userId: string, date: string) => `numbers_record:${userId}:${date}`;
+
+export interface NumbersRecord {
+  birth: string;
+  heart: string;
+  mirror: string;
+  opposite: string;
+  /** Rank in the top 5 of each method's number, when it got there. */
+  top: Partial<Record<PatternMethod, number>>;
+  /** The person's marks on those numbers. */
+  marks: Partial<Record<PatternMethod, 1 | -1>>;
+}
+
+/** Monday of the week a local date falls in. */
+export const weekOf = (ymd: string) => minusDays(ymd, (new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7);
+
+async function bumpWeek(db: AnyDb, date: string, methods: number, add: { shown?: number; yes?: number; no?: number }): Promise<void> {
+  const mw = schema.numbersMethodWeek;
+  const weekStart = weekOf(date);
+  const { shown = 0, yes = 0, no = 0 } = add;
+  if (!shown && !yes && !no) return;
+  for (const method of bitsOf(methods))
+    await db
+      .insert(mw)
+      .values({ weekStart, method, shown, yes, no })
+      .onConflictDoUpdate({ target: [mw.weekStart, mw.method], set: { shown: sql`${mw.shown} + ${shown}`, yes: sql`${mw.yes} + ${yes}`, no: sql`${mw.no} + ${no}` } });
+}
+
+/** Keeps the day's record (first write wins, as for the day itself), counts the methods that reached the top 5, trims past 2 years. */
+export async function saveRecord(db: AnyDb, keyHex: string, userId: string, r: PersonalResult, p: Patterns): Promise<void> {
+  const top: NumbersRecord["top"] = {};
+  let shown = 0;
+  r.fourDigit.forEach((pick, i) => {
+    const bits = methodsOf(p, pick.value);
+    shown |= bits;
+    for (const m of bitsOf(bits)) top[m] = i + 1;
+  });
+  const rec: NumbersRecord = { birth: p.birth, heart: p.heart, mirror: p.mirror, opposite: p.opposite, top, marks: {} };
+  const [kept] = await db
+    .insert(nr)
+    .values({ userId, localDate: r.date, sealed: await seal(keyHex, recordAad(userId, r.date), rec) })
+    .onConflictDoNothing()
+    .returning({ d: nr.localDate });
+  if (!kept) return;
+  await bumpWeek(db, r.date, shown, { shown: 1 });
+  await db.delete(nr).where(and(eq(nr.userId, userId), lt(nr.localDate, minusDays(r.date, RECORD_DAYS - 1))));
+}
+
+/** A mark on a pattern number: kept in that day's record and in the weekly counts. `before` is the vote it replaced. */
+export async function recordMark(db: AnyDb, keyHex: string, userId: string, date: string, methods: number, vote: 1 | -1 | 0, before: 1 | -1 | 0): Promise<void> {
+  if (!methods || vote === before) return;
+  const [row] = await db.select({ sealed: nr.sealed }).from(nr).where(and(eq(nr.userId, userId), eq(nr.localDate, date)));
+  if (row) {
+    const rec = await open<NumbersRecord>(keyHex, recordAad(userId, date), row.sealed);
+    for (const m of bitsOf(methods)) if (vote) rec.marks[m] = vote;
+    else delete rec.marks[m];
+    await db.update(nr).set({ sealed: await seal(keyHex, recordAad(userId, date), rec) }).where(and(eq(nr.userId, userId), eq(nr.localDate, date)));
+  }
+  await bumpWeek(db, date, methods, { yes: (vote === 1 ? 1 : 0) - (before === 1 ? 1 : 0), no: (vote === -1 ? 1 : 0) - (before === -1 ? 1 : 0) });
+}
+
+/** Download my data: every kept record, newest first. */
+export async function listRecords(db: AnyDb, keyHex: string, userId: string): Promise<(NumbersRecord & { date: string })[]> {
+  const rows = await db.select({ date: nr.localDate, sealed: nr.sealed }).from(nr).where(eq(nr.userId, userId)).orderBy(desc(nr.localDate));
+  return Promise.all(rows.map(async (r) => ({ date: r.date, ...(await open<NumbersRecord>(keyHex, recordAad(userId, r.date), r.sealed)) })));
+}
+
+/** Changed details: the records from `fromDate` were worked out from the old details. */
+export const clearRecordsFrom = (db: AnyDb, userId: string, fromDate: string) => db.delete(nr).where(and(eq(nr.userId, userId), gte(nr.localDate, fromDate)));

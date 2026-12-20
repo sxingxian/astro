@@ -1,5 +1,5 @@
 {
-  "id": "3d54950b-6711-4fd0-b48b-db0ea3eb7ce9",
+  "id": "f9da473b-88c2-41cd-8a41-09b09675de37",
   "prevId": "959be835-ae52-4970-bf78-674288bd2ca8",
   "version": "7",
   "dialect": "postgresql",
@@ -1396,18 +1396,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "advice_pick": {
-          "name": "advice_pick",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "advice_picked_at": {
-          "name": "advice_picked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "auto_picked": {
           "name": "auto_picked",
           "type": "boolean",
@@ -1470,11 +1458,7 @@
         },
         "guidance_card_role_check": {
           "name": "guidance_card_role_check",
-          "value": "\"guidance_card\".\"role\" is null or \"guidance_card\".\"role\" in ('theme', 'advice', 'both')"
-        },
-        "guidance_card_both_check": {
-          "name": "guidance_card_both_check",
-          "value": "(\"guidance_card\".\"advice_pick\" is null) = (\"guidance_card\".\"advice_picked_at\" is null) and (\"guidance_card\".\"role\" = 'both' or \"guidance_card\".\"advice_pick\" is null) and (\"guidance_card\".\"role\" is distinct from 'both' or \"guidance_card\".\"source\" = 'sealed') and (\"guidance_card\".\"advice_pick\" is null or (\"guidance_card\".\"pick\" is not null and \"guidance_card\".\"advice_pick\" between 0 and 51 and \"guidance_card\".\"advice_pick\" <> \"guidance_card\".\"pick\"))"
+          "value": "\"guidance_card\".\"role\" is null or \"guidance_card\".\"role\" in ('theme', 'advice')"
         },
         "guidance_card_role_set_check": {
           "name": "guidance_card_role_set_check",
@@ -1781,6 +1765,65 @@
       },
       "isRLSEnabled": false
     },
+    "public.numbers_method_week": {
+      "name": "numbers_method_week",
+      "schema": "",
+      "columns": {
+        "week_start": {
+          "name": "week_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shown": {
+          "name": "shown",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "yes": {
+          "name": "yes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "no": {
+          "name": "no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "numbers_method_week_week_start_method_pk": {
+          "name": "numbers_method_week_week_start_method_pk",
+          "columns": [
+            "week_start",
+            "method"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "numbers_method_week_method_check": {
+          "name": "numbers_method_week_method_check",
+          "value": "\"numbers_method_week\".\"method\" in ('heart', 'mirror', 'opposite')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.numbers_profile": {
       "name": "numbers_profile",
       "schema": "",
@@ -1853,6 +1896,64 @@
         "numbers_profile_key_version_check": {
           "name": "numbers_profile_key_version_check",
           "value": "\"numbers_profile\".\"key_version\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.numbers_record": {
+      "name": "numbers_record",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "local_date": {
+          "name": "local_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed": {
+          "name": "sealed",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "numbers_record_user_id_user_id_fk": {
+          "name": "numbers_record_user_id_user_id_fk",
+          "tableFrom": "numbers_record",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "numbers_record_user_id_local_date_pk": {
+          "name": "numbers_record_user_id_local_date_pk",
+          "columns": [
+            "user_id",
+            "local_date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "numbers_record_sealed_check": {
+          "name": "numbers_record_sealed_check",
+          "value": "octet_length(\"numbers_record\".\"sealed\") between 29 and 4096"
         }
       },
       "isRLSEnabled": false
@@ -4971,11 +5072,11 @@
         },
         "user_guidance_role_check": {
           "name": "user_guidance_role_check",
-          "value": "\"user\".\"guidance_role\" in ('theme', 'advice', 'both', 'none')"
+          "value": "\"user\".\"guidance_role\" in ('theme', 'advice', 'none')"
         },
         "user_paid_guidance_check": {
           "name": "user_paid_guidance_check",
-          "value": "\"user\".\"paid_guidance\" in ('theme', 'advice', 'both', 'none')"
+          "value": "\"user\".\"paid_guidance\" in ('theme', 'advice', 'none')"
         },
         "user_oracle_deck_name_check": {
           "name": "user_oracle_deck_name_check",

@@ -329,5 +329,5 @@ Where the build is simpler than, or differs from, the plan above:
 - **Bundle budget:** the new lines tipped `/draw/one` over the 200 KB first-load budget (200.1 KB). The app's Vite
   build now ships only each wording line's default (`{ key: { default } }`), not the portal's label, place and limit:
   `/draw/one` 179.6 KB, `/today` 152.2 KB.
-- **Deployment steps:** DEPLOYMENT §67 (§66 is the Numbers patterns PR). Migration `0044_guidance_both` here becomes
-  `0045` if the Numbers PR (which also uses 0044) merges first.
+- **Deployment steps:** DEPLOYMENT §68 (§66 went to Zi Wei E6, §67 to Numbers patterns). Migration
+  `0045_guidance_both` (0044 went to Numbers patterns).
