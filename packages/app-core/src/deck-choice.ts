@@ -34,24 +34,41 @@ export async function drawDeckFor(db: AnyDb, userId: string | null): Promise<Dra
 /** The owner's guidance card switch, read inside another query like `deckOfferedSql`. */
 export const guidanceOfferedSql = sql<boolean>`coalesce((select value #>> '{}' = 'true' from app_setting where key = 'guidance_cards'), ${sql.raw(String(SETTINGS.guidance_cards.default))})`;
 
+/** The owner's Oracle readings switch (three ways, 20 Dec), read inside another query like `deckOfferedSql`. */
+export const oracleOfferedSql = sql<boolean>`coalesce((select value #>> '{}' = 'true' from app_setting where key = 'oracle_readings'), ${sql.raw(String(SETTINGS.oracle_readings.default))})`;
+
+export type ReadMode = "tarot" | "oracle" | "both";
+export const READ_MODES: readonly ReadMode[] = ["tarot", "oracle", "both"];
+
+/**
+ * The way to read Today shows (spec 2026-12-20 §4): the stored one while it's offered, else the nearest one that is.
+ * Tarot + Oracle needs guidance cards on; Oracle needs Oracle readings on.
+ */
+export function readModeOf(stored: string | null | undefined, guidanceOn: boolean, oracleOn: boolean): ReadMode {
+  if (stored === "both" && guidanceOn) return "both";
+  if (stored === "oracle" && oracleOn) return "oracle";
+  return "tarot";
+}
+
 export interface DrawChoice {
   deck: DrawDeckId;
-  /** The guidance card to seal with the next draw: the person's role while the switch is on, else none. */
+  /** The guidance card to seal with the next tarot draw: the person's role while they read Tarot + Oracle and the switch is on, else none. */
   guidance: "theme" | "advice" | null;
 }
 
 /** The query behind `drawChoiceFor`: deck, guidance role and both switches, in one round trip. */
 export function drawChoiceQuery(db: AnyDb, userId: string) {
   return db
-    .select({ deck: schema.user.deck, offered: deckOfferedSql, guidanceRole: schema.user.guidanceRole, guidanceOffered: guidanceOfferedSql })
+    .select({ deck: schema.user.deck, offered: deckOfferedSql, guidanceRole: schema.user.guidanceRole, guidanceOffered: guidanceOfferedSql, readMode: schema.user.readMode, oracleOffered: oracleOfferedSql })
     .from(schema.user)
     .where(eq(schema.user.id, userId))
     .limit(1);
 }
 
-export function drawChoiceShape(rows: { deck: string | null; offered: unknown; guidanceRole: string | null; guidanceOffered: unknown }[]): DrawChoice {
+export function drawChoiceShape(rows: { deck: string | null; offered: unknown; guidanceRole: string | null; guidanceOffered: unknown; readMode?: string | null }[]): DrawChoice {
   const r = rows[0];
-  const role = r && isOffered(r.guidanceOffered) && (r.guidanceRole === "theme" || r.guidanceRole === "advice") ? r.guidanceRole : null;
+  // Only Tarot + Oracle seals a guidance card; Tarot (and Oracle, whose readings never have one) seal none.
+  const role = r && r.readMode === "both" && isOffered(r.guidanceOffered) && (r.guidanceRole === "theme" || r.guidanceRole === "advice") ? r.guidanceRole : null;
   return { deck: drawDeckShape(rows), guidance: role };
 }
 

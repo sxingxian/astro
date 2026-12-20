@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lte, schema, sql, type AnyDb } from "@astro/db";
+import { and, asc, eq, gte, inArray, isNull, lte, schema, sql, type AnyDb } from "@astro/db";
 import type { CardDeck } from "@astro/cards";
 import type { Orientation } from "@astro/draw";
 
@@ -49,6 +49,7 @@ export function dueCheckInsQuery(db: AnyDb, userId: string, now: Date = new Date
         eq(s.userId, userId),
         eq(s.status, "complete"),
         eq(s.kind, "daily"), // paid questions get no 7-day check-in (plan 4 part 2a, ruling R1)
+        inArray(s.spread, ["one", "three"]), // tarot only: oracle readings get none (spec 2026-12-20 §13 call 4)
         eq(schema.user.checkInsEnabled, true),
         isNull(schema.checkIn.sessionId),
         lte(s.completedAt, new Date(now.getTime() - 7 * DAY)),
@@ -59,9 +60,9 @@ export function dueCheckInsQuery(db: AnyDb, userId: string, now: Date = new Date
     .limit(limit);
 }
 
-export function dueCheckInsShape(rows: { id: string; completedAt: Date | null; spread: "one" | "three" | "season"; drawDeck?: CardDeck; deck: DueDeck | null }[]): DueCheckIn[] {
+export function dueCheckInsShape(rows: { id: string; completedAt: Date | null; spread: string; drawDeck?: CardDeck; deck: DueDeck | null }[]): DueCheckIn[] {
   return rows.flatMap((r) => {
-    if (r.spread === "season") return []; // daily draws only (the query asks for them)
+    if (r.spread !== "one" && r.spread !== "three") return []; // daily tarot draws only (the query asks for them)
     const deck = r.deck;
     const pos = r.spread === "one" ? deck?.picks?.[0] : deck?.picks?.[1];
     if (!deck || pos === undefined || pos === null || !r.completedAt) return [];

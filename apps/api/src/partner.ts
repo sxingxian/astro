@@ -187,7 +187,8 @@ export async function handlePartnerCall(deps: PartnerDeps, input: unknown): Prom
     const a = args.data as z.infer<typeof Args.getReading>;
     const actor: Actor = { kind: "partner", subject: `${PARTNER}:${a.person}`, timeZone: "UTC" };
     const r = await getReading(deps.db, actor, a.sessionId);
-    const cards = r.status === "complete" && r.spread !== "season" ? await drawnCards(deps.db, r.sessionId, r.spread) : [];
+    // Partners only ever have tarot readings (an oracle spread is refused for them).
+    const cards = r.status === "complete" && (r.spread === "one" || r.spread === "three") ? await drawnCards(deps.db, r.sessionId, r.spread) : [];
     return {
       ok: true,
       data: {

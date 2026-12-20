@@ -1,5 +1,5 @@
 {
-  "id": "e9e214b5-b736-4e2c-a53b-2024ef988e8a",
+  "id": "959be835-ae52-4970-bf78-674288bd2ca8",
   "prevId": "819a0bcf-fe76-4893-a89f-90f09645e310",
   "version": "7",
   "dialect": "postgresql",
@@ -904,7 +904,11 @@
       "checkConstraints": {
         "draw_deck_stage_check": {
           "name": "draw_deck_stage_check",
-          "value": "\"draw_deck\".\"stage\" in ('single', 'majors', 'minors')"
+          "value": "\"draw_deck\".\"stage\" in ('single', 'majors', 'minors', 'oracle')"
+        },
+        "draw_deck_oracle_check": {
+          "name": "draw_deck_oracle_check",
+          "value": "\"draw_deck\".\"stage\" <> 'oracle' or (cardinality(\"draw_deck\".\"order\") = 52 and \"draw_deck\".\"orientations\" <@ array['upright']::text[])"
         }
       },
       "isRLSEnabled": false
@@ -1221,7 +1225,11 @@
       "checkConstraints": {
         "draw_session_spread_check": {
           "name": "draw_session_spread_check",
-          "value": "\"draw_session\".\"spread\" in ('one', 'three', 'season')"
+          "value": "\"draw_session\".\"spread\" in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own')"
+        },
+        "draw_session_oracle_check": {
+          "name": "draw_session_oracle_check",
+          "value": "(\"draw_session\".\"spread\" in ('oracle_one', 'oracle_three')) = (\"draw_session\".\"deck\" = 'astro_oracle') and (\"draw_session\".\"spread\" = 'oracle_own') = (\"draw_session\".\"deck\" = 'own_oracle') and (\"draw_session\".\"deck\" <> 'astro_oracle' or (\"draw_session\".\"source\" = 'sealed' and \"draw_session\".\"kind\" in ('daily', 'paid'))) and (\"draw_session\".\"deck\" <> 'own_oracle' or (\"draw_session\".\"source\" = 'own_deck' and \"draw_session\".\"kind\" = 'own')) and (\"draw_session\".\"spread\" not like 'oracle%' or (\"draw_session\".\"guest_hash\" is null and \"draw_session\".\"partner_subject\" is null))"
         },
         "draw_session_status_check": {
           "name": "draw_session_status_check",
@@ -1249,7 +1257,7 @@
         },
         "draw_session_deck_check": {
           "name": "draw_session_deck_check",
-          "value": "\"draw_session\".\"deck\" = 'astro' or (\"draw_session\".\"deck\" = 'astro_marseille' and \"draw_session\".\"source\" = 'sealed') or (\"draw_session\".\"deck\" = 'medieval_feathers' and \"draw_session\".\"source\" in ('reader_deck', 'own_deck'))"
+          "value": "\"draw_session\".\"deck\" in ('astro', 'astro_oracle', 'own_oracle') or (\"draw_session\".\"deck\" = 'astro_marseille' and \"draw_session\".\"source\" = 'sealed') or (\"draw_session\".\"deck\" = 'medieval_feathers' and \"draw_session\".\"source\" in ('reader_deck', 'own_deck'))"
         },
         "draw_session_question_check": {
           "name": "draw_session_question_check",
@@ -1757,65 +1765,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.numbers_method_week": {
-      "name": "numbers_method_week",
-      "schema": "",
-      "columns": {
-        "week_start": {
-          "name": "week_start",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "method": {
-          "name": "method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shown": {
-          "name": "shown",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "yes": {
-          "name": "yes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "no": {
-          "name": "no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "numbers_method_week_week_start_method_pk": {
-          "name": "numbers_method_week_week_start_method_pk",
-          "columns": [
-            "week_start",
-            "method"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "numbers_method_week_method_check": {
-          "name": "numbers_method_week_method_check",
-          "value": "\"numbers_method_week\".\"method\" in ('heart', 'mirror', 'opposite')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.numbers_profile": {
       "name": "numbers_profile",
       "schema": "",
@@ -1888,64 +1837,6 @@
         "numbers_profile_key_version_check": {
           "name": "numbers_profile_key_version_check",
           "value": "\"numbers_profile\".\"key_version\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.numbers_record": {
-      "name": "numbers_record",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "local_date": {
-          "name": "local_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed": {
-          "name": "sealed",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "numbers_record_user_id_user_id_fk": {
-          "name": "numbers_record_user_id_user_id_fk",
-          "tableFrom": "numbers_record",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "numbers_record_user_id_local_date_pk": {
-          "name": "numbers_record_user_id_local_date_pk",
-          "columns": [
-            "user_id",
-            "local_date"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "numbers_record_sealed_check": {
-          "name": "numbers_record_sealed_check",
-          "value": "octet_length(\"numbers_record\".\"sealed\") between 29 and 4096"
         }
       },
       "isRLSEnabled": false
@@ -2121,6 +2012,78 @@
         "numbers_weights_size_check": {
           "name": "numbers_weights_size_check",
           "value": "octet_length(\"numbers_weights\".\"personal\"::text) <= 2000 and octet_length(\"numbers_weights\".\"date\"::text) <= 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.own_oracle_card": {
+      "name": "own_oracle_card",
+      "schema": "",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "card_name": {
+          "name": "card_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "own_oracle_card_session_id_draw_session_id_fk": {
+          "name": "own_oracle_card_session_id_draw_session_id_fk",
+          "tableFrom": "own_oracle_card",
+          "tableTo": "draw_session",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "own_oracle_card_session_id_position_pk": {
+          "name": "own_oracle_card_session_id_position_pk",
+          "columns": [
+            "session_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "own_oracle_card_position_check": {
+          "name": "own_oracle_card_position_check",
+          "value": "\"own_oracle_card\".\"position\" between 1 and 3"
+        },
+        "own_oracle_card_name_check": {
+          "name": "own_oracle_card_name_check",
+          "value": "char_length(\"own_oracle_card\".\"card_name\") between 1 and 60"
+        },
+        "own_oracle_card_message_check": {
+          "name": "own_oracle_card_message_check",
+          "value": "\"own_oracle_card\".\"message\" is null or char_length(\"own_oracle_card\".\"message\") between 1 and 280"
         }
       },
       "isRLSEnabled": false
@@ -4959,6 +4922,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "read_mode": {
+          "name": "read_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tarot'"
         }
       },
       "indexes": {},
@@ -4975,6 +4945,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "user_read_mode_check": {
+          "name": "user_read_mode_check",
+          "value": "\"user\".\"read_mode\" in ('tarot', 'oracle', 'both')"
+        },
         "user_deck_check": {
           "name": "user_deck_check",
           "value": "\"user\".\"deck\" in ('astro', 'astro_marseille')"

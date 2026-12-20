@@ -1,8 +1,8 @@
-import { getCard, type CardDeck } from "@astro/cards";
+import { getCard, oracleName, type CardDeck } from "@astro/cards";
 import { and, desc, eq, inArray, isNotNull, lt, or, schema, sql, type AnyDb } from "@astro/db";
 import type { ZiweiJournalItem } from "./ziwei-journal";
 
-export type JournalFilter = "all" | "one" | "three" | "paid" | "own" | "ziwei";
+export type JournalFilter = "all" | "one" | "three" | "oracle" | "paid" | "own" | "ziwei";
 
 export class JournalError extends Error {
   constructor(readonly code: "not_found" | "too_long") {
@@ -14,7 +14,8 @@ export class JournalError extends Error {
 export interface JournalItem {
   id: string;
   localDay: string;
-  spread: "one" | "three" | "season";
+  /** Oracle spreads (three ways, 20 Dec): an Astro Oracle card of the day or Oracle three, or an own oracle deck's log. */
+  spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own";
   cardNames: string[];
   /** The drawn cards, for showing their names in the page's language. */
   cards: { id: string; reversed: boolean }[];
@@ -75,7 +76,9 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
       aiCount: sql<number | null>`case when ${s.kind} in ('own', 'season') then (select count(*)::int from paid_reading p
         where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired', 'refunded')) end`,
       deck: sql<ListDeck | null>`(select json_build_object('order', d."order", 'orientations', d.orientations, 'picks', d.picks) from draw_deck d
-        where d.session_id = ${s.id} and d.stage in ('single', 'majors') limit 1)`,
+        where d.session_id = ${s.id} and d.stage in ('single', 'majors', 'oracle') limit 1)`,
+      // An own oracle deck's typed cards, in drawing order (they have no draw_deck).
+      typed: sql<string[] | null>`case when ${s.spread} = 'oracle_own' then (select array_agg(o.card_name order by o.position) from own_oracle_card o where o.session_id = ${s.id}) end`,
       guidance: sql<{ role: "theme" | "advice" | null; card: string | null; typed: string | null } | null>`(select json_build_object('role', g.role,
         'card', case when g.pick is not null then g."order"[g.pick + 1] end, 'typed', g.card_name) from guidance_card g where g.session_id = "draw_session"."id")`
     })
@@ -96,7 +99,9 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
             ? eq(s.kind, "own")
             : filter === "paid"
               ? or(eq(s.kind, "paid"), and(inArray(s.kind, ["own", "season"]), sql`exists (select 1 from paid_reading p where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired'))`))
-              : eq(s.spread, filter),
+              : filter === "oracle"
+                ? sql`${s.spread} like 'oracle%'`
+                : eq(s.spread, filter),
         after ? or(lt(s.completedAt, after.at), and(eq(s.completedAt, after.at), lt(s.id, after.id))) : undefined
       )
     )
@@ -104,14 +109,16 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { guidance?: { role: "theme" | "advice" | null; card: string | null; typed: string | null } | null; id: string; localDay: string; spread: "one" | "three" | "season"; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
+type ListRow = { guidance?: { role: "theme" | "advice" | null; card: string | null; typed: string | null } | null; typed?: string[] | null; id: string; localDay: string; spread: JournalItem["spread"]; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);
   const items = page.map((r): JournalItem => {
     const deck = r.deck;
-    const cards = (deck?.picks ?? []).map((p) => ({ id: deck!.order[p] as string, reversed: deck!.orientations[p] === "reversed" }));
-    const cardNames = cards.map((c) => `${getCard(c.id).name}${c.reversed ? ", reversed" : ""}`);
+    // Oracle cards: Astro Oracle's names (always upright), or the person's own typed names (no ids, shown as text).
+    const oracle = r.spread.startsWith("oracle");
+    const cards = r.spread === "oracle_own" ? [] : (deck?.picks ?? []).map((p) => ({ id: deck!.order[p] as string, reversed: deck!.orientations[p] === "reversed" }));
+    const cardNames = r.spread === "oracle_own" ? (r.typed ?? []) : cards.map((c) => (oracle ? oracleName(c.id) : `${getCard(c.id).name}${c.reversed ? ", reversed" : ""}`));
     const note = r.note?.trim() ? r.note.trim() : null;
     const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, cards, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private, ...(r.physicalDeck === "medieval_feathers" ? { physicalDeck: r.physicalDeck } : r.physicalDeck === "astro_marseille" ? { drawDeck: r.physicalDeck } : {}), ...(r.guidance ? { guidance: r.guidance } : {}) };
     if (r.kind === "season" && r.season) return { ...item, season: { key: r.season, aiCount: Number(r.aiCount ?? 0) } };

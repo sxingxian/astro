@@ -1541,7 +1541,66 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 
 **Check afterwards:** on the Chart tab, choose **Detailed** and scroll under the timeline. The eight luck periods show, with the current one outlined.
 
-## 64. Numbers: pattern numbers, a 2-year daily record and learning
+## 64. Zi Wei: short meanings on the detailed chart (Part E5)
+
+> **Why:** plan `claude/zi-wei-detailed-chart-plan.md`. The detailed chart showed minor stars, spirits and 十神 in Chinese only.
+
+**How it works, in short**
+
+- **On the detailed chart, the palace in words** now gives each minor star a short meaning (天喜 "good news, celebrations"). Each of the four spirits gets one too (博士 大耗 "Big spend: larger outgoings").
+- **The luck periods** say what the current pillar's 十神 means ("Now, 甲辰: 比肩 · Peer: friends and equals").
+- **96 meanings in English and 中文:** 38 minor stars, 48 spirits and 10 十神.
+  - Claude's own wording, kept to the safety rules: no lifespan, illness or fixed fate. Darker traditional names get gentle meanings, e.g. 丧门 "Heavy news: be there for others", 病 "Ebb: energy runs lower".
+  - A test checks every meaning is there in both languages, short, and free of those topics.
+- **They're in the Zi Wei library** (keys `ziwei.gloss.<set>_<key>.text`), so the portal can edit them once its Zi Wei library page is built (with the admin rebuild).
+- **Not in this part:** brightness for the eight minor stars iztro leaves blank. Schools disagree, so it waits for the owner to choose a source.
+- **Portal → Text:** 1 new line under "Zi Wei chart".
+- No migration; no server change.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Chart tab, choose **Detailed** and tap a palace. Under **Minor stars** each star has a short meaning.
+
+## 65. Three ways to read, Part A (Tarot, Oracle, Tarot + Oracle)
+
+> **Why:** owner request and decisions (20 Dec), plan `claude/oracle-expansion-plan.md`, spec `docs/spec/2026-12-20-three-ways-design.md`, boards W1–W4, W7, W8. People with an account choose how to read cards on Today: **Tarot**, **Oracle** or **Tarot + Oracle** (the guidance card). Oracle readings are new and stay hidden until you switch them on.
+
+**How it works, in short**
+
+- **Today** gets one switch at the top: **Tarot · Oracle · Tarot + Oracle**, kept for next time. It shows only the ways you offer: Oracle needs **Offer oracle readings** on, Tarot + Oracle needs **Offer guidance cards** on. With both off, Today looks as it does now.
+  - **Tarot:** today's card and Three pairs, with no guidance card (the old "None").
+  - **Tarot + Oracle:** the same draws with a guidance card; its row now offers **Theme · Advice** (Both comes in Part B).
+  - **Oracle:** **Oracle card of the day** and **Oracle three** (Keep · Release · Embrace), each once a day, separate from the tarot draws. Guests keep their one tarot card.
+- Oracle readings use Astro Oracle's 52 cards, always upright, sealed and checkable like the tarot. The card of the day shows the card's message and **Try today** (its Advice line); Oracle three shows each position's line and the card's message.
+- **Log a draw** gets the same switch. **Oracle** logs 1–3 cards from your own oracle deck in your own words (free; an AI reading of these comes with paid oracle readings in Part C).
+- **Journal** gets an **Oracle** filter; **Patterns** counts oracle readings among its oracle cards (not in the tarot numbers); **Verify**, share images and **Download my data** include oracle readings. 7-day check-ins stay about tarot readings.
+- **Existing people:** the database update sets everyone who had chosen **None** to **Tarot**, and everyone else (Theme or Advice) to **Tarot + Oracle** with their role. New accounts start on **Tarot**.
+- **New portal wording:** **Portal → Text → Three ways to read** (58 lines, English and 中文).
+- Migration `0043_oracle_readings`: `user.read_mode`, oracle spreads and the `astro_oracle` / `own_oracle` decks on `draw_session`, the `oracle` stage on `draw_deck` (always upright), the `own_oracle_card` table, and a guard that keeps guidance cards off oracle readings.
+
+**Before "merge":** nothing.
+
+**After the merge (about 10 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Text → Three ways to read**: read the new lines, especially the three position lines (Keep · what is already serving you, Release · what you're ready to put down, Embrace · what wants more room), in English and 中文. Edit and **Publish** anything you like.
+3. **Portal → Site settings → Guidance cards**: turn **Offer oracle readings** on, then **Save changes**.
+
+Turning it off stops new oracle readings. Readings already started can still be finished and read, and people can still log draws from their own oracle deck.
+
+**Check afterwards (in the app, signed in):**
+
+1. **Today** shows **Tarot · Oracle · Tarot + Oracle** (Tarot + Oracle only while guidance cards are on). Your choice is kept when you reload.
+2. **Oracle → Draw your oracle card**: the fan of 52, then the card with its message and **Try today**. **Verify** shows **Astro Oracle · 52 cards**.
+3. **Oracle → Draw three oracle cards**: pick three; the reading shows Keep, Release and Embrace. Both rows on Today then say **See today's reading**, and your tarot draws are still free to draw.
+4. **Tarot + Oracle**: the role row shows **Theme · Advice**; **Tarot** shows no guidance row and the draws have no guidance card.
+5. **Log a draw → Oracle**: type two cards and words for one; the saved draw shows them exactly. **Journal → Oracle** lists it with your oracle readings.
+
+**Workers Free:** no new Worker requests. An oracle reading shuffles 52 cards in the same single database call as a tarot draw (measured locally: 1.7 ms median CPU to start Oracle three, 2.6 ms for Today with oracle readings, 0.8 ms to change the way to read). Oracle faces and meanings are the same small files the guidance card already loads.
+
+## 66. Numbers: pattern numbers, a 2-year daily record and learning
 
 > **Why:** owner decision (20 Dec). Four classic digit methods join the 4-digit ranking, worked from the person's own dates (never from draw results). How they're worked out is shown only in the portal, each day is recorded for 2 years, and the methods learn from people's marks over the weeks. Nothing here says or implies better odds.
 
@@ -1556,7 +1615,7 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
   - four new points rows: Today's heart, Mirror, Opposite (0–5, default 2) and Learning (0–5, default 2; 0 turns learning off). Versions published before this read them as 2.
   - **Preview** shows the pattern workings for the test birth date and day: every row of the fold, the four numbers, and where they land in the live and draft top 5.
   - **Pattern methods · last 4 weeks:** the counts and a suggested change per method (up 1 when marks lean clearly to Feels right, down 1 when they lean to Not for me; needs 30 showings and 20 marks). **Copy suggestions to the draft**, then save and publish with your code as usual.
-- Migration `0043_numbers_patterns`. The privacy notice's Numbers line now mentions the 2-year record; if you edited it in **Portal → Text → Legal**, add that sentence there too.
+- Migration `0044_numbers_patterns`. The privacy notice's Numbers line now mentions the 2-year record; if you edited it in **Portal → Text → Legal**, add that sentence there too.
 
 **Before "merge":** nothing.
 

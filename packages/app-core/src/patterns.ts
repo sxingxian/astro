@@ -15,7 +15,10 @@ export interface Patterns {
   checkedIn: { done: number; eligible: number };
   /** How many of the readings were drawn from a physical Medieval Feathers deck (its cards count as Astro's). */
   medievalFeathers: number;
-  /** Guidance cards (spec 2026-12-09): how many readings had an Astro Oracle card, and the three that came up most. */
+  /**
+   * Astro Oracle cards (spec 2026-12-09, 2026-12-20 §9): how many readings had one (guidance cards and oracle
+   * readings), and the three that came up most.
+   */
   guidance: { readings: number; top: { cardId: string; count: number }[] };
 }
 
@@ -42,12 +45,18 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
   const since = range === "all" ? null : new Date(now.getTime() - (range === "30d" ? 30 : 90) * DAY).toISOString();
   const weekAgo = new Date(now.getTime() - 7 * DAY).toISOString();
   const rows = rowsOf<Row>(await db.execute(sql`
-    with s as (
-      select id, completed_at, deck from draw_session
+    with every as (
+      select id, completed_at, deck, spread from draw_session
       where user_id = ${userId} and status = 'complete' and not private
         and (${since}::timestamptz is null or completed_at >= ${since}::timestamptz)
+    ), s as (
+      -- The tarot counts: oracle readings are counted only among the oracle cards below.
+      select id, completed_at, deck from every where spread not like 'oracle%'
     ), g as (
-      select gc."order"[gc.pick + 1] as card_id, s.completed_at from s join guidance_card gc on gc.session_id = s.id where gc.pick is not null
+      select s.id as session_id, gc."order"[gc.pick + 1] as card_id, s.completed_at from s join guidance_card gc on gc.session_id = s.id where gc.pick is not null
+      union all
+      select o.id, d."order"[p + 1], o.completed_at
+      from every o join draw_deck d on d.session_id = o.id and d.stage = 'oracle' cross join lateral unnest(d.picks) as p
     ), c as (
       select d."order"[p + 1] as card_id, d.orientations[p + 1] as orientation, s.completed_at
       from s join draw_deck d on d.session_id = s.id cross join lateral unnest(d.picks) as p
@@ -70,7 +79,7 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
       (select count(*) from check_in ci join s on s.id = ci.session_id where ci.outcome <> 'skipped')::int as done,
       (select count(*) from s where completed_at <= ${weekAgo}::timestamptz)::int as eligible,
       (select count(*) from s where deck = 'medieval_feathers')::int as mf,
-      (select count(*) from g)::int as guidance_readings,
+      (select count(distinct session_id) from g)::int as guidance_readings,
       coalesce((select json_agg(r) from (
         select card_id as "cardId", count(*)::int as count from g group by card_id
         order by count(*) desc, max(completed_at) desc limit 3) r), '[]'::json) as guidance_top

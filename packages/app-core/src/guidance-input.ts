@@ -21,13 +21,13 @@ export interface TypedGuidance {
 }
 
 /** One typed field: trimmed, within its limit, with no hidden or direction characters. Empty is null (or refused when required). */
-function field(text: string | undefined, max: number, required: boolean): string | null {
+export function field(text: string | undefined, max: number, required: boolean, code = "bad_guidance"): string | null {
   const t = (text ?? "").trim().replace(/\s+/g, " ");
   if (!t) {
-    if (required) throw new HttpError(422, "bad_guidance");
+    if (required) throw new HttpError(422, code);
     return null;
   }
-  if (t.length > max || stripHidden(t) !== t) throw new HttpError(422, "bad_guidance");
+  if (t.length > max || stripHidden(t) !== t) throw new HttpError(422, code);
   return t;
 }
 

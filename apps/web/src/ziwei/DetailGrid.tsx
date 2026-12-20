@@ -283,8 +283,10 @@ function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartN
 }
 
 /** E4: 八字 大运, the eight ten-year luck pillars with their 十神 (against the day stem), the current one outlined. */
-function Luck({ luck, day, nowYear }: { luck: LuckPeriods; day: ChartDetail["pillars"][number]; nowYear: number | null }) {
+function Luck({ luck, day, nowYear, lib }: { luck: LuckPeriods; day: ChartDetail["pillars"][number]; nowYear: number | null; lib: ZiweiLibrary }) {
   const { t } = useSession();
+  const current = luck.pillars.find((p) => nowYear !== null && nowYear >= p.year && nowYear < p.year + 10);
+  const currentGod = current ? tenGod(day.stem, current.stem) : null;
   return (
     <div className="flex flex-col gap-2">
       <h3 className={H3}>{t("app.chart.luck_title")}</h3>
@@ -305,6 +307,11 @@ function Luck({ luck, day, nowYear }: { luck: LuckPeriods; day: ChartDetail["pil
         {t("app.chart.luck_start", { years: String(luck.after.years), months: String(luck.after.months), year: String(luck.pillars[0]!.year), direction: t(luck.forward ? "app.chart.luck_forward" : "app.chart.luck_backward") })}{" "}
         {t("app.chart.luck_note", { day: STEM_ZH[day.stem] })}
       </p>
+      {currentGod ? (
+        <p className="m-0 text-[13px] leading-relaxed text-moon">
+          {t("app.chart.luck_now", { pillar: `${STEM_ZH[current!.stem]}${BRANCH_ZH[current!.branch]}`, gloss: lib.glosses.tenGod[currentGod].includes("：") ? lib.glosses.tenGod[currentGod] : `${TEN_GOD_ZH[currentGod]} · ${lib.glosses.tenGod[currentGod]}` })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -320,6 +327,9 @@ function LayerKey({ layers }: { layers: Layers }) {
     </div>
   );
 }
+
+/** A spirit's gloss is "Name: meaning" (English) or "名：释义" (中文); the name is already shown, so keep the meaning in 中文. */
+const spiritGloss = (g: string) => (g.includes("：") ? g.slice(g.indexOf("：") + 1) : g);
 
 const giving = (l: ChartLayer) => MUTAGENS.map((m) => `${MUTAGEN_ZH[m]} ${STAR_ZH[l.mutagens[m]]}`).join(" · ");
 
@@ -347,16 +357,28 @@ function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiCha
       {d.minor.length ? (
         <div className="flex flex-col gap-1">
           <h3 className={h3}>{t("app.chart.d_minor")}</h3>
-          <p lang="zh" className="m-0 text-[13px] leading-relaxed text-moon">{d.minor.map((m) => MINOR_ZH[m]).join("、")}</p>
+          <p className="m-0 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] leading-relaxed text-haze">
+            {d.minor.map((m) => (
+              <span key={m}><span lang="zh" className="text-moon">{MINOR_ZH[m]}</span> {lib.glosses.minor[m]}</span>
+            ))}
+          </p>
         </div>
       ) : null}
       <div className="flex flex-col gap-1">
         <h3 className={h3}>{t("app.chart.d_spirits")}</h3>
-        <p lang="zh" className="m-0 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[13px] text-moon">
-          <span><span className="text-muted">长生</span> {CHANGSHENG_ZH[d.spirits.changsheng]}</span>
-          <span><span className="text-muted">博士</span> {BOSHI_ZH[d.spirits.boshi]}</span>
-          <span><span className="text-muted">将前</span> {JIANGQIAN_ZH[d.spirits.jiangqian]}</span>
-          <span><span className="text-muted">岁前</span> {SUIQIAN_ZH[d.spirits.suiqian]}</span>
+        <p className="m-0 flex flex-col gap-0.5 text-[13px] leading-relaxed text-haze">
+          {(
+            [
+              ["长生", CHANGSHENG_ZH[d.spirits.changsheng], lib.glosses.changsheng[d.spirits.changsheng]],
+              ["博士", BOSHI_ZH[d.spirits.boshi], lib.glosses.boshi[d.spirits.boshi]],
+              ["将前", JIANGQIAN_ZH[d.spirits.jiangqian], lib.glosses.jiangqian[d.spirits.jiangqian]],
+              ["岁前", SUIQIAN_ZH[d.spirits.suiqian], lib.glosses.suiqian[d.spirits.suiqian]]
+            ] as const
+          ).map(([ring, name, gloss]) => (
+            <span key={ring}>
+              <span lang="zh" className="text-muted">{ring}</span> <span lang="zh" className="text-moon">{name}</span> {spiritGloss(gloss)}
+            </span>
+          ))}
         </p>
       </div>
       <p className="m-0 text-[13px] leading-relaxed text-haze">
@@ -483,7 +505,7 @@ export default function DetailView(props: {
         {lens === "trines" ? null : <p className="m-0 text-[12px] leading-relaxed text-haze">{t(lens === "four" ? "app.chart.lens_key_four" : "app.chart.lens_key_flying")}</p>}
         <LayerKey layers={layers} />
         <Timeline chart={chart} now={now} when={when} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
-        {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} /> : null}
+        {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} lib={lib} /> : null}
       </div>
       <section aria-live="polite" className="flex max-w-[792px] flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5 xl:sticky xl:top-10">
         {words}

@@ -281,3 +281,24 @@ Tests
   oracle log with AI.
 - Browser (360 and 1280 px): switch on Today; Oracle card and Oracle three; Both on One card and Three pairs; Ask in
   each mode; Log a draw (Oracle); Journal filter; verify; Chinese.
+
+## 15. As built (Part A, 20 Dec 2026)
+
+Where the build is simpler than, or differs from, the plan above:
+
+- **Migration 0043 leaves `guidance_role` as it was** and only fills `read_mode` (None → Tarot, Theme or Advice →
+  Tarot + Oracle), so the Worker still running during the deploy reads the role the same way. Only `read_mode = both`
+  seals a guidance card now. Choosing Theme or Advice (the old endpoint) also sets Tarot + Oracle, and None sets Tarot.
+  Switching to Tarot + Oracle with a stored None starts on Advice.
+- **The switch shows only the ways offered** (Tarot always; Oracle and Tarot + Oracle by their portal switches). With
+  only Tarot it isn't shown, so Today looks as before. The role row offers **Theme · Advice** until Both (Part B).
+- **Oracle three is picked in one request** of three positions in order (Keep, Release, Embrace), like a Three pairs
+  stage; the fan fills the three slots as cards are chosen.
+- **Switched off:** a new oracle reading is refused (`oracle_off`); one already started today still opens and finishes.
+- **Own oracle logs** are spread `oracle_own` on deck `own_oracle` with no `draw_deck`; their AI reading comes in Part C
+  (the own-deck checkout refuses them until then). `paid_read_mode` is left for Part C too.
+- **Journal:** an **Oracle** chip joins the existing filter chips (All, One card, Three pairs, Oracle, Paid, Own deck,
+  Zi Wei) rather than a separate All · Tarot · Oracle switch, so the Journal keeps one way of filtering.
+- **Patterns:** the tarot numbers leave oracle readings out; the oracle cards block counts guidance cards and oracle
+  readings together.
+- **Deployment steps:** DEPLOYMENT §65 (§60–§64 went to the Zi Wei detailed chart). Parts B and C take the next numbers.

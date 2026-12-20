@@ -1,5 +1,6 @@
 import { deleteReading } from "@astro/app-core/trust";
-import { setBirthday, setDeck, setGuidanceRole, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
+import { setBirthday, setDeck, setGuidanceRole, setReadMode, setTimeZone, takePasswordAttempt } from "@astro/app-core/account";
+import { READ_MODES } from "@astro/app-core/deck-choice";
 import { CheckInError, NOTE_MAX as CHECK_IN_NOTE_MAX, saveCheckIn } from "@astro/app-core/check-ins";
 import { JournalError, NOTE_MAX, setNote, setPrivate } from "@astro/app-core/journal";
 import { paidInProgress } from "@astro/app-core/paid/checkout";
@@ -134,6 +135,15 @@ export function writeRoutes(app: App) {
     mutation(z.object({ choice: z.enum(GUIDANCE_CHOICES) }), async (c, { user, body }) => {
       const { kept } = await setGuidanceRole(c.get("db")(), user.uid, body.choice, new Date(c.get("now")()));
       return c.json({ ok: true, choice: body.choice, kept });
+    })
+  );
+
+  /** The way to read on Today (Tarot, Oracle or Tarot + Oracle, spec 2026-12-20 §4), kept for next time. Only ways offered. */
+  app.put(
+    "/account/read-mode",
+    mutation(z.object({ mode: z.enum(READ_MODES as ["tarot", "oracle", "both"]) }), async (c, { user, body }) => {
+      const { kept, role } = await setReadMode(c.get("db")(), user.uid, body.mode, new Date(c.get("now")()));
+      return c.json({ ok: true, mode: body.mode, role, kept });
     })
   );
 

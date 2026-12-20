@@ -1,4 +1,4 @@
-import { cardName } from "@astro/cards";
+import { cardName, oracleName } from "@astro/cards";
 import type { Locale } from "@astro/copy";
 import type { Reading } from "@astro/app-core/draw/service";
 import type { ShareInput } from "./layout";
@@ -11,6 +11,11 @@ type Positions = ShareInput["positions"];
  * spread's cards, one per position. `names`: the positions' names; `locale`: the card names' language (the page's).
  */
 export function sharePositions(reading: Pick<Reading, "spread" | "decks">, names: readonly string[], locale: Locale = "en"): Positions {
+  // Oracle readings: Astro Oracle's dark faces, upright; Oracle three's positions are `names` (Keep, Release, Embrace).
+  if (reading.spread === "oracle_one" || reading.spread === "oracle_three") {
+    const three = reading.spread === "oracle_three";
+    return (reading.decks[0]?.cards ?? []).map((c, i) => ({ name: three ? (names[i] ?? null) : null, cards: [{ name: oracleName(c.cardId, locale), reversed: false, dark: true }] }));
+  }
   const named = (c: { cardId: string; orientation: string }) => ({ name: cardName(c.cardId, locale), reversed: c.orientation === "reversed" });
   if (reading.spread === "season") return (reading.decks[0]?.cards ?? []).map((c, i) => ({ name: names[i] ?? null, cards: [named(c)] }));
   if (reading.spread === "one") {

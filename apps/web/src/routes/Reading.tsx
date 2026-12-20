@@ -23,12 +23,15 @@ import { GlassBar } from "../shell/GlassBar";
 import { formatDate } from "@astro/copy/dates";
 import { GuidanceBlock, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
+import { oracleName } from "@astro/cards";
 
 // Ported from apps/app/app/reading/[id]/page.tsx; data from GET /api/reading/:id.
 // Liquid glass reading (owner, 6 Dec): boards L2 (reveal), L3 (one card), L4 (Three pairs, phones), L5 (desktop).
 const POSITIONS = ["past", "present", "future"] as const;
 type Pos = (typeof POSITIONS)[number];
 const LABEL = { past: "app.draw.past", present: "app.draw.present", future: "app.draw.future" } as const;
+/** Oracle three's positions, in drawing order (spec 2026-12-20 §5.1). */
+const ORACLE_POSITIONS = ["keep", "release", "embrace"] as const;
 
 const dayLabel = (r: Reading, t: T) => formatDate(r.localDay, "UTC", t.locale);
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -111,7 +114,9 @@ export default function ReadingPage() {
   const meaningOf = useMeaning(data?.reading.deck);
   // A drawn Astro Oracle guidance card waits for its face and meaning (their own files) before the page shows.
   const g = data?.reading.guidance ?? null;
-  const oracle = useOracle(Boolean(g && g.source === "sealed" && g.picked));
+  // An oracle reading (spec 2026-12-20 §5) is all Astro Oracle cards.
+  const isOracle = data?.reading.spread === "oracle_one" || data?.reading.spread === "oracle_three";
+  const oracle = useOracle(isOracle || Boolean(g && g.source === "sealed" && g.picked));
   if (error) return <Failed error={error} />;
   if (!data) return <Loading />;
   const { reading, note } = data;
@@ -124,21 +129,22 @@ export default function ReadingPage() {
     return <Loading />;
   }
   if (reading.status !== "complete") {
-    go(reading.spread === "one" ? "/draw/one" : "/draw/three", { replace: true });
+    go(reading.spread === "one" ? "/draw/one" : reading.spread === "oracle_one" ? "/draw/oracle-one" : reading.spread === "oracle_three" ? "/draw/oracle-three" : "/draw/three", { replace: true });
     return <Loading />;
   }
   if (marseilleDeck && !marseille) return <Loading />;
-  if (g && g.source === "sealed" && g.picked && !oracle) return <Loading />;
+  if ((isOracle || (g && g.source === "sealed" && g.picked)) && !oracle) return <Loading />;
   // The guidance card sits before the tarot's meaning as the Theme, after it as the Advice (spec 2026-12-09 §6.3).
   const guidanceBlock = (role: "theme" | "advice", band = false) =>
     g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={reading.sessionId} oracle={oracle} t={tr} band={band} /> : null;
   // Astro Marseille's cards show its line art, Marseille numeral and French title over Astro's name (boards B3, B4).
   const face = (cardId: string) => deckFace(tr, reading.deck, cardId, marseille?.art);
 
-  const names: [string, string, string] = [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
+  const names: [string, string, string] = isOracle ? [tr("app.oracle.keep"), tr("app.oracle.release"), tr("app.oracle.embrace")] : [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
   const positions = sharePositions(reading, names, tr.locale);
-  // Astro's meaning for each pair (or the one card), for the optional reading line on the image.
-  const shareLines = positions.map((p, i) => {
+  // Astro's meaning for each pair (or the one card), for the optional reading line on the image; an oracle card's
+  // own message for the card of the day.
+  const shareLines = isOracle ? (reading.spread === "oracle_one" && oracle && reading.decks[0]?.cards[0] ? [oracle.meaning(reading.decks[0].cards[0].cardId).asAdvice] : []) : positions.map((p, i) => {
     const [a, b] = p.cards.map((_, k) => {
       const c = reading.spread === "one" ? reading.decks[0]!.cards[0]! : reading.decks.find((d) => d.stage === (k ? "minors" : "majors"))!.cards[i]!;
       return describe(c.cardId, c.orientation, tr, meaningOf);
@@ -156,7 +162,7 @@ export default function ReadingPage() {
       hasQuestion={false}
       hasLines={shareLines.length > 0}
       pairs={positions.length > 1}
-      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : "app.share.label_three"), date: dayLabel(reading, tr), positions, question: null, lines: shareLines, verified: true, guidance: shareGuidance(reading.guidance, tr), host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
+      input={{ label: tr(reading.spread === "one" ? "app.share.label_today" : reading.spread === "oracle_one" ? "app.oracle.share_one" : reading.spread === "oracle_three" ? "app.oracle.share_three" : "app.share.label_three"), date: dayLabel(reading, tr), positions, question: null, lines: shareLines, verified: true, guidance: shareGuidance(reading.guidance, tr), host: window.location.host, copy: { invite: tr("app.share.invite"), fair: tr("app.share.fair") } }}
     />
   ) : null;
   const verifyHref = `/reading/${reading.sessionId}/verify`;
@@ -211,6 +217,102 @@ export default function ReadingPage() {
       <p className="m-0 text-xs text-muted">{tr("app.reading.disclaimer")}</p>
     </div>
   );
+
+  if (isOracle && oracle) {
+    const cards = reading.decks[0]?.cards ?? [];
+    if (!cards.length) return <Failed error={new ApiError(404, "not_found")} />;
+    const three = reading.spread === "oracle_three";
+    // Board W2: the card of the day with its message and "Try today" (the card's Advice line).
+    if (!three) {
+      const id = cards[0]!.cardId;
+      const m = oracle.meaning(id);
+      return (
+        <>
+          <GlassBar back="/today" center={dayLabel(reading, tr)} end={<div className="glass glass-group"><a href={verifyHref} aria-label={tr("app.reading.verify_link")}>{Icon.shield}</a>{barShare}</div>} />
+          <SkipFlip label={tr("app.reading.skip")} />
+          <article data-page data-testid="oracle-reading" className="flex flex-col gap-5 pb-28 lg:grid lg:grid-cols-[minmax(220px,300px)_1fr] lg:items-start lg:gap-x-12 lg:gap-y-6 lg:pb-0">
+            <div className="hidden items-center justify-between gap-4 lg:col-span-2 lg:flex">
+              <div className="flex flex-col gap-2">
+                <p className="eyebrow">{tr("app.oracle.reading_one", { date: dayLabel(reading, tr) })}</p>
+                {sealLine}
+              </div>
+              {deskRow}
+            </div>
+            <div className="reading-glow flex flex-col items-center gap-2 pt-2 lg:sticky lg:top-8 lg:row-span-3 lg:items-start">
+              <div className="max-lg:[transform:perspective(800px)_rotateX(5deg)_rotateY(-9deg)]">
+                <FlipCard width={152} height={258} sparks oracle><oracle.Face id={id} size="md" locale={tr.locale} className="!h-full !w-full" /></FlipCard>
+              </div>
+            </div>
+            <header className="flex flex-col gap-3">
+              <p className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent lg:hidden">{tr("app.oracle.one_eyebrow")}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
+              </div>
+              <h1 className="m-0 font-display text-[clamp(1.75rem,7.5vw,3rem)] font-semibold leading-none">{oracleName(id, tr.locale)}</h1>
+            </header>
+            <section aria-labelledby="oracle-message" className="flex flex-col gap-4">
+              <h2 id="oracle-message" className="sr-only">{tr("app.reading.meaning")}</h2>
+              <p data-testid="meaning-summary" className="m-0 text-[17px] leading-relaxed lg:font-display lg:text-2xl lg:leading-snug">{m.message}</p>
+              <div className="panel flex flex-col gap-1.5 border-t-2 border-t-gold/60 p-4">
+                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{tr("app.oracle.try_today")}</span>
+                <p className="m-0 leading-relaxed">{m.asAdvice}</p>
+              </div>
+            </section>
+            {footer}
+          </article>
+          {phoneBar}
+          {shareSheet}
+        </>
+      );
+    }
+    // Boards W3 (phones) and W4 (desktop): Keep, Release and Embrace, each with its position line and the card's message.
+    return (
+      <>
+        <GlassBar back="/today" center={dayLabel(reading, tr)} end={<div className="glass glass-group"><a href={verifyHref} aria-label={tr("app.reading.verify_link")}>{Icon.shield}</a>{barShare}</div>} />
+        <SkipFlip label={tr("app.reading.skip")} />
+        <article data-page data-testid="oracle-reading" className="flex flex-col gap-6 pb-28 lg:pb-0">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-2">
+              <p className="eyebrow">{tr("app.oracle.reading_three", { date: dayLabel(reading, tr) })}</p>
+              <h1 className="m-0 font-display text-[28px] font-semibold leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr("app.oracle.reading_three_title")}</h1>
+              {sealLine}
+            </div>
+            {deskRow}
+          </div>
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:gap-5">
+            {cards.map((c, i) => {
+              const pos = ORACLE_POSITIONS[i] ?? "keep";
+              const m = oracle.meaning(c.cardId);
+              return (
+                <section key={pos} aria-labelledby={`o-${pos}`} className="panel flex flex-col gap-2 p-4 lg:items-center lg:gap-3 lg:p-6 lg:text-center">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{tr(`app.oracle.${pos}`)}</span>
+                  <span className="text-[13px] text-haze lg:-mt-1">{tr(`app.oracle.${pos}_lens`)}</span>
+                  <div className="reading-glow hidden lg:block">
+                    <FlipCard width={128} height={216} delay={i * 160} oracle><oracle.Face id={c.cardId} size="md" locale={tr.locale} className="!h-full !w-full" /></FlipCard>
+                  </div>
+                  <div className="flex items-start gap-3.5 lg:flex-col lg:items-center">
+                    <span className="block h-[92px] w-[58px] flex-none lg:hidden"><FlipCard width={58} height={92} delay={i * 160} oracle><oracle.Face id={c.cardId} size="xs" locale={tr.locale} className="!h-full !w-full" /></FlipCard></span>
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <h2 id={`o-${pos}`} className="m-0 text-lg font-semibold lg:font-display lg:text-xl">{oracleName(c.cardId, tr.locale)}</h2>
+                      <p data-testid="meaning-summary" className="m-0 text-sm leading-relaxed text-haze lg:hidden">{m.asAdvice}</p>
+                      <p className="m-0 hidden leading-relaxed text-haze lg:block">{m.message}</p>
+                    </div>
+                  </div>
+                  <details className="text-sm lg:hidden">
+                    <summary className="cursor-pointer text-accent">{tr("app.oracle.full")}</summary>
+                    <p className="m-0 mt-2 leading-relaxed text-haze">{m.message}</p>
+                  </details>
+                </section>
+              );
+            })}
+          </div>
+          {footer}
+        </article>
+        {phoneBar}
+        {shareSheet}
+      </>
+    );
+  }
 
   if (reading.spread === "one") {
     const drawn = reading.decks[0]?.cards[0];
