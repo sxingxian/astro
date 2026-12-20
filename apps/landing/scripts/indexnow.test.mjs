@@ -11,7 +11,7 @@ describe("indexnow", () => {
     expect(code).toBe(0);
     expect(sent.url).toBe("https://api.indexnow.org/indexnow");
     expect(sent.body).toEqual({ host: HOST, key: KEY, keyLocation: `https://${HOST}/${KEY}.txt`, urlList: URLS });
-    expect(URLS).toHaveLength(8);
+    expect(URLS).toHaveLength(10);
     expect(URLS).toContain("https://astro.midnightpoetry.studio/zh/zi-wei-dou-shu/");
     expect(readFileSync(new URL(`../public/${KEY}.txt`, import.meta.url), "utf8")).toBe(KEY);
   });

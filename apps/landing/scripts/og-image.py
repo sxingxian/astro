@@ -1,10 +1,12 @@
 """Makes the landing site's share images (1200 x 630): public/og/en.png and zh.png for the home page, and
-<page>-<lang>.png for the tarot, guidance cards and Zi Wei Dou Shu pages.
+<page>-<lang>.png for the tarot, oracle cards, guidance cards and Zi Wei Dou Shu pages.
 
 Run once by hand when the design changes (not part of the build: the build only copies the PNGs). Needs Pillow,
 fontTools and brotli (to read Astro's .woff2 fonts) and the Noto CJK fonts for the Chinese image:
-    python3 apps/landing/scripts/og-image.py
+    python3 apps/landing/scripts/og-image.py            (every image)
+    python3 apps/landing/scripts/og-image.py oracle     (only the named pages' images)
 """
+import sys
 import io
 import math
 import random
@@ -31,6 +33,8 @@ COPY = {
     ("home", "zh"): {"lines": ["今天，抽一张牌。", "一生，排一张盘。"], "note": "塔罗 · 指引卡 · 紫微斗数 · 简体中文与 English", "pic": "home"},
     ("tarot", "en"): {"lines": ["Free daily tarot,", "a shuffle you can check."], "note": "One card a day · Three pairs · two decks · no ads", "pic": "tarot"},
     ("tarot", "zh"): {"lines": ["免费每日塔罗，", "洗牌可以核对。"], "note": "每天一张 · 三组对牌 · 两副牌 · 没有广告", "pic": "tarot"},
+    ("oracle", "en"): {"lines": ["A free oracle card,", "every day."], "note": "52-card Astro Oracle · keep · release · embrace", "pic": "oracle"},
+    ("oracle", "zh"): {"lines": ["免费神谕卡，", "每天一张。"], "note": "52 张 Astro 神谕卡 · 保留 · 放下 · 拥抱", "pic": "oracle"},
     ("guide", "en"): {"lines": ["A guidance card,", "beside your tarot."], "note": "52-card Astro Oracle · theme or advice", "pic": "guide"},
     ("guide", "zh"): {"lines": ["一张指引卡，", "陪在塔罗旁边。"], "note": "52 张 Astro 神谕牌 · 主题或建议", "pic": "guide"},
     ("ziwei", "en"): {"lines": ["Your Zi Wei chart,", "free and explained."], "note": "紫微斗数 · 12 palaces · true sun time", "pic": "ziwei"},
@@ -157,6 +161,11 @@ def make(page: str, lang: str):
     if c["pic"] == "ziwei":
         g = chart(78).rotate(-6, resample=Image.BICUBIC, expand=True)
         img.paste(g, (742, 150), g)
+    elif c["pic"] == "oracle":
+        # Oracle three: Keep, Release, Embrace, fanned.
+        for name, angle, x, y in (("GRATITUDE", 10, 760, 190), ("BECOMING", -10, 960, 190), ("REST", 0, 852, 150)):
+            o = oracle_face(150, 250, name).rotate(angle, resample=Image.BICUBIC, expand=True)
+            img.paste(o, (x, y), o)
     elif c["pic"] == "guide":
         o = oracle_face(170, 284, "COURAGE").rotate(-8, resample=Image.BICUBIC, expand=True)
         b = card_back(150, 250).rotate(6, resample=Image.BICUBIC, expand=True)
@@ -186,6 +195,8 @@ def make(page: str, lang: str):
 
 
 if __name__ == "__main__":
-    for page, lang in COPY:
+    only = set(sys.argv[1:])
+    made = [(page, lang) for page, lang in COPY if not only or page in only]
+    for page, lang in made:
         make(page, lang)
-    print(f"wrote {len(COPY)} images to {OUT}")
+    print(f"wrote {len(made)} images to {OUT}")

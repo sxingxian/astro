@@ -365,3 +365,19 @@ Where the build is simpler than, or differs from, the plan above:
   Zi Wei); assignment greys tarot-only readers; the dashboard adds Oracle readings and tarot readings with guidance
   cards (counts only).
 - **Deployment steps:** DEPLOYMENT §71 (§69 and §70 went to the Zi Wei month share).
+
+## 18. As built (Part D, landing, 20 Dec 2026)
+
+- **New pages:** `/oracle-cards/` and `/zh/oracle-cards/`, on the same service page template as Tarot, Guidance cards
+  and Zi Wei Dou Shu: heading, what an oracle reading is, a four-row "What's free" table (Oracle card of the day,
+  Oracle three, own oracle deck logs: free; an Oracle reading of your question: priced), How it works, five questions
+  (also given to search engines as FAQ data), and links to the other three ways. Share images `og/oracle-en.png` and
+  `og/oracle-zh.png` (Oracle three fanned: Gratitude, Rest, Becoming), made with `scripts/og-image.py oracle`.
+- **Order everywhere:** Tarot · Oracle cards · Guidance cards · Zi Wei Dou Shu (the app's Tarot · Oracle · Tarot +
+  Oracle, then Zi Wei): header menu, footer, "Also in Astro" links, sitemap and IndexNow (now 10 addresses).
+- **Home page:** the ways scene has four steps. On desktop with motion the picture turns from the Star into an
+  oracle card (Gratitude), then into the guidance card, then into the Zi Wei chart; phones and reduced motion show
+  each step's own picture. Its label reads "Four ways to read".
+- **Wording:** 33 lines for the new page (**Oracle cards page**), five for the new home step, one menu line, in
+  English and 中文. The guidance cards page and home step now mention Both (Theme, Advice or Both).
+- **Deployment steps:** DEPLOYMENT §72 (after Part C's §71).

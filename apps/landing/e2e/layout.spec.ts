@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // Every page, at a phone and a laptop width, never scrolls sideways: not on load, not while scrolling down through the
 // scroll scenes (which move pictures left and right), and not after reaching the bottom.
 
-const PAGES = ["/", "/tarot/", "/guidance-cards/", "/zi-wei-dou-shu/", "/zh/", "/zh/tarot/", "/zh/guidance-cards/", "/zh/zi-wei-dou-shu/"];
+const PAGES = ["/", "/tarot/", "/oracle-cards/", "/guidance-cards/", "/zi-wei-dou-shu/", "/zh/", "/zh/tarot/", "/zh/oracle-cards/", "/zh/guidance-cards/", "/zh/zi-wei-dou-shu/"];
 
 for (const width of [360, 1280]) {
   test.describe(`${width}px`, () => {
@@ -36,7 +36,7 @@ for (const width of [360, 1280]) {
 }
 
 test("each service page names itself, links home and carries its own questions", async ({ page }) => {
-  for (const [path, h1] of [["/tarot/", /tarot/i], ["/guidance-cards/", /guidance/i], ["/zi-wei-dou-shu/", /Zi Wei/i]] as const) {
+  for (const [path, h1] of [["/tarot/", /tarot/i], ["/oracle-cards/", /oracle/i], ["/guidance-cards/", /guidance/i], ["/zi-wei-dou-shu/", /Zi Wei/i]] as const) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://astro.midnightpoetry.studio${path}`);

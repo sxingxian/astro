@@ -1,6 +1,6 @@
 import { wording, type Locale } from "@/content/copy";
 import { serviceFaq } from "@/content/faq";
-import { linksFor, pageHref, SERVICES, type ServiceId } from "@/content/site";
+import { linksFor, NAV_KEY, pageHref, SERVICES, type ServiceId } from "@/content/site";
 import { structuredDataJson } from "@/content/structured";
 import { FaqList } from "./FaqList";
 import { Footer } from "./Footer";
@@ -10,6 +10,7 @@ import { MotionProvider } from "./motion/MotionProvider";
 /** What each table row costs: free, priced in the app, or the same price as without it (guidance cards). */
 export const SERVICE_ROWS: Record<ServiceId, readonly ("free" | "priced" | "same")[]> = {
   tarot: ["free", "free", "free", "priced"],
+  oracle: ["free", "free", "free", "priced"],
   guide: ["free", "free", "same"],
   ziwei: ["free", "free", "priced", "priced"]
 };
@@ -17,8 +18,8 @@ export const SERVICE_ROWS: Record<ServiceId, readonly ("free" | "priced" | "same
 const HOW_COUNT = 5;
 
 /**
- * A page for one way to read (/tarot/, /guidance-cards/, /zi-wei-dou-shu/, and the same under /zh/): what it is, what's
- * free and what costs, how Astro does it, questions, and links to the other two. Written for people arriving from a
+ * A page for one way to read (/tarot/, /oracle-cards/, /guidance-cards/, /zi-wei-dou-shu/, and the same under /zh/):
+ * what it is, what's free and what costs, how Astro does it, questions, and links to the other ways. Written for people arriving from a
  * search, so every word is on the page as text, from published wording.
  */
 export function ServicePage({ service, lang }: { service: ServiceId; lang: Locale }) {
@@ -39,7 +40,7 @@ export function ServicePage({ service, lang }: { service: ServiceId; lang: Local
           <nav aria-label={copy("landing.page.breadcrumb")} className="font-mono text-xs text-muted">
             <a href={pageHref("home", lang)} className="text-haze">{copy("landing.page.home")}</a>
             <span aria-hidden="true"> / </span>
-            <span aria-current="page">{copy(service === "tarot" ? "landing.header.nav_tarot" : service === "guide" ? "landing.header.nav_guidance" : "landing.header.nav_ziwei")}</span>
+            <span aria-current="page">{copy(NAV_KEY[service])}</span>
           </nav>
           <h1 className="m-0 text-[clamp(2.25rem,6vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.05em]">{t("h1")}</h1>
           <p className="m-0 text-[clamp(1.0625rem,1.8vw,1.1875rem)] leading-relaxed text-haze">{t("intro")}</p>
@@ -85,10 +86,10 @@ export function ServicePage({ service, lang }: { service: ServiceId; lang: Local
 
         <section aria-labelledby="s-also" className="flex flex-col gap-3.5" data-anim="reveal">
           <h2 id="s-also" className="m-0 text-2xl font-semibold tracking-[-0.03em]">{copy("landing.page.also")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             {SERVICES.filter((s) => s !== service).map((s) => (
               <a key={s} href={pageHref(s, lang)} className="panel lift flex min-h-11 flex-col gap-1.5 p-5 text-moon no-underline">
-                <span className="chapter">{copy(s === "tarot" ? "landing.header.nav_tarot" : s === "guide" ? "landing.header.nav_guidance" : "landing.header.nav_ziwei")}</span>
+                <span className="chapter">{copy(NAV_KEY[s])}</span>
                 <span>{copy(`landing.page_${s}.also`)}</span>
               </a>
             ))}

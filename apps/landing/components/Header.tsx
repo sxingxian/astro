@@ -2,7 +2,7 @@ import { wording, type Locale } from "@/content/copy";
 import { linksFor, pageHref, type PageId } from "@/content/site";
 import { AstroMark } from "@astro/ui";
 
-/** The top of every page: logo, the three ways to read, questions, the other language, sign in and Open Astro. */
+/** The top of every page: logo, the four ways to read, questions, the other language, sign in and Open Astro. */
 export function Header({ lang = "en", page = "home" }: { lang?: Locale; page?: PageId } = {}) {
   const { copy } = wording(lang);
   const links = linksFor(lang);
@@ -10,6 +10,7 @@ export function Header({ lang = "en", page = "home" }: { lang?: Locale; page?: P
   const otherTag = other === "zh" ? "zh-Hans" : "en";
   const nav = [
     { id: "tarot", href: pageHref("tarot", lang), label: copy("landing.header.nav_tarot") },
+    { id: "oracle", href: pageHref("oracle", lang), label: copy("landing.header.nav_oracle") },
     { id: "guide", href: pageHref("guide", lang), label: copy("landing.header.nav_guidance") },
     { id: "ziwei", href: pageHref("ziwei", lang), label: copy("landing.header.nav_ziwei") },
     { id: "faq", href: page === "home" ? "#faq" : `${pageHref("home", lang)}#faq`, label: copy("landing.header.nav_faq") }

@@ -1,19 +1,21 @@
 import { wording, type Locale } from "@/content/copy";
-import { guidanceCards, heroCardId, pageHref, SERVICES } from "@/content/site";
+import { guidanceCards, heroCardId, oracleThree, pageHref, SERVICES } from "@/content/site";
 import { CardFace } from "@astro/ui";
 import { OracleFace } from "@astro/ui/oracle";
 import { ChapterIntro } from "./Chapter";
 import { ChartGrid } from "./ChartGrid";
 
 /**
- * Three ways to read. On desktop with motion, one picture holds still beside the steps and turns from a tarot card into
- * a guidance card into a Zi Wei chart as they scroll past (motion/timelines/ways.ts). Otherwise (phones, reduced
- * motion, no JavaScript) each step shows its own picture above its words.
+ * The ways to read: Tarot, Oracle, guidance cards (Tarot + Oracle) and Zi Wei Dou Shu. On desktop with motion, one
+ * picture holds still beside the steps and turns from a tarot card into an oracle card, then a guidance card, then a
+ * Zi Wei chart as they scroll past (motion/timelines/scenes.ts). Otherwise (phones, reduced motion, no JavaScript)
+ * each step shows its own picture above its words.
  */
 export function WaysScene({ lang = "en" }: { lang?: Locale } = {}) {
   const { copy, copyLines } = wording(lang);
   const picture = {
     tarot: <CardFace id={heroCardId} size="md" locale={lang} />,
+    oracle: <OracleFace id={oracleThree[0]} size="md" locale={lang} />,
     guide: <OracleFace id={guidanceCards.theme} size="md" locale={lang} />,
     ziwei: <ChartGrid lang={lang} cell={44} stars={false} centre={false} />
   } as const;
@@ -32,6 +34,7 @@ export function WaysScene({ lang = "en" }: { lang?: Locale } = {}) {
                 <circle cx="420" cy="160" r="4" fill="#8CB2FF" />
               </svg>
               <div className="ways-card" data-anim="ways-tarot"><CardFace id={heroCardId} size="md" locale={lang} /></div>
+              <div className="ways-card" data-anim="ways-oracle"><OracleFace id={oracleThree[0]} size="md" locale={lang} /></div>
               <div className="ways-card" data-anim="ways-guide"><OracleFace id={guidanceCards.theme} size="md" locale={lang} /></div>
               <div className="ways-chart" data-anim="ways-chart"><ChartGrid lang={lang} cell={80} stars={false} anim="ways-cell" /></div>
               <ol className="ways-dots m-0 list-none p-0 font-mono">
