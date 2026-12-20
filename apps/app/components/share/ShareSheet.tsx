@@ -10,7 +10,15 @@ import { useT } from "../CopyProvider";
  * "Share your draw" (mockup "P5 · Share sheet"): a native modal dialog, so focus stays inside, Escape closes it and
  * focus returns to the Share button. The image is redrawn on every change, so a tap shares a ready file.
  */
-export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs, onClose }: { open: boolean; input: ShareInput; fileName: string; hasQuestion: boolean; hasLines: boolean; pairs: boolean; onClose: () => void }) {
+/** Wording a caller can change (the Zi Wei month): sheet title, the lines tick and its note, and the privacy note. */
+export interface ShareSheetCopy {
+  title: string;
+  lines: string;
+  linesNote: string;
+  privateNote: string;
+}
+
+export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs, onClose, copy }: { open: boolean; input: ShareInput; fileName: string; hasQuestion: boolean; hasLines: boolean; pairs: boolean; onClose: () => void; copy?: ShareSheetCopy }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [shape, setShape] = useState<ShareShape>("story");
@@ -92,7 +100,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
       <div className="flex flex-col gap-3.5 px-5 pb-7 pt-3">
         <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-accent/35 sm:hidden" />
         <div className="flex items-center justify-between">
-          <h2 id="share-h" className="m-0 font-display text-[26px] font-medium">{t("app.share.title")}</h2>
+          <h2 id="share-h" className="m-0 font-display text-[26px] font-medium">{copy?.title ?? t("app.share.title")}</h2>
           <button type="button" aria-label={t("app.log.close")} onClick={onClose} className="flex size-11 items-center justify-center rounded-xl text-haze">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           </button>
@@ -107,10 +115,10 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
         {hasQuestion || hasLines ? (
           <div>
             {hasQuestion ? tick("share-q", t("app.share.question"), t("app.share.question_note"), question, setQuestion) : null}
-            {hasLines ? tick("share-l", t("app.share.lines"), t(pairs ? "app.share.lines_note_pairs" : "app.share.lines_note"), lines, setLines) : null}
+            {hasLines ? tick("share-l", copy?.lines ?? t("app.share.lines"), copy?.linesNote ?? t(pairs ? "app.share.lines_note_pairs" : "app.share.lines_note"), lines, setLines) : null}
           </div>
         ) : null}
-        <p className="m-0 text-xs leading-relaxed text-muted">{t("app.share.private_note")}</p>
+        <p className="m-0 text-xs leading-relaxed text-muted">{copy?.privateNote ?? t("app.share.private_note")}</p>
         <p role="status" className="m-0 min-h-5 text-sm text-ok">{status}</p>
         <div className="flex gap-2.5">
           <button type="button" className="btn-ghost flex-1" disabled={!image} onClick={() => {

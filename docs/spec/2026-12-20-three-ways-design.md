@@ -364,4 +364,4 @@ Where the build is simpler than, or differs from, the plan above:
 - **Portal:** Orders shows "Oracle · One card" / "Oracle · Oracle three" with a Service filter (Tarot · Oracle ·
   Zi Wei); assignment greys tarot-only readers; the dashboard adds Oracle readings and tarot readings with guidance
   cards (counts only).
-- **Deployment steps:** DEPLOYMENT §69.
+- **Deployment steps:** DEPLOYMENT §70 (§69 went to the Zi Wei month share).

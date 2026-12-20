@@ -51,5 +51,15 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.luck_forward": "顺行",
   "app.chart.luck_backward": "逆行",
   "app.chart.luck_note": "八字是另一套体系，这里并列显示。十神以日干{day}为准。",
-  "app.chart.luck_now": "现在行{pillar}运：{gloss}。"
+  "app.chart.luck_now": "现在行{pillar}运：{gloss}。",
+  "app.share.zw_button": "分享这个月",
+  "app.share.zw_title": "分享你的这个月",
+  "app.share.zw_label": "我的这个月 · 紫微斗数",
+  "app.share.zw_month": "农历{month}月",
+  "app.share.zw_month_leap": "农历闰{month}月",
+  "app.share.zw_borrow": "此宫没有主星，借对宫的{stars}",
+  "app.share.zw_invite": "在自己的命盘里看这个月，免费",
+  "app.share.zw_lines": "加入这个月的文字",
+  "app.share.zw_lines_note": "重点、助力、留意，各取第一句",
+  "app.share.zw_private": "图片在你的手机上生成，只显示这个月的宫位，不会显示你的出生资料、名字或命盘的其他部分。"
 };

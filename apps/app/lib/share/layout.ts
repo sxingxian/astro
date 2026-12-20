@@ -18,6 +18,28 @@ export interface ShareInput {
   guidance?: string | null;
   host: string;
   copy: { invite: string; fair: string };
+  /** A Zi Wei monthly reading instead of cards (plan claude/zi-wei-month-share-plan.md): no birth details, one palace. */
+  ziwei?: ZiweiShare;
+}
+
+/**
+ * What a monthly Zi Wei share image shows: this month's palace alone on a plain square (its place, name and stem and
+ * branch), the month, its stars and where the month's 禄 and 忌 land. Never birth details or the other palaces' stars.
+ */
+export interface ZiweiShare {
+  /** The month's palace on the classic square: row and column, 1–4. */
+  spot: [number, number];
+  cellTop: string;
+  cellSub: string;
+  /** The month's name in the middle of the square (冬月) and a line under it. */
+  month: string;
+  monthSub: string;
+  title: string;
+  titleAlt: string;
+  stars: string;
+  chips: { mark: "lu" | "ji"; text: string }[];
+  /** Focus, Help and Watch, shown only when lines are ticked: the first sentence of each. */
+  lines: { label: string; text: string }[];
 }
 
 export interface ShareOptions {
@@ -31,7 +53,9 @@ export type Measure = (text: string, font: string) => number;
 export type ShareItem =
   | { kind: "text"; text: string; x: number; y: number; font: string; color: string; align: "left" | "center" | "right" }
   | { kind: "card"; x: number; y: number; w: number; h: number; name: string; reversed: boolean; dark?: boolean }
-  | { kind: "mark"; x: number; y: number; size: number };
+  | { kind: "mark"; x: number; y: number; size: number }
+  | { kind: "cell"; x: number; y: number; w: number; h: number; lit: boolean }
+  | { kind: "chip"; x: number; y: number; w: number; h: number; mark: "lu" | "ji"; text: string; font: string };
 
 const W = 1080;
 const M = 72;
@@ -153,6 +177,7 @@ function brand(x: number | null, top: number, size: number, measure: Measure): {
 }
 
 export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Measure): { width: number; height: number; items: ShareItem[] } {
+  if (input.ziwei) return ziweiLayout(input, input.ziwei, opts, measure);
   const story = opts.shape === "story";
   const height = story ? 1920 : 1080;
   const one = input.positions.length === 1 && input.positions[0]!.cards.length === 1;
@@ -227,5 +252,168 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
     textBlock(lLines, lineFont, 30, 40, SOFT)
   ];
   items.push(...stack(blocks, 32, top, footTop - 32));
+  return { width: W, height, items };
+}
+
+/** The plain square: twelve cells round the edge, only `spot` lit, and the month in the middle. */
+function chartSquare(z: ZiweiShare, x: number, y: number, size: number): ShareItem[] {
+  const gap = Math.round(size / 80);
+  const cell = (size - 3 * gap) / 4;
+  const items: ShareItem[] = [];
+  for (let r = 1; r <= 4; r++)
+    for (let c = 1; c <= 4; c++) {
+      if (r > 1 && r < 4 && c > 1 && c < 4) continue;
+      items.push({ kind: "cell", x: x + (c - 1) * (cell + gap), y: y + (r - 1) * (cell + gap), w: cell, h: cell, lit: r === z.spot[0] && c === z.spot[1] });
+    }
+  const [lr, lc] = z.spot;
+  const lx = x + (lc - 1) * (cell + gap) + cell / 2;
+  const ly = y + (lr - 1) * (cell + gap);
+  const top = Math.round(cell * 0.27);
+  const sub = Math.round(cell * 0.12);
+  items.push(
+    { kind: "text", text: z.cellTop, x: lx, y: ly + cell * 0.52, font: display(top, 500), color: GOLD, align: "center" },
+    { kind: "text", text: z.cellSub, x: lx, y: ly + cell * 0.76, font: sans(sub, 500), color: HAZE, align: "center" },
+    { kind: "text", text: z.month, x: x + size / 2, y: y + size / 2 + cell * 0.1, font: display(Math.round(cell * 0.36), 500), color: MOON, align: "center" },
+    { kind: "text", text: z.monthSub, x: x + size / 2, y: y + size / 2 + cell * 0.36, font: sans(Math.round(cell * 0.12), 500), color: HAZE, align: "center" }
+  );
+  return items;
+}
+
+const chipSize = (text: string, size: number, measure: Measure) => ({ w: size * 1.1 + size * 0.5 + measure(text, sans(size, 500)) + size * 1.6, h: size * 2 });
+
+/** 禄 and 忌 chips side by side and centred, or stacked when they don't fit (or when `stacked`), from `left`. */
+function chips(z: ZiweiShare, size: number, measure: Measure, left: number | null, width: number, stacked = false): Block {
+  const sized = z.chips.map((c) => ({ ...c, ...chipSize(c.text, size, measure) }));
+  const gap = size * 0.6;
+  const row = !stacked && sized.reduce((s, c) => s + c.w, 0) + gap * Math.max(0, sized.length - 1) <= width;
+  const h = sized.length ? (row ? sized[0]!.h : sized.reduce((s, c) => s + c.h, 0) + gap * (sized.length - 1)) : 0;
+  return {
+    height: h,
+    place: (top) => {
+      let x = row ? (left ?? (W - (sized.reduce((s, c) => s + c.w, 0) + gap * (sized.length - 1))) / 2) : 0;
+      let y = top;
+      return sized.map((c): ShareItem => {
+        const cx = row ? x : (left ?? (W - c.w) / 2);
+        const it: ShareItem = { kind: "chip", x: cx, y, w: Math.min(c.w, width), h: c.h, mark: c.mark, text: c.text, font: sans(size, 500) };
+        if (row) x += c.w + gap;
+        else y += c.h + gap;
+        return it;
+      });
+    }
+  };
+}
+
+/** Left-aligned labelled lines (Focus, Help, Watch). */
+function labelled(lines: { label: string; text: string }[], width: number, size: number, maxLines: number, measure: Measure): Block {
+  const labelFont = sans(Math.round(size * 0.62), 600);
+  const font = display(size, 500);
+  const lh = size * 1.32;
+  const parts = lines.map((l) => ({ label: l.label.toUpperCase(), text: fitText(firstSentence(l.text), width, maxLines, font, measure) }));
+  const each = (p: (typeof parts)[number]) => size * 0.62 + size * 0.5 + (p.text.length - 1) * lh + size;
+  const gap = size * 0.7;
+  return {
+    height: parts.length ? parts.reduce((s, p) => s + each(p), 0) + gap * (parts.length - 1) : 0,
+    place: (top) => {
+      let y = top;
+      return parts.flatMap((p) => {
+        const out: ShareItem[] = [
+          { kind: "text", text: p.label, x: M, y: y + size * 0.62 * 0.8, font: labelFont, color: ACCENT, align: "left" },
+          ...p.text.map((t, i): ShareItem => ({ kind: "text", text: t, x: M, y: y + size * 0.62 + size * 0.5 + size * 0.8 + i * lh, font, color: SOFT, align: "left" }))
+        ];
+        y += each(p) + gap;
+        return out;
+      });
+    }
+  };
+}
+
+/** A title and its other-language name on one centred line (or `left`-aligned). */
+function titleRow(z: ZiweiShare, size: number, measure: Measure, left: number | null): Block {
+  const f1 = display(size, 600);
+  const f2 = display(Math.round(size * 0.58), 500);
+  const w1 = measure(z.title, f1);
+  const w2 = z.titleAlt ? measure(z.titleAlt, f2) : 0;
+  const gap = z.titleAlt ? size * 0.25 : 0;
+  const x = left ?? (W - (w1 + gap + w2)) / 2;
+  return {
+    height: size,
+    place: (top) => [
+      { kind: "text", text: z.title, x, y: top + size * 0.8, font: f1, color: MOON, align: "left" },
+      { kind: "text", text: z.titleAlt, x: x + w1 + gap, y: top + size * 0.8, font: f2, color: HAZE, align: "left" }
+    ]
+  };
+}
+
+function ziweiLayout(input: ShareInput, z: ZiweiShare, opts: ShareOptions, measure: Measure): { width: number; height: number; items: ShareItem[] } {
+  const story = opts.shape === "story";
+  const height = story ? 1920 : 1080;
+  const items: ShareItem[] = [];
+  const lines = opts.lines ? z.lines : [];
+
+  if (story) {
+    items.push(...brand(null, M + 24, 66, measure).items);
+    const labelFont = sans(30, 600);
+    const dateFont = sans(32, 400);
+    const starsFont = sans(32, 400);
+    const size = lines.length ? 600 : 680;
+    const footer: [string, string, string][] = [[input.host, sans(36, 400), ACCENT], [input.copy.invite, sans(39, 500), MOON]];
+    let base = height - M - 12;
+    for (const [text, font, color] of footer) {
+      items.push({ kind: "text", text: fitText(text, INNER, 1, font, measure)[0] ?? "", x: W / 2, y: base, font, color, align: "center" });
+      base -= 60;
+    }
+    const blocks: Block[] = [
+      textBlock(fitText(input.label.toUpperCase(), INNER, 1, labelFont, measure), labelFont, 30, 40, ACCENT),
+      textBlock(fitText(input.date, INNER, 1, dateFont, measure), dateFont, 32, 40, HAZE),
+      { height: size, place: (top) => chartSquare(z, (W - size) / 2, top, size) },
+      titleRow(z, 80, measure, null),
+      textBlock(fitText(z.stars, INNER, 2, starsFont, measure), starsFont, 32, 44, MOON),
+      chips(z, 30, measure, null, INNER),
+      labelled(lines, INNER, 32, 2, measure)
+    ];
+    items.push(...stack(blocks, 36, M + 150, base - 40));
+    return { width: W, height, items };
+  }
+
+  // Square: brand left and label right; the lit square on the left, the month's words on the right; lines below.
+  const b = brand(M, M, 44, measure);
+  items.push(...b.items);
+  const labelFont = sans(22, 600);
+  items.push({ kind: "text", text: fitText(input.label.toUpperCase(), INNER - b.width - 32, 1, labelFont, measure)[0] ?? "", x: W - M, y: M + 32, font: labelFont, color: ACCENT, align: "right" });
+  const footFont = sans(24, 400);
+  const invite = fitText(input.copy.invite, INNER, 1, footFont, measure)[0] ?? "";
+  const host = fitText(input.host, INNER, 1, footFont, measure)[0] ?? "";
+  let footTop: number;
+  if (measure(invite, footFont) + measure(host, footFont) + 32 <= INNER) {
+    items.push({ kind: "text", text: invite, x: M, y: height - M, font: footFont, color: HAZE, align: "left" }, { kind: "text", text: host, x: W - M, y: height - M, font: footFont, color: ACCENT, align: "right" });
+    footTop = height - M - 24;
+  } else {
+    items.push({ kind: "text", text: invite, x: W / 2, y: height - M - 36, font: footFont, color: HAZE, align: "center" }, { kind: "text", text: host, x: W / 2, y: height - M, font: footFont, color: ACCENT, align: "center" });
+    footTop = height - M - 60;
+  }
+  const top = M + 44 + 40;
+  const linesBlock = labelled(lines, INNER, 26, 2, measure);
+  const bottom = footTop - 32 - (linesBlock.height ? linesBlock.height + 32 : 0);
+  const size = Math.min(440, bottom - top);
+  const colX = M + size + 48;
+  const colW = W - M - colX;
+  const dateFont = sans(26, 400);
+  const starsFont = sans(26, 400);
+  const right: Block[] = [
+    ((): Block => {
+      const l = fitText(input.date, colW, 2, dateFont, measure);
+      return { height: (l.length - 1) * 34 + 26, place: (y) => l.map((text, i): ShareItem => ({ kind: "text", text, x: colX, y: y + 21 + i * 34, font: dateFont, color: HAZE, align: "left" })) };
+    })(),
+    titleRow(z, 60, measure, colX),
+    ((): Block => {
+      const l = fitText(z.stars, colW, 3, starsFont, measure);
+      return { height: l.length ? (l.length - 1) * 36 + 26 : 0, place: (y) => l.map((text, i): ShareItem => ({ kind: "text", text, x: colX, y: y + 21 + i * 36, font: starsFont, color: MOON, align: "left" })) };
+    })(),
+    chips(z, 24, measure, colX, colW, true)
+  ];
+  const squareTop = top + Math.max(0, (bottom - top - size) / 2);
+  items.push(...chartSquare(z, M, squareTop, size));
+  items.push(...stack(right, 24, squareTop, squareTop + size));
+  if (linesBlock.height) items.push(...linesBlock.place(bottom + 32));
   return { width: W, height, items };
 }
