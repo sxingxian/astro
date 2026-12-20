@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, notInArray, rowsOf, schema, sql, type AnyDb } f
 import type { StripeMode } from "@astro/db/schema";
 import { localDay, nextLocalMidnight } from "@astro/draw";
 import { createCheckoutSession, decryptKey, encryptKey, getSettings, spendToday } from "@astro/server";
-import { AUX_STARS, BRANCHES, MAIN_STARS, MUTAGENS, STEMS, type Palace, type ZiweiChart } from "@astro/ziwei";
+import { AUX_STARS, BOSHI, BRANCHES, CHANGSHENG, JIANGQIAN, MAIN_STARS, MINOR_STARS, MOVING_STARS, MUTAGENS, STEMS, SUIQIAN, type Palace, type ZiweiChart } from "@astro/ziwei";
 import { z } from "zod";
 import { openProfile, readProfileRow } from "../ziwei";
 import { isStaff } from "./checkout";
@@ -37,11 +37,32 @@ export const timingSchema = z.strictObject({
 });
 export type ZiweiTiming = z.infer<typeof timingSchema>;
 
+const moving = z.array(z.array(z.enum(MOVING_STARS)).max(MOVING_STARS.length)).length(12);
+/**
+ * E6: the detailed chart's extras, worked out in the browser at checkout (iztro is too slow here): minor stars, the
+ * four spirits and the decade's and year's moving stars, palace by palace in branch order. Known keys only, so nothing
+ * free-form reaches the AI; 来因, 自化 and 飞星 come from the chart itself.
+ */
+export const detailSchema = z.strictObject({
+  palaces: z
+    .array(
+      z.strictObject({
+        minor: z.array(z.enum(MINOR_STARS)).max(12),
+        spirits: z.strictObject({ changsheng: z.enum(CHANGSHENG), boshi: z.enum(BOSHI), jiangqian: z.enum(JIANGQIAN), suiqian: z.enum(SUIQIAN) })
+      })
+    )
+    .length(12),
+  moving: z.strictObject({ decade: moving, year: moving })
+});
+export type ZiweiDetail = z.infer<typeof detailSchema>;
+
 /** What a Zi Wei reading is written from, sealed on the reading: the chart and the timing on the day it was bought. */
 export interface ZiweiSnapshot {
   chart: ZiweiChart;
   timing: ZiweiTiming;
   asOf: string;
+  /** The detailed chart's extras (E6); missing on readings bought before it, or from an older app. */
+  detail?: ZiweiDetail | null;
 }
 
 const aad = (readingId: string) => `paid_reading:${readingId}`;
@@ -129,7 +150,7 @@ const OPEN_MS = 30 * 60_000;
  */
 export async function startZiweiCheckout(
   deps: { db: AnyDb; stripeFor: StripeFor | null; appUrl: string; now: Date; ziweiKey: string },
-  input: { userId: string; email: string; scope: ZiweiScope; question: string; timing: ZiweiTiming; country: string | null; tz: string; locale: "en" | "zh"; kind?: "ai" | "reader"; readerId?: string | null }
+  input: { userId: string; email: string; scope: ZiweiScope; question: string; timing: ZiweiTiming; detail?: ZiweiDetail | null; country: string | null; tz: string; locale: "en" | "zh"; kind?: "ai" | "reader"; readerId?: string | null }
 ): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "no_chart" | "reader_gone" }> {
   const { db, now } = deps;
   const kind = input.kind ?? "ai";
@@ -154,7 +175,7 @@ export async function startZiweiCheckout(
   const pr = schema.paidReading;
   const id = crypto.randomUUID();
   const day = localDay(now, input.tz);
-  const [sealed, sealedBirth] = await Promise.all([sealSnapshot(deps.ziweiKey, id, { chart, timing: input.timing, asOf: day }), kind === "reader" ? sealBirth(deps.ziweiKey, id, birth) : Promise.resolve(null)]);
+  const [sealed, sealedBirth] = await Promise.all([sealSnapshot(deps.ziweiKey, id, { chart, timing: input.timing, asOf: day, detail: input.detail ?? null }), kind === "reader" ? sealBirth(deps.ziweiKey, id, birth) : Promise.resolve(null)]);
   await db.insert(pr).values({ id, userId: input.userId, kind, chosenReaderId: chosen, service: "ziwei", ziweiScope: input.scope, ziweiSealed: sealed, ziweiBirth: sealedBirth, spread: null, question, currency: all.currency, amountMinor: amount, stripeMode: all.mode, timeZone: input.tz, localDay: day, locale: input.locale, held: true, createdAt: now, progressAt: now });
   const session = await createCheckoutSession(
     stripe,
