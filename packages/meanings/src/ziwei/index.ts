@@ -1,9 +1,10 @@
-import { AUX_STARS, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace } from "@astro/ziwei";
+import { AUX_STARS, BRANCHES, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace } from "@astro/ziwei";
 import { ziweiEn } from "./en";
-import type { AuxStarText, MainStarText, MutagenText, PalaceText, StarInPalaceText, ZiweiLibrary } from "./types";
+import { POLARITIES, type AuxStarText, type MainStarText, type MutagenText, type PalaceText, type StarInPalaceText, type ZiweiLibrary } from "./types";
 import { ziweiZh } from "./zh";
 
-export type { AuxStarText, Labels, MainStarText, MutagenText, PalaceText, StarInPalaceText, TimingTexts, ZiweiLibrary } from "./types";
+export { POLARITIES } from "./types";
+export type { AuxStarText, Labels, Polarity, MainStarText, MutagenText, PalaceText, StarInPalaceText, TimingTexts, ZiweiLibrary } from "./types";
 export { dailyReading, monthlyReading, palaceStarsLine, type ReadingLine, type TimingReading } from "./compose";
 
 /**
@@ -50,7 +51,9 @@ export const ZIWEI_FIELDS: readonly ZiweiField[] = [
   ...PALACES.map((p) => ({ key: k("day", p, "text"), label: `day in ${p}: lean on`, max: 300 })),
   { key: k("label", "borrows", "text"), label: "empty palace (keep {stars} and {palace})", max: 200 },
   ...BRIGHTNESS.map((b) => ({ key: k("label", `brightness_${b}`, "text"), label: `brightness ${b}`, max: 20 })),
-  ...BUREAUS.map((b) => ({ key: k("label", `bureau_${b}`, "text"), label: `bureau ${b}`, max: 30 }))
+  ...BUREAUS.map((b) => ({ key: k("label", `bureau_${b}`, "text"), label: `bureau ${b}`, max: 30 })),
+  ...BRANCHES.map((b) => ({ key: k("label", `direction_${b}`, "text"), label: `direction ${b}`, max: 30 })),
+  ...POLARITIES.map((x) => ({ key: k("label", `polarity_${x}`, "text"), label: `${x.replace("_", " ")}`, max: 20 }))
 ];
 
 const keywords = (text: string | undefined, fallback: readonly [string, string, string]): readonly [string, string, string] => {
@@ -85,7 +88,9 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
     },
     labels: {
       brightness: Object.fromEntries(BRIGHTNESS.map((b) => [b, o("label", `brightness_${b}`, "text") ?? lib.labels.brightness[b]])) as ZiweiLibrary["labels"]["brightness"],
-      bureau: Object.fromEntries(BUREAUS.map((b) => [b, o("label", `bureau_${b}`, "text") ?? lib.labels.bureau[b]])) as ZiweiLibrary["labels"]["bureau"]
+      bureau: Object.fromEntries(BUREAUS.map((b) => [b, o("label", `bureau_${b}`, "text") ?? lib.labels.bureau[b]])) as ZiweiLibrary["labels"]["bureau"],
+      direction: Object.fromEntries(BRANCHES.map((b) => [b, o("label", `direction_${b}`, "text") ?? lib.labels.direction[b]])) as ZiweiLibrary["labels"]["direction"],
+      polarity: Object.fromEntries(POLARITIES.map((x) => [x, o("label", `polarity_${x}`, "text") ?? lib.labels.polarity[x]])) as ZiweiLibrary["labels"]["polarity"]
     }
   };
 }

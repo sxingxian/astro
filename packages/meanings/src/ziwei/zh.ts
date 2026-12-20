@@ -1,3 +1,4 @@
+import { DIRECTION_ZH } from "@astro/ziwei";
 import { inPalaceZhD } from "./in-palace/zh-d";
 import { inPalaceZhC } from "./in-palace/zh-c";
 import { inPalaceZhB } from "./in-palace/zh-b";
@@ -226,6 +227,8 @@ export const ziweiZh: ZiweiLibrary = {
 
   labels: {
     brightness: { miao: "庙", wang: "旺", de: "得", li: "利", ping: "平", bu: "不", xian: "陷" },
-    bureau: { water2: "水二局", wood3: "木三局", metal4: "金四局", earth5: "土五局", fire6: "火六局" }
+    bureau: { water2: "水二局", wood3: "木三局", metal4: "金四局", earth5: "土五局", fire6: "火六局" },
+    direction: { ...DIRECTION_ZH },
+    polarity: { yang_male: "阳男", yin_male: "阴男", yang_female: "阳女", yin_female: "阴女" }
   }
 };
