@@ -1710,3 +1710,23 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 1. Open the **Chart** tab and scroll to this month's reading.
 2. Tap **Share this month** and check that the preview lights the palace named in the reading.
 3. Tick **Include the month's lines**, then switch to **Square**. Both should still fit inside the image.
+
+## 70. Zi Wei: an all-English choice for the month's share image
+
+> **Why:** owner, 20 Dec, "Both": keep the Chinese look, and offer an all-English image.
+
+- **In English, the "Share your month" sheet has a new tick, "Chinese names".** It's on by default, which keeps the image as it is.
+- **Turning it off** puts English names in front, with the Chinese small underneath:
+  - **Career** (官禄) in the lit box;
+  - **Month 11** (冬月) in the middle;
+  - "My month · Zi Wei Dou Shu" at the top.
+- The 禄 and 忌 tags stay, since their English names are written beside them.
+- **Long names** like "Inner life" or "Leap month 11" shrink to fit.
+- **In 中文** there's no tick and nothing changes.
+- New wording keys: `app.share.zw_cn`, `zw_cn_note`, `zw_label_plain`, `zw_month_short`, `zw_month_short_leap`. No migration, nothing to set.
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**.
+
+**Check afterwards:**
+1. In English, open **Chart**, then **Share this month**.
+2. Untick **Chinese names**. The preview should say "Career" and "Month 11".
