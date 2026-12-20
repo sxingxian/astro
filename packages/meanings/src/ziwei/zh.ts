@@ -1,3 +1,4 @@
+import { glossesZh } from "./glosses-zh";
 import { DIRECTION_ZH } from "@astro/ziwei";
 import { inPalaceZhD } from "./in-palace/zh-d";
 import { inPalaceZhC } from "./in-palace/zh-c";
@@ -230,5 +231,6 @@ export const ziweiZh: ZiweiLibrary = {
     bureau: { water2: "水二局", wood3: "木三局", metal4: "金四局", earth5: "土五局", fire6: "火六局" },
     direction: { ...DIRECTION_ZH },
     polarity: { yang_male: "阳男", yin_male: "阴男", yang_female: "阳女", yin_female: "阴女" }
-  }
+  },
+  glosses: glossesZh
 };

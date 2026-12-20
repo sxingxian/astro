@@ -1,4 +1,4 @@
-import type { Branch, Brightness, Bureau, MainStar, AuxStar, Mutagen, Palace } from "@astro/ziwei";
+import type { AuxStar, BoShi, Branch, Brightness, Bureau, ChangSheng, JiangQian, MainStar, MinorStar, Mutagen, Palace, SuiQian, TenGod } from "@astro/ziwei";
 
 /**
  * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
@@ -76,6 +76,16 @@ export interface Labels {
   polarity: Record<Polarity, string>;
 }
 
+/** Short glosses for the detailed chart (minor stars, spirits, 十神). */
+export interface Glosses {
+  minor: Record<MinorStar, string>;
+  changsheng: Record<ChangSheng, string>;
+  boshi: Record<BoShi, string>;
+  jiangqian: Record<JiangQian, string>;
+  suiqian: Record<SuiQian, string>;
+  tenGod: Record<TenGod, string>;
+}
+
 export interface ZiweiLibrary {
   palaces: readonly PalaceText[];
   mainStars: readonly MainStarText[];
@@ -85,4 +95,5 @@ export interface ZiweiLibrary {
   inPalace: readonly StarInPalaceText[];
   timing: TimingTexts;
   labels: Labels;
+  glosses: Glosses;
 }
