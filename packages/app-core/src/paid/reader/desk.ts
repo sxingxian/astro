@@ -1,6 +1,6 @@
 import { emailWording } from "../../copy";
 import { and, eq, rowsOf, schema, sql, type AnyDb, type SQL } from "@astro/db";
-import { getSettings, HttpError, readerOfferedEmail, type Mail } from "@astro/server";
+import { emailSpread, getSettings, HttpError, readerOfferedEmail, type Mail } from "@astro/server";
 import { readerStatus } from "../../readers";
 import { drawnCards } from "../cards";
 import type { DrawnForPrompt } from "../prompts";
@@ -57,7 +57,7 @@ export async function routeRequest(db: AnyDb, notify: Notify, readingId: string,
   const [r] = await db.select({ chosen: pr.chosenReaderId, userId: pr.userId }).from(pr).where(and(eq(pr.id, readingId), eq(pr.status, "queued"), sql`${pr.readerId} is null`));
   if (!r?.chosen || r.chosen === r.userId || !(await readerAvailable(db, r.chosen))) return "queued";
   const { reader_accept_hours: hours } = await getSettings(db, ["reader_accept_hours"] as const);
-  const moved = rowsOf<{ email: string; locale: string; first_name: string; spread: "one" | "three" | null; service: "tarot" | "ziwei" }>(
+  const moved = rowsOf<{ email: string; locale: string; first_name: string; spread: "one" | "three" | null; service: "tarot" | "ziwei" | "oracle" }>(
     await db.execute(sql`
       update paid_reading r set status = 'offered', offer_until = ${new Date(now.getTime() + hours * H).toISOString()}::timestamptz, progress_at = ${now.toISOString()}::timestamptz
       from "user" u, "user" ru
@@ -68,7 +68,7 @@ export async function routeRequest(db: AnyDb, notify: Notify, readingId: string,
   const m = moved[0];
   if (!m) return "queued";
   const ziwei = m.service === "ziwei";
-  await notify.mail(readerOfferedEmail(m.email, ziwei ? zwNumber(readingId) : m.first_name || "Someone", ziwei ? "ziwei" : (m.spread ?? "one"), hours, `${notify.appUrl}/desk`, await emailWording(db, m.locale))).catch(() => console.error("astro-api: offer email not sent", readingId));
+  await notify.mail(readerOfferedEmail(m.email, ziwei ? zwNumber(readingId) : m.first_name || "Someone", emailSpread(m.service, m.spread), hours, `${notify.appUrl}/desk`, await emailWording(db, m.locale))).catch(() => console.error("astro-api: offer email not sent", readingId));
   return "offered";
 }
 
@@ -183,6 +183,8 @@ export interface QueueItem {
   followUp: boolean;
   /** Comes with a guidance card (oracle readers only). */
   guidance: boolean;
+  /** An Oracle reading (spec 2026-12-20 §7): Astro Oracle cards alone, for oracle readers only. */
+  oracle: boolean;
 }
 export interface OfferedItem extends QueueItem {
   question: string;
@@ -217,9 +219,10 @@ type Row = {
   follow_up_question?: string | null;
   flagged?: boolean;
   guidance?: boolean;
+  oracle?: boolean;
 };
 const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
-const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, ziwei: r.ziwei_scope ? { number: zwNumber(r.id), scope: r.ziwei_scope } : null, pickedBy: r.picked_by, dueAt: iso(r.follow_up ? r.hold_until : r.deadline_at), followUp: Boolean(r.follow_up), guidance: Boolean(r.guidance) });
+const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread: r.spread, ziwei: r.ziwei_scope ? { number: zwNumber(r.id), scope: r.ziwei_scope } : null, pickedBy: r.picked_by, dueAt: iso(r.follow_up ? r.hold_until : r.deadline_at), followUp: Boolean(r.follow_up), guidance: Boolean(r.guidance), oracle: Boolean(r.oracle) });
 
 /**
  * A reader's desk: requests offered to them, the open queue (first name, spread and due time only: no question
@@ -228,16 +231,16 @@ const base = (r: Row): QueueItem => ({ id: r.id, firstName: r.first_name, spread
 export async function deskLists(db: AnyDb, readerId: string, now: Date): Promise<DeskLists> {
   await activeReader(db, readerId);
   const [offered, queue, mine] = await Promise.all([
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.ziwei_scope, r.picked_by, r.deadline_at, false as follow_up, r.question, r.offer_until, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.ziwei_scope, r.picked_by, r.deadline_at, false as follow_up, r.question, r.offer_until, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance, r.service = 'oracle' as oracle
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.status = 'offered' and r.chosen_reader_id = ${readerId} order by r.offer_until limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.ziwei_scope, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.hold_until, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.ziwei_scope, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.hold_until, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance, r.service = 'oracle' as oracle
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.reader_id is null and r.user_id <> ${readerId}
         and (r.status = 'queued' or (r.status = 'follow_up' and r.hold_until > ${now.toISOString()}::timestamptz))
         and ${oracleReaderOkSql("r.id", sql`${readerId}`)} and ${ziweiReaderOkSql("r.service", sql`${readerId}`)}
       order by coalesce(r.hold_until, r.deadline_at) nulls last limit 50`),
-    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.ziwei_scope, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question, coalesce(r.check_notes->>'kind' = 'flagged', false) as flagged, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance
+    db.execute(sql`select r.id, ${FIRST_NAME} as first_name, r.spread, r.ziwei_scope, r.picked_by, r.deadline_at, r.status = 'follow_up' as follow_up, r.question, r.status, r.hold_until, r.follow_up_question, coalesce(r.check_notes->>'kind' = 'flagged', false) as flagged, exists (select 1 from guidance_card g where g.paid_reading_id = r.id) as guidance, r.service = 'oracle' as oracle
       from paid_reading r join "user" u on u.id = r.user_id
       where r.kind = 'reader' and r.reader_id = ${readerId} and r.status in ('claimed', 'reader_picking', 'checking', 'follow_up') order by r.deadline_at nulls last limit 50`)
   ]);
@@ -271,6 +274,8 @@ export interface DeskRequest {
   firstName: string;
   question: string;
   spread: "one" | "three" | null;
+  /** An Oracle reading (spec 2026-12-20 §7, board W9): its cards are Astro Oracle's, always upright. */
+  oracle: boolean;
   status: string;
   pickedBy: "person" | "reader";
   drawSource: "sealed" | "reader_deck" | null;
@@ -323,6 +328,7 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
     question: string;
     spread: "one" | "three" | null;
     ziwei_scope: ZiweiScope | null;
+    oracle: boolean;
     status: string;
     picked_by: "person" | "reader";
     draw_session_id: string | null;
@@ -338,7 +344,7 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
     follow_up_draft: string | null;
   }>(
     await db.execute(sql`
-      select r.id, ${FIRST_NAME} as first_name, r.question, r.spread, r.ziwei_scope, r.status, r.picked_by, r.draw_session_id, ds.status as draw_status, ds.source,
+      select r.id, ${FIRST_NAME} as first_name, r.question, r.spread, r.ziwei_scope, r.service = 'oracle' as oracle, r.status, r.picked_by, r.draw_session_id, ds.status as draw_status, ds.source,
         r.reply_draft, r.check_notes, r.hold_until, r.deadline_at, r.offer_until, r.reply, r.follow_up_question, r.follow_up_draft
       from paid_reading r join "user" u on u.id = r.user_id left join draw_session ds on ds.id = r.draw_session_id
       where r.id = ${readingId}::uuid and r.kind = 'reader' and (
@@ -361,6 +367,7 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
     firstName: r.ziwei_scope ? "" : r.first_name || "Someone",
     question: r.question,
     spread: r.spread,
+    oracle: Boolean(r.oracle),
     status: r.status,
     pickedBy: r.picked_by,
     drawSource: r.source,

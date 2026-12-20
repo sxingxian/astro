@@ -1,6 +1,10 @@
+import type { AskOptions } from "@astro/app-core/paid/checkout";
+import { formatMoney } from "@astro/app-core/paid/money";
 import { postJson } from "@/lib/client";
 import { useState, type ReactNode } from "react";
+import { useData } from "../data";
 import { go } from "../nav";
+import { checkoutUrl, Choice } from "../routes/Ask";
 import type { T } from "../session";
 
 export type LogWay = "tarot" | "oracle" | "both";
@@ -23,7 +27,8 @@ const blank = (): Card => ({ cardName: "", message: "", words: false });
 
 /**
  * Logging a draw from the person's own oracle deck: the deck's name, 1–3 typed cards with their own words, a question
- * and a note. Saved to the Journal; never a daily draw, never checkable. Astro adds no meaning to the cards.
+ * and a note. Saved to the Journal; never a daily draw, never checkable. Astro adds no meaning to the cards. Who reads
+ * it (spec 2026-12-20 §8): the person, free, or an AI reading at the price for one card (1 card) or three (2–3).
  */
 export function OracleLog({ t, header, deckName: lastDeck }: { t: T; header: ReactNode; deckName: string | null }) {
   const [deckName, setDeckName] = useState<string | null>(null);
@@ -33,6 +38,12 @@ export function OracleLog({ t, header, deckName: lastDeck }: { t: T; header: Rea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const deck = deckName ?? lastDeck ?? "";
+  const [reader, setReader] = useState<"self" | "ai">("self");
+  const options = useData<AskOptions>("/api/own/options").data;
+  const price = options?.prices[cards.length > 1 ? "three" : "one"] ?? null;
+  const aiOpen = options?.state === "open" && price !== null;
+  const ai = reader === "ai" && aiOpen;
+  const priceText = price === null || !options ? "" : formatMoney(price, options.currency);
 
   const setCount = (n: number) => setCards((cur) => Array.from({ length: n }, (_, i) => cur[i] ?? blank()));
   const change = (i: number, patch: Partial<Card>) => setCards((cur) => cur.map((c, k) => (k === i ? { ...c, ...patch } : c)));
@@ -48,7 +59,17 @@ export function OracleLog({ t, header, deckName: lastDeck }: { t: T; header: Rea
       ...(question.trim() ? { question: question.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {})
     });
-    if (res.ok && typeof res.data.id === "string") return go(`/own/${res.data.id}`, { replace: true });
+    if (res.ok && typeof res.data.id === "string") {
+      const id = res.data.id;
+      if (!ai) return go(`/own/${id}`, { replace: true });
+      // The draw is saved; now its AI reading. Any refusal lands on the draw's Ask page, which explains it.
+      const pay = await postJson<{ url: string }>(`/api/own/${id}/checkout`, { question: question.trim() });
+      const url = pay.ok ? checkoutUrl(pay.data.url) : null;
+      if (url) return window.location.assign(url);
+      const code = (pay.data as { error?: string }).error;
+      const why = code === "email_not_verified" ? "verify" : code === "support" || code === "paused" || code === "limit" ? code : "failed";
+      return go(`/own/${id}/ask?why=${why}`, { replace: true });
+    }
     setBusy(false);
     const code = (res.data as { error?: string }).error;
     setError(t(code === "own_limit" ? "app.own.limit" : code === "bad_cards" ? "app.own.oracle_invalid" : code === "bad_question" || code === "bad_note" ? "app.own.bad_text" : "app.common.went_wrong"));
@@ -90,6 +111,15 @@ export function OracleLog({ t, header, deckName: lastDeck }: { t: T; header: Rea
           </li>
         ))}
       </ol>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>
+        <div className="grid grid-cols-2 gap-2">
+          <Choice name="ol-reader" compact on={!ai} onSelect={() => setReader("self")} title={t("app.own.who_self")} aside={t("app.own.who_self_body")} />
+          <Choice name="ol-reader" compact on={ai} disabled={!aiOpen} onSelect={() => setReader("ai")} title={t("app.own.who_ai")} aside={aiOpen ? priceText : options?.state === "limit" ? t("app.own.who_limit") : options ? t("app.ask.soon") : undefined}>
+            {aiOpen ? <span className="text-sm text-haze">{t("app.own.oracle_who_ai")}</span> : null}
+          </Choice>
+        </div>
+      </fieldset>
       <div className="field">
         <label htmlFor="ol-q">{t("app.ask.question_label")} <span className="font-normal text-muted">{t("app.own.optional")}</span></label>
         <input id="ol-q" className="input" maxLength={280} value={question} onChange={(e) => setQuestion(e.target.value)} autoComplete="off" />
@@ -99,7 +129,8 @@ export function OracleLog({ t, header, deckName: lastDeck }: { t: T; header: Rea
         <textarea id="ol-n" className="input min-h-[84px] resize-none py-2.5" rows={3} maxLength={2000} value={note} placeholder={t("app.own.notes_placeholder")} onChange={(e) => setNote(e.target.value)} />
       </div>
       {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
-      <button type="submit" className="btn-primary lg:self-start" disabled={busy}>{busy ? t("app.own.saving") : t("app.own.save")}</button>
+      <button type="submit" className="btn-primary lg:self-start" disabled={busy}>{busy ? t(ai ? "app.ask.paying" : "app.own.saving") : ai ? t("app.own.save_pay", { price: priceText }) : t("app.own.save")}</button>
+      {ai ? <p className="-mt-2 m-0 text-xs leading-relaxed text-muted">{t("app.own.pay_note")}</p> : null}
       <p className="-mt-2 m-0 text-xs leading-relaxed text-muted">{t("app.own.oracle_note")}</p>
     </form>
   );

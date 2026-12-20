@@ -58,6 +58,8 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.ready.spread_one": "单张牌",
   "email.ready.spread_three": "三组对牌",
   "email.ready.spread_season": "节令牌阵",
+  "email.ready.spread_oracle_one": "神谕卡",
+  "email.ready.spread_oracle_three": "神谕三张",
   "email.ready.spread_ziwei": "紫微斗数",
 
   "email.released.subject": "你的 Astro 解读：你没有被扣款",

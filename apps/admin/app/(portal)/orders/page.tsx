@@ -18,6 +18,11 @@ const STATUS: Record<OrderRow["status"], string> = { awaiting_payment: "Not paid
 const PASS_STATUS: Record<PassRow["status"], string> = { awaiting_payment: "Not paid", expired: "Checkout closed", paid: "Paid", refunding: "Refunding", refunded: "Refunded" };
 /** Stripe's page for the payment, where a refund is made (a full refund ends the pass). */
 const stripeLink = (p: PassRow) => `https://dashboard.stripe.com/${p.stripeMode === "test" ? "test/" : ""}payments/${encodeURIComponent(p.paymentIntent ?? "")}`;
+const SERVICES = [
+  { value: "tarot", label: "Tarot" },
+  { value: "oracle", label: "Oracle" },
+  { value: "ziwei", label: "Zi Wei" }
+] as const;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.slice(0, 254) || undefined;
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -26,11 +31,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const q = await searchParams;
   const status = (schema.PAID_STATUSES as readonly string[]).includes(one(q.status) ?? "") ? (one(q.status) as OrderRow["status"]) : undefined;
   const email = one(q.email)?.trim() || undefined;
+  const service = SERVICES.find((s) => s.value === one(q.service))?.value;
   const cursor = one(q.cursor);
-  const [{ items, nextCursor }, passes] = await Promise.all([listOrders(getDb(), staff, { status, email, cursor }), cursor ? Promise.resolve([]) : listPasses(getDb(), staff, { email })]);
+  const [{ items, nextCursor }, passes] = await Promise.all([listOrders(getDb(), staff, { status, service, email, cursor }), cursor ? Promise.resolve([]) : listPasses(getDb(), staff, { email })]);
   // Readers who can take a request now: role, approved profile (the database rechecks guidelines on assign).
   const readers = can(staff.role, "orders.assign") ? (await listReaders(getDb(), staff)).filter((r) => r.approved).map((r) => ({ id: r.userId, name: r.displayName ?? r.email, readsOracle: r.readsOracle, readsZiwei: r.ziwei === "approved" })) : [];
-  const next = new URLSearchParams({ ...(status ? { status } : {}), ...(email ? { email } : {}), ...(nextCursor ? { cursor: nextCursor } : {}) });
+  const next = new URLSearchParams({ ...(status ? { status } : {}), ...(service ? { service } : {}), ...(email ? { email } : {}), ...(nextCursor ? { cursor: nextCursor } : {}) });
   return (
     <>
       <PageHeader title="Orders and refunds" lede="Paid readings and Daily passes, newest first. Questions and readings are never shown here." />
@@ -40,6 +46,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <select id="status" name="status" defaultValue={status ?? ""} className="input">
             <option value="">All</option>
             {schema.PAID_STATUSES.map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="service">Service</label>
+          <select id="service" name="service" defaultValue={service ?? ""} className="input">
+            <option value="">All</option>
+            {SERVICES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </div>
         <div className="field">

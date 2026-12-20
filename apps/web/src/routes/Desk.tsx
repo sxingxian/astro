@@ -30,7 +30,8 @@ export function timeLeft(iso: string | null, now = Date.now()): string {
   const ms = Math.max(0, new Date(iso).getTime() - now);
   return ms >= 3_600_000 ? `${Math.floor(ms / 3_600_000)} h` : `${Math.ceil(ms / 60_000)} min`;
 }
-export const spreadOf = (t: T, s: "one" | "three") => t(s === "one" ? "app.desk.spread_one" : "app.desk.spread_three");
+/** A request's spread as the Desk names it; an Oracle reading's own names (spec 2026-12-20 §7). */
+export const spreadOf = (t: T, s: "one" | "three", oracle = false) => t(oracle ? (s === "one" ? "app.oracle.one_title" : "app.oracle.three_title") : s === "one" ? "app.desk.spread_one" : "app.desk.spread_three");
 const money = (m: { currency: string; amount: number }) => formatMoney(m.amount, m.currency as "sgd" | "usd");
 
 /** The reader's Desk (mockup R4): switches, requests offered to them, the open queue, what they hold, and My log. */
@@ -189,7 +190,7 @@ function Lists({ lists }: { lists: DeskLists }) {
   const title = (q: QueueItem) =>
     q.ziwei
       ? `${q.ziwei.number} · ${q.followUp ? t("app.desk.follow_up_item") : `紫微 · ${t(`app.chart.ask_name_${q.ziwei.scope}`)}`}`
-      : `${q.firstName} · ${q.followUp ? t("app.desk.follow_up_item") : spreadOf(t, q.spread ?? "one")}${q.guidance && !q.followUp ? ` ${t("app.guidance.today_plus")}` : ""}`;
+      : `${q.firstName} · ${q.followUp ? t("app.desk.follow_up_item") : spreadOf(t, q.spread ?? "one", q.oracle)}${q.guidance && !q.followUp ? ` ${t("app.guidance.today_plus")}` : ""}`;
   return (
     <>
       {note ? (

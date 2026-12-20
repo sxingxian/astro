@@ -3,7 +3,7 @@ import { GuidanceInput } from "@astro/app-core/guidance-input";
 import { DECKS } from "@astro/cards";
 import { deleteOwnDraw, logOwnDraw, logOwnOracle, ownDraw } from "@astro/app-core/own";
 import { askOptions, startCheckout } from "@astro/app-core/paid/checkout";
-import { and, eq, schema } from "@astro/db";
+import { and, eq, schema, sql } from "@astro/db";
 import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
@@ -93,13 +93,18 @@ export function ownRoutes(app: App) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(c, 404, "not_found");
       const db = c.get("db")();
       const s = schema.drawSession;
-      const [draw] = await db.select({ spread: s.spread }).from(s).where(and(eq(s.id, id), eq(s.userId, user.uid), eq(s.kind, "own"), eq(s.status, "complete")));
-      // Tarot logs only: an AI reading of an own oracle deck comes with paid oracle readings (spec 2026-12-20 Part C).
-      if (!draw || (draw.spread !== "one" && draw.spread !== "three")) return fail(c, 404, "not_found");
+      const [draw] = await db
+        .select({ spread: s.spread, cards: sql<number>`(select count(*)::int from own_oracle_card o where o.session_id = ${s.id})` })
+        .from(s)
+        .where(and(eq(s.id, id), eq(s.userId, user.uid), eq(s.kind, "own"), eq(s.status, "complete")));
+      // An own oracle deck's log (spec 2026-12-20 §8) is an Oracle reading at the price for one card (1 card) or three (2–3).
+      const oracle = draw?.spread === "oracle_own";
+      const spread = oracle ? (draw.cards > 1 ? "three" : "one") : draw?.spread;
+      if (!draw || (spread !== "one" && spread !== "three") || (oracle && draw.cards < 1)) return fail(c, 404, "not_found");
       const env = c.get("env");
       const out = await startCheckout(
         { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: draw.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id, backTo: `/own/${id}` }
+        { userId: user.uid, email: user.email, question: body.question, spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: "ai", ownDrawId: id, backTo: `/own/${id}`, service: oracle ? "oracle" : "tarot" }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

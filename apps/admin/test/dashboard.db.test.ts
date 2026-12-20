@@ -54,7 +54,7 @@ describe("getDashboard", () => {
   it("counts today (UTC) from aggregates", async () => {
     const d = await getDashboard(db, "today", now);
     expect(d).toEqual({
-      readings: 5, readingsOne: 4, readingsThree: 1, signUps: 1, signUpsTwoStep: 1, activePeople: 3, checkInsAnswered: 0,
+      readings: 5, readingsOne: 4, readingsThree: 1, readingsWithOracle: 0, readingsOracle: 0, signUps: 1, signUpsTwoStep: 1, activePeople: 3, checkInsAnswered: 0,
       comingBack: 1, guestDraws: 1, ownLogs: 1, shareImages: 3, paidBought: 1, paidAi: 1, paidReader: 0, paidRefunded: 1, downloads: 1, deleted: 0
     });
   });
@@ -62,7 +62,7 @@ describe("getDashboard", () => {
   it("counts the last 7 days, and skipped check-ins aren't answers", async () => {
     const d = await getDashboard(db, "7d", now);
     expect(d).toEqual({
-      readings: 9, readingsOne: 8, readingsThree: 1, signUps: 2, signUpsTwoStep: 1, activePeople: 5, checkInsAnswered: 1,
+      readings: 9, readingsOne: 8, readingsThree: 1, readingsWithOracle: 0, readingsOracle: 0, signUps: 2, signUpsTwoStep: 1, activePeople: 5, checkInsAnswered: 1,
       comingBack: 2, guestDraws: 1, ownLogs: 1, shareImages: 5, paidBought: 2, paidAi: 1, paidReader: 1, paidRefunded: 2, downloads: 1, deleted: 1
     });
   });

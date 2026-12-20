@@ -1,6 +1,6 @@
 import { pick } from "@astro/app-core/draw/service";
 import { createMailer } from "@astro/app-core/mail";
-import { askOptions, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
+import { askOptions, askReadMode, cancelWaiting, cardsPicked, confirmFromStripe, getPaidReading, isStaff, paidDraw, reportProblem, startCheckout } from "@astro/app-core/paid/checkout";
 import { confirmChallenge, requestChallenge } from "@astro/app-core/paid/challenge";
 import { askFollowUp } from "@astro/app-core/paid/reader/reply";
 import { askGuidance, pickPaidGuidance, themeFirst } from "@astro/app-core/paid/guidance";
@@ -43,7 +43,7 @@ export const sendOf = (env: Env): Send => async (m, opts) => {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const pickBody = z.object({ stage: z.enum(["single", "majors", "minors"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) });
+const pickBody = z.object({ stage: z.enum(["single", "majors", "minors", "oracle"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) });
 
 const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
 
@@ -54,7 +54,9 @@ const askBody = z.object({
   readerId: z.string().min(1).max(64).nullish(),
   pickedBy: z.enum(["person", "reader"]).default("person"),
   // A guidance card: AI readings give the role; a chosen oracle reader's reading gives null (the reader sets it).
-  guidance: z.object({ role: z.enum(GUIDANCE_SEALS).nullable() }).nullish()
+  guidance: z.object({ role: z.enum(GUIDANCE_SEALS).nullable() }).nullish(),
+  // Tarot, or Astro Oracle cards alone (spec 2026-12-20 §7).
+  service: z.enum(["tarot", "oracle"]).default("tarot")
 });
 
 /** Paid questions: the Ask screen's options, and starting a checkout. */
@@ -64,8 +66,8 @@ export function askRoutes(app: App) {
     if (!w) return fail(c, 401, "signed_out");
     const env = c.get("env");
     const args = [c.get("db")(), w.uid, countryOf(c), w.tz, new Date(c.get("now")()), stripeOf(c, env)] as const;
-    const [options, guidance] = await Promise.all([c.req.query("kind") === "reader" ? readerOptions(...args, isStaff) : askOptions(...args), askGuidance(args[0], w.uid)]);
-    return c.json({ ...options, guidance });
+    const [options, guidance, read] = await Promise.all([c.req.query("kind") === "reader" ? readerOptions(...args, isStaff) : askOptions(...args), askGuidance(args[0], w.uid), askReadMode(args[0], w.uid)]);
+    return c.json({ ...options, guidance, read });
   });
 
   app.get("/ask/:id", async (c) => {
@@ -215,7 +217,7 @@ export function askRoutes(app: App) {
       const env = c.get("env");
       const out = await startCheckout(
         { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },
-        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy, guidance: body.guidance ?? null }
+        { userId: user.uid, email: user.email, question: body.question, spread: body.spread, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId ?? null, pickedBy: body.pickedBy, guidance: body.guidance ?? null, service: body.service }
       );
       if (!("url" in out)) return fail(c, 422, out.refused);
       await nudge(c, env);

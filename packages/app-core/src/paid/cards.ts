@@ -32,6 +32,29 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     const d = decks.find((x) => x.stage === stage);
     return (d?.picks ?? []).map((p) => ({ cardId: d!.order[p]!, reversed: d!.orientations[p] === "reversed" }));
   };
+  // An oracle reading (spec 2026-12-20 §11): Astro Oracle cards in their positions, or cards typed from the person's own oracle deck.
+  if (session[0]?.deck === "astro_oracle") {
+    const cards = picked("oracle");
+    return cards.map((c, i) => {
+      const m = applyOracleOverrides(oracleMeaningIn(c.cardId, locale), overrides);
+      const position = cards.length > 1 ? ORACLE_POSITIONS[i]! : null;
+      return {
+        position: position ?? "single",
+        role: "card" as const,
+        label: position ? ORACLE_POSITION_NAMES[position] : "The card",
+        cardId: c.cardId,
+        name: oracleName(c.cardId, locale),
+        ...(locale === "zh" ? { alias: oracleCard(c.cardId).name } : {}),
+        orientation: "upright" as const,
+        meaning: m.message,
+        oracle: "astro" as const
+      };
+    });
+  }
+  if (session[0]?.deck === "own_oracle") {
+    const typed = await db.select({ position: schema.ownOracleCard.position, name: schema.ownOracleCard.cardName, message: schema.ownOracleCard.message }).from(schema.ownOracleCard).where(eq(schema.ownOracleCard.sessionId, sessionId)).orderBy(schema.ownOracleCard.position);
+    return typed.map((c) => ({ position: "single" as const, role: "card" as const, label: `Card ${c.position}`, cardId: `own:${c.position}`, name: c.name, orientation: "upright" as const, meaning: c.message ?? "", oracle: "own" as const }));
+  }
   // Both Marseille decks use Astro Marseille's meanings (with their "marseille." overrides); Astro's own deck keeps Astro's.
   const deck: CardDeck = session[0]?.deck ?? "astro";
   const marseille = isMarseille(deck);
@@ -83,6 +106,14 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     ];
   });
 }
+
+/** Oracle three's positions, with the line the reading shows under each (the writer is told both). */
+const ORACLE_POSITIONS = ["keep", "release", "embrace"] as const;
+const ORACLE_POSITION_NAMES: Record<(typeof ORACLE_POSITIONS)[number], string> = {
+  keep: "Keep (what is already serving you)",
+  release: "Release (what you're ready to put down)",
+  embrace: "Embrace (what wants more room)"
+};
 
 /** The writer's names for seasonal spreads and positions (prompts are in English; the reading is in its language). */
 const SEASON_NAMES: Record<SeasonKind, string> = {

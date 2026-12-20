@@ -13,7 +13,7 @@ export interface OrderRow {
   kind: "ai" | "reader";
   spread: "one" | "three" | null;
   /** tarot, or a Zi Wei reading (Part C2) with its scope instead of a spread. */
-  service: "tarot" | "ziwei";
+  service: "tarot" | "ziwei" | "oracle";
   ziweiScope: "decade" | "year" | "question" | null;
   /** xtr: Telegram Stars, a partner's order (spec 2026-12-10). */
   currency: "sgd" | "usd" | "xtr";
@@ -95,11 +95,12 @@ const shape = (r: Omit<OrderRow, "problem" | "failures"> & { problem: unknown; f
   return { ...r, problem: pr && typeof pr.kind === "string" ? { kind: pr.kind, at: String(pr.at ?? "") } : null, failures };
 };
 
-/** Newest first, 25 a page. Filter by status or by the person's exact email. */
-export async function listOrders(db: Db, staff: Staff, q: { status?: OrderRow["status"]; email?: string; cursor?: string }): Promise<{ items: OrderRow[]; nextCursor: string | null }> {
+/** Newest first, 25 a page. Filter by status, service (Tarot, Oracle, Zi Wei) or the person's exact email. */
+export async function listOrders(db: Db, staff: Staff, q: { status?: OrderRow["status"]; service?: OrderRow["service"]; email?: string; cursor?: string }): Promise<{ items: OrderRow[]; nextCursor: string | null }> {
   allow(staff, "orders.view");
   const conds: SQL[] = [];
   if (q.status) conds.push(eq(p.status, q.status));
+  if (q.service) conds.push(eq(p.service, q.service));
   if (q.email) conds.push(sql`lower(${schema.user.email}) = lower(${q.email.trim()})`);
   if (q.cursor) {
     const [at, id] = q.cursor.split("|");

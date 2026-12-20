@@ -39,8 +39,10 @@ export const user = pgTable("user", {
   /** The name of the person's own oracle deck, last typed on Log a draw (60 characters at most). */
   oracleDeckName: text("oracle_deck_name"),
   /** How they read cards on Today (three ways, 20 Dec): tarot only, oracle, or tarot with guidance cards. */
-  readMode: text("read_mode", { enum: ["tarot", "oracle", "both"] }).notNull().default("tarot")
-}, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'both', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'both', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
+  readMode: text("read_mode", { enum: ["tarot", "oracle", "both"] }).notNull().default("tarot"),
+  /** Ask's own remembered way to read (spec 2026-12-20 §4): Tarot or Oracle; a paid choice never changes Today's. */
+  paidReadMode: text("paid_read_mode", { enum: ["tarot", "oracle"] }).notNull().default("tarot")
+}, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_paid_read_mode_check", sql`${t.paidReadMode} in ('tarot', 'oracle')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'both', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'both', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
   "session",
@@ -604,8 +606,8 @@ export const paidReading = pgTable(
     kind: text("kind", { enum: ["ai", "reader"] }).notNull().default("ai"),
     /** A tarot reading's spread; null for a Zi Wei reading, which reads a chart instead of cards. */
     spread: text("spread", { enum: ["one", "three"] }),
-    /** tarot (cards) or ziwei (a Zi Wei Dou Shu chart, Part C2). */
-    service: text("service", { enum: ["tarot", "ziwei"] }).notNull().default("tarot"),
+    /** tarot (cards), ziwei (a Zi Wei Dou Shu chart, Part C2), or oracle (Astro Oracle cards alone, spec 2026-12-20 §7). */
+    service: text("service", { enum: ["tarot", "ziwei", "oracle"] }).notNull().default("tarot"),
     /** A Zi Wei reading reads the current decade, this year, or a question. */
     ziweiScope: text("ziwei_scope", { enum: ["decade", "year", "question"] }),
     /** The chart and timing it was bought with, sealed under ZIWEI_DATA_KEY (reading id bound in). Never birth details. */
@@ -697,11 +699,11 @@ export const paidReading = pgTable(
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
     check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
     check("paid_reading_spread_check", sql`${t.spread} is null or ${t.spread} in ('one', 'three')`),
-    // A tarot reading has a spread; a Zi Wei reading has a scope and its sealed chart instead, and no cards (Part C2:
-    // AI only for now; real readers come in Part D).
+    // A tarot or oracle reading has a spread; a Zi Wei reading has a scope and its sealed chart instead, and no cards.
+    // The person always draws an oracle reading's cards (spec 2026-12-20 §13 call 2).
     check(
       "paid_reading_service_check",
-      sql`${t.service} in ('tarot', 'ziwei') and (${t.service} = 'tarot') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} = 'tarot' or (${t.drawSessionId} is null and ${t.pickedBy} = 'person'))`
+      sql`${t.service} in ('tarot', 'ziwei', 'oracle') and (${t.service} <> 'ziwei') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} <> 'ziwei' or (${t.drawSessionId} is null and ${t.pickedBy} = 'person')) and (${t.service} <> 'oracle' or ${t.pickedBy} = 'person')`
     ),
     check("paid_reading_ziwei_scope_check", sql`${t.ziweiScope} is null or ${t.ziweiScope} in ('decade', 'year', 'question')`),
     check("paid_reading_ziwei_birth_check", sql`${t.ziweiBirth} is null or (${t.service} = 'ziwei' and ${t.kind} = 'reader' and octet_length(${t.ziweiBirth}) between 29 and 2048)`),

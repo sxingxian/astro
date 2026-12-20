@@ -200,7 +200,7 @@ const WITH_READER = ["offered", "queued", "claimed", "reader_picking", "checking
 export function waitingPaidQuery(db: AnyDb, userId: string) {
   const p = schema.paidReading;
   return db
-    .select({ id: p.id, spread: p.spread, question: p.question, paidAt: p.paidAt, status: p.status, kind: p.kind })
+    .select({ id: p.id, spread: p.spread, service: p.service, question: p.question, paidAt: p.paidAt, status: p.status, kind: p.kind })
     .from(p)
     .where(
       and(

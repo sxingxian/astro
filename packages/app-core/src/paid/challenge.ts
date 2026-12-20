@@ -97,7 +97,7 @@ export async function requestChallenge(deps: ChallengeDeps, userId: string, read
     .select({ id: pr.id, userId: schema.user.id, kind: pr.kind, status: pr.status, spread: pr.spread, currency: sql<"sgd" | "usd">`${pr.currency}`, email: schema.user.email })
     .from(pr)
     .innerJoin(schema.user, eq(schema.user.id, pr.userId))
-    .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "ai"), eq(pr.status, "ready"), eq(pr.service, "tarot")));
+    .where(and(eq(pr.id, readingId), eq(pr.userId, userId), eq(pr.kind, "ai"), eq(pr.status, "ready"), inArray(pr.service, ["tarot", "oracle"])));
   if (!r) return { outcome: "missing" };
   const [mode, c] = await Promise.all([getSetting(db, "challenge_mode"), challengeRow(db, readingId)]);
   if (mode === "off") return { outcome: "off" };
