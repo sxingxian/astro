@@ -255,8 +255,15 @@ export function shareLayout(input: ShareInput, opts: ShareOptions, measure: Meas
   return { width: W, height, items };
 }
 
+/** The largest font size up to `size` (stepping down by 1) at which `text` fits in `width`. */
+function fitSize(text: string, size: number, width: number, font: (n: number) => string, measure: Measure): number {
+  let n = size;
+  while (n > 10 && measure(text, font(n)) > width) n -= 1;
+  return n;
+}
+
 /** The plain square: twelve cells round the edge, only `spot` lit, and the month in the middle. */
-function chartSquare(z: ZiweiShare, x: number, y: number, size: number): ShareItem[] {
+function chartSquare(z: ZiweiShare, x: number, y: number, size: number, measure: Measure): ShareItem[] {
   const gap = Math.round(size / 80);
   const cell = (size - 3 * gap) / 4;
   const items: ShareItem[] = [];
@@ -268,13 +275,17 @@ function chartSquare(z: ZiweiShare, x: number, y: number, size: number): ShareIt
   const [lr, lc] = z.spot;
   const lx = x + (lc - 1) * (cell + gap) + cell / 2;
   const ly = y + (lr - 1) * (cell + gap);
-  const top = Math.round(cell * 0.27);
-  const sub = Math.round(cell * 0.12);
+  // English names are longer than two characters: they step down until they fit inside the cell, or the middle.
+  const top = fitSize(z.cellTop, Math.round(cell * 0.27), cell * 0.84, (n) => display(n, 500), measure);
+  const sub = fitSize(z.cellSub, Math.round(cell * 0.12), cell * 0.84, (n) => sans(n, 500), measure);
+  const mid = cell * 2 + gap - cell * 0.3;
+  const month = fitSize(z.month, Math.round(cell * 0.36), mid, (n) => display(n, 500), measure);
+  const monthSub = fitSize(z.monthSub, Math.round(cell * 0.12), mid, (n) => sans(n, 500), measure);
   items.push(
     { kind: "text", text: z.cellTop, x: lx, y: ly + cell * 0.52, font: display(top, 500), color: GOLD, align: "center" },
     { kind: "text", text: z.cellSub, x: lx, y: ly + cell * 0.76, font: sans(sub, 500), color: HAZE, align: "center" },
-    { kind: "text", text: z.month, x: x + size / 2, y: y + size / 2 + cell * 0.1, font: display(Math.round(cell * 0.36), 500), color: MOON, align: "center" },
-    { kind: "text", text: z.monthSub, x: x + size / 2, y: y + size / 2 + cell * 0.36, font: sans(Math.round(cell * 0.12), 500), color: HAZE, align: "center" }
+    { kind: "text", text: z.month, x: x + size / 2, y: y + size / 2 + cell * 0.1, font: display(month, 500), color: MOON, align: "center" },
+    { kind: "text", text: z.monthSub, x: x + size / 2, y: y + size / 2 + cell * 0.36, font: sans(monthSub, 500), color: HAZE, align: "center" }
   );
   return items;
 }
@@ -365,7 +376,7 @@ function ziweiLayout(input: ShareInput, z: ZiweiShare, opts: ShareOptions, measu
     const blocks: Block[] = [
       textBlock(fitText(input.label.toUpperCase(), INNER, 1, labelFont, measure), labelFont, 30, 40, ACCENT),
       textBlock(fitText(input.date, INNER, 1, dateFont, measure), dateFont, 32, 40, HAZE),
-      { height: size, place: (top) => chartSquare(z, (W - size) / 2, top, size) },
+      { height: size, place: (top) => chartSquare(z, (W - size) / 2, top, size, measure) },
       titleRow(z, 80, measure, null),
       textBlock(fitText(z.stars, INNER, 2, starsFont, measure), starsFont, 32, 44, MOON),
       chips(z, 30, measure, null, INNER),
@@ -412,7 +423,7 @@ function ziweiLayout(input: ShareInput, z: ZiweiShare, opts: ShareOptions, measu
     chips(z, 24, measure, colX, colW, true)
   ];
   const squareTop = top + Math.max(0, (bottom - top - size) / 2);
-  items.push(...chartSquare(z, M, squareTop, size));
+  items.push(...chartSquare(z, M, squareTop, size, measure));
   items.push(...stack(right, 24, squareTop, squareTop + size));
   if (linesBlock.height) items.push(...linesBlock.place(bottom + 32));
   return { width: W, height, items };

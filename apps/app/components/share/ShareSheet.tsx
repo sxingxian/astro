@@ -18,12 +18,21 @@ export interface ShareSheetCopy {
   privateNote: string;
 }
 
-export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs, onClose, copy }: { open: boolean; input: ShareInput; fileName: string; hasQuestion: boolean; hasLines: boolean; pairs: boolean; onClose: () => void; copy?: ShareSheetCopy }) {
+/** A second version of the image the person can switch to with a tick (the Zi Wei month: Chinese names on or off). */
+export interface ShareAlt {
+  label: string;
+  note: string;
+  /** Shown when the tick is off; the tick starts on, which shows `input`. */
+  input: ShareInput;
+}
+
+export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs, onClose, copy, alt }: { open: boolean; input: ShareInput; fileName: string; hasQuestion: boolean; hasLines: boolean; pairs: boolean; onClose: () => void; copy?: ShareSheetCopy; alt?: ShareAlt }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [shape, setShape] = useState<ShareShape>("story");
   const [question, setQuestion] = useState(false);
   const [lines, setLines] = useState(false);
+  const [main, setMain] = useState(true);
   const [made, setImage] = useState<{ blob: Blob; url: string; key: string } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -35,6 +44,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
       setShape(window.matchMedia("(min-width: 1024px)").matches ? "square" : "story");
       setQuestion(false);
       setLines(false);
+      setMain(true);
       setStatus(null);
       d.showModal();
     } else if (!open && d.open) d.close();
@@ -43,9 +53,9 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
   useEffect(() => {
     if (!open) return;
     let live = true;
-    const key = `${shape}|${question && hasQuestion}|${lines && hasLines}`;
+    const key = `${shape}|${question && hasQuestion}|${lines && hasLines}|${main || !alt}`;
     // The preview is a data: URL, which the page's security policy allows for images (blob: is not allowed).
-    renderShare(shareLayout(input, { shape, question: question && hasQuestion, lines: lines && hasLines }, canvasMeasure()))
+    renderShare(shareLayout(main || !alt ? input : alt.input, { shape, question: question && hasQuestion, lines: lines && hasLines }, canvasMeasure()))
       .then(async (blob) => {
         const url = await new Promise<string>((resolve, reject) => {
           const r = new FileReader();
@@ -60,10 +70,10 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
       live = false;
     };
     // input is rebuilt by the parent on each render; its content only changes with the page's data.
-  }, [open, shape, question, lines, hasQuestion, hasLines]);
+  }, [open, shape, question, lines, main, hasQuestion, hasLines]);
 
   // The image for the options on screen now; until it's made, Save and Share wait, so they never hand over an older one.
-  const image = made && made.key === `${shape}|${question && hasQuestion}|${lines && hasLines}` ? made : null;
+  const image = made && made.key === `${shape}|${question && hasQuestion}|${lines && hasLines}|${main || !alt}` ? made : null;
 
   // One count per image made (a day total with nothing about the person), however often it's saved or shared.
   const counted = useRef<string | null>(null);
@@ -112,10 +122,11 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
           {seg("story")}
           {seg("square")}
         </div>
-        {hasQuestion || hasLines ? (
+        {hasQuestion || hasLines || alt ? (
           <div>
             {hasQuestion ? tick("share-q", t("app.share.question"), t("app.share.question_note"), question, setQuestion) : null}
             {hasLines ? tick("share-l", copy?.lines ?? t("app.share.lines"), copy?.linesNote ?? t(pairs ? "app.share.lines_note_pairs" : "app.share.lines_note"), lines, setLines) : null}
+            {alt ? tick("share-a", alt.label, alt.note, main, setMain) : null}
           </div>
         ) : null}
         <p className="m-0 text-xs leading-relaxed text-muted">{copy?.privateNote ?? t("app.share.private_note")}</p>

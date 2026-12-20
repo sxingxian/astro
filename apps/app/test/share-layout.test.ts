@@ -194,4 +194,17 @@ describe("shareLayout, Zi Wei month", () => {
     const keys = Object.keys(month().ziwei!);
     for (const k of ["solarDate", "hour", "birth", "name", "palaces", "calcAs"]) expect(keys).not.toContain(k);
   });
+
+  it("shrinks long English names to fit inside the lit cell and the middle", () => {
+    const sized = (t: string, f: string) => t.length * Number(/(\d+)px/.exec(f)![1]) * 0.6;
+    const plain = month();
+    plain.ziwei = { ...plain.ziwei!, cellTop: "Inner life", cellSub: "福德", month: "Leap month 11", monthSub: "闰冬月" };
+    for (const shape of shapes) {
+      const items = shareLayout(plain, { shape, question: false, lines: false }, sized).items;
+      const cell = items.find((i) => i.kind === "cell" && i.lit) as Extract<ShareItem, { kind: "cell" }>;
+      const text = (s: string) => items.find((i) => i.kind === "text" && i.text === s) as Extract<ShareItem, { kind: "text" }>;
+      expect(sized("Inner life", text("Inner life").font)).toBeLessThanOrEqual(cell.w * 0.84);
+      expect(sized("Leap month 11", text("Leap month 11").font)).toBeLessThanOrEqual(cell.w * 2);
+    }
+  });
 });
