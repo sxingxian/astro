@@ -1495,3 +1495,28 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
 
 **Check afterwards:** on the Chart tab, choose **Detailed**, then tap the period marked **Now** and the year marked **Now**. Teal 大 and rose 流 tags appear on every palace.
+
+## 62. Zi Wei: the 四化 and 飞星 lenses on the detailed chart (Part E3)
+
+> **Why:** plan `claude/zi-wei-detailed-chart-plan.md`, boards E2 and E3.
+
+**How it works, in short**
+
+- The detailed chart gets a lens switch: **Trines 三合** (as before), **Four 四化** and **Flying 飞星**.
+- **Four 四化:**
+  - Arrows run from the birth year's **来因** palace to where its 禄 权 科 忌 land. 来因 is the palace from 寅 to 亥 whose stem is the year's stem.
+  - Every palace whose own stem transforms a star inside it gets a **自禄 / 自权 / 自科 / 自忌** tag (自化).
+- **Flying 飞星:**
+  - Arrows run from the picked palace to where its stem sends 禄 权 科 忌, and those stars get 飞 chips.
+  - Tapping another palace flies from that one.
+- **The palace in words** gets one line for the lens (where the transformations go, with palace names) and, if it has any, its 自化.
+- **Nothing is saved or sent.**
+  - The stem table matches the engine, and a test checks it against every reference chart and the decade and year stems.
+- **Portal → Text:** 9 new lines under "Zi Wei chart".
+- No migration; no server change.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Chart tab, choose **Detailed**, then **Flying**. Four arrows leave the Life palace, and their stars show 飞 chips.
