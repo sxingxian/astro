@@ -22,7 +22,7 @@ import { useOracle } from "../oracle";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 
-export type OwnDrawData = { reading: Reading; question: string | null; note: string | null; aiReadings: { id: string; status: string; question: string; createdAt: string }[]; options: AskOptions };
+export type OwnDrawData = { reading: Reading; oracleCards?: { cardName: string; message: string | null }[]; question: string | null; note: string | null; aiReadings: { id: string; status: string; question: string; createdAt: string }[]; options: AskOptions };
 
 const POSITIONS = ["past", "present", "future"] as const;
 const LABEL = { past: "app.draw.past", present: "app.draw.present", future: "app.draw.future" } as const;
@@ -51,13 +51,17 @@ export default function OwnDrawPage() {
   const guidanceBlock = (role: "theme" | "advice") => (g && (g.role ?? "advice") === role ? <GuidanceBlock guidance={g} sessionId={data.reading.sessionId} oracle={oracle} t={t} /> : null);
   const { reading, question, note, aiReadings, options } = data;
   const inUse = aiReadings.some((r) => !done(r.status));
-  const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
+  // A log of the person's own oracle deck (spec 2026-12-20 §8): typed cards and their words, no meanings from Astro.
+  const oracleOwn = reading.spread === "oracle_own";
+  const typedCards = data.oracleCards ?? [];
+  // No AI reading of an own oracle deck yet (paid oracle readings come later); a seasonal spread costs as Three pairs.
+  const price = oracleOwn ? null : options.prices[reading.spread === "one" ? "one" : "three"];
 
   const drawn = reading.spread === "one"
     ? [reading.decks[0]?.cards[0]].filter((c) => c !== undefined)
     : POSITIONS.flatMap((_, i) => [reading.decks.find((d) => d.stage === "majors")?.cards[i], reading.decks.find((d) => d.stage === "minors")?.cards[i]]).filter((c) => c !== undefined);
   const texts = drawn.map((c) => describe(c.cardId, c.orientation, t, meaningOf));
-  const heading = question ?? (reading.spread === "one" ? texts[0]?.title ?? "" : t("app.reading.three_title"));
+  const heading = question ?? (oracleOwn ? typedCards.map((c) => c.cardName).join(" · ") : reading.spread === "one" ? texts[0]?.title ?? "" : t("app.reading.three_title"));
 
   const shareLines = reading.spread === "one"
     ? texts.slice(0, 1).map((x) => x.side.summary)
@@ -93,13 +97,25 @@ export default function OwnDrawPage() {
       <header className="flex flex-col gap-2 lg:col-span-2">
         <span className="inline-flex min-h-[26px] items-center gap-1.5 self-start rounded-full border border-accent/35 px-2.5 text-xs text-accent">
           <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
-          {t("app.own.label")} · {formatDate(reading.localDay, "UTC", t.locale)}
+          {t(oracleOwn ? "app.own.oracle_label" : "app.own.label")} · {formatDate(reading.localDay, "UTC", t.locale)}
         </span>
         <h1 className="m-0 font-display text-[clamp(1.625rem,6vw,2.5rem)] font-medium leading-tight">{heading}</h1>
       </header>
 
       <div className="flex flex-col gap-5">
-        {reading.spread === "one" ? (
+        {oracleOwn ? (
+          <ol data-testid="own-oracle-cards" className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {typedCards.map((c, i) => (
+              <li key={i} className="panel flex items-start gap-3.5 p-4">
+                <span aria-hidden="true" className="oracle-back flex h-[58px] w-[38px] flex-none items-center justify-center rounded-md font-mono text-[11px] text-gold">{i + 1}</span>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="font-display text-xl leading-tight">{c.cardName}</span>
+                  {c.message ? <p className="m-0 text-sm leading-relaxed text-haze"><span className="font-mono text-[11px] uppercase tracking-[0.06em] text-gold">{t("app.own.oracle_your_words")} · </span>{c.message}</p> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : reading.spread === "one" ? (
           <div className="flex">{cardTile(0)}</div>
         ) : (
           <div className="grid grid-cols-3 gap-x-2 gap-y-3 lg:max-w-[520px]">
@@ -113,12 +129,12 @@ export default function OwnDrawPage() {
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
-          input={{ label: t(reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+          input={{ label: t(oracleOwn ? "app.own.oracle_label" : reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: oracleOwn ? typedCards.map((c) => ({ name: null, cards: [{ name: c.cardName, reversed: false, dark: true }] })) : sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
-        <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>
+        {oracleOwn ? null : <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>}
         {guidanceBlock("theme")}
-        {reading.spread === "one" && texts[0] ? (
+        {oracleOwn ? null : reading.spread === "one" && texts[0] ? (
           <section className="panel flex flex-col gap-2 p-4">
             <p data-testid="meaning-summary" className="m-0 font-display text-xl leading-snug">{texts[0].side.summary}</p>
             {texts[0].side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}

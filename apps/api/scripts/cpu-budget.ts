@@ -388,10 +388,21 @@ try {
     // Astro Marseille offered and chosen: 24 trumps and 56 Minors shuffled, same budget.
     await setSetting("astro_marseille", true);
     await check("POST /api/draw/start fresh (Astro Marseille)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson(undefined, null, "astro_marseille")).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
-    // Guidance card (9 Dec): a 52-card Astro Oracle shuffle sealed beside the tarot (every new account's role is Advice).
+    // Guidance card (9 Dec): a 52-card Astro Oracle shuffle sealed beside the tarot (Tarot + Oracle, the role Advice).
     await setSetting("guidance_cards", true);
-    await check("POST /api/draw/start fresh (with a guidance card)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson()).cookie, body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
+    const withGuidance = async () => {
+      const p = await freshPerson();
+      await call({ method: "PUT", path: "/api/account/read-mode", cookie: p.cookie, body: () => ({ mode: "both" }) });
+      return p.cookie;
+    };
+    await check("POST /api/draw/start fresh (with a guidance card)", async () => ({ method: "POST", path: "/api/draw/start", cookie: await withGuidance(), body: () => ({ spread: "three" }) }), (r) => r.status === 200, budget * 2);
     await setSetting("guidance_cards", false);
+    // Oracle readings (three ways, 20 Dec): one 52-card Astro Oracle shuffle, then three cards picked; Today reads four draws.
+    await setSetting("oracle_readings", true);
+    await check("POST /api/draw/start fresh (Oracle three)", async () => ({ method: "POST", path: "/api/draw/start", cookie: (await freshPerson()).cookie, body: () => ({ spread: "oracle_three" }) }), (r) => r.status === 200, budget * 2);
+    await check("PUT /api/account/read-mode", async () => ({ method: "PUT", path: "/api/account/read-mode", cookie: (await freshPerson()).cookie, body: () => ({ mode: "oracle" }) }), (r) => r.status === 200, budget);
+    await check("/api/today (with oracle readings, with pass)", { path: "/api/today", cookie: withPass }, (r) => r.status === 200, budget);
+    await setSetting("oracle_readings", false);
     // Zi Wei Dou Shu (Part B): saving checks the chart's shape and seals it; reading opens it. Never calculates one.
     await setSetting("ziwei_enabled", true);
     const zwChart = (JSON.parse(readFileSync(new URL("../../../packages/ziwei/test/golden.json", import.meta.url), "utf8")) as { chart: unknown }[])[0]!.chart;

@@ -1,4 +1,4 @@
-import { cardName, oracleName } from "@astro/cards";
+import { cardName, isOracleCard, oracleName } from "@astro/cards";
 import { useParams } from "react-router";
 import { VerifyCheck } from "@/components/draw/VerifyCheck";
 import type { Reading } from "@astro/app-core/draw/service";
@@ -8,7 +8,7 @@ import { DeckTag } from "@/components/DeckTag";
 import { useSession, useTitle } from "../session";
 
 // Ported from apps/app/app/reading/[id]/verify/page.tsx (same markup); data from GET /api/reading/:id.
-const TITLE = { single: "app.verify.deck_single", majors: "app.verify.deck_majors", minors: "app.verify.deck_minors" } as const;
+const TITLE = { single: "app.verify.deck_single", majors: "app.verify.deck_majors", minors: "app.verify.deck_minors", oracle: "app.oracle.verify_title" } as const;
 
 export default function VerifyPage() {
   const { id = "" } = useParams();
@@ -50,7 +50,7 @@ export default function VerifyPage() {
           {reveal.map((r) => {
             const deck = reading.decks.find((d) => d.stage === r.stage);
             if (!deck) return null;
-            return <VerifyCheck key={r.stage} title={marseille && r.stage === "majors" ? t("app.deck.am.trumps_label") : t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => cardName(cid, t.locale))} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
+            return <VerifyCheck key={r.stage} title={marseille && r.stage === "majors" ? t("app.deck.am.trumps_label") : t(TITLE[r.stage])} order={r.order} names={r.order.map((cid) => (isOracleCard(cid) ? oracleName(cid, t.locale) : cardName(cid, t.locale)))} orientations={r.orientations} salt={r.salt} fingerprint={deck.fingerprint} picks={deck.picks} />;
           })}
         </div>}
         {/* The guidance card's own seal (spec 2026-12-09 §6.3, board G10): every oracle card is upright. */}

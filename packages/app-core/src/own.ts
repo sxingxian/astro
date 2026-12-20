@@ -9,7 +9,7 @@ import { getReadingQuery, getReadingShape, type Reading } from "./draw/service";
 import { sealedOwnDecks, type OwnDeckCards } from "./draw/own-deck";
 import { NOTE_MAX, noteQuery } from "./journal";
 import { sealGuidance } from "./draw/guidance";
-import { typedGuidance, type GuidanceInput } from "./guidance-input";
+import { field, typedGuidance, type GuidanceInput } from "./guidance-input";
 
 /** Own-deck draws a person can log in one local day (Plan 5 Part 1), to stop misuse. */
 export const OWN_DRAWS_PER_DAY = 20;
@@ -17,6 +17,8 @@ const QUESTION_MAX = 280;
 
 export interface OwnDrawView {
   reading: Reading;
+  /** A log of the person's own oracle deck (three ways, 20 Dec): its typed cards and their own words, in order. */
+  oracleCards?: { cardName: string; message: string | null }[];
   question: string | null;
   note: string | null;
   /** Paid AI readings of this draw past payment, newest first. */
@@ -83,12 +85,58 @@ export async function logOwnDraw(db: AnyDb, userId: string, tz: string, input: {
   return { id };
 }
 
+/** A card typed from the person's own oracle deck, as sent. */
+export interface OwnOracleCardInput {
+  cardName: string;
+  message?: string;
+}
+
+/**
+ * Saves a draw from the person's own oracle deck (spec 2026-12-20 §8): 1–3 typed cards in order, each with optional
+ * words, with the deck's name, a question and a note. It counts toward the same daily cap as other own-deck draws,
+ * never uses a daily draw and can't be checked. Typed text is stored as text only (422 `bad_cards` otherwise).
+ */
+export async function logOwnOracle(db: AnyDb, userId: string, tz: string, input: { deckName?: string; cards: OwnOracleCardInput[]; question?: string; note?: string }, now: Date): Promise<{ id: string }> {
+  const list = Array.isArray(input.cards) ? input.cards : [];
+  if (list.length < 1 || list.length > 3) throw new HttpError(422, "bad_cards");
+  const cards = list.map((c, i) => ({ position: i + 1, card_name: field(c?.cardName, 60, true, "bad_cards")!, message: field(c?.message, 280, false, "bad_cards") }));
+  const deckName = field(input.deckName, 60, false, "bad_cards");
+  const question = cleanQuestion(input.question);
+  const note = (input.note ?? "").trim() || null;
+  if (note && note.length > NOTE_MAX) throw new HttpError(422, "bad_note");
+  const id = crypto.randomUUID();
+  const at = now.toISOString();
+  const day = localDay(now, tz);
+  const done = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      with n as (
+        select count(*)::int as n from draw_session where user_id = ${userId} and kind = 'own' and local_day = ${day}::date
+      ), s as (
+        insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, source, deck, question, created_at, completed_at)
+        select ${id}::uuid, ${userId}, 'oracle_own', ${day}::date, ${tz}, 'complete', 'own', 'own_deck', 'own_oracle', ${question}, ${at}::timestamptz, ${at}::timestamptz
+        from n where n.n < ${OWN_DRAWS_PER_DAY}
+        returning id
+      ), c as (
+        insert into own_oracle_card (session_id, position, card_name, message)
+        select s.id, x.position, x.card_name, x.message
+        from s, jsonb_to_recordset(${JSON.stringify(cards)}::text::jsonb) as x(position smallint, card_name text, message text)
+      ), t as (
+        insert into reading_note (session_id, body) select s.id, ${note} from s where ${note}::text is not null
+      ), u as (
+        update "user" set oracle_deck_name = ${deckName} from s where "user".id = ${userId} and ${deckName}::text is not null
+      )
+      select id from s`)
+  );
+  if (!done.length) throw new HttpError(429, "own_limit");
+  return { id };
+}
+
 /** One of the person's own-deck draws with its question, note and AI readings; null if it isn't theirs or isn't one. */
 export async function ownDraw(db: AnyDb, userId: string, id: string): Promise<OwnDrawView | null> {
   if (!UUID.test(id)) return null;
   const s = schema.drawSession;
   const pr = schema.paidReading;
-  const [rows, note, own, ai] = await runBatch(db, [
+  const [rows, note, own, ai, oracle] = await runBatch(db, [
     getReadingQuery(db, { kind: "user", userId, timeZone: "UTC" }, id),
     noteQuery(db, userId, id),
     db.select({ question: s.question }).from(s).where(and(eq(s.id, id), eq(s.userId, userId), eq(s.kind, "own"))),
@@ -96,11 +144,18 @@ export async function ownDraw(db: AnyDb, userId: string, id: string): Promise<Ow
       .select({ id: pr.id, status: pr.status, question: pr.question, createdAt: pr.createdAt })
       .from(pr)
       .where(and(eq(pr.drawSessionId, id), eq(pr.userId, userId), sql`${pr.status} not in ('awaiting_payment', 'expired')`))
-      .orderBy(sql`${pr.createdAt} desc`)
+      .orderBy(sql`${pr.createdAt} desc`),
+    db
+      .select({ cardName: schema.ownOracleCard.cardName, message: schema.ownOracleCard.message })
+      .from(schema.ownOracleCard)
+      .innerJoin(s, eq(s.id, schema.ownOracleCard.sessionId))
+      .where(and(eq(schema.ownOracleCard.sessionId, id), eq(s.userId, userId)))
+      .orderBy(schema.ownOracleCard.position)
   ] as const);
   if (!own[0]) return null;
   return {
     reading: getReadingShape(rows),
+    ...(oracle.length ? { oracleCards: oracle } : {}),
     question: own[0].question,
     note: note[0]?.body ?? null,
     aiReadings: ai.map((r) => ({ id: r.id, status: r.status as PaidStatus, question: r.question, createdAt: new Date(r.createdAt).toISOString() }))

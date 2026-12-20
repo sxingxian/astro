@@ -20,6 +20,7 @@ export interface SiteSettings {
   season_birthday: boolean;
   astro_marseille: boolean;
   guidance_cards: boolean;
+  oracle_readings: boolean;
   telegram_partner_on: boolean;
   ziwei_enabled: boolean;
   numbers_enabled: boolean;
@@ -48,6 +49,7 @@ interface Draft {
   season_birthday: boolean;
   astro_marseille: boolean;
   guidance_cards: boolean;
+  oracle_readings: boolean;
   telegram_partner_on: boolean;
   ziwei_enabled: boolean;
   numbers_enabled: boolean;
@@ -66,6 +68,7 @@ const LABELS: Record<string, string> = {
   season_birthday: "Birthday",
   astro_marseille: "Astro Marseille",
   guidance_cards: "Guidance cards",
+  oracle_readings: "Oracle readings",
   telegram_partner_on: "Telegram readings",
   ziwei_enabled: "Zi Wei Dou Shu",
   numbers_enabled: "Numbers",
@@ -84,6 +87,7 @@ const toDraft = (s: SiteSettings): Draft => ({
   season_birthday: s.season_birthday,
   astro_marseille: s.astro_marseille,
   guidance_cards: s.guidance_cards,
+  oracle_readings: s.oracle_readings,
   telegram_partner_on: s.telegram_partner_on,
   ziwei_enabled: s.ziwei_enabled,
   numbers_enabled: s.numbers_enabled,
@@ -111,6 +115,7 @@ const fromDraft = (d: Draft) => ({
   season_birthday: d.season_birthday,
   astro_marseille: d.astro_marseille,
   guidance_cards: d.guidance_cards,
+  oracle_readings: d.oracle_readings,
   telegram_partner_on: d.telegram_partner_on,
   ziwei_enabled: d.ziwei_enabled,
   numbers_enabled: d.numbers_enabled,
@@ -439,6 +444,27 @@ export function SettingsClient({ initial, nextOpen, marseillePreview, oraclePrev
             </button>
           </div>
           {oraclePreview}
+          <p className="m-0 text-sm text-muted">
+            Oracle readings on their own: an Oracle card of the day and an Oracle three (Keep · Release · Embrace), once
+            a day each, separate from the tarot. People with an account choose Tarot, Oracle or Tarot + Oracle on Today.
+            Turning this off stops new oracle readings; readings already started can still be finished and read, and
+            people can still log draws from their own oracle deck.
+          </p>
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <span id="oracle-switch" className="text-sm">Offer oracle readings</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.oracle_readings}
+              aria-labelledby="oracle-switch"
+              onClick={() => set("oracle_readings", !draft.oracle_readings)}
+              className={`relative w-11 h-6 rounded-full border transition-colors duration-150 motion-reduce:transition-none ${draft.oracle_readings ? "bg-accent border-accent" : "bg-transparent border-accent/40"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-[18px] rounded-full transition-transform duration-150 motion-reduce:transition-none ${draft.oracle_readings ? "translate-x-5 bg-night" : "bg-moon"}`}
+              />
+            </button>
+          </div>
         </section>
         <section
           className="panel p-5 flex flex-col gap-3.5 max-w-[1140px]"

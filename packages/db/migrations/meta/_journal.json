@@ -302,6 +302,13 @@
       "when": 1797397477913,
       "tag": "0042_numbers_taste",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797745277309,
+      "tag": "0043_oracle_readings",
+      "breakpoints": true
     }
   ]
 }

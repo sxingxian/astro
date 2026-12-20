@@ -49,6 +49,8 @@ export const SETTINGS = {
   astro_marseille: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Guidance card (9 Dec): offers the Theme / Advice / None choice and the Ask row. Off: no new guidance cards.
   guidance_cards: { schema: z.boolean(), default: false, action: "settings.edit" },
+  // Three ways to read (20 Dec): Oracle readings on their own (card of the day, Oracle three). Off: no Oracle choice; started readings stay.
+  oracle_readings: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Telegram readings through Metadosi's bots (9 Dec). Off: the partner's calls are refused; "forget me" still works.
   telegram_partner_on: { schema: z.boolean(), default: false, action: "settings.edit" },
   // Zi Wei Dou Shu (Part B): shows the Chart tab and lets people save a chart. Off: no Chart tab; saved charts stay.

@@ -2,7 +2,7 @@ import { GUIDANCE_CHOICES, isDrawDeck, type DrawDeckId, type GuidanceChoice } fr
 import { and, eq, isNull, lt, ne, or, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { isBirthday, isTimeZone } from "@astro/draw";
 import { HttpError } from "@astro/server";
-import { deckOfferedSql, guidanceOfferedSql } from "./deck-choice";
+import { deckOfferedSql, guidanceOfferedSql, oracleOfferedSql, READ_MODES, type ReadMode } from "./deck-choice";
 import { sealGuidance } from "./draw/guidance";
 
 const WEEK = 7 * 86_400_000;
@@ -63,12 +63,36 @@ export async function setDeck(db: AnyDb, userId: string, deck: DrawDeckId): Prom
   if (!updated.length) throw new HttpError(409, "deck_off");
 }
 
-/** The guidance card role chosen on Today (Theme, Advice or None), used from the next draw. Only while it's offered. */
+/**
+ * The guidance card role chosen on Today (Theme, Advice or None), used from the next draw. Only while it's offered.
+ * Theme or Advice means reading Tarot + Oracle; None means tarot only (spec 2026-12-20 §4).
+ */
 export async function setGuidanceRole(db: AnyDb, userId: string, choice: GuidanceChoice, now: Date = new Date()): Promise<{ kept: number }> {
   if (!GUIDANCE_CHOICES.includes(choice)) throw new RangeError("not a guidance choice");
-  const updated = await db.update(schema.user).set({ guidanceRole: choice }).where(and(eq(schema.user.id, userId), guidanceOfferedSql)).returning({ id: schema.user.id });
+  const readMode = choice === "none" ? "tarot" : "both";
+  const updated = await db.update(schema.user).set({ guidanceRole: choice, readMode }).where(and(eq(schema.user.id, userId), guidanceOfferedSql)).returning({ id: schema.user.id });
   if (!updated.length) throw new HttpError(409, "guidance_off");
   return applyGuidanceToOpenReadings(db, userId, choice, now);
+}
+
+/**
+ * The way to read chosen on Today (spec 2026-12-20 §4): Tarot, Oracle or Tarot + Oracle, kept for next time. Oracle
+ * needs Oracle readings offered, Tarot + Oracle needs guidance cards offered (409 `oracle_off` / `guidance_off`).
+ * Tarot + Oracle uses the person's guidance role (Advice when they had chosen None). Like the role, the choice reaches
+ * open, untouched tarot draws: Tarot removes their guidance card, Tarot + Oracle seals one. Oracle leaves them alone.
+ */
+export async function setReadMode(db: AnyDb, userId: string, mode: ReadMode, now: Date = new Date()): Promise<{ kept: number; role: "theme" | "advice" }> {
+  if (!READ_MODES.includes(mode)) throw new RangeError("not a read mode");
+  const offered = mode === "oracle" ? oracleOfferedSql : mode === "both" ? guidanceOfferedSql : sql`true`;
+  const [row] = rowsOf<{ role: string }>(
+    await db.execute(sql`update "user" set read_mode = ${mode},
+        guidance_role = case when ${mode} = 'both' and guidance_role = 'none' then 'advice' else guidance_role end
+      where id = ${userId} and ${offered} returning guidance_role as role`)
+  );
+  if (!row) throw new HttpError(409, mode === "oracle" ? "oracle_off" : "guidance_off");
+  const role = row.role === "theme" ? "theme" : "advice";
+  if (mode === "oracle") return { kept: 0, role };
+  return { ...(await applyGuidanceToOpenReadings(db, userId, mode === "both" ? role : "none", now)), role };
 }
 
 /**
@@ -86,7 +110,7 @@ async function applyGuidanceToOpenReadings(db: AnyDb, userId: string, choice: Gu
           and not exists (select 1 from guidance_card g where g.session_id = s.id and (g.pick is not null or g.source <> 'sealed')) as untouched,
         (select g.role from guidance_card g where g.session_id = s.id) as role
       from draw_session s
-      where s.user_id = ${userId} and s.status = 'picking' and s.kind in ('daily', 'season')`)
+      where s.user_id = ${userId} and s.status = 'picking' and s.kind in ('daily', 'season') and s.spread not like 'oracle%'`)
   );
   let kept = 0;
   for (const r of open) {
