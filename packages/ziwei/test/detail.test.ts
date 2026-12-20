@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { castChart, chartDetail } from "../src/engine.ts";
+import { castChart, chartDetail, chartLayers } from "../src/engine.ts";
 import { BOSHI, BRANCHES, CHANGSHENG, JIANGQIAN, MINOR_STARS, SUIQIAN, type ZiweiChart } from "../src/index.ts";
 
 const golden = JSON.parse(readFileSync(new URL("./golden.json", import.meta.url), "utf8")) as { chart: ZiweiChart }[];
@@ -53,5 +53,22 @@ describe("chart detail", () => {
     [a.main, b.main] = [b.main, a.main];
     expect(chartDetail(moved)).toBeNull();
     expect(chartDetail({ ...sample, solarDate: "not a date" })).toBeNull();
+  });
+});
+
+describe("decade and year layers", () => {
+  it("lays 2026 over the mockup chart: decade 庚戌 at ages 33–42, year 丙午, with their moving stars", () => {
+    const { decade, year } = chartLayers(sample, 2026);
+    expect(decade).toMatchObject({ branch: "xu", stem: "geng", mutagens: { lu: "tai_yang", quan: "wu_qu", ke: "tai_yin", ji: "tian_tong" } });
+    expect(decade!.moving[BRANCHES.indexOf("mao")]).toEqual(["qu"]);
+    expect(year).toMatchObject({ branch: "wu", yearBranch: "wu", stem: "bing", mutagens: { lu: "tian_tong", quan: "tian_ji", ke: "wen_chang", ji: "lian_zhen" } });
+    expect(year.moving[BRANCHES.indexOf("si")]).toEqual(["lu"]);
+    expect(year.moving[BRANCHES.indexOf("wu")]).toEqual(["qu", "yang"]);
+    expect(year.moving.flat()).toHaveLength(10);
+  });
+
+  it("has no decade before the first ten-year period", () => {
+    expect(chartLayers(sample, 1993).decade).toBeNull(); // age 2; the first period starts at 3
+    expect(chartLayers(sample, 1994).decade?.branch).toBe("chou");
   });
 });

@@ -1471,3 +1471,27 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
 
 **Check afterwards:** on the Chart tab, tap **Detailed**. The palaces fill with stars, the centre shows your first name and 阳/阴, and tapping a palace moves the triangle.
+
+## 61. Zi Wei: decades and years on the detailed chart (Part E2)
+
+> **Why:** plan `claude/zi-wei-detailed-chart-plan.md`, board E4.
+
+**How it works, in short**
+
+- **Under the detailed chart:** a row of **ten-year periods**, each with its ages, stem and branch, and the year it starts. The current one says **Now**.
+- **Tapping a period** lays it over the chart in **teal**:
+  - each palace gets the decade's name for it (大命, 大财 …);
+  - stars get the decade's transformations (大禄 大权 大科 大忌);
+  - its moving stars (运禄, 运羊 …) join the minor stars.
+- **A second row** shows that period's ten years. **Tapping a year** adds it in **rose**: 流命 …, 流禄 …, and the year's moving stars (流禄 流羊 流陀 流昌 流曲 流魁 流钺 流马 流鸾 流喜).
+- Tapping the year again, or **Birth**, takes it off.
+- **The palace in words** says which decade and year palace it is, the four transformations each stem gives, and the moving stars in it.
+- **Nothing is saved or sent:** the phone works each period and year out from the saved chart.
+- **Portal → Text:** 11 new lines under "Zi Wei chart".
+- No migration; no server change.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Chart tab, choose **Detailed**, then tap the period marked **Now** and the year marked **Now**. Teal 大 and rose 流 tags appear on every palace.
