@@ -1,7 +1,7 @@
 import { NOTE_MAX } from "@astro/app-core/journal";
 import { GuidanceInput } from "@astro/app-core/guidance-input";
 import { DECKS } from "@astro/cards";
-import { deleteOwnDraw, logOwnDraw, ownDraw } from "@astro/app-core/own";
+import { deleteOwnDraw, logOwnDraw, logOwnOracle, ownDraw } from "@astro/app-core/own";
 import { askOptions, startCheckout } from "@astro/app-core/paid/checkout";
 import { and, eq, schema } from "@astro/db";
 import { z } from "zod";
@@ -18,8 +18,27 @@ const logBody = z.object({
   guidance: GuidanceInput.optional()
 });
 
+// A draw from the person's own oracle deck (spec 2026-12-20 §8); exact limits are checked with the cards, as bad_cards.
+const oracleLogBody = z.object({
+  deckName: z.string().max(200).optional(),
+  cards: z.array(z.object({ cardName: z.string().max(200), message: z.string().max(600).optional() })).min(1).max(3),
+  question: z.string().max(400).optional(),
+  note: z.string().max(NOTE_MAX + 200).optional()
+});
+
 /** Draws people log from their own physical deck (Plan 5 Part 1). */
 export function ownRoutes(app: App) {
+  app.post(
+    "/own/oracle",
+    mutation(oracleLogBody, async (c, { user, body }) => {
+      try {
+        return c.json(await logOwnOracle(c.get("db")(), user.uid, user.tz, body, new Date(c.get("now")())));
+      } catch (e) {
+        return failure(c, e);
+      }
+    })
+  );
+
   app.post(
     "/own",
     mutation(logBody, async (c, { user, body }) => {
@@ -75,7 +94,8 @@ export function ownRoutes(app: App) {
       const db = c.get("db")();
       const s = schema.drawSession;
       const [draw] = await db.select({ spread: s.spread }).from(s).where(and(eq(s.id, id), eq(s.userId, user.uid), eq(s.kind, "own"), eq(s.status, "complete")));
-      if (!draw || draw.spread === "season") return fail(c, 404, "not_found");
+      // Tarot logs only: an AI reading of an own oracle deck comes with paid oracle readings (spec 2026-12-20 Part C).
+      if (!draw || (draw.spread !== "one" && draw.spread !== "three")) return fail(c, 404, "not_found");
       const env = c.get("env");
       const out = await startCheckout(
         { db, stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()) },

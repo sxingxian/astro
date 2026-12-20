@@ -17,7 +17,10 @@ export type DrawDeckId = (typeof DRAW_DECKS)[number];
 export const isDrawDeck = (x: unknown): x is DrawDeckId => (DRAW_DECKS as readonly unknown[]).includes(x);
 
 /** Any deck a card can be looked up in: a physical deck for logs or a draw deck. */
-export type CardDeck = DeckId | DrawDeckId;
+export type CardDeck = DeckId | DrawDeckId | OracleDeckId;
+/** Oracle readings (three ways, 20 Dec): Astro Oracle's sealed draws, or a log of the person's own oracle deck. */
+export type OracleDeckId = "astro_oracle" | "own_oracle";
+export const isOracleDeck = (deck: unknown): deck is OracleDeckId => deck === "astro_oracle" || deck === "own_oracle";
 /** True for the decks that hold the 80 Marseille cards with Marseille numerals and titles. */
 export const isMarseille = (deck: CardDeck): boolean => deck === "medieval_feathers" || deck === "astro_marseille";
 

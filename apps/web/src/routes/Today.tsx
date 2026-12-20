@@ -19,6 +19,7 @@ import { formatDate, weekdayOf } from "@astro/copy/dates";
 import type { GuidanceChoice as GuidanceChoiceId } from "@astro/cards";
 import { useState } from "react";
 import { GuidanceChoice } from "../guidance/GuidanceChoice";
+import { ReadModeSwitch, type ReadMode } from "../guidance/ReadMode";
 
 interface TodayData {
   signedIn: boolean;
@@ -35,6 +36,10 @@ interface TodayData {
   deck?: DrawDeckId;
   /** The guidance card choice (spec 2026-12-09 §6.1): offered while the owner's switch is on. */
   guidance?: { offered: boolean; choice: GuidanceChoiceId };
+  /** The way to read (spec 2026-12-20 §4) and today's oracle readings. */
+  read?: { mode: ReadMode; oracleOffered: boolean };
+  oracleOne?: StartResult | null;
+  oracleThree?: StartResult | null;
 }
 
 /** A seasonal spread open today (mockup S1): above the daily draw until the season closes. */
@@ -64,21 +69,21 @@ function SeasonCard({ t, season, signedIn }: { t: T; season: Season; signedIn: b
 
 // Ported from apps/app/app/today/page.tsx (same markup); data from GET /api/today.
 
-/** Small card backs: one for Today's card, three for Three pairs (mockups D1 and phone Today). */
-function SpreadArt({ count }: { count: 1 | 3 }) {
+/** Small card backs: one for Today's card, three for Three pairs (mockups D1 and phone Today); Astro Oracle's for oracle readings. */
+function SpreadArt({ count, oracle = false }: { count: 1 | 3; oracle?: boolean }) {
   return (
     // One height for both arts on desktop, so the two cards' titles line up.
     <span aria-hidden="true" className="flex flex-none items-end gap-1.5 lg:h-[92px]">
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className={`block overflow-hidden rounded-md [&_.card-back]:size-full ${count === 1 ? "h-[68px] w-[42px] lg:h-[92px] lg:w-14" : "h-[58px] w-[22px] lg:h-[60px] lg:w-[34px]"}`}>
-          <CardBack />
+          {oracle ? <span className="oracle-back block size-full" /> : <CardBack />}
         </span>
       ))}
     </span>
   );
 }
 
-function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; count: 1 | 3; title: string; sub: string; today: StartResult | null; start: { href: string; label: string }; locked?: { href: string; label: string } }) {
+function SpreadCard({ t, count, title, sub, today, start, locked, oracle }: { t: T; count: 1 | 3; title: string; sub: string; today: StartResult | null; start: { href: string; label: string }; locked?: { href: string; label: string }; oracle?: boolean }) {
   let action: ReactNode = <a className="btn-primary" href={start.href}>{start.label}</a>;
   let note: string | null = null;
   if (locked) action = <a className="btn-ghost" href={locked.href}>{locked.label}</a>;
@@ -95,7 +100,7 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
   return (
     <section className={`panel flex flex-col gap-4 p-5 lg:p-6 ${locked ? "border-dashed" : ""}`}>
       <div className="flex items-center gap-4 lg:flex-col lg:items-start">
-        <SpreadArt count={count} />
+        <SpreadArt count={count} oracle={oracle} />
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-3xl">{title}</h2>
           <p className="m-0 text-sm text-haze">{sub}</p>
@@ -110,6 +115,7 @@ function SpreadCard({ t, count, title, sub, today, start, locked }: { t: T; coun
 export default function TodayPage() {
   const { t, user } = useSession();
   const [guidanceNow, setGuidanceNow] = useState<GuidanceChoiceId | null>(null);
+  const [modeNow, setModeNow] = useState<ReadMode | null>(null);
   useTitle(t("app.today.meta"));
   // Guests send their time zone, so a season opens on their own day.
   const { data, error } = useData<TodayData>(user ? "/api/today" : `/api/today?tz=${encodeURIComponent(localTimeZone())}`);
@@ -118,10 +124,14 @@ export default function TodayPage() {
   const { one, three, recent } = data;
   // Today's card keeps the deck it was drawn from; the next draw's deck shows only before it starts.
   const deck = todayDeck(one, data.deck);
-  const guidance = guidanceNow ?? data.guidance?.choice ?? "advice";
-  const guidanceOn = Boolean(user && data.guidance?.offered);
-  // "+ a guidance card" on the draws that will get one: only before they start, while a role is chosen.
-  const plus = (today: StartResult | null) => (guidanceOn && guidance !== "none" && !today ? ` ${t("app.guidance.today_plus")}` : "");
+  // The three ways to read (spec 2026-12-20 §4): Tarot always; Tarot + Oracle and Oracle while the owner offers them.
+  const modes: ReadMode[] = user ? ["tarot", ...(data.read?.oracleOffered ? ["oracle" as const] : []), ...(data.guidance?.offered ? ["both" as const] : [])] : ["tarot"];
+  const mode: ReadMode = modeNow ?? data.read?.mode ?? "tarot";
+  const stored = guidanceNow ?? data.guidance?.choice ?? "advice";
+  const guidance: GuidanceChoiceId = stored === "none" ? "advice" : stored; // Tarot + Oracle always has a role
+  const guidanceOn = Boolean(user && data.guidance?.offered && mode === "both");
+  // "+ a guidance card" on the draws that will get one: only before they start, in Tarot + Oracle.
+  const plus = (today: StartResult | null) => (guidanceOn && !today ? ` ${t("app.guidance.today_plus")}` : "");
   const due = data.due.map((d) => ({ ...d, completedAt: new Date(d.completedAt) }));
   const zone = user?.timeZone ?? null;
   const footer = (
@@ -185,8 +195,25 @@ export default function TodayPage() {
               </div>
             ) : null}
 
-            {guidanceOn ? <GuidanceChoice t={t} initial={guidance} onChange={setGuidanceNow} /> : null}
+            {modes.length > 1 ? (
+              <ReadModeSwitch
+                t={t}
+                modes={modes}
+                initial={mode}
+                onChange={(m, role) => {
+                  setModeNow(m);
+                  if (role) setGuidanceNow(role);
+                }}
+              />
+            ) : null}
+            {guidanceOn ? <GuidanceChoice t={t} initial={guidance} onChange={setGuidanceNow} choices={["theme", "advice"]} /> : null}
 
+            {mode === "oracle" ? (
+              <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6" data-testid="oracle-draws">
+                <SpreadCard t={t} count={1} oracle title={t("app.oracle.one_title")} sub={t("app.oracle.one_sub")} today={data.oracleOne ?? null} start={{ href: "/draw/oracle-one", label: t("app.oracle.one_button") }} />
+                <SpreadCard t={t} count={3} oracle title={t("app.oracle.three_title")} sub={t("app.oracle.three_sub")} today={data.oracleThree ?? null} start={{ href: "/draw/oracle-three", label: t("app.oracle.three_button") }} />
+              </div>
+            ) : (
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6">
               <SpreadCard t={t} count={1} title={t("app.today.one_title")} sub={t(deck === "astro_marseille" ? "app.deck.am.today_one_sub" : "app.today.one_sub") + plus(one)} today={one} start={{ href: "/draw/one", label: t("app.today.one_button") }} />
               <SpreadCard
@@ -199,6 +226,8 @@ export default function TodayPage() {
                 locked={user ? undefined : { href: "/sign-up", label: t("app.today.three_locked") }}
               />
             </div>
+            )}
+            {modes.length > 1 ? <p className="m-0 text-sm leading-relaxed text-muted">{t(`app.read.allow_${mode}`)}</p> : null}
 
             {due[0] ? (
               <a href={`/check-in/${due[0].sessionId}`} className="panel flex min-h-14 items-center justify-between gap-3 px-5 py-3 text-moon no-underline lg:hidden">
@@ -235,7 +264,7 @@ export default function TodayPage() {
                   recent.map((r) => (
                     <a key={r.id} href={r.own ? `/own/${r.id}` : r.season ? `/season/${r.id}` : `/reading/${r.id}`} className="flex flex-col gap-0.5 border-b border-accent/10 py-3 text-moon no-underline">
                       <span className="text-sm">{drawnNames(r, t)}</span>
-                      <span className="text-xs text-muted">{formatDate(r.localDay, "UTC", t.locale)} · {r.spread === "season" ? spreadLabel(r, t) : r.spread === "one" ? t("app.today.one_title") : t("app.today.three_title")}</span>
+                      <span className="text-xs text-muted">{formatDate(r.localDay, "UTC", t.locale)} · {r.spread === "one" ? t("app.today.one_title") : r.spread === "three" ? t("app.today.three_title") : spreadLabel(r, t)}</span>
                     </a>
                   ))
                 ) : (

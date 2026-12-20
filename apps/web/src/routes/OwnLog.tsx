@@ -12,6 +12,7 @@ import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 import { checkoutUrl, Choice } from "./Ask";
 import { typedCardBody, typedCardOk, TypedCardFields, RoleSwitch, type TypedCard } from "@/components/guidance/GuidanceFields";
+import { OracleLog, WaySwitch, type LogWay } from "../oracle/OracleLog";
 
 type Spread = "one" | "three";
 type Slot = { pos: number; kind: "major" | "minor" | "card" };
@@ -51,6 +52,24 @@ export default function OwnLogPage() {
   const deck = picked ?? last ?? "astro";
   const slots = slotsFor(spread);
   const nameOf = (id: string) => deckCardName(t, t.locale, deck, id);
+  // The way to read (spec 2026-12-20 §8, board W7): Tarot, Oracle (the person's own oracle deck) or Tarot + Oracle.
+  const [way, setWay] = useState<LogWay>("tarot");
+  const pickWay = (w: LogWay) => {
+    setWay(w);
+    setError(null);
+    // Tarot + Oracle has a guidance card; Tarot has none.
+    if (w === "tarot") setGSource("none");
+    else if (w === "both" && gSource === "none") setGSource(logDeck?.guidanceOffered ? "astro" : "own");
+  };
+  const header = (
+    <>
+      <header className="flex flex-col gap-1.5">
+        <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-medium leading-tight">{t("app.own.log_title")}</h1>
+        <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.log_lede")}</p>
+      </header>
+      <WaySwitch t={t} value={way} onChange={pickWay} />
+    </>
+  );
 
   function pickDeck(d: DeckId) {
     setPicked(d);
@@ -105,12 +124,11 @@ export default function OwnLogPage() {
     setError(t(code === "own_limit" ? "app.own.limit" : code === "bad_cards" ? "app.own.invalid" : code === "bad_guidance" ? "app.guidance.log_bad" : code === "bad_question" || code === "bad_note" ? "app.own.bad_text" : "app.common.went_wrong"));
   }
 
+  if (way === "oracle") return <OracleLog t={t} header={header} deckName={logDeck?.oracleDeck ?? null} />;
+
   return (
     <form data-page onSubmit={save} noValidate className="flex page-narrow flex-col gap-[18px]">
-      <header className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-medium leading-tight">{t("app.own.log_title")}</h1>
-        <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.log_lede")}</p>
-      </header>
+      {header}
 
       <DeckRow value={deck} onChange={pickDeck} />
       {cleared ? <p role="status" className="-mt-2 m-0 text-xs text-muted">{t("app.deck.cleared")}</p> : null}
@@ -151,6 +169,7 @@ export default function OwnLogPage() {
         <span className="text-xs text-muted">{t("app.own.slot_hint")}</span>
       </div>
 
+      {way === "both" ? (
       <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0" data-testid="log-guidance">
         <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.guidance.log_label")}</legend>
         <div role="radiogroup" aria-label={t("app.guidance.log_label")} className="grid auto-cols-fr grid-flow-col gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-md">
@@ -173,6 +192,7 @@ export default function OwnLogPage() {
           </>
         ) : null}
       </fieldset>
+      ) : null}
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
         <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>

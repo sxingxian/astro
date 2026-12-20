@@ -1,8 +1,8 @@
-import { getCard } from "@astro/cards";
+import { getCard, isOracleCard, oracleName } from "@astro/cards";
 import { and, asc, eq, inArray, schema, sql, type AnyDb } from "@astro/db";
 import { SEASON_POSITIONS, seasonOf } from "@astro/draw";
 import { HttpError } from "@astro/server";
-import { getReadingShape, withDecks, type DrawnCard } from "./draw/service";
+import { getReadingShape, ORACLE_POSITIONS, withDecks, type DrawnCard } from "./draw/service";
 import type { Draft } from "./paid/replies";
 
 /**
@@ -29,7 +29,7 @@ function decodeCursor(cursor: string): [string, string] {
   throw new HttpError(400, "bad_cursor");
 }
 
-const card = (place: string, c: DrawnCard) => ({ place, name: getCard(c.cardId).name, orientation: c.orientation });
+const card = (place: string, c: DrawnCard) => ({ place, name: isOracleCard(c.cardId) ? oracleName(c.cardId) : getCard(c.cardId).name, orientation: c.orientation });
 
 export async function exportPage(db: AnyDb, userId: string, part: ExportPart, cursor: string | null, includePrivate: boolean): Promise<{ rows: unknown[]; next: string | null }> {
   if (part === "account") {
@@ -45,7 +45,9 @@ export async function exportPage(db: AnyDb, userId: string, part: ExportPart, cu
       .select({
         ...withDecks,
         note: sql<string | null>`(select body from reading_note where session_id = ${s.id})`,
-        checkIn: sql<{ outcome: string; note: string | null } | null>`(select json_build_object('outcome', outcome, 'note', note) from check_in where session_id = ${s.id})`
+        checkIn: sql<{ outcome: string; note: string | null } | null>`(select json_build_object('outcome', outcome, 'note', note) from check_in where session_id = ${s.id})`,
+        // A log of the person's own oracle deck: their typed cards and words (three ways, 20 Dec).
+        ownOracle: sql<{ card: string; words: string | null }[] | null>`(select json_agg(json_build_object('card', o.card_name, 'words', o.message) order by o.position) from own_oracle_card o where o.session_id = ${s.id})`
       })
       .from(s)
       .where(
@@ -107,14 +109,18 @@ export async function exportPage(db: AnyDb, userId: string, part: ExportPart, cu
   return { rows: out, next: rows.length > EXPORT_PAGE && last ? encodeCursor(last.createdAt, last.id) : null };
 }
 
-type ReadingRow = Parameters<typeof getReadingShape>[0][number] & { note: string | null; checkIn: { outcome: string; note: string | null } | null };
+type ReadingRow = Parameters<typeof getReadingShape>[0][number] & { note: string | null; checkIn: { outcome: string; note: string | null } | null; ownOracle?: { card: string; words: string | null }[] | null };
 
 /** One reading as the person sees it: date, spread, cards with their places, question, notes and check-in. */
 function readingRow(row: ReadingRow) {
   const r = getReadingShape([row]);
   const [first, second] = [r.decks.find((d) => d.stage !== "minors"), r.decks.find((d) => d.stage === "minors")];
   const cards =
-    r.spread === "one"
+    r.spread === "oracle_own"
+      ? (row.ownOracle ?? []).map((c, i) => ({ place: `card ${i + 1}`, name: c.card, words: c.words }))
+      : r.spread === "oracle_one" || r.spread === "oracle_three"
+        ? (first?.cards ?? []).map((c, i) => card(r.spread === "oracle_one" ? "card" : (ORACLE_POSITIONS[i] ?? "card"), c))
+        : r.spread === "one"
       ? (first?.cards ?? []).slice(0, 1).map((c) => card("card", c))
       : r.spread === "season"
         ? (first?.cards ?? []).map((c, i) => card(SEASON_POSITIONS[seasonOf(r.season ?? "") ?? "lny"][i] ?? "card", c))

@@ -4,7 +4,7 @@ import type { CardDeck } from "@astro/cards";
 import { localTimeZone, postJson } from "../client";
 
 export interface DeckState {
-  stage: "single" | "majors" | "minors";
+  stage: "single" | "majors" | "minors" | "oracle";
   size: number;
   fingerprint: string;
   picks: number[];
@@ -31,9 +31,9 @@ export type StartOutcome =
   | { kind: "deleted" }
   | { kind: "needs-check" }
   | { kind: "sign-up" }
-  | { kind: "error"; message: "app.draw.guest_limit" | "app.draw.shuffle_failed" };
+  | { kind: "error"; message: "app.draw.guest_limit" | "app.draw.shuffle_failed" | "app.oracle.off" };
 
-export async function startReading(spread: "one" | "three", turnstileToken?: string): Promise<StartOutcome> {
+export async function startReading(spread: "one" | "three" | "oracle_one" | "oracle_three", turnstileToken?: string): Promise<StartOutcome> {
   const res = await postJson<StartState & { sessionId?: string }>("/api/draw/start", { spread, timeZone: localTimeZone(), turnstileToken });
   if (res.ok) return res.data.status === "complete" ? { kind: "done", sessionId: res.data.sessionId } : { kind: "ready", state: res.data };
   if (res.status === 409 && res.data.error === "daily_limit" && res.data.sessionId) return { kind: "done", sessionId: res.data.sessionId };
@@ -42,6 +42,7 @@ export async function startReading(spread: "one" | "three", turnstileToken?: str
   if (res.status === 403 && res.data.error === "verification_failed") return { kind: "needs-check" };
   if (res.status === 403 && res.data.error === "guest_spread") return { kind: "sign-up" };
   if (res.status === 429) return { kind: "error", message: "app.draw.guest_limit" };
+  if (res.status === 409 && res.data.error === "oracle_off") return { kind: "error", message: "app.oracle.off" };
   return { kind: "error", message: "app.draw.shuffle_failed" };
 }
 
