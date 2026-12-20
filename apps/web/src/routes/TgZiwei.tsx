@@ -203,7 +203,7 @@ function Chart({ token, pass, readings, refresh }: { token: string; pass: TgPass
   return (
     <>
       <TgHeader eyebrow={t("app.chart.eyebrow")} title={t("app.chart.title")} />
-      <ChartGrid chart={built.chart} now={month.timing} />
+      <ChartGrid chart={built.chart} now={month.timing} owner={{ firstName: null, sunTime: built.sun !== null }} />
       <MonthReading chart={built.chart} month={month} />
       <DailyInsight
         chart={built.chart}

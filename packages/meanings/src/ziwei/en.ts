@@ -226,6 +226,11 @@ export const ziweiEn: ZiweiLibrary = {
 
   labels: {
     brightness: { miao: "Peak", wang: "Strong", de: "Good", li: "Fair", ping: "Even", bu: "Weak", xian: "Dim" },
-    bureau: { water2: "Water bureau 2", wood3: "Wood bureau 3", metal4: "Metal bureau 4", earth5: "Earth bureau 5", fire6: "Fire bureau 6" }
+    bureau: { water2: "Water bureau 2", wood3: "Wood bureau 3", metal4: "Metal bureau 4", earth5: "Earth bureau 5", fire6: "Fire bureau 6" },
+    direction: {
+      zi: "North", chou: "North by east", yin: "East by north", mao: "East", chen: "East by south", si: "South by east",
+      wu: "South", wei: "South by west", shen: "West by south", you: "West", xu: "West by north", hai: "North by west"
+    },
+    polarity: { yang_male: "Yang male", yin_male: "Yin male", yang_female: "Yang female", yin_female: "Yin female" }
   }
 };

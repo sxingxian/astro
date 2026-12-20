@@ -3,10 +3,12 @@
  * ~24 ms of CPU, far over Workers Free's 10 ms), loaded on demand by the Chart tab and the guest monthly reading.
  */
 import { astro } from "iztro";
-import { lunar2solar, solar2lunar } from "lunar-lite";
+import { getHeavenlyStemAndEarthlyBranchBySolarDate, lunar2solar, solar2lunar } from "lunar-lite";
 import {
   BRANCHES, BRANCH_BY_ZH, BRIGHTNESS_BY_ZH, BUREAU_BY_ZH, MUTAGENS, MUTAGEN_BY_ZH, PALACE_BY_ZH, STAR_BY_ZH, STEM_BY_ZH,
-  AUX_STARS, MAIN_STARS, type AuxStar, type Branch, type CalcAs, type MainStar, type Mutagen, type Star, type Stem
+  AUX_STARS, MAIN_STARS, MINOR_ZH, CHANGSHENG_ZH, BOSHI_ZH, JIANGQIAN_ZH, SUIQIAN_ZH,
+  type AuxStar, type Branch, type CalcAs, type MainStar, type Mutagen, type Star, type Stem,
+  type MinorStar, type ChangSheng, type BoShi, type JiangQian, type SuiQian
 } from "./keys.ts";
 import { ENGINE, RULES } from "./rules.ts";
 import { sunTime, type SunTime } from "./suntime.ts";
@@ -90,6 +92,8 @@ const must = <T>(x: T | undefined, what: string): T => {
   return x;
 };
 
+const BRANCH_ZH_OF = Object.fromEntries(Object.entries(BRANCH_BY_ZH).map(([zh, k]) => [k, zh])) as Record<Branch, string>;
+
 const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
@@ -100,7 +104,13 @@ const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_
  * month (found by the golden tests, 9 Dec 2026), which would break Astro's rule.
  */
 export function castChart(date: string, hour: number, calcAs: CalcAs): ZiweiChart {
-  if (hour === 12) return castChart(nextDay(date), 0, calcAs);
+  return cast(date, hour, calcAs).chart;
+}
+
+type Astrolabe = ReturnType<typeof astro.bySolar>;
+
+function cast(date: string, hour: number, calcAs: CalcAs): { a: Astrolabe; chart: ZiweiChart } {
+  if (hour === 12) return cast(nextDay(date), 0, calcAs);
   const [y, m, d] = ymd(date);
   const a = astro.bySolar(`${y}-${m}-${d}`, hour, calcAs, true, "zh-CN");
   const raw = a.rawDates;
@@ -117,7 +127,7 @@ export function castChart(date: string, hour: number, calcAs: CalcAs): ZiweiChar
       decade: [p.decadal.range[0], p.decadal.range[1]]
     };
   }
-  return {
+  const chart: ZiweiChart = {
     v: 1,
     engine: ENGINE,
     rules: RULES,
@@ -132,6 +142,7 @@ export function castChart(date: string, hour: number, calcAs: CalcAs): ZiweiChar
     bodyBranch: must(BRANCH_BY_ZH[a.earthlyBranchOfBodyPalace], "body branch"),
     palaces: palaces.map((p) => must(p ?? undefined, "palace missing"))
   };
+  return { a, chart };
 }
 
 /** The whole path: birth details → chart. */
@@ -181,4 +192,66 @@ export function timing(chart: ZiweiChart, localDate: string): Timing {
     month: layer(h.monthly),
     day: layer(h.daily)
   };
+}
+
+const zhTo = <K extends string>(m: Record<K, string>, extra: Record<string, K> = {}) =>
+  ({ ...Object.fromEntries(Object.entries(m).map(([k, v]) => [v, k])), ...extra }) as Record<string, K>;
+const MINOR_BY_ZH = zhTo(MINOR_ZH);
+const CHANGSHENG_BY_ZH = zhTo(CHANGSHENG_ZH);
+const BOSHI_BY_ZH = zhTo(BOSHI_ZH);
+const JIANGQIAN_BY_ZH = zhTo(JIANGQIAN_ZH);
+const SUIQIAN_BY_ZH = zhTo(SUIQIAN_ZH, { 大耗: "sui_po" });
+
+export interface PalaceDetail {
+  /** Minor stars (杂曜), in the engine's order. */
+  minor: MinorStar[];
+  spirits: { changsheng: ChangSheng; boshi: BoShi; jiangqian: JiangQian; suiqian: SuiQian };
+  /** 小限: the first ten ages (Chinese count) when the small limit sits in this palace. */
+  smallLimit: number[];
+}
+
+/** What the detailed chart adds to a saved chart. Worked out on the device each time; never sent or stored. */
+export interface ChartDetail {
+  /** Twelve palaces in branch order, 子 first, like the chart's. */
+  palaces: PalaceDetail[];
+  /** 命主 and 身主. */
+  lifeLord: Star;
+  bodyLord: Star;
+  /** The four pillars (year, month, day, hour), with the year turning at 立春 and months at the solar terms. */
+  pillars: { stem: Stem; branch: Branch }[];
+}
+
+/**
+ * The detail for a saved chart, recast from its own date, hour and "calculate as". Null when the recast chart isn't
+ * the saved one (a chart saved by another engine version): the detailed view then stays off rather than mix the two.
+ */
+export function chartDetail(chart: ZiweiChart): ChartDetail | null {
+  try {
+    const { a, chart: again } = cast(chart.solarDate, chart.hour, chart.calcAs);
+    if (JSON.stringify(again.palaces) !== JSON.stringify(chart.palaces) || again.lifeBranch !== chart.lifeBranch) return null;
+    const [y, m, d] = ymd(chart.solarDate);
+    const gz = getHeavenlyStemAndEarthlyBranchBySolarDate(`${y}-${m}-${d}`, chart.hour);
+    const pillar = (p: string[]) => ({ stem: must(STEM_BY_ZH[must(p[0], "stem")], "pillar stem"), branch: must(BRANCH_BY_ZH[must(p[1], "branch")], "pillar branch") });
+    const byBranch = new Map<string, Astrolabe["palaces"][number]>(a.palaces.map((p) => [p.earthlyBranch, p]));
+    return {
+      palaces: BRANCHES.map((b) => {
+        const p = must(byBranch.get(BRANCH_ZH_OF[b]), "palace");
+        return {
+          minor: p.adjectiveStars.map((s) => MINOR_BY_ZH[s.name]).filter((k): k is MinorStar => k !== undefined),
+          spirits: {
+            changsheng: must(CHANGSHENG_BY_ZH[p.changsheng12], "长生"),
+            boshi: must(BOSHI_BY_ZH[p.boshi12], "博士"),
+            jiangqian: must(JIANGQIAN_BY_ZH[p.jiangqian12], "将前"),
+            suiqian: must(SUIQIAN_BY_ZH[p.suiqian12], "岁前")
+          },
+          smallLimit: p.ages.slice(0, 10)
+        };
+      }),
+      lifeLord: must(STAR_BY_ZH[a.soul] as Star | undefined, "命主"),
+      bodyLord: must(STAR_BY_ZH[a.body] as Star | undefined, "身主"),
+      pillars: [gz.yearly, gz.monthly, gz.daily, gz.hourly].map(pillar)
+    };
+  } catch {
+    return null;
+  }
 }

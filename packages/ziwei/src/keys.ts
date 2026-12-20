@@ -81,3 +81,54 @@ export const MUTAGEN_BY_ZH = invert(MUTAGEN_ZH);
 export const BUREAU_BY_ZH = invert(BUREAU_ZH);
 /** The engine calls 交友 仆役 and 官禄 sometimes 事业. */
 export const PALACE_BY_ZH: Record<string, Palace> = { ...invert(PALACE_ZH), 仆役: "friends", 事业: "career" };
+
+/**
+ * The 38 minor stars (杂曜) the detailed chart shows. Shown in Chinese on the chart; short glosses come from the
+ * library. 天福, 天月 and 天德 take longer keys so they never read like 天府, 天钺 or the 岁前 spirit 天德.
+ */
+export const MINOR_STARS = [
+  "long_chi", "feng_ge", "tian_xi", "hong_luan", "tai_fu", "feng_gao", "san_tai", "ba_zuo", "en_guang", "tian_gui",
+  "yue_de", "tian_de_star", "jie_shen", "nian_jie", "tian_wu", "tian_fu_blessing", "tian_guan", "tian_cai", "tian_shou", "tian_chu",
+  "tian_yue_moon", "tian_shi", "tian_shang", "tian_xing", "tian_yao", "xian_chi", "tian_ku", "tian_xu", "yin_sha", "gu_chen",
+  "gua_su", "jie_lu", "kong_wang", "xun_kong", "tian_kong", "hua_gai", "fei_lian", "po_sui"
+] as const;
+export type MinorStar = (typeof MINOR_STARS)[number];
+export const MINOR_ZH: Record<MinorStar, string> = {
+  long_chi: "龙池", feng_ge: "凤阁", tian_xi: "天喜", hong_luan: "红鸾", tai_fu: "台辅", feng_gao: "封诰", san_tai: "三台", ba_zuo: "八座",
+  en_guang: "恩光", tian_gui: "天贵", yue_de: "月德", tian_de_star: "天德", jie_shen: "解神", nian_jie: "年解", tian_wu: "天巫",
+  tian_fu_blessing: "天福", tian_guan: "天官", tian_cai: "天才", tian_shou: "天寿", tian_chu: "天厨", tian_yue_moon: "天月",
+  tian_shi: "天使", tian_shang: "天伤", tian_xing: "天刑", tian_yao: "天姚", xian_chi: "咸池", tian_ku: "天哭", tian_xu: "天虚",
+  yin_sha: "阴煞", gu_chen: "孤辰", gua_su: "寡宿", jie_lu: "截路", kong_wang: "空亡", xun_kong: "旬空", tian_kong: "天空",
+  hua_gai: "华盖", fei_lian: "蜚廉", po_sui: "破碎"
+};
+
+/** The four rings of twelve spirits, each in its own order from where the ring starts. */
+export const CHANGSHENG = ["chang_sheng", "mu_yu", "guan_dai", "lin_guan", "di_wang", "shuai", "bing", "si", "mu", "jue", "tai", "yang"] as const;
+export const BOSHI = ["bo_shi", "li_shi", "qing_long", "xiao_hao", "jiang_jun", "zou_shu", "fei_lian", "xi_shen", "bing_fu", "da_hao", "fu_bing", "guan_fu"] as const;
+export const JIANGQIAN = ["jiang_xing", "pan_an", "sui_yi", "xi_shen", "hua_gai", "jie_sha", "zai_sha", "tian_sha", "zhi_bei", "xian_chi", "yue_sha", "wang_shen"] as const;
+export const SUIQIAN = ["sui_jian", "hui_qi", "sang_men", "guan_suo", "guan_fu", "xiao_hao", "sui_po", "long_de", "bai_hu", "tian_de", "diao_ke", "bing_fu"] as const;
+export type ChangSheng = (typeof CHANGSHENG)[number];
+export type BoShi = (typeof BOSHI)[number];
+export type JiangQian = (typeof JIANGQIAN)[number];
+export type SuiQian = (typeof SUIQIAN)[number];
+export const CHANGSHENG_ZH: Record<ChangSheng, string> = {
+  chang_sheng: "长生", mu_yu: "沐浴", guan_dai: "冠带", lin_guan: "临官", di_wang: "帝旺", shuai: "衰", bing: "病", si: "死", mu: "墓", jue: "绝", tai: "胎", yang: "养"
+};
+export const BOSHI_ZH: Record<BoShi, string> = {
+  bo_shi: "博士", li_shi: "力士", qing_long: "青龙", xiao_hao: "小耗", jiang_jun: "将军", zou_shu: "奏书", fei_lian: "飞廉", xi_shen: "喜神", bing_fu: "病符", da_hao: "大耗", fu_bing: "伏兵", guan_fu: "官府"
+};
+export const JIANGQIAN_ZH: Record<JiangQian, string> = {
+  jiang_xing: "将星", pan_an: "攀鞍", sui_yi: "岁驿", xi_shen: "息神", hua_gai: "华盖", jie_sha: "劫煞", zai_sha: "灾煞", tian_sha: "天煞", zhi_bei: "指背", xian_chi: "咸池", yue_sha: "月煞", wang_shen: "亡神"
+};
+/** The 7th 岁前 spirit is often printed 大耗 (iztro does); Astro shows 岁破 so it isn't confused with 博士's 大耗. */
+export const SUIQIAN_ZH: Record<SuiQian, string> = {
+  sui_jian: "岁建", hui_qi: "晦气", sang_men: "丧门", guan_suo: "贯索", guan_fu: "官符", xiao_hao: "小耗", sui_po: "岁破", long_de: "龙德", bai_hu: "白虎", tian_de: "天德", diao_ke: "吊客", bing_fu: "病符"
+};
+
+/** The direction each branch faces on the chart (正北 at 子, going round like a compass). */
+export const DIRECTION_ZH: Record<Branch, string> = {
+  zi: "正北", chou: "北偏东", yin: "东偏北", mao: "正东", chen: "东偏南", si: "南偏东", wu: "正南", wei: "南偏西", shen: "西偏南", you: "正西", xu: "西偏北", hai: "北偏西"
+};
+
+/** Yang stems (甲丙戊庚壬) mark a yang year; with "calculate as" this gives 阳男, 阴男, 阳女 or 阴女. */
+export const isYangStem = (s: Stem) => STEMS.indexOf(s) % 2 === 0;

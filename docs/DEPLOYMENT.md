@@ -1444,3 +1444,30 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
 
 **Check afterwards:** on the Numbers tab, tap **Feels right** under your free pick; the note under the buttons appears. Tomorrow, open a pick's reasons: the digits you marked show the new line.
+
+## 60. Zi Wei: the detailed chart (Part E1)
+
+> **Why:** owner request (20 Dec), plan `claude/zi-wei-detailed-chart-plan.md`, boards E1–E5. The chart gets a classic, detailed view next to the simple one.
+
+**How it works, in short**
+
+- The Chart tab has a **Simple | Detailed** switch. Simple is the chart as it was. The choice is remembered on that device (it starts on Simple).
+- **Detailed:**
+  - Each palace shows every star in Chinese, written top to bottom: main stars, the 14 helpful and testing stars, and the 38 minor stars (杂曜).
+  - It also shows brightness and the birth year's transformations, the 长生 and 博士 spirits, the ten-year ages, 身, the palace and its stem and branch.
+  - On wide screens it adds the 将前 and 岁前 spirits, the 小限 and 流年 ages, and the directions round the edge.
+- **The centre** shows the first word of the account's name and 阳男 / 阴男 / 阳女 / 阴女. It shows these only on the person's own chart, never on the Reader Desk or in Telegram. It also shows the bureau, 命主 and 身主, the four pillars, the lunar birth date and hour, the age (Chinese count) and whether the hour came from sun time.
+- **The trines (三方四正)** of the picked palace are drawn as a triangle, with a dashed line to the palace opposite. The palace in words lists its minor stars, spirits, ages, direction and trines.
+- **Nothing new is saved or sent.** The phone recasts the saved chart to get the extra detail. If a chart was saved by a different engine version, Detailed shows the simple chart with a short note.
+- **The only server change:** `/api/ziwei/me` also returns `firstName` (the first word of the account's name, read fresh each time, never sealed with the chart).
+- **Short English meanings for the minor stars and spirits come in Part E5.** For now they show in Chinese.
+- **New portal wording:**
+  - **Portal → Text:** 23 new lines under "Zi Wei chart".
+  - **Zi Wei library:** 12 direction labels and 4 阳男/阴女 labels (English and 中文).
+- No migration.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Chart tab, tap **Detailed**. The palaces fill with stars, the centre shows your first name and 阳/阴, and tapping a palace moves the triangle.

@@ -1,4 +1,4 @@
-import { clearProfile, nextChangeAt, openProfile, profileProblems, readProfileRow, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
+import { clearProfile, firstNameOf, nextChangeAt, openProfile, profileProblems, readProfileRow, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
 import { confirmFromStripe } from "@astro/app-core/paid/checkout";
 import { activePass, confirmPasses, passView, startPassCheckout } from "@astro/app-core/paid/pass";
 import { getEntry, saveEntry, saveEntrySchema } from "@astro/app-core/ziwei-journal";
@@ -36,7 +36,8 @@ export function ziweiRoutes(app: App) {
       const next = nextChangeAt(row, c.get("now")());
       if (!row?.sealed) return c.json({ profile: null, nextChangeAt: next?.toISOString() ?? null });
       const profile = await openProfile(c.get("env").ziweiKey!, w.uid, row.sealed);
-      return c.json({ profile, savedAt: row.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
+      const firstName = await firstNameOf(c.get("db")(), w.uid);
+      return c.json({ profile, firstName, savedAt: row.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
     } catch (e) {
       return failure(c, e);
     }

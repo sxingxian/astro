@@ -1,4 +1,4 @@
-import type { Brightness, Bureau, MainStar, AuxStar, Mutagen, Palace } from "@astro/ziwei";
+import type { Branch, Brightness, Bureau, MainStar, AuxStar, Mutagen, Palace } from "@astro/ziwei";
 
 /**
  * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
@@ -64,9 +64,16 @@ export interface TimingTexts {
   borrows: string;
 }
 
+/** 阳男, 阴男, 阳女, 阴女: the year's polarity with "calculate as" (shown on the person's own chart only). */
+export const POLARITIES = ["yang_male", "yin_male", "yang_female", "yin_female"] as const;
+export type Polarity = (typeof POLARITIES)[number];
+
 export interface Labels {
   brightness: Record<Brightness, string>;
   bureau: Record<Bureau, string>;
+  /** The direction each palace faces (detailed chart). */
+  direction: Record<Branch, string>;
+  polarity: Record<Polarity, string>;
 }
 
 export interface ZiweiLibrary {

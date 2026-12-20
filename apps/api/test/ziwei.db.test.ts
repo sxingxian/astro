@@ -36,6 +36,13 @@ describe("Zi Wei chart", () => {
     const got = await json(await call("GET", "/api/ziwei/me", p.cookie));
     expect(got.profile).toEqual({ birth, chart });
     expect(got.nextChangeAt).toBeNull();
+    expect(got.firstName).toBeNull(); // no name on the account
+
+    // The detailed chart shows the first word of the account's name, read fresh, never sealed with the chart.
+    await admin`update "user" set name = ${"  Mei Lin Tan "} where id = ${p.uid}`;
+    expect((await json(await call("GET", "/api/ziwei/me", p.cookie))).firstName).toBe("Mei");
+    await admin`update "user" set name = ${"陈美玲"} where id = ${p.uid}`;
+    expect((await json(await call("GET", "/api/ziwei/me", p.cookie))).firstName).toBe("陈美玲");
 
     const [row] = await admin`select sealed, engine from ziwei_profile where user_id = ${p.uid}`;
     const raw = Buffer.from(row!.sealed as Uint8Array).toString("latin1");

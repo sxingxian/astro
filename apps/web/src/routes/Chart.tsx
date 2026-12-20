@@ -16,6 +16,8 @@ import { MonthReading } from "../ziwei/MonthReading";
 
 interface Me {
   profile: { birth: StoredBirth; chart: ZiweiChart } | null;
+  /** The account name's first word, for the detailed chart's centre (only on this, the person's own chart). */
+  firstName?: string | null;
   nextChangeAt: string | null;
 }
 
@@ -179,7 +181,7 @@ function AccountChart() {
   return (
     <div data-page className="flex flex-col gap-6">
       <Header title={t("app.chart.title")} />
-      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} />
+      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} />
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
       {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />

@@ -80,6 +80,16 @@ export function nextChangeAt(row: { savedAt: Date; changedAt: Date } | null, now
 
 const p = schema.ziweiProfile;
 
+/**
+ * The first word of the account's name, for the person's own detailed chart. Never sealed with the chart, put in a
+ * paid reading, or shown on the Reader Desk.
+ */
+export async function firstNameOf(db: AnyDb, userId: string): Promise<string | null> {
+  const [row] = await db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId));
+  const first = Array.from(row?.name.trim().split(/\s+/)[0] ?? "").slice(0, 24).join("");
+  return first || null;
+}
+
 export async function readProfileRow(db: AnyDb, userId: string) {
   const [row] = await db.select({ sealed: p.sealed, savedAt: p.savedAt, changedAt: p.changedAt }).from(p).where(eq(p.userId, userId));
   return row ?? null;
