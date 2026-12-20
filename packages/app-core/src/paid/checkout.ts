@@ -11,10 +11,10 @@ import { aiReady, badRefunds, BREAKER_AT, servicesReady } from "./services";
 import { challengeView, type ChallengeView } from "./challenge";
 import { reviewView, type ReviewView } from "../reviews";
 import { handOff, noNotify, type Notify } from "./reader/desk";
-import { checkoutGuidance, guidanceDrawnSql, guidanceTag, guidanceTagSql, paidGuidance, sealPaidGuidance } from "./guidance";
+import { checkoutGuidance, guidanceDrawnSql, guidanceTag, guidanceTagSql, paidGuidance, readsOracle, sealPaidGuidance } from "./guidance";
 import { guidanceView, type GuidanceView } from "../draw/guidance";
 import type { GuidanceSeal } from "@astro/cards";
-import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
+import { availableReaders, readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import { reverseEarning } from "./reader/earnings";
 import type { Send, StripeFor } from "./types";
 
@@ -78,6 +78,12 @@ export async function askOptions(db: AnyDb, userId: string, country: string | nu
   return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= max ? "limit" : "open", limit: max, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode, ...(!open && staffUser ? { checks } : {}) };
 }
 
+/** Ask's Read with (spec 2026-12-20 §4): whether Oracle readings are offered, and the way last bought. */
+export async function askReadMode(db: AnyDb, userId: string): Promise<{ oracleOffered: boolean; remembered: "tarot" | "oracle" }> {
+  const [[u], s] = await Promise.all([db.select({ mode: schema.user.paidReadMode }).from(schema.user).where(eq(schema.user.id, userId)), getSettings(db, ["oracle_readings"] as const)]);
+  return { oracleOffered: s.oracle_readings, remembered: u?.mode ?? "tarot" };
+}
+
 /** Owner, admin or moderator: the people who may buy while Stripe is in test mode. */
 export async function isStaff(db: AnyDb, userId: string): Promise<boolean> {
   const rows = await db.select({ role: schema.staffRole.role }).from(schema.staffRole).where(and(eq(schema.staffRole.userId, userId), sql`${schema.staffRole.revokedAt} is null`));
@@ -105,6 +111,8 @@ export interface CheckoutInput {
   backTo?: string;
   /** A guidance card (spec 2026-12-09 §6.4): AI readings give its role; a chosen oracle reader's give none (they set it). */
   guidance?: { role: GuidanceSeal | null } | null;
+  /** Tarot (default) or Oracle (spec 2026-12-20 §7): Astro Oracle cards alone, or an own oracle deck's logged cards. */
+  service?: "tarot" | "oracle";
 }
 
 /**
@@ -115,7 +123,7 @@ export interface CheckoutInput {
 export async function startCheckout(
   deps: { db: AnyDb; stripeFor: StripeFor | null; appUrl: string; now: Date },
   input: CheckoutInput
-): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "reader_unavailable" }> {
+): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "reader_unavailable" | "oracle_off" | "no_oracle_readers" }> {
   const { db, now } = deps;
   const question = input.question.trim();
   if (screenQuestion(question) === "support") return { refused: "support" };
@@ -124,6 +132,15 @@ export async function startCheckout(
   if (ownDraw && kind !== "ai") return { refused: "paused" };
   const chosen = kind === "reader" ? (input.readerId ?? null) : null;
   const pickedBy = kind === "reader" ? (input.pickedBy ?? "person") : "person";
+  const service = input.service ?? "tarot";
+  if (service === "oracle") {
+    // An Oracle reading (spec 2026-12-20 §7): the person always draws its cards, and it carries no guidance card.
+    if (pickedBy !== "person") throw new HttpError(422, "oracle_picked_by");
+    if (input.guidance) throw new HttpError(422, "guidance_role");
+    // Own oracle logs stay readable with the switch off; new Astro Oracle readings don't.
+    if (!ownDraw && !(await getSettings(db, ["oracle_readings"] as const)).oracle_readings) return { refused: "oracle_off" };
+    if (kind === "reader" && !(await oracleReaderFree(db, input.userId, chosen))) return { refused: chosen ? "reader_unavailable" : "no_oracle_readers" };
+  }
   const product = kind === "reader" ? "reader_reading" : "ai_reading";
   const options = kind === "reader" ? await readerOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor, isStaff) : await askOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor, ownDraw ? "own" : "ask");
   if (options.state !== "open") return { refused: options.state };
@@ -131,7 +148,9 @@ export async function startCheckout(
   if (chosen && (chosen === input.userId || !(await readerAvailable(db, chosen)))) return { refused: "reader_unavailable" };
   // An own-deck draw brings its own guidance card, logged with it.
   if (ownDraw && input.guidance) throw new HttpError(422, "guidance_role");
-  const guidance = ownDraw ? undefined : await checkoutGuidance(db, { userId: input.userId, kind, readerId: chosen, guidance: input.guidance });
+  // Ask's way to read is kept for next time (spec 2026-12-20 §4); an own-deck reading isn't Ask's choice.
+  if (!ownDraw) await db.update(schema.user).set({ paidReadMode: service }).where(and(eq(schema.user.id, input.userId), sql`${schema.user.paidReadMode} <> ${service}`));
+  const guidance = ownDraw || service === "oracle" ? undefined : await checkoutGuidance(db, { userId: input.userId, kind, readerId: chosen, guidance: input.guidance });
   const stripe = deps.stripeFor?.(options.mode);
   if (!stripe) return { refused: "paused" };
   const amount = options.prices[input.spread];
@@ -149,12 +168,13 @@ export async function startCheckout(
       pickedBy: schema.paidReading.pickedBy,
       chosen: schema.paidReading.chosenReaderId,
       draw: schema.paidReading.drawSessionId,
+      service: schema.paidReading.service,
       guidance: guidanceTagSql
     })
     .from(schema.paidReading)
     .where(and(eq(schema.paidReading.userId, input.userId), eq(schema.paidReading.status, "awaiting_payment"), gte(schema.paidReading.createdAt, new Date(now.getTime() - OPEN_MS))));
   for (const o of open) {
-    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode && o.kind === kind && o.pickedBy === pickedBy && o.chosen === chosen && o.draw === ownDraw && o.guidance === guidanceTag(guidance)) {
+    if (o.sessionId && o.question === question && o.spread === input.spread && o.currency === options.currency && o.mode === options.mode && o.kind === kind && o.pickedBy === pickedBy && o.chosen === chosen && o.draw === ownDraw && o.service === service && o.guidance === guidanceTag(guidance)) {
       const reused = await reuse(stripe, o.sessionId);
       if (reused) return { url: reused };
     }
@@ -182,7 +202,7 @@ export async function startCheckout(
   if (!priceId) return { refused: "paused" };
   const [row] = await db
     .insert(schema.paidReading)
-    .values({ userId: input.userId, kind, pickedBy, chosenReaderId: chosen, drawSessionId: ownDraw, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), locale: input.locale ?? "en", held: true, createdAt: now, progressAt: now })
+    .values({ userId: input.userId, kind, pickedBy, chosenReaderId: chosen, drawSessionId: ownDraw, service, spread: input.spread, question, currency: options.currency, amountMinor: amount, stripeMode: options.mode, timeZone: input.tz, localDay: localDay(now, input.tz), locale: input.locale ?? "en", held: true, createdAt: now, progressAt: now })
     .returning({ id: schema.paidReading.id });
   const id = row!.id;
   // Sealed before payment, like the tarot's decks are once paid: the shuffle is fixed before anyone can see it.
@@ -207,6 +227,15 @@ export async function startCheckout(
   );
   await db.update(schema.paidReading).set({ stripeSessionId: session.id }).where(eq(schema.paidReading.id, id));
   return { url: session.url ?? "" };
+}
+
+/**
+ * An Oracle reading's reader (spec 2026-12-20 §7): the chosen one must be available and read oracle cards; "any oracle
+ * reader" needs at least one such reader taking requests, so nobody pays for a request no one can take.
+ */
+async function oracleReaderFree(db: AnyDb, userId: string, chosen: string | null): Promise<boolean> {
+  if (chosen) return chosen !== userId && (await readerAvailable(db, chosen)) && (await readsOracle(db, chosen));
+  return (await availableReaders(db, userId)).some((r) => r.readsOracle);
 }
 
 /** The checkout page of an open session, if Stripe still has it open. */
@@ -248,6 +277,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
       pickedBy: schema.paidReading.pickedBy,
       drawSessionId: schema.paidReading.drawSessionId,
       service: schema.paidReading.service,
+      chosen: schema.paidReading.chosenReaderId,
       // The person's deck and the Astro Marseille switch, read with the reading (no extra round trip).
       userDeck: sql<string | null>`(select deck from "user" where id = ${schema.paidReading.userId})`,
       deckOffered: deckOfferedSql,
@@ -288,7 +318,8 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     return "writing";
   }
   // The chosen reader stopped reading oracle cards after checkout: refunded at once and told why (never changed silently).
-  if (r.kind === "reader" && r.guidance && r.readsOracle !== true) return (await refuse("oracle_off")) ? "refused" : "already";
+  // An Oracle reading for "any oracle reader" has no one chosen: the queue only shows it to oracle readers.
+  if (r.kind === "reader" && (r.guidance || (r.service === "oracle" && r.chosen)) && r.readsOracle !== true) return (await refuse("oracle_off")) ? "refused" : "already";
   // The reader picks the tarot but there's a guidance card: the person draws it first, then the request goes to readers.
   if (r.kind === "reader" && r.pickedBy === "reader" && r.guidance) {
     const moved = await db
@@ -312,9 +343,13 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     return "writing";
   }
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);
+  const oracle = r.service === "oracle";
   // An AI reading uses the person's chosen deck, as their own draws do; a reader's reading stays on the Astro deck (§8.2).
-  const deck = r.kind === "ai" ? drawDeckShape([{ deck: r.userDeck, offered: r.deckOffered }]) : "astro";
-  const decks = JSON.stringify(await newDecks(r.spread ?? "one", rate, deck));
+  // An Oracle reading draws from Astro Oracle, always upright.
+  const tarotDeck = r.kind === "ai" ? drawDeckShape([{ deck: r.userDeck, offered: r.deckOffered }]) : "astro";
+  const deck = oracle ? "astro_oracle" : tarotDeck;
+  const drawSpread = oracle ? (r.spread === "three" ? "oracle_three" : "oracle_one") : (r.spread ?? "one");
+  const decks = JSON.stringify(await newDecks(drawSpread, oracle ? 0 : rate, tarotDeck));
   const sid = crypto.randomUUID();
   const done = rowsOf<{ session_id: string }>(
     await db.execute(sql`
@@ -322,10 +357,10 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
         update paid_reading set status = 'picking', paid_at = ${now.toISOString()}::timestamptz, progress_at = ${now.toISOString()}::timestamptz,
           payment_intent = ${pi}, draw_session_id = ${sid}::uuid
         where id = ${readingId}::uuid and status in ('awaiting_payment', 'expired')
-        returning user_id, spread, time_zone, local_day
+        returning user_id, time_zone, local_day
       ), s as (
         insert into draw_session (id, user_id, spread, local_day, time_zone, status, kind, deck, created_at)
-        select ${sid}::uuid, user_id, spread, local_day, time_zone, 'picking', 'paid', ${deck}, ${now.toISOString()}::timestamptz from r
+        select ${sid}::uuid, user_id, ${drawSpread}, local_day, time_zone, 'picking', 'paid', ${deck}, ${now.toISOString()}::timestamptz from r
         returning id
       )
       insert into draw_deck (session_id, stage, "order", orientations, salt, fingerprint)
@@ -386,6 +421,8 @@ type PaidStatus = (typeof schema.PAID_STATUSES)[number];
 export interface PaidView {
   id: string;
   status: PaidStatus;
+  /** Tarot, or Oracle (spec 2026-12-20 §7). */
+  service: "tarot" | "oracle";
   spread: Spread;
   question: string;
   currency: Currency;
@@ -423,6 +460,8 @@ export interface PaidView {
    * reader's role shows only once the reading is delivered.
    */
   guidance: GuidanceView | null;
+  /** An AI reading of a logged own oracle deck draw (spec 2026-12-20 §8): the cards as the person typed them. */
+  ownOracle?: { cardName: string; message: string | null }[];
 }
 
 export async function getPaidReading(db: AnyDb, userId: string, id: string, now = new Date()): Promise<PaidView | null> {
@@ -430,7 +469,7 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
   const [r] = await db
     .select()
     .from(schema.paidReading)
-    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId), eq(schema.paidReading.service, "tarot")))
+    .where(and(eq(schema.paidReading.id, id), eq(schema.paidReading.userId, userId), inArray(schema.paidReading.service, ["tarot", "oracle"])))
     // The person's own reading, so never a partner's Stars order (those have no person here).
     .then((rows) => rows.flatMap((x) => (x.currency === "xtr" ? [] : [{ ...x, userId, currency: x.currency }])));
   if (!r?.spread) return null;
@@ -445,12 +484,17 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
     : undefined;
   const delivered = isReader && r.reply !== null && r.status !== "refunding" && r.status !== "refunded";
   const g = guidanceView(await paidGuidance(db, r.id));
+  const ownOracle =
+    r.service === "oracle" && reading?.spread === "oracle_own" && r.drawSessionId
+      ? await db.select({ cardName: schema.ownOracleCard.cardName, message: schema.ownOracleCard.message }).from(schema.ownOracleCard).where(eq(schema.ownOracleCard.sessionId, r.drawSessionId)).orderBy(schema.ownOracleCard.position)
+      : null;
   const guidance = g && isReader && !delivered ? { ...g, role: null } : g;
   // While a follow-up answer is being checked the person just sees their follow-up waiting.
   const status = isReader && delivered && r.status === "checking" ? "follow_up" : r.status;
   return {
     id: r.id,
     status,
+    service: r.service === "oracle" ? "oracle" : "tarot",
     spread: r.spread,
     question: r.question,
     currency: r.currency,
@@ -475,7 +519,8 @@ export async function getPaidReading(db: AnyDb, userId: string, id: string, now 
     followUp: delivered ? { question: r.followUpQuestion, answer: r.status === "answered" ? r.followUpAnswer : null, until: r.followUpUntil ? r.followUpUntil.toISOString() : null } : null,
     challenge: await challengeView(db, r, now),
     review: delivered ? await reviewView(db, userId, r.id, now) : null,
-    guidance
+    guidance,
+    ...(ownOracle ? { ownOracle } : {})
   };
 }
 

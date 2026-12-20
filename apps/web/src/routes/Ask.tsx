@@ -9,12 +9,13 @@ import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { ASK_DRAFT as DRAFT } from "../ask-draft";
 import { AskGuidance } from "../guidance/AskGuidance";
+import { ReadModeRow, type ReadMode } from "../guidance/ReadMode";
 import type { GuidanceChoice, GuidanceSeal } from "@astro/cards";
 
-type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | "guidance" | null;
-/** The guidance card choice: null until the person touches it, then the remembered choice no longer applies. */
-type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; guidanceOn: boolean | null; guidanceRole: GuidanceSeal | null };
-type WithGuidance = { guidance?: { offered: boolean; remembered: GuidanceChoice } };
+type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | "guidance" | "oracle_off" | "no_oracle_readers" | null;
+/** The way to read and the guidance choice: null until the person touches them, then the remembered ones no longer apply. */
+type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; mode: ReadMode | null; guidanceRole: GuidanceSeal | null };
+type WithGuidance = { guidance?: { offered: boolean; remembered: GuidanceChoice }; read?: { oracleOffered: boolean; remembered: "tarot" | "oracle" } };
 const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 
 /**
@@ -31,11 +32,11 @@ const readDraft = (cancelled: boolean): Draft => {
       kind: d?.kind === "reader" ? "reader" : "ai",
       readerId: typeof d?.readerId === "string" && d.readerId.length <= 64 ? d.readerId : null,
       pickedBy: d?.pickedBy === "reader" ? "reader" : "person",
-      guidanceOn: typeof d?.guidanceOn === "boolean" ? d.guidanceOn : null,
+      mode: d?.mode === "tarot" || d?.mode === "oracle" || d?.mode === "both" ? d.mode : null,
       guidanceRole: d?.guidanceRole === "theme" || d?.guidanceRole === "advice" || d?.guidanceRole === "both" ? d.guidanceRole : null
     };
   } catch {
-    return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person", guidanceOn: null, guidanceRole: null };
+    return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person", mode: null, guidanceRole: null };
   }
 };
 const saveDraft = (d: Draft, sent = false) => {
@@ -114,13 +115,25 @@ function AskForm() {
   if (ai.error) return <Failed error={ai.error} />;
   if (!ai.data) return <Loading />;
   const reader = readers.data;
-  const isReader = draft.kind === "reader" && reader !== null;
+  // Read with (spec 2026-12-20 §4, board W6): only the ways offered. Tarot + Oracle is Ask's guidance card; Oracle is
+  // Astro Oracle cards alone. Remembered: Oracle as last bought, else Tarot + Oracle when a guidance card was.
+  const gOffer = ai.data.guidance;
+  const read = ai.data.read;
+  const modes: ReadMode[] = ["tarot", ...(read?.oracleOffered ? (["oracle"] as const) : []), ...(gOffer?.offered ? (["both"] as const) : [])];
+  const rememberedMode: ReadMode = read?.remembered === "oracle" ? "oracle" : (gOffer?.remembered ?? "none") !== "none" ? "both" : "tarot";
+  const mode: ReadMode = [draft.mode, rememberedMode].find((m): m is ReadMode => m !== null && modes.includes(m)) ?? "tarot";
+  const oracle = mode === "oracle";
+  // Oracle readings go only to readers who read oracle cards; with none taking requests, only the AI reading is offered.
+  const oracleReaders = reader?.readers.filter((r) => r.readsOracle) ?? [];
+  const readerClosed = oracle && reader?.state === "open" && oracleReaders.length === 0;
+  const isReader = draft.kind === "reader" && reader !== null && !readerClosed;
   const data: AskOptions | ReaderOptions = isReader ? reader : ai.data;
-  // A chosen reader who's no longer listed (stopped taking requests) falls back to any reader.
-  const chosen = isReader && draft.readerId && reader.readers.some((r) => r.id === draft.readerId) ? draft.readerId : null;
+  // A chosen reader who's no longer listed (stopped taking requests), or reads tarot only for an Oracle reading, falls back to any reader.
+  const chosen = isReader && draft.readerId && reader.readers.some((r) => r.id === draft.readerId && (!oracle || r.readsOracle)) ? draft.readerId : null;
+  const pickedBy = oracle ? "person" : draft.pickedBy;
 
   // Paused, limit and support replace the pay button; a failed attempt shows a message above it, so it can be retried.
-  const soft = refused === "verify" || refused === "failed" || refused === "reader_unavailable" || refused === "guidance";
+  const soft = refused === "verify" || refused === "failed" || refused === "reader_unavailable" || refused === "guidance" || refused === "oracle_off" || refused === "no_oracle_readers";
   const state: Refused = soft ? null : (refused ?? (data.state === "open" ? null : data.state));
   const price = data.prices[draft.spread];
   const priceText = price === null ? "" : formatMoney(price, data.currency);
@@ -128,13 +141,12 @@ function AskForm() {
   const canPay = !busy && !state && question.length > 0 && price !== null;
   const hours = reader ? String(reader.deadlineHours) : "48";
 
-  // The guidance card (board G5): AI readings always; a chosen reader only if they read oracle cards; never "any reader".
-  const gOffer = ai.data.guidance;
+  // The guidance card (board G5), with Tarot + Oracle: AI readings always; a chosen reader only if they read oracle
+  // cards; never "any reader".
   const chosenReader = chosen && reader ? reader.readers.find((r) => r.id === chosen) : undefined;
-  const gOn = draft.guidanceOn ?? (gOffer?.remembered ?? "none") !== "none";
   const gRole: GuidanceSeal = draft.guidanceRole ?? (gOffer?.remembered === "theme" || gOffer?.remembered === "both" ? gOffer.remembered : "advice");
-  const gMode = !gOffer?.offered ? null : !isReader ? "ai" : !chosenReader ? "none_any" : !chosenReader.readsOracle ? "none_reader" : draft.pickedBy === "reader" ? "reader_first" : "reader_last";
-  const withGuidance = gOn && (gMode === "ai" || gMode === "reader_first" || gMode === "reader_last");
+  const gMode = mode !== "both" ? null : !isReader ? "ai" : !chosenReader ? "none_any" : !chosenReader.readsOracle ? "none_reader" : draft.pickedBy === "reader" ? "reader_first" : "reader_last";
+  const withGuidance = gMode === "ai" || gMode === "reader_first" || gMode === "reader_last";
   // A reader's One card has no role yet (the reader sets it); Two cards are Both.
   const guidanceBody = withGuidance ? { guidance: { role: isReader ? (gRole === "both" ? "both" : null) : gRole } } : {};
 
@@ -142,7 +154,8 @@ function AskForm() {
     if (!canPay) return;
     if (!user?.emailVerified) return setRefused("verify");
     setBusy(true);
-    const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy: draft.pickedBy, ...guidanceBody } : { question, spread: draft.spread, ...guidanceBody };
+    const service = oracle ? { service: "oracle" } : {};
+    const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy, ...guidanceBody, ...service } : { question, spread: draft.spread, ...guidanceBody, ...service };
     const res = await postJson<{ url: string }>("/api/ask", body);
     const url = res.ok ? checkoutUrl(res.data.url) : null;
     if (url) {
@@ -152,7 +165,7 @@ function AskForm() {
     setBusy(false);
     const code = (res.data as { error?: string }).error;
     if (code === "reader_unavailable") setDraft((d) => ({ ...d, readerId: null }));
-    setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" ? code : code === "email_not_verified" ? "verify" : code?.startsWith("guidance_") ? "guidance" : "failed");
+    setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" || code === "oracle_off" || code === "no_oracle_readers" ? code : code === "email_not_verified" ? "verify" : code?.startsWith("guidance_") ? "guidance" : "failed");
   }
 
   const spreadButton = (s: "one" | "three") => {
@@ -167,7 +180,7 @@ function AskForm() {
         onClick={() => setDraft((d) => ({ ...d, spread: s }))}
         className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm ${on ? "bg-accent font-semibold text-night" : "text-haze"}`}
       >
-        <span>{t(s === "one" ? "app.ask.spread_one" : "app.ask.spread_three")}</span>
+        <span>{t(s === "one" ? "app.ask.spread_one" : oracle ? "app.oracle.three_title" : "app.ask.spread_three")}</span>
         {p !== null ? <span className={`text-xs ${on ? "font-medium" : "text-muted"}`}>{formatMoney(p, data.currency)}</span> : null}
       </button>
     );
@@ -183,11 +196,21 @@ function AskForm() {
       ) : null}
       {soft ? (
         <p role="alert" className="m-0 text-sm text-error">
-          {refused === "verify" ? t("app.ask.verify_email") : refused === "reader_unavailable" ? t("app.ask.reader_unavailable") : refused === "guidance" ? t("app.guidance.ask_refused") : t("app.common.went_wrong")}
+          {refused === "verify"
+            ? t("app.ask.verify_email")
+            : refused === "reader_unavailable"
+              ? t("app.ask.reader_unavailable")
+              : refused === "guidance"
+                ? t("app.guidance.ask_refused")
+                : refused === "oracle_off"
+                  ? t("app.oracle.off")
+                  : refused === "no_oracle_readers"
+                    ? t("app.oracle.ask_no_readers")
+                    : t("app.common.went_wrong")}
         </p>
       ) : null}
       <button type="button" className="btn-primary" disabled={!canPay} onClick={() => void pay()} aria-busy={busy || undefined}>
-        {busy ? t("app.ask.paying") : isReader && draft.pickedBy === "reader" ? t("app.ask.pay_only", { price: priceText }) : t("app.ask.pay", { price: priceText })}
+        {busy ? t("app.ask.paying") : isReader && pickedBy === "reader" ? t("app.ask.pay_only", { price: priceText }) : t("app.ask.pay", { price: priceText })}
       </button>
       <p className="m-0 text-center text-xs leading-relaxed text-muted lg:text-left">{isReader ? t("app.ask.reader_privacy") : t("app.ask.pay_note")}</p>
     </div>
@@ -206,6 +229,12 @@ function AskForm() {
       ) : null}
       <div className="grid gap-5 lg:grid-cols-2">
         <section aria-label={t("app.ask.form_title")} className="panel flex flex-col gap-5 p-5 lg:p-6">
+          {modes.length > 1 ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-haze">{t("app.read.label")}</span>
+              <ReadModeRow t={t} modes={modes} mode={mode} onPick={(m) => (setDraft((d) => ({ ...d, mode: m })), setRefused(null))} />
+            </div>
+          ) : null}
           <div className="flex flex-col gap-2">
             <label htmlFor="ask-q" className="text-sm font-medium text-haze">
               {t("app.ask.question_label")}
@@ -234,22 +263,24 @@ function AskForm() {
             <Choice
               name="who"
               on={isReader}
-              disabled={!reader}
+              disabled={!reader || readerClosed}
               onSelect={() => (setDraft((d) => ({ ...d, kind: "reader" })), setRefused(null))}
               title={t("app.ask.reader_title")}
               aside={reader?.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours })}
             >
               {isReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ask.reader_choice_text")}</span> : null}
+              {readerClosed ? <span className="text-sm leading-relaxed text-haze">{t("app.oracle.ask_no_readers")}</span> : null}
             </Choice>
           </fieldset>
           {isReader && reader.readers.length ? (
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
               <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.which_reader")}</legend>
-              <ReaderButton on={chosen === null} onClick={() => setDraft((d) => ({ ...d, readerId: null }))} mark={<Star />} name={t("app.ask.any_reader")} text={t("app.ask.any_reader_text")} focus={[]} />
+              <ReaderButton on={chosen === null} onClick={() => setDraft((d) => ({ ...d, readerId: null }))} mark={<Star />} name={t(oracle ? "app.oracle.ask_any_reader" : "app.ask.any_reader")} text={t(oracle ? "app.oracle.ask_any_reader_text" : "app.ask.any_reader_text")} focus={[]} />
               {reader.readers.map((r) => (
                 <div key={r.id} className="flex flex-col gap-1">
                   <ReaderButton
                     on={chosen === r.id}
+                    tarotOnly={oracle && !r.readsOracle}
                     onClick={() => (setDraft((d) => ({ ...d, readerId: r.id })), setRefused(null))}
                     mark={r.displayName.slice(0, 1).toUpperCase()}
                     name={r.displayName}
@@ -257,7 +288,7 @@ function AskForm() {
                     text={r.bio}
                     focus={r.focus}
                     languages={r.languages}
-                    oracle={Boolean(gOffer?.offered) && r.readsOracle}
+                    oracle={(Boolean(gOffer?.offered) || oracle) && r.readsOracle}
                   />
                   {r.rating ? (
                     <button type="button" className="min-h-11 self-start px-1 text-sm text-accent underline-offset-4 hover:underline" onClick={() => setReviewsOf(r)}>
@@ -270,7 +301,7 @@ function AskForm() {
               <span className="text-xs text-muted">{t("app.ask.readers_note")}</span>
             </fieldset>
           ) : null}
-          {isReader ? (
+          {isReader && !oracle ? (
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
               <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.who_picks")}</legend>
               <div className="grid grid-cols-2 gap-2">
@@ -292,17 +323,17 @@ function AskForm() {
               {spreadButton("one")}
               {spreadButton("three")}
             </div>
+            {oracle ? <span className="text-xs text-haze">{t("app.oracle.ask_price_note")}</span> : null}
             <span className="text-xs text-muted">{t("app.ask.currency_note")}</span>
           </div>
+          {oracle ? <p data-testid="ask-oracle-note" className="m-0 rounded-xl border border-gold/25 bg-ink px-3.5 py-3 text-[13px] leading-relaxed text-haze">{t(isReader ? "app.oracle.ask_reader_note" : "app.oracle.ask_ai_note")}</p> : null}
           {gMode ? (
             <AskGuidance
               t={t}
               mode={gMode}
               readerName={chosenReader?.displayName ?? ""}
-              on={gOn}
               role={gRole}
-              onToggle={(on) => setDraft((d) => ({ ...d, guidanceOn: on, guidanceRole: gRole }))}
-              onRole={(r) => setDraft((d) => ({ ...d, guidanceOn: true, guidanceRole: r }))}
+              onRole={(r) => setDraft((d) => ({ ...d, guidanceRole: r }))}
             />
           ) : null}
           {isReader ? (
@@ -320,7 +351,8 @@ function AskForm() {
           <dl className="m-0 hidden lg:block">
             {[
               [t("app.ask.summary_by"), isReader ? (reader.readers.find((r) => r.id === chosen)?.displayName ?? t("app.ask.summary_by_reader")) : t("app.ask.summary_by_ai")],
-              [t("app.ask.summary_spread"), t(draft.spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
+              ...(modes.length > 1 ? [[t("app.read.label"), t(`app.read.${mode}`)]] : []),
+              [t("app.ask.summary_spread"), t(oracle ? (draft.spread === "one" ? "app.oracle.ask_summary_one" : "app.oracle.ask_summary_three") : draft.spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
               ...(gMode ? [[t("app.guidance.title"), !withGuidance ? t("app.guidance.none") : gRole === "both" ? t(isReader ? "app.guidance.ask_summary_two" : "app.guidance.both") : isReader ? t("app.guidance.ask_summary_reader") : t(gRole === "theme" ? "app.guidance.theme" : "app.guidance.advice")]] : []),
               [t("app.ask.summary_time"), isReader ? t("app.ask.summary_reader_time", { hours }) : t("app.ask.summary_time_value")],
               [t("app.ask.summary_price"), priceText]
@@ -358,14 +390,15 @@ export function Choice({ name, on, onSelect, title, aside, disabled, compact, ch
 // Each language named in itself, as on the language switch.
 const LANGUAGE_NAMES: Record<string, string> = { en: "English", zh: "中文" };
 
-export function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [], oracle = false }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[]; oracle?: boolean }) {
+export function ReaderButton({ on, onClick, mark, name, rating, text, focus, languages = [], oracle = false, tarotOnly = false }: { on: boolean; onClick: () => void; mark: React.ReactNode; name: string; rating?: string; text: string; focus: string[]; languages?: string[]; oracle?: boolean; /** An Oracle reading: this reader reads tarot only, so can't be chosen (board W6). */ tarotOnly?: boolean }) {
   const { t } = useSession();
   return (
     <button
       type="button"
       aria-pressed={on}
+      disabled={tarotOnly}
       onClick={onClick}
-      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/20"}`}
+      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${tarotOnly ? "cursor-not-allowed border-dashed border-accent/20 opacity-55" : on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/20"}`}
     >
       <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-accent text-night" : "bg-[#16203A] text-accent"}`}>
         {mark}
@@ -375,6 +408,7 @@ export function ReaderButton({ on, onClick, mark, name, rating, text, focus, lan
           <span className="font-semibold">{name}</span>
           {oracle ? <span className="rounded-full border border-gold/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-gold">{t("app.guidance.ask_oracle_tag")}</span> : null}
         </span>
+        {tarotOnly ? <span className="text-[13px] text-haze">{t("app.oracle.ask_tarot_only")}</span> : null}
         {rating ? <span className="text-xs text-accent">{rating}</span> : null}
         {text ? <span className="text-[13px] leading-relaxed text-haze">{text}</span> : null}
         {languages.length ? <span className="text-xs text-haze">{t("app.ask.reads_in", { languages: languages.map((l) => LANGUAGE_NAMES[l] ?? l).join(" · ") })}</span> : null}

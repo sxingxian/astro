@@ -38,9 +38,11 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
   const [refused, setRefused] = useState<Refused>(why === "support" || why === "paused" || why === "limit" || why === "verify" || why === "failed" ? why : null);
   const { reading, options } = data;
   const art = useMarseilleArt(reading.deck === "astro_marseille") ?? undefined; // already loaded by the page
-  const price = options.prices[reading.spread === "one" ? "one" : "three"]; // a seasonal spread costs as Three pairs
+  // An own oracle deck's log (spec 2026-12-20 §8) costs as one card (1 card) or three (2–3); a seasonal spread as Three pairs.
+  const typed = reading.spread === "oracle_own" ? (data.oracleCards ?? []) : null;
+  const price = options.prices[typed ? (typed.length > 1 ? "three" : "one") : reading.spread === "one" ? "one" : "three"];
   const priceText = price === null ? "" : formatMoney(price, options.currency);
-  const spreadName = reading.spread === "season" ? seasonName(kindOf(reading.season), t) : t(reading.spread === "one" ? "app.journal.one" : "app.journal.three");
+  const spreadName = typed ? t("app.journal.oracle_own") : reading.spread === "season" ? seasonName(kindOf(reading.season), t) : t(reading.spread === "one" ? "app.journal.one" : "app.journal.three");
   const state = refused === "verify" || refused === "failed" ? null : (refused ?? (options.state === "open" ? null : options.state));
   const q = question.trim();
   const canPay = !busy && !state && price !== null; // the question is optional: none gets a general reading
@@ -66,9 +68,16 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
       <div className="flex flex-col gap-2">
         <span className="eyebrow">{base === "season" ? spreadName : t("app.own.ask_cards", { spread: spreadName })}</span>
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-          {cards.map((c) => (
-            <li key={c.cardId}><CardFace locale={t.locale} id={c.cardId} size="sm" reversed={c.orientation === "reversed"} className="!h-20 !w-[52px]" deck={deckFace(t, reading.deck, c.cardId, art)} /></li>
-          ))}
+          {typed
+            ? typed.map((c, i) => (
+                <li key={i} className="flex items-center gap-2 rounded-xl border border-gold/25 bg-ink px-2.5 py-1.5">
+                  <span aria-hidden="true" className="oracle-back block h-8 w-[21px] flex-none rounded-[3px]" />
+                  <span className="text-sm">{c.cardName}</span>
+                </li>
+              ))
+            : cards.map((c) => (
+                <li key={c.cardId}><CardFace locale={t.locale} id={c.cardId} size="sm" reversed={c.orientation === "reversed"} className="!h-20 !w-[52px]" deck={deckFace(t, reading.deck, c.cardId, art)} /></li>
+              ))}
         </ul>
       </div>
 
@@ -92,7 +101,7 @@ function OwnAskForm({ id, data, base }: { id: string; data: OwnDrawData; base: "
               <span>{t("app.own.price_row", { spread: spreadName })}</span>
               <span>{priceText}</span>
             </div>
-            <p className="m-0 border-t border-accent/10 py-2.5 text-[13px] leading-relaxed text-haze">{t(base === "season" ? "app.season.ask_note" : "app.own.ask_note")}</p>
+            <p className="m-0 border-t border-accent/10 py-2.5 text-[13px] leading-relaxed text-haze">{t(base === "season" ? "app.season.ask_note" : typed ? "app.own.oracle_ask_note" : "app.own.ask_note")}</p>
           </div>
           {refused ? <p role="alert" className="m-0 text-sm text-error">{refused === "verify" ? t("app.ask.verify_email") : t("app.common.went_wrong")}</p> : null}
           <button type="submit" className="btn-primary" disabled={!canPay}>{busy ? t("app.ask.paying") : t("app.ask.pay_only", { price: priceText })}</button>

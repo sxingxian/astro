@@ -19,6 +19,7 @@ type T = ReturnType<typeof useSession>["t"];
 type Draft = { paragraphs: string[]; closing: string };
 const SAVE_EVERY_MS = 5_000;
 const POSITIONS = ["app.draw.past", "app.draw.present", "app.draw.future"] as const;
+const ORACLE_THREE = ["app.oracle.keep", "app.oracle.release", "app.oracle.embrace"] as const;
 // A Zi Wei request's chart and birth details: its own chunk (it brings the chart engine), loaded only for Zi Wei.
 const DeskZiwei = lazy(() => import("../ziwei/DeskZiwei"));
 
@@ -43,7 +44,7 @@ export default function DeskWritePage() {
     <div data-page className="flex flex-col gap-5">
       {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
       <div className="flex flex-col gap-1.5">
-        <span className="eyebrow">{view.ziwei ? `${view.ziwei.number} · 紫微斗数` : `${view.firstName} · ${spreadOf(t, view.spread ?? "one")}`}</span>
+        <span className="eyebrow">{view.ziwei ? `${view.ziwei.number} · 紫微斗数` : `${view.firstName} · ${spreadOf(t, view.spread ?? "one", view.oracle)}`}</span>
         <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">{view.question ? `“${view.question}”` : view.ziwei ? t(`app.chart.ask_name_${view.ziwei.scope}`) : ""}</h1>
       </div>
       {view.ziwei ? (
@@ -182,8 +183,19 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
   );
 }
 
-/** The cards with Astro's meanings; for Three pairs, grouped by position. */
-function Cards({ cards, t }: { cards: DrawnForPrompt[]; t: T }) {
+/** An Oracle three position's name and line (Keep: what is already serving you). */
+const ORACLE_POSITION = { keep: ["app.oracle.keep", "app.oracle.keep_lens"], release: ["app.oracle.release", "app.oracle.release_lens"], embrace: ["app.oracle.embrace", "app.oracle.embrace_lens"] } as const;
+const positionLabel = (t: T, p: DrawnForPrompt["position"]) => {
+  if (p === "keep" || p === "release" || p === "embrace") return `${t(ORACLE_POSITION[p][0])} · ${t(ORACLE_POSITION[p][1])}`;
+  const i = ["past", "present", "future"].indexOf(p);
+  return i >= 0 ? t(POSITIONS[i]!) : null;
+};
+
+/**
+ * The cards with Astro's meanings; for Three pairs, grouped by position. An Oracle reading's (board W9): each card in
+ * its position, "Drawn by Alex · Astro Oracle · upright", and Astro's message.
+ */
+function Cards({ cards, t, firstName }: { cards: DrawnForPrompt[]; t: T; firstName: string }) {
   const groups = cards.reduce<DrawnForPrompt[][]>((g, c) => {
     const last = g[g.length - 1];
     if (last && last[0]!.position === c.position && c.position !== "single") last.push(c);
@@ -195,11 +207,12 @@ function Cards({ cards, t }: { cards: DrawnForPrompt[]; t: T }) {
       <h2 id="cards-h" className="m-0 text-sm font-semibold text-haze">{t("app.desk.cards_title")}</h2>
       {groups.map((g, i) => (
         <div key={i} className="flex flex-col gap-1.5 border-b border-accent/10 pb-3 last:border-0 last:pb-0">
-          {g[0]!.position !== "single" ? <span className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{t(POSITIONS[["past", "present", "future"].indexOf(g[0]!.position)]!)}</span> : null}
+          {g[0]!.position !== "single" ? <span className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{positionLabel(t, g[0]!.position)}</span> : null}
           {g.map((c) => (
             <p key={c.cardId} className="m-0 text-[13px] leading-relaxed text-haze">
               <strong className="text-moon">{c.name}</strong>
-              {c.orientation === "reversed" ? `, ${t("app.desk.reversed")}` : ""}. <span className="text-muted">{t("app.desk.meaning")}:</span> {c.meaning}
+              {c.oracle ? <span className="block text-xs text-muted">{t("app.oracle.desk_drawn", { name: firstName })}</span> : c.orientation === "reversed" ? `, ${t("app.desk.reversed")}. ` : ". "}
+              <span className="text-muted">{t(c.oracle ? "app.oracle.desk_message" : "app.desk.meaning")}:</span> {c.meaning}
             </p>
           ))}
         </div>
@@ -372,7 +385,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
         </span>
         <Notes view={view} t={t} />
         {draft.paragraphs.map((p, i) => {
-          const label = three && i < 3 ? t(POSITIONS[i]!) : t("app.desk.paragraph", { n: String(i + 1) });
+          const label = three && i < 3 ? (view.oracle ? t(ORACLE_THREE[i]!) : t(POSITIONS[i]!)) : t("app.desk.paragraph", { n: String(i + 1) });
           const pair = pairs[i];
           return (
             <div key={i} className="flex flex-col gap-1.5">
@@ -410,7 +423,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
       </form>
       {/* The cards come first on a phone, so the reader sees them before writing. */}
       <div className="order-first flex flex-col gap-4 lg:sticky lg:top-6 lg:order-none">
-        {view.cards.length ? <Cards cards={view.cards} t={t} /> : null}
+        {view.cards.length ? <Cards cards={view.cards} t={t} firstName={view.firstName} /> : null}
         {view.guidance ? <DeskGuidance view={view} role={role} onRole={(r) => (setRole(r), setProblem(null))} /> : null}
       </div>
     </div>
@@ -464,7 +477,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
             <p className="m-0 font-display text-lg text-accent">{view.reply.closing}</p>
           </section>
         ) : null}
-        {view.cards.length ? <Cards cards={view.cards} t={t} /> : null}
+        {view.cards.length ? <Cards cards={view.cards} t={t} firstName={view.firstName} /> : null}
         {view.guidance ? <DeskGuidance view={view} role={view.guidance.role} /> : null}
       </div>
     </div>

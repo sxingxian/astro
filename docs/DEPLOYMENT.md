@@ -1711,7 +1711,60 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 2. Tap **Share this month** and check that the preview lights the palace named in the reading.
 3. Tick **Include the month's lines**, then switch to **Square**. Both should still fit inside the image.
 
-## 71. Three ways to read, Part D (oracle cards on the landing site)
+## 70. Zi Wei: an all-English choice for the month's share image
+
+> **Why:** owner, 20 Dec, "Both": keep the Chinese look, and offer an all-English image.
+
+- **In English, the "Share your month" sheet has a new tick, "Chinese names".** It's on by default, which keeps the image as it is.
+- **Turning it off** puts English names in front, with the Chinese small underneath:
+  - **Career** (官禄) in the lit box;
+  - **Month 11** (冬月) in the middle;
+  - "My month · Zi Wei Dou Shu" at the top.
+- The 禄 and 忌 tags stay, since their English names are written beside them.
+- **Long names** like "Inner life" or "Leap month 11" shrink to fit.
+- **In 中文** there's no tick and nothing changes.
+- New wording keys: `app.share.zw_cn`, `zw_cn_note`, `zw_label_plain`, `zw_month_short`, `zw_month_short_leap`. No migration, nothing to set.
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**.
+
+**Check afterwards:**
+1. In English, open **Chart**, then **Share this month**.
+2. Untick **Chinese names**. The preview should say "Career" and "Month 11".
+
+## 71. Three ways to read, Part C (paid Oracle readings)
+
+> **Why:** spec `docs/spec/2026-12-20-three-ways-design.md` §7, §8, §11, §17, boards W6 and W9. Oracle readings can now be bought: an AI or a real reader reads Astro Oracle cards on their own, and AI can read a draw logged from the person's own oracle deck.
+
+**How it works, in short**
+
+- **Ask → Read with:** **Tarot · Oracle · Tarot + Oracle** (only the ways you offer). It replaces the old "Add a guidance card" switch: Tarot + Oracle is a tarot reading with guidance cards. Ask remembers the last choice; Today's switch isn't changed by it.
+- **Oracle:** One card or Oracle three (Keep · Release · Embrace), at the **same price** as a tarot reading of the same spread (no new prices). The person always draws the cards; they are always upright. No guidance card.
+- **Real readers:** "Any oracle reader" and readers with **I read oracle cards** on. Tarot-only readers are shown greyed. If no oracle reader is taking requests, only the AI reading is offered, and the payment is refused if tried.
+- **The Desk:** an Oracle request names its spread, shows each card in its position with "Drawn by Alex · Astro Oracle · upright" and Astro's message.
+- **Your own oracle deck:** Log a draw → Oracle now has **Who reads it: Myself · AI reading**, and the draw's page offers the AI reading. One card costs as One card, two or three as Three pairs. The AI reads only the card names and the person's own words.
+- **Portal:** Orders shows "Oracle · One card" or "Oracle · Oracle three" and has a **Service** filter (Tarot · Oracle · Zi Wei). Assigning an Oracle request greys out tarot-only readers. The dashboard adds **Oracle readings** (and how many tarot readings had guidance cards), counts only.
+- Emails say "Oracle card" or "Oracle three". Challenge this reading works on Oracle readings at the existing challenge price.
+- Migration `0046_paid_oracle`: `oracle` allowed as a paid reading's service (the person always draws its cards), Ask's remembered way to read, and a guard so a paid Oracle reading never carries a guidance card.
+- **New portal wording:** **Portal → Text → Three ways to read** (13 new lines) and **Text → Emails → Reading ready** (2 new lines), English and 中文.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes, all in the browser):**
+
+1. Wait until **Workers & Pages → astro-api** and **astro-admin** both show **Success** under Deployments.
+2. **Portal → Text → Three ways to read**: read the new Ask, Desk and Log lines (they start "Ask:", "Desk:" and "Own oracle deck") in English and 中文; **Publish** any edits. Do the same for **Emails → Reading ready** ("Spread name: oracle card", "Spread name: Oracle three").
+3. Oracle readings follow the switch you already have: **Portal → Site settings → Offer oracle readings**. With it off, Ask shows no Oracle; own oracle deck logs can still be read by AI.
+
+**Check afterwards (in the app, signed in, with Offer oracle readings on):**
+
+1. **Ask → Read with → Oracle → Oracle three → AI reading**: pay with a test card, draw three cards (Keep, Release, Embrace), and the reading arrives with the three oracle cards above it.
+2. **Ask → Oracle → A real reader**: tarot-only readers are greyed with "Reads tarot only"; an oracle reader can be chosen.
+3. **Journal → Log a draw → Oracle**: type two cards, choose **AI reading**, pay; the reading shows your two cards and their words.
+4. **Portal → Orders → Service: Oracle** lists these readings.
+
+**Workers Free:** no new requests. A paid Oracle reading seals one 52-card shuffle at payment, the same cost as the Oracle three draw already measured (1.7 ms median CPU).
+
+## 72. Three ways to read, Part D (oracle cards on the landing site)
 
 > **Why:** spec `docs/spec/2026-12-20-three-ways-design.md` §18. The landing site gets an Oracle cards page in English and Chinese, and Oracle becomes its own way on the home page.
 
@@ -1724,7 +1777,7 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 - The sitemap lists the new pages, and search engines that take IndexNow are told on the next landing deploy, as for the other pages. New share images for the page in both languages.
 - **New portal wording:** **Portal → Text → Landing → Oracle cards page** (33 lines), **Three ways** (5 lines for the Oracle step, plus "Four ways to read"), and **Header** ("Menu: oracle cards"), English and 中文.
 
-**Before "merge":** nothing. Merge Part C (#162) first: these notes are numbered after its §70.
+**Before "merge":** nothing. Merge Part C (#162) first: these notes are numbered after its §71.
 
 **After the merge (about 5 minutes, all in the browser):**
 

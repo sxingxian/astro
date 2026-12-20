@@ -8,15 +8,19 @@ import { LocalTime } from "../audit/LocalTime";
 import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
-/** What was bought: a tarot spread, or a Zi Wei reading and its scope. */
-const what = (o: { spread: "one" | "three" | null; service: "tarot" | "ziwei"; ziweiScope: "decade" | "year" | "question" | null }) =>
-  o.service === "ziwei" ? `Zi Wei · ${o.ziweiScope === "decade" ? "decade" : o.ziweiScope === "year" ? "this year" : "a question"}` : o.spread === "three" ? "Three pairs" : "One card";
+/** What was bought: a tarot spread, an Oracle reading (spec 2026-12-20 §10), or a Zi Wei reading and its scope. */
+const what = (o: { spread: "one" | "three" | null; service: "tarot" | "ziwei" | "oracle"; ziweiScope: "decade" | "year" | "question" | null }) =>
+  o.service === "ziwei"
+    ? `Zi Wei · ${o.ziweiScope === "decade" ? "decade" : o.ziweiScope === "year" ? "this year" : "a question"}`
+    : o.service === "oracle"
+      ? o.spread === "three" ? "Oracle · Oracle three" : "Oracle · One card"
+      : o.spread === "three" ? "Three pairs" : "One card";
 
 export interface OrderView {
   id: string;
   email: string;
   spread: "one" | "three" | null;
-  service: "tarot" | "ziwei";
+  service: "tarot" | "ziwei" | "oracle";
   ziweiScope: "decade" | "year" | "question" | null;
   currency: string;
   amountMinor: number;
@@ -142,7 +146,7 @@ export function OrdersTable({ orders: initial, statusLabels, canRefund, canAssig
               <select id="assign-reader" className="input" required value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">Choose a reader</option>
                 {readers.filter((r) => r.id !== current.readerId).map((r) => {
-                  const tarotOnly = Boolean(current.guidance) && !r.readsOracle;
+                  const tarotOnly = (Boolean(current.guidance) || current.service === "oracle") && !r.readsOracle;
                   const noZiwei = current.service === "ziwei" && !r.readsZiwei;
                   return <option key={r.id} value={r.id} disabled={tarotOnly || noZiwei}>{noZiwei ? `${r.name} (not approved for Zi Wei)` : tarotOnly ? `${r.name} (reads tarot only)` : r.name}</option>;
                 })}

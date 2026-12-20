@@ -23,6 +23,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const when = range === "today" ? "today" : "in 7 days";
   const tiles = [
     { label: `Readings ${when}`, value: n(c.readings), note: `${n(c.readingsOne)} one card · ${n(c.readingsThree)} three pairs` },
+    { label: `Oracle readings ${when}`, value: n(c.readingsOracle), note: `${n(c.readingsWithOracle)} tarot readings with guidance cards` },
     { label: "New accounts", value: n(c.signUps), note: `${n(c.signUpsTwoStep)} turned on 2-step sign-in` },
     { label: "Active people", value: n(c.activePeople), note: "Signed in and started a reading" },
     { label: "Check-ins answered", value: n(c.checkInsAnswered), note: "Skipped check-ins aren't counted" }

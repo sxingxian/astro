@@ -1,5 +1,5 @@
 import { rowsOf, sql, type Db } from "@astro/db";
-import { can, getSettings, HttpError, readerAssignedEmail, readerReassignedEmail, type AuditEntry, type EmailT, type Mail, type Role } from "@astro/server";
+import { can, emailSpread, getSettings, HttpError, readerAssignedEmail, readerReassignedEmail, type AuditEntry, type EmailT, type Mail, type Role } from "@astro/server";
 
 export interface AssignDeps {
   sendMail: (m: Mail) => Promise<void>;
@@ -35,9 +35,10 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
   const [before] = rowsOf<{ reader_id: string | null; user_id: string }>(await db.execute(sql`select reader_id, user_id from paid_reading where id = ${readingId}::uuid and kind = 'reader'`));
   if (!before) throw new HttpError(404, "not_found");
   if (before.user_id === readerId) throw new HttpError(422, "not_a_reader");
-  // A reading with a guidance card only goes to a reader who reads oracle cards (spec 2026-12-09 §6.4).
+  // A reading with a guidance card, or an Oracle reading, only goes to a reader who reads oracle cards (spec 2026-12-09 §6.4, 2026-12-20 §7).
   const [fit] = rowsOf<{ ok: boolean; ziwei: boolean }>(
-    await db.execute(sql`select not exists (select 1 from guidance_card g where g.paid_reading_id = ${readingId}::uuid)
+    await db.execute(sql`select (not exists (select 1 from guidance_card g where g.paid_reading_id = ${readingId}::uuid)
+        and not exists (select 1 from paid_reading o where o.id = ${readingId}::uuid and o.service = 'oracle'))
       or coalesce((select reads_oracle from reader_profile where user_id = ${readerId}), false) as ok,
       (select service = 'ziwei' from paid_reading where id = ${readingId}::uuid)
         and not coalesce((select reads_ziwei and ziwei_approved_at is not null from reader_profile where user_id = ${readerId}), false) as ziwei`)
@@ -48,7 +49,7 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
 
   const { reader_hold_hours: hours } = await getSettings(db, ["reader_hold_hours"] as const);
   const hold = new Date(now.getTime() + hours * H).toISOString();
-  const [moved] = rowsOf<{ spread: "one" | "three" | null; service: "tarot" | "ziwei"; first_name: string }>(
+  const [moved] = rowsOf<{ spread: "one" | "three" | null; service: "tarot" | "ziwei" | "oracle"; first_name: string }>(
     await db.execute(sql`
       update paid_reading r set
         status = case when r.status = 'follow_up' then 'follow_up'
@@ -69,7 +70,7 @@ export async function assignReading(db: Db, deps: AssignDeps, staff: Staff, read
   const send = (m: Mail) => deps.sendMail(m).catch(() => console.error("astro-admin: assign email not sent", readingId));
   // A Zi Wei request carries its number, never the person's name.
   const ziwei = moved.service === "ziwei";
-  await send(readerAssignedEmail(reader.email, ziwei ? `ZW-${readingId.replace(/-/g, "").slice(0, 4).toUpperCase()}` : moved.first_name || "Someone", ziwei ? "ziwei" : (moved.spread ?? "one"), `${deps.appUrl}/desk`, deps.emailT));
+  await send(readerAssignedEmail(reader.email, ziwei ? `ZW-${readingId.replace(/-/g, "").slice(0, 4).toUpperCase()}` : moved.first_name || "Someone", emailSpread(moved.service, moved.spread), `${deps.appUrl}/desk`, deps.emailT));
   if (before.reader_id && before.reader_id !== readerId) {
     const [prev] = rowsOf<{ email: string }>(await db.execute(sql`select email from "user" where id = ${before.reader_id}`));
     if (prev) await send(readerReassignedEmail(prev.email, deps.emailT));

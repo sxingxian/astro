@@ -332,6 +332,40 @@ Where the build is simpler than, or differs from, the plan above:
 - **Deployment steps:** DEPLOYMENT §68 (§66 went to Zi Wei E6, §67 to Numbers patterns). Migration
   `0045_guidance_both` (0044 went to Numbers patterns).
 
+## 17. As built (Part C, paid Oracle, 20 Dec 2026)
+
+- **`paid_reading.service` = `oracle`** (migration `0046_paid_oracle`): spread `one`/`three` at the existing AI or
+  reader price; its draw is `oracle_one`/`oracle_three` on `astro_oracle`, sealed at payment, all upright. The check
+  keeps `picked_by = person`, and the oracle no-guidance trigger now also refuses a guidance card on a paid Oracle
+  reading. No `paid_reading.guidance_count` (Part B used role `both` instead).
+- **Ask (W6):** Read with **Tarot · Oracle · Tarot + Oracle** (only the ways offered). It replaces the "Add a guidance
+  card" switch: Tarot + Oracle is the guidance card, Tarot has none. Oracle shows One card · Oracle three, "The same
+  price as a tarot reading of the same spread", no Who picks (the person draws), and no guidance row.
+  `user.paid_read_mode` (`tarot`/`oracle`) remembers Oracle for the next Ask; Tarot + Oracle is still remembered by
+  Ask's guidance choice. Today's switch is untouched.
+- **Readers:** Any oracle reader, and readers tagged Reads oracle cards; tarot-only readers are shown greyed with
+  "Reads tarot only". With no oracle reader taking requests, A real reader is disabled with "No oracle readers are
+  available right now", and the server refuses (`no_oracle_readers`); a chosen tarot-only reader is refused
+  (`reader_unavailable`). Queue, claims, routing and portal assignment all use the same oracle-reader rule as the
+  guidance card. A chosen reader who stops reading oracle cards before payment: released at once (`oracle_off`).
+- **Switch off:** new Oracle checkouts are refused (`oracle_off`); own oracle logs can still be read by AI.
+- **Prompts (§11):** oracle cards carry `oracle: astro | own`. The writer, both checkers, the reader screen and the
+  challenge switch to oracle wording: always upright, positions Keep (what is already serving you) · Release · Embrace,
+  reflect don't predict, 1–3 paragraphs for one card and 1–5 for three; an own deck's card is quoted data with the
+  person's own words as its only meaning. Chinese: 神谕卡 and the Chinese card names.
+- **Own oracle logs (§8):** Log a draw → Oracle gains Who reads it (Myself · AI reading); the draw page offers the AI
+  reading too. One card is priced as One card, two or three as Three pairs. Own-deck AI limits apply.
+- **Screens:** paid draw uses the oracle fan (`DrawOracle` with `paid`); the reading shows Astro Oracle faces with
+  Keep · Release · Embrace, or an own deck's typed cards; Journal's waiting list names Oracle readings; the Desk (W9)
+  names the spread, shows each card's position and line, "Drawn by Alex · Astro Oracle · upright" and Astro's message,
+  and labels the reply's paragraphs Keep · Release · Embrace.
+- **Emails** name "Oracle card" / "Oracle three". **Challenge this reading** works on Oracle readings at the
+  existing challenge price. **Download my data** marks `service: oracle`.
+- **Portal:** Orders shows "Oracle · One card" / "Oracle · Oracle three" with a Service filter (Tarot · Oracle ·
+  Zi Wei); assignment greys tarot-only readers; the dashboard adds Oracle readings and tarot readings with guidance
+  cards (counts only).
+- **Deployment steps:** DEPLOYMENT §71 (§69 and §70 went to the Zi Wei month share).
+
 ## 18. As built (Part D, landing, 20 Dec 2026)
 
 - **New pages:** `/oracle-cards/` and `/zh/oracle-cards/`, on the same service page template as Tarot, Guidance cards
@@ -346,4 +380,4 @@ Where the build is simpler than, or differs from, the plan above:
   each step's own picture. Its label reads "Four ways to read".
 - **Wording:** 33 lines for the new page (**Oracle cards page**), five for the new home step, one menu line, in
   English and 中文. The guidance cards page and home step now mention Both (Theme, Advice or Both).
-- **Deployment steps:** DEPLOYMENT §71 (after Part C's §70).
+- **Deployment steps:** DEPLOYMENT §72 (after Part C's §71).

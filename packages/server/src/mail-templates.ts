@@ -66,7 +66,10 @@ export function aiServiceDeletedEmail(to: string, details: { service: string; by
 }
 
 /** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
-export function readingReadyEmail(to: string, spread: "one" | "three" | "season" | "ziwei", day: Date, url: string, t: EmailT = defaultEmailT): Mail {
+/** The spread named in reading emails; an oracle reading (spec 2026-12-20 §7) names its own. */
+export type EmailSpread = "one" | "three" | "season" | "ziwei" | "oracle_one" | "oracle_three";
+
+export function readingReadyEmail(to: string, spread: EmailSpread, day: Date, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ready.title");
   const lines = [t("email.ready.line1", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }), t("email.ready.line2")];
   return { to, subject: t("email.ready.subject"), text: `${title}\n\n${lines.join("\n")}\n\n${url}\n`, html: layout(t, title, lines, { label: t("email.ready.button"), url }) };
@@ -137,16 +140,16 @@ function simple(t: EmailT, to: string, kind: ReaderMailKind, values: Record<stri
 
 /** Offers a reader a request. Only the person's first name and the spread; never the question or their email. */
 /** A spread's name inside a sentence: "one card" in lower case, but Zi Wei Dou Shu keeps its capitals. */
-const spreadInLine = (t: EmailT, spread: "one" | "three" | "ziwei") => (spread === "ziwei" ? t("email.ready.spread_ziwei") : t(`email.ready.spread_${spread}`).toLowerCase());
+const spreadInLine = (t: EmailT, spread: Exclude<EmailSpread, "season">) => (spread === "ziwei" ? t("email.ready.spread_ziwei") : t(`email.ready.spread_${spread}`).toLowerCase());
 
 /** `firstName`: for a Zi Wei request, its ZW- number (readers never see that person's name). */
-export const readerOfferedEmail = (to: string, firstName: string, spread: "one" | "three" | "ziwei", hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
+export const readerOfferedEmail = (to: string, firstName: string, spread: Exclude<EmailSpread, "season">, hours: number, url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_offered", { name: firstName, spread: spreadInLine(t, spread), hours: String(hours) }, url);
 /** Tells the person a real reader's reply is ready. Never includes the question or the reply. */
-export const readerReadyEmail = (to: string, spread: "one" | "three" | "ziwei", day: Date, url: string, t: EmailT = defaultEmailT): Mail =>
+export const readerReadyEmail = (to: string, spread: Exclude<EmailSpread, "season">, day: Date, url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_ready", { spread: t(`email.ready.spread_${spread}`), date: formatDay(day, t) }, url);
 /** A reading staff gave to this reader. First name and spread only. */
-export const readerAssignedEmail = (to: string, firstName: string, spread: "one" | "three" | "ziwei", url: string, t: EmailT = defaultEmailT): Mail =>
+export const readerAssignedEmail = (to: string, firstName: string, spread: Exclude<EmailSpread, "season">, url: string, t: EmailT = defaultEmailT): Mail =>
   simple(t, to, "reader_assigned", { name: firstName, spread: spreadInLine(t, spread) }, url);
 export const readerQueueDigestEmail = (to: string, count: number, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_digest", { count: String(count) }, url);
 export const readerHoldEndingEmail = (to: string, url: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "reader_hold_ending", {}, url);
@@ -164,3 +167,7 @@ export const ownerAiPausedEmail = (to: string, count: number, t: EmailT = defaul
 /** The day's AI spend reached the cap: what was spent and the cap. No question, no person. */
 export const ownerCapEmail = (to: string, spent: string, cap: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_ai_cap", { spent, cap });
 export const ownerProfileWaitingEmail = (to: string, readerName: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_profile_waiting", { name: readerName });
+
+/** The spread a paid reading's emails name: Zi Wei, an oracle spread, or the tarot spread. */
+export const emailSpread = (service: "tarot" | "ziwei" | "oracle", spread: "one" | "three" | null): Exclude<EmailSpread, "season"> =>
+  service === "ziwei" ? "ziwei" : service === "oracle" ? (spread === "three" ? "oracle_three" : "oracle_one") : (spread ?? "one");

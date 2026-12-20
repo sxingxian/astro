@@ -88,12 +88,22 @@ function Rows({ rows }: { rows: [string, string][] }) {
   );
 }
 
-/** The spread's name: a seasonal spread's own name when the reading is of one (priced as Three pairs). */
-const spreadName = (t: ReturnType<typeof useSession>["t"], s: "one" | "three", reading?: PaidView["reading"]) =>
-  reading?.spread === "season" ? seasonName(kindOf(reading.season), t) : t(s === "one" ? "app.ask.spread_one" : "app.ask.spread_three");
-/** Position names for sharing: a seasonal spread's, or Past, Present and Future. */
+/** The spread's name: a seasonal spread's own name when the reading is of one (priced as Three pairs); an Oracle reading's own. */
+const spreadName = (t: ReturnType<typeof useSession>["t"], s: "one" | "three", reading?: PaidView["reading"], service?: PaidView["service"]) =>
+  reading?.spread === "season"
+    ? seasonName(kindOf(reading.season), t)
+    : reading?.spread === "oracle_own"
+      ? t("app.journal.oracle_own")
+      : service === "oracle" || reading?.spread === "oracle_one" || reading?.spread === "oracle_three"
+        ? t(s === "one" ? "app.oracle.one_title" : "app.oracle.three_title")
+        : t(s === "one" ? "app.ask.spread_one" : "app.ask.spread_three");
+/** Position names for sharing: a seasonal spread's, Oracle three's, or Past, Present and Future. */
 const positionNames = (t: ReturnType<typeof useSession>["t"], reading: NonNullable<PaidView["reading"]>) =>
-  reading.spread === "season" ? positionsOf(kindOf(reading.season)).map((p) => positionName(p, t)) : [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")];
+  reading.spread === "season"
+    ? positionsOf(kindOf(reading.season)).map((p) => positionName(p, t))
+    : reading.spread === "oracle_three"
+      ? [t("app.oracle.keep"), t("app.oracle.release"), t("app.oracle.embrace")]
+      : [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")];
 
 function Confirming({ view }: { view: PaidView }) {
   const { t } = useSession();
@@ -108,7 +118,7 @@ function Confirming({ view }: { view: PaidView }) {
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.confirming_text")}</p>
       </div>
       <div className="w-full text-left">
-        <Rows rows={[[t("app.paid.row_question"), view.question || t("app.paid.general")], [t("app.paid.row_spread"), spreadName(t, view.spread, view.reading)], [t("app.paid.row_paid"), formatMoney(view.amount, view.currency)]]} />
+        <Rows rows={[[t("app.paid.row_question"), view.question || t("app.paid.general")], [t("app.paid.row_spread"), spreadName(t, view.spread, view.reading, view.service)], [t("app.paid.row_paid"), formatMoney(view.amount, view.currency)]]} />
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted">{t("app.paid.leave_note")}</p>
     </div>
@@ -176,7 +186,7 @@ function Progress({ view }: { view: PaidView }) {
   );
 }
 
-type Card = { label: string; id: string; reversed: boolean; clarifier?: string };
+type Card = { label: string; id: string; reversed: boolean; clarifier?: string; /** An Astro Oracle card, drawn with its dark face. */ oracle?: boolean };
 
 /** The drawn cards as the reading shows them: one card, or three positions with their clarifiers. */
 function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] {
@@ -186,6 +196,10 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
     const names = positionNames(t, view.reading);
     return (decks[0]?.cards ?? []).map((c, i) => ({ label: names[i] ?? "", ...named(c) }));
   }
+  if (view.reading?.spread === "oracle_one" || view.reading?.spread === "oracle_three") {
+    const names = view.reading.spread === "oracle_three" ? positionNames(t, view.reading) : [];
+    return (decks[0]?.cards ?? []).map((c, i) => ({ label: names[i] ?? "", id: c.cardId, reversed: false, oracle: true }));
+  }
   if (view.spread === "one") return (decks[0]?.cards ?? []).map((c) => ({ label: "", ...named(c) }));
   const majors = decks.find((d) => d.stage === "majors")?.cards ?? [];
   const minors = decks.find((d) => d.stage === "minors")?.cards ?? [];
@@ -194,15 +208,36 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
 }
 
 /** The drawn cards, drawn as the free readings draw them: the face turns over once, a reversed card lies upside down. */
-function CardRow({ cards, deck }: { cards: Card[]; deck?: CardDeck }) {
+function CardRow({ cards, deck, typed }: { cards: Card[]; deck?: CardDeck; /** An own oracle deck's typed cards: names only, no faces. */ typed?: PaidView["ownOracle"] }) {
   const { t } = useSession();
   const art = useMarseilleArt(deck === "astro_marseille") ?? undefined; // already loaded by the page
+  const oracle = useOracle(cards.some((c) => c.oracle));
+  if (typed?.length)
+    return (
+      <ol data-testid="paid-own-oracle" className="m-0 flex list-none flex-col gap-2 p-0">
+        {typed.map((c, i) => (
+          <li key={i} className="flex items-start gap-3 rounded-2xl border border-gold/25 bg-ink p-3">
+            <span aria-hidden="true" className="oracle-back flex h-[50px] w-[33px] flex-none items-center justify-center rounded-md font-mono text-[11px] text-gold">{i + 1}</span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-display text-lg leading-tight">{c.cardName}</span>
+              {c.message ? <span className="text-[13px] leading-relaxed text-haze">{c.message}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    );
   return (
     <ul className="m-0 flex list-none flex-wrap justify-between gap-4 p-0 lg:justify-start lg:gap-7">
       {cards.map((c, i) => (
         <li key={i} className="flex flex-col items-center gap-1.5">
           {c.label ? <span className="eyebrow">{c.label}</span> : null}
-          <FlipCard width={96} height={156} delay={i * 160}><CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, deck, c.id, art)} /></FlipCard>
+          <FlipCard width={96} height={156} delay={i * 160}>
+            {c.oracle ? (
+              oracle ? <oracle.Face id={c.id} size="sm" locale={t.locale} className="!h-full !w-full" /> : <span aria-hidden="true" className="oracle-back block h-full w-full rounded-lg" />
+            ) : (
+              <CardFace locale={t.locale} id={c.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, deck, c.id, art)} />
+            )}
+          </FlipCard>
           <span className="max-w-28 text-center text-[11px] text-haze">
             {c.reversed ? `${t("app.paid.reversed")}${c.clarifier ? " · " : ""}` : ""}
             {c.clarifier ? `+ ${c.clarifier}` : ""}
@@ -239,7 +274,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
       day={view.reading.localDay}
       hasQuestion
       hasLines={Boolean(text)}
-      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, guidance: shareGuidance(view.guidance, t), copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: view.ownOracle?.length ? view.ownOracle.map((c) => ({ name: null, cards: [{ name: c.cardName, reversed: false, dark: true }] })) : sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, guidance: shareGuidance(view.guidance, t), copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
     />
   );
 }
@@ -252,7 +287,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">
-          {day} · {t("app.journal.ai_reading")} · {spreadName(t, view.spread, view.reading)}
+          {day} · {t("app.journal.ai_reading")} · {spreadName(t, view.spread, view.reading, view.service)}
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question || t("app.paid.general")}</h1>
       </div>
@@ -260,7 +295,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
         {t("app.paid.checked_badge")} <a href="#how">{t("app.paid.how_link")}</a>
       </p>
       <PaidGuidance view={view} at="before" />
-      <CardRow cards={cards} deck={view.reading?.deck} />
+      <CardRow cards={cards} deck={view.reading?.deck} typed={view.ownOracle} />
       <PaidGuidance view={view} at="after" />
       <PaidShare view={view} text={view.draft?.paragraphs[0] ?? null} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -419,10 +454,10 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
   return (
     <div data-page className="mx-auto flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading) })}</span>
+        <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading, view.service) })}</span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight">“{view.question}”</h1>
       </div>
-      <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading) })} steps={steps} />
+      <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading, view.service) })} steps={steps} />
       <PaidGuidance view={view} at="after" />
       {view.deadlineAt ? (
         <p className="m-0 text-sm leading-relaxed text-haze">
@@ -459,12 +494,12 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">
-          {t("app.paid.read_by", { name })} · {day} · {spreadName(t, view.spread, view.reading)}
+          {t("app.paid.read_by", { name })} · {day} · {spreadName(t, view.spread, view.reading, view.service)}
         </span>
         <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
       </div>
       <PaidGuidance view={view} at="before" />
-      <CardRow cards={cards} deck={view.reading?.deck} />
+      <CardRow cards={cards} deck={view.reading?.deck} typed={view.ownOracle} />
       <PaidGuidance view={view} at="after" />
       <PaidShare view={view} text={view.reply?.paragraphs[0] ?? null} />
       {view.pickedBy === "reader" ? (

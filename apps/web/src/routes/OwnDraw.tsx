@@ -54,8 +54,8 @@ export default function OwnDrawPage() {
   // A log of the person's own oracle deck (spec 2026-12-20 §8): typed cards and their words, no meanings from Astro.
   const oracleOwn = reading.spread === "oracle_own";
   const typedCards = data.oracleCards ?? [];
-  // No AI reading of an own oracle deck yet (paid oracle readings come later); a seasonal spread costs as Three pairs.
-  const price = oracleOwn ? null : options.prices[reading.spread === "one" ? "one" : "three"];
+  // An own oracle deck's AI reading costs as one card (1 card) or three (2–3, spec 2026-12-20 §8); a seasonal spread as Three pairs.
+  const price = options.prices[oracleOwn ? (typedCards.length > 1 ? "three" : "one") : reading.spread === "one" ? "one" : "three"];
 
   const drawn = reading.spread === "one"
     ? [reading.decks[0]?.cards[0]].filter((c) => c !== undefined)

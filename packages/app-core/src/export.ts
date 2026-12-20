@@ -94,7 +94,7 @@ export async function exportPage(db: AnyDb, userId: string, part: ExportPart, cu
       date: r.localDay,
       kind: r.kind,
       // A Zi Wei reading has no spread: its service and what it read instead (decade, year or a question).
-      ...(r.service === "ziwei" ? { service: "ziwei", read: r.ziweiScope } : {}),
+      ...(r.service === "ziwei" ? { service: "ziwei", read: r.ziweiScope } : r.service === "oracle" ? { service: "oracle" } : {}),
       spread: r.spread,
       question: r.question,
       status: r.status,

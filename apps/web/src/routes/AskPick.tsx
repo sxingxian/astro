@@ -1,6 +1,7 @@
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { DrawOne } from "@/components/draw/DrawOne";
 import { DrawThree } from "@/components/draw/DrawThree";
+import { DrawOracle } from "@/components/draw/DrawOracle";
 import { postJson } from "@/lib/client";
 import { guidanceSlot } from "@/lib/draw/client";
 import { go } from "@/lib/go";
@@ -70,7 +71,13 @@ export default function AskPickPage() {
   const paid = { readingId: data.id, state: { sessionId: reading.sessionId, status: reading.status, deck: reading.deck, decks: reading.decks } };
   return (
     <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
-      {data.spread === "one" ? <DrawOne mode={config.turnstileMode} siteKey={config.turnstileSiteKey} paid={paid} /> : <DrawThree paid={paid} />}
+      {data.service === "oracle" ? (
+        <DrawOracle spread={data.spread === "three" ? "oracle_three" : "oracle_one"} paid={paid} />
+      ) : data.spread === "one" ? (
+        <DrawOne mode={config.turnstileMode} siteKey={config.turnstileSiteKey} paid={paid} />
+      ) : (
+        <DrawThree paid={paid} />
+      )}
     </div>
   );
 }

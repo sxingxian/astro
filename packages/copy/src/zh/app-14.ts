@@ -61,5 +61,10 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.share.zw_invite": "在自己的命盘里看这个月，免费",
   "app.share.zw_lines": "加入这个月的文字",
   "app.share.zw_lines_note": "重点、助力、留意，各取第一句",
-  "app.share.zw_private": "图片在你的手机上生成，只显示这个月的宫位，不会显示你的出生资料、名字或命盘的其他部分。"
+  "app.share.zw_private": "图片在你的手机上生成，只显示这个月的宫位，不会显示你的出生资料、名字或命盘的其他部分。",
+  "app.share.zw_cn": "中文名称",
+  "app.share.zw_cn_note": "关闭后图片全部用英文",
+  "app.share.zw_label_plain": "我的这个月 · 紫微斗数",
+  "app.share.zw_month_short": "{month}月",
+  "app.share.zw_month_short_leap": "闰{month}月"
 };

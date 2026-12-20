@@ -323,6 +323,13 @@
       "when": 1797765150195,
       "tag": "0045_guidance_both",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797773284472,
+      "tag": "0046_paid_oracle",
+      "breakpoints": true
     }
   ]
 }

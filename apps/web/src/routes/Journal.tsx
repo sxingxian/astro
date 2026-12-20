@@ -44,7 +44,7 @@ function ZiweiRow({ it, t }: { it: ZiweiJournalItem; t: T }) {
   );
 }
 
-type Waiting = { id: string; spread: "one" | "three"; question: string; status: string; kind: "ai" | "reader" };
+type Waiting = { id: string; spread: "one" | "three"; service?: "tarot" | "oracle" | "ziwei"; question: string; status: string; kind: "ai" | "reader" };
 type T = ReturnType<typeof useSession>["t"];
 
 /** A paid reading's status in the list (mockup P6). */
@@ -104,7 +104,7 @@ export default function JournalPage() {
               <li key={w.id}>
                 <a href={w.status === "picking" ? `/ask/${w.id}/pick` : `/ask/${w.id}`} className="panel flex h-full items-center gap-3.5 border-accent/40 p-3.5 text-moon no-underline">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-xs text-muted">{w.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · {w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
+                    <span className="text-xs text-muted">{w.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · {w.service === "oracle" ? t(w.spread === "one" ? "app.journal.oracle_one" : "app.journal.oracle_three") : w.spread === "one" ? t("app.journal.one") : t("app.journal.three")}</span>
                     <span className="truncate font-display text-xl leading-tight">{w.question || t("app.paid.general")}</span>
                   </div>
                   <Badge kind={badgeOf(w.status)} t={t} />

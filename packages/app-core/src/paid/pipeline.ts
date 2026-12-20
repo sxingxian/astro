@@ -1,7 +1,7 @@
 import { emailWording } from "../copy";
 import { captureReading } from "./capture";
 import { and, eq, schema, sql, type AnyDb } from "@astro/db";
-import { readerFlaggedEmail, readingReadyEmail, type Mail, type WorkersAi } from "@astro/server";
+import { emailSpread, readerFlaggedEmail, readingReadyEmail, type Mail, type WorkersAi } from "@astro/server";
 import { drawnCards, drawnGuidance, isOwnDeck } from "./cards";
 import { runChallengeStep } from "./challenge";
 import { checker1Prompt, checker2Prompt, revisePrompt, screenPrompt, writerPrompt } from "./prompts";
@@ -138,7 +138,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
     if (r.partner) return void (await tellPartner(db, deps.tellPartner, r.id, now));
     // Delivered: now the held card is charged (the sweep tries again if Stripe doesn't answer).
     await captureReading(deps, r.id, now);
-    if (r.email) await deps.mail(readingReadyEmail(r.email, ziwei ? "ziwei" : r.season ? "season" : (r.spread ?? "one"), new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}${ziwei ? "/chart/reading/" : "/ask/"}${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
+    if (r.email) await deps.mail(readingReadyEmail(r.email, r.season ? "season" : emailSpread(r.service, r.spread), new Date(`${r.readyDay}T12:00:00Z`), `${deps.appUrl}${ziwei ? "/chart/reading/" : "/ask/"}${r.id}`, await emailWording(db, r.locale))).catch(() => console.error("astro-api: reading-ready email not sent", r.id));
   }
 }
 
