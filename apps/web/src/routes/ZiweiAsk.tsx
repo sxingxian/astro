@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { localTimeZone, postJson } from "@/lib/client";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
-import { localToday, monthNow } from "../ziwei/compute";
+import { localToday, monthNow, readingDetail } from "../ziwei/compute";
 import { AskState, Choice, ReaderButton, Star } from "./Ask";
 
 // Z6: decade, this year or a question, read from the saved chart by AI (Part C2) or a real Zi Wei reader (Part D2).
@@ -73,7 +73,7 @@ export default function ZiweiAsk() {
     if (!now || (scope === "question" && !question.trim())) return;
     setBusy(true);
     setFailed(null);
-    const res = await postJson<{ url?: string; error?: string }>("/api/ziwei/checkout", { scope, question: scope === "question" ? question : "", timing: { decade: now.decade, year: now.year }, kind, readerId: byReader ? chosen : null });
+    const res = await postJson<{ url?: string; error?: string }>("/api/ziwei/checkout", { scope, question: scope === "question" ? question : "", timing: { decade: now.decade, year: now.year }, detail: chart ? readingDetail(chart, now.lunar.year) : null, kind, readerId: byReader ? chosen : null });
     if (res.ok && res.data.url) return window.location.assign(res.data.url);
     setBusy(false);
     const code = res.data.error;

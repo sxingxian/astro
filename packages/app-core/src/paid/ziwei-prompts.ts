@@ -1,5 +1,8 @@
 import { auxStarText, mainStarText, mutagenText, palaceText, starInPalaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, MAIN_STARS, MUTAGENS, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type Star } from "@astro/ziwei";
+import {
+  BOSHI_ZH, BRANCH_ZH, BRANCHES, CHANGSHENG_ZH, flyFrom, JIANGQIAN_ZH, laiyin, MAIN_STARS, MINOR_ZH, MOVING_ZH, MUTAGENS, selfMutagens, STEM_MUTAGENS, STEM_ZH, SUIQIAN_ZH,
+  type AuxStar, type Branch, type ChartPalace, type MovingStar, type Mutagen, type Star
+} from "@astro/ziwei";
 import type { Lang } from "./prompts";
 import type { Draft } from "./replies";
 import type { ZiweiScope, ZiweiSnapshot } from "./ziwei";
@@ -32,17 +35,34 @@ const starName = (lib: ZiweiLibrary, s: Star, lang: Lang) => {
   return lang === "zh" ? t.pinyin : `${t.pinyin} (${t.name})`;
 };
 
+/** The star each moving star (运/流) is a copy of: 禄 is 禄存, 鸾 and 喜 are the minor stars 红鸾 and 天喜. */
+const MOVING_OF: Record<MovingStar, AuxStar | "hong_luan" | "tian_xi"> = { lu: "lu_cun", yang: "qing_yang", tuo: "tuo_luo", kui: "tian_kui", yue: "tian_yue", chang: "wen_chang", qu: "wen_qu", ma: "tian_ma", luan: "hong_luan", xi: "tian_xi" };
+const movingName = (lib: ZiweiLibrary, prefix: "运" | "流", m: MovingStar) => {
+  const of = MOVING_OF[m];
+  return `${prefix}${MOVING_ZH[m]} (${of === "hong_luan" || of === "tian_xi" ? lib.glosses.minor[of] : auxStarText(lib, of).name})`;
+};
+
 function chartLines(lib: ZiweiLibrary, snap: ZiweiSnapshot, lang: Lang): string {
-  const { chart } = snap;
+  const { chart, detail } = snap;
   const palaceLine = (p: ChartPalace) => {
     const stars = [
       ...p.main.map((s) => `${starName(lib, s.star, lang)}${s.brightness ? ` [${lib.labels.brightness[s.brightness]}]` : ""}${s.mutagen ? ` · birth ${mutagenText(lib, s.mutagen).name}` : ""}`),
       ...p.aux.filter((s) => s.mutagen).map((s) => `${starName(lib, s.star, lang)} · birth ${mutagenText(lib, s.mutagen!).name}`)
     ];
     const flags = [p.branch === chart.lifeBranch ? "Life palace" : "", p.body ? "Body palace" : ""].filter(Boolean).join(", ");
-    return `- ${palaceText(lib, p.palace).name} (${STEM_ZH[p.stem]}${BRANCH_ZH[p.branch]}${flags ? `; ${flags}` : ""}; decade ages ${p.decade[0]}–${p.decade[1]}): ${stars.length ? stars.join("; ") : "no main star"}`;
+    const minor = detail?.palaces[BRANCHES.indexOf(p.branch)]!.minor.map((m) => `${MINOR_ZH[m]} (${lib.glosses.minor[m]})`) ?? [];
+    return `- ${palaceText(lib, p.palace).name} (${STEM_ZH[p.stem]}${BRANCH_ZH[p.branch]}${flags ? `; ${flags}` : ""}; decade ages ${p.decade[0]}–${p.decade[1]}): ${stars.length ? stars.join("; ") : "no main star"}${minor.length ? `; minor stars: ${minor.join(", ")}` : ""}`;
   };
-  return [`Five-element bureau: ${lib.labels.bureau[chart.bureau]}. Born in a ${STEM_ZH[chart.yearStem]}${BRANCH_ZH[chart.yearBranch]} year.`, "Palaces:", ...chart.palaces.map(palaceLine)].join("\n");
+  const name = (b: Branch) => palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name;
+  // From the chart itself, so also for readings bought before the detail was sent.
+  const self = chart.palaces.flatMap((p) => selfMutagens(chart, p.branch).map((m) => `${name(p.branch)} (${mutagenText(lib, m).name} on ${starName(lib, STEM_MUTAGENS[p.stem][m], lang)})`));
+  return [
+    `Five-element bureau: ${lib.labels.bureau[chart.bureau]}. Born in a ${STEM_ZH[chart.yearStem]}${BRANCH_ZH[chart.yearBranch]} year.`,
+    "Palaces:",
+    ...chart.palaces.map(palaceLine),
+    `The birth year's transformations start from the ${name(laiyin(chart))} palace (来因宫).`,
+    self.length ? `Palaces whose own stem transforms a star inside them (自化): ${self.join("; ")}.` : ""
+  ].filter(Boolean).join("\n");
 }
 
 function layerLines(lib: ZiweiLibrary, snap: ZiweiSnapshot, which: "decade" | "year", lang: Lang): string {
@@ -57,8 +77,11 @@ function layerLines(lib: ZiweiLibrary, snap: ZiweiSnapshot, which: "decade" | "y
     const p = where(l.mutagens[m]);
     return `- ${mutagenText(lib, m).name} on ${starName(lib, l.mutagens[m], lang)}${p ? `, in ${palaceText(lib, p.palace).name}` : ""}`;
   });
-  return [head, "Its four transformations:", ...muts].join("\n");
+  const moving = snap.detail?.moving[which].flatMap((list, i) => list.map((m) => `${movingName(lib, which === "decade" ? "运" : "流", m)} in ${palaceText(lib, snap.chart.palaces[i]!.palace).name}`)) ?? [];
+  return [head, "Its four transformations:", ...muts, ...(moving.length ? [`Its moving stars: ${moving.join("; ")}.`] : [])].join("\n");
 }
+
+const mainOrAux = (lib: ZiweiLibrary, s: Star) => (isMain(s) ? mainStarText(lib, s).pinyin : auxStarText(lib, s).pinyin);
 
 /** Astro's lines for the palaces this reading centres on: the main stars there and where the period's 禄 and 忌 land. */
 function libraryLines(lib: ZiweiLibrary, snap: ZiweiSnapshot, focus: "decade" | "year"): string {
@@ -77,6 +100,15 @@ function libraryLines(lib: ZiweiLibrary, snap: ZiweiSnapshot, focus: "decade" | 
     const p = where(l.mutagens[m]);
     if (p) lines.push(`- ${mutagenText(lib, m).name} in ${palaceText(lib, p.palace).name}: ${lib.timing.mutagenInPalace[m][p.palace]}`);
   }
+  // The period's palace: its spirits (when the detail was sent) and where its own stem sends its transformations (飞星).
+  const focusPalace = at(l.branch);
+  const sp = snap.detail?.palaces[BRANCHES.indexOf(focusPalace.branch)]!.spirits;
+  if (sp) {
+    const gloss = [lib.glosses.changsheng[sp.changsheng], lib.glosses.boshi[sp.boshi], lib.glosses.jiangqian[sp.jiangqian], lib.glosses.suiqian[sp.suiqian]];
+    lines.push(`- Spirits in ${palaceText(lib, focusPalace.palace).name}: ${[CHANGSHENG_ZH[sp.changsheng], BOSHI_ZH[sp.boshi], JIANGQIAN_ZH[sp.jiangqian], SUIQIAN_ZH[sp.suiqian]].map((n, i) => `${n} (${gloss[i]})`).join(", ")}`);
+  }
+  const flies = flyFrom(snap.chart, focusPalace.branch).map((f) => `${mutagenText(lib, f.mutagen).name} to ${mainOrAux(lib, f.star)} in ${palaceText(lib, at(f.to).palace).name}`);
+  lines.push(`- ${palaceText(lib, focusPalace.palace).name}'s own stem ${STEM_ZH[focusPalace.stem]} sends (飞星): ${flies.join("; ")}`);
   return [...new Set(lines)].join("\n");
 }
 
@@ -100,6 +132,7 @@ const writer = (lang: Lang) =>
     ...(lang === "zh" ? ["Write every word in Simplified Chinese, even if the question is in English, and use the Chinese names given for palaces, stars and transformations."] : []),
     "Read only from the chart and timing given, with Astro's names and Astro's lines for them. Don't add palaces, stars or transformations that aren't listed, move a star to another palace, or give a star a meaning Astro's lines don't support.",
     "Centre the reading on the period asked for; mention other palaces only where the listed transformations lead there.",
+    "Minor stars, spirits, moving stars, 来因, 自化 and 飞星, where listed, are secondary: use at most a few, briefly, with the short meanings given, to colour the main reading.",
     ZIWEI_SAFETY,
     SHAPE
   ].join("\n\n");

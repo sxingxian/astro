@@ -1,5 +1,5 @@
 import { BRANCH_ZH, BRANCHES, birthInput, formatMinutes, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
-import { buildChart, lunarToSolar, timing, type Timing } from "@astro/ziwei/engine";
+import { buildChart, chartDetail, chartLayers, lunarToSolar, timing, type Timing } from "@astro/ziwei/engine";
 import type { SunTime } from "@astro/ziwei";
 
 /**
@@ -72,4 +72,23 @@ export function dayStrip(chart: ZiweiChart, from: string, count: number): { date
     const date = addDays(from, i);
     return { date, branch: timing(chart, date).day.branch };
   });
+}
+
+/**
+ * E6: what a paid reading adds from the detailed chart (minor stars, spirits, the decade's and year's moving stars),
+ * worked out here because the server can't run the engine. Null when the engine can't (an older chart): the reading
+ * is then written from the chart alone, as before.
+ */
+export function readingDetail(chart: ZiweiChart, lunarYear: number) {
+  try {
+    const d = chartDetail(chart);
+    if (!d) return null;
+    const l = chartLayers(chart, lunarYear);
+    return {
+      palaces: d.palaces.map((p) => ({ minor: p.minor, spirits: p.spirits })),
+      moving: { decade: l.decade?.moving ?? BRANCHES.map(() => []), year: l.year.moving }
+    };
+  } catch {
+    return null;
+  }
 }
