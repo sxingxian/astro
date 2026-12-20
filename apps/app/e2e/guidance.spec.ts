@@ -17,8 +17,12 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
 
   await offer(true);
   await page.goto("/today");
+  // Three ways to read (spec 2026-12-20): Tarot + Oracle brings the role row.
+  await expect(page.getByTestId("guidance-choice")).toHaveCount(0);
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
   const choice = page.getByRole("radiogroup", { name: "Guidance card role" });
   await expect(choice.getByRole("radio", { name: "Advice" })).toHaveAttribute("aria-checked", "true");
+  await expect(choice.getByRole("radio")).toHaveCount(2);
   await choice.getByRole("radio", { name: "Theme" }).click();
   await expect(page.getByText("Theme: you draw it first.")).toBeVisible();
   await expect(page.getByText("One card from the full deck of 78 + a guidance card")).toBeVisible();
@@ -66,6 +70,8 @@ test("Advice: today's card first, then the guidance card; leaving early keeps it
   await offer(true);
   await signUpVerified(page, uniqueEmail("advice"));
   await page.goto("/today");
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Guidance card role" })).toBeVisible();
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await pickCard(page, 5, 78);
   await page.getByRole("button", { name: "Turn the card" }).click();
@@ -86,9 +92,11 @@ test("Advice: today's card first, then the guidance card; leaving early keeps it
 test("a logged draw keeps a card from the person's own oracle deck in their words", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("own-oracle"));
   await page.goto("/own/new");
+  await expect(page.getByTestId("log-guidance")).toHaveCount(0); // Tarot: no guidance card
+  await page.getByTestId("log-way").getByRole("radio", { name: "Tarot + Oracle" }).click();
   const row = page.getByTestId("log-guidance");
   // Switched off: only None and the person's own deck.
-  await expect(row.getByRole("radio")).toHaveCount(2);
+  await expect(row.getByRole("radiogroup").first().getByRole("radio")).toHaveCount(2);
   await page.getByRole("button", { name: /choose the card/ }).click();
   const d = page.getByRole("dialog", { name: "Which card did you draw?" });
   await d.getByLabel("Search cards").fill("star");
@@ -107,20 +115,22 @@ test("a logged draw keeps a card from the person's own oracle deck in their word
   await expect(block).toContainText("Let it settle.");
 });
 
-test("None after opening a Theme draw: continuing goes straight to the tarot, with no guidance card (reported 20 Dec)", async ({ page }) => {
+test("Tarot after opening a Theme draw: continuing goes straight to the tarot, with no guidance card (reported 20 Dec)", async ({ page }) => {
   await offer(true);
   await signUpVerified(page, uniqueEmail("guidance-none"));
   await page.goto("/today");
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
   const choice = page.getByRole("radiogroup", { name: "Guidance card role" });
   await choice.getByRole("radio", { name: "Theme" }).click();
   await expect(page.getByText("Theme: you draw it first.")).toBeVisible();
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await expect(page.getByRole("heading", { name: "Draw your guidance card" })).toBeVisible();
 
-  // Back to Today without picking anything, and switch to None.
+  // Back to Today without picking anything, and switch to Tarot (the old None).
   await page.goto("/today");
-  await page.getByRole("radiogroup", { name: "Guidance card role" }).getByRole("radio", { name: "None" }).click();
-  await expect(page.getByText("None: tarot only.", { exact: false })).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "Guidance card role" })).toHaveCount(0);
+  await expect(page.getByText("Tarot readings: one card and one Three pairs a day.", { exact: false })).toBeVisible();
   await expect(page.getByText("keeps its guidance card", { exact: false })).toHaveCount(0);
   await page.getByRole("link", { name: "Continue your reading" }).first().click();
   await expect(page).toHaveURL(/\/draw\/one$/);

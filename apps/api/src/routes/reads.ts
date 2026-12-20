@@ -1,5 +1,5 @@
 import { dueCheckInsQuery, dueCheckInsShape } from "@astro/app-core/check-ins";
-import { deckOfferedSql, drawChoiceQuery, drawDeckShape, guidanceOfferedSql, isOffered } from "@astro/app-core/deck-choice";
+import { deckOfferedSql, drawChoiceQuery, drawDeckShape, guidanceOfferedSql, isOffered, readModeOf } from "@astro/app-core/deck-choice";
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
@@ -125,9 +125,11 @@ export function readRoutes(app: App) {
     }
     const db = c.get("db")();
     const actor: Actor = { kind: "user", userId: w.uid, timeZone: w.tz };
-    const [one, three, due, recent, reader, paid, seasons, deck] = await runBatch(db, [
+    const [one, three, oracleOne, oracleThree, due, recent, reader, paid, seasons, deck] = await runBatch(db, [
       findTodayQuery(db, actor, "one"),
       findTodayQuery(db, actor, "three"),
+      findTodayQuery(db, actor, "oracle_one"),
+      findTodayQuery(db, actor, "oracle_three"),
       dueCheckInsQuery(db, w.uid, now),
       listReadingsQuery(db, w.uid, { limit: 3 }),
       readerStatusQuery(db, w.uid),
@@ -147,7 +149,11 @@ export function readRoutes(app: App) {
       // The deck the person's next draw is shuffled from (today's readings keep their own).
       deck: drawDeckShape(deck),
       // The guidance card choice on Today: shown only while the owner offers it (spec 2026-12-09 §6.1).
-      guidance: { offered: isOffered(deck[0]?.guidanceOffered), choice: deck[0]?.guidanceRole ?? "advice" }
+      guidance: { offered: isOffered(deck[0]?.guidanceOffered), choice: deck[0]?.guidanceRole ?? "advice" },
+      // The three ways to read (spec 2026-12-20 §4): the one Today shows, and today's oracle readings.
+      read: { mode: readModeOf(deck[0]?.readMode, isOffered(deck[0]?.guidanceOffered), isOffered(deck[0]?.oracleOffered)), oracleOffered: isOffered(deck[0]?.oracleOffered) },
+      oracleOne: findTodayShape(oracleOne, now),
+      oracleThree: findTodayShape(oracleThree, now)
     });
   });
 
@@ -155,7 +161,7 @@ export function readRoutes(app: App) {
     const w = await who(c);
     if (!w) return signedOut(c);
     const f = c.req.query("filter");
-    const filter = f === "one" || f === "three" || f === "paid" || f === "own" || f === "ziwei" ? f : "all";
+    const filter = f === "one" || f === "three" || f === "oracle" || f === "paid" || f === "own" || f === "ziwei" ? f : "all";
     const db = c.get("db")();
     const cursor = c.req.query("cursor") ?? undefined;
     // Zi Wei entries and readings (Part C3) join "All" and have their own filter, in the same one batch.

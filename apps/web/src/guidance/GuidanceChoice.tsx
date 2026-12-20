@@ -12,7 +12,7 @@ const EXPLAIN = { theme: "app.guidance.explain_theme", advice: "app.guidance.exp
  * next draw; "What's this?" opens the explainer. It also reaches a draw that's open but untouched; one with a card
  * already picked keeps its guidance card, and the row says so.
  */
-export function GuidanceChoice({ t, initial, onChange }: { t: T; initial: Choice; onChange?: (c: Choice) => void }) {
+export function GuidanceChoice({ t, initial, onChange, choices = CHOICES }: { t: T; initial: Choice; onChange?: (c: Choice) => void; /** With the three-way switch (spec 2026-12-20), Theme · Advice only: tarot alone is the switch's Tarot. */ choices?: Choice[] }) {
   const [choice, setChoice] = useState<Choice>(initial);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,8 +49,8 @@ export function GuidanceChoice({ t, initial, onChange }: { t: T; initial: Choice
         </div>
         <button type="button" onClick={() => setOpen(true)} className="min-h-11 flex-none border-0 bg-transparent px-1 text-sm text-accent">{t("app.guidance.whats_this")}</button>
       </div>
-      <div role="radiogroup" aria-label={t("app.guidance.role_label")} className="glass grid grid-cols-3 gap-0.5 rounded-full p-[3px]">
-        {CHOICES.map((c) => (
+      <div role="radiogroup" aria-label={t("app.guidance.role_label")} className={`glass grid gap-0.5 rounded-full p-[3px] ${choices.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+        {choices.map((c) => (
           <button
             key={c}
             type="button"
@@ -69,7 +69,7 @@ export function GuidanceChoice({ t, initial, onChange }: { t: T; initial: Choice
       <Sheet id="guidance-about" title={t("app.guidance.sheet_title")} open={open} onClose={() => setOpen(false)}>
         <p className="m-0 leading-relaxed text-haze">{t("app.guidance.sheet_text")}</p>
         <dl className="m-0 flex flex-col gap-2.5">
-          {(["theme", "advice", "none"] as const).map((c) => (
+          {choices.map((c) => (
             <div key={c} className="flex gap-3">
               <dt className="w-16 flex-none pt-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t(`app.guidance.${c}`)}</dt>
               <dd className="m-0 leading-relaxed">{t(`app.guidance.sheet_${c}`)}</dd>

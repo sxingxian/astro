@@ -1,4 +1,4 @@
-export type DrawErrorCode = "daily_limit" | "guest_spread" | "bad_positions" | "wrong_stage" | "stage_done" | "not_found" | "rate_limited";
+export type DrawErrorCode = "daily_limit" | "guest_spread" | "bad_positions" | "wrong_stage" | "stage_done" | "not_found" | "rate_limited" | "oracle_off";
 
 const STATUS: Record<DrawErrorCode, number> = {
   daily_limit: 409,
@@ -7,7 +7,8 @@ const STATUS: Record<DrawErrorCode, number> = {
   wrong_stage: 409,
   stage_done: 409,
   not_found: 404,
-  rate_limited: 429
+  rate_limited: 429,
+  oracle_off: 409
 };
 
 /** A rule the draw refused. Messages and details never contain deck orders, orientations or salts. */

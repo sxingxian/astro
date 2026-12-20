@@ -8,7 +8,7 @@ export interface ShareInput {
   label: string;
   date: string;
   /** One position for one card; three for three pairs (name: "Past"…), each with its Major and Minor. */
-  positions: { name: string | null; cards: { name: string; reversed: boolean }[] }[];
+  positions: { name: string | null; cards: { name: string; reversed: boolean; /** An oracle card: Astro Oracle's dark face (spec 2026-12-20 §9). */ dark?: boolean }[] }[];
   question: string | null;
   /** Lines from the reading, shown only when ticked: one per pair, or one for a paid reading. */
   lines: string[];
@@ -30,7 +30,7 @@ export type Measure = (text: string, font: string) => number;
 
 export type ShareItem =
   | { kind: "text"; text: string; x: number; y: number; font: string; color: string; align: "left" | "center" | "right" }
-  | { kind: "card"; x: number; y: number; w: number; h: number; name: string; reversed: boolean }
+  | { kind: "card"; x: number; y: number; w: number; h: number; name: string; reversed: boolean; dark?: boolean }
   | { kind: "mark"; x: number; y: number; size: number };
 
 const W = 1080;
@@ -104,7 +104,7 @@ function textBlock(lines: string[], font: string, size: number, lineHeight: numb
 function cardsBlock(input: ShareInput, cardW: number, cardH: number, posSize: number, measure: Measure): Block {
   if (input.positions.length === 1 && input.positions[0]!.cards.length === 1) {
     const c = input.positions[0]!.cards[0]!;
-    return { height: cardH, place: (top) => [{ kind: "card", x: (W - cardW) / 2, y: top, w: cardW, h: cardH, name: c.name, reversed: c.reversed }] };
+    return { height: cardH, place: (top) => [{ kind: "card", x: (W - cardW) / 2, y: top, w: cardW, h: cardH, name: c.name, reversed: c.reversed, ...(c.dark ? { dark: true } : {}) }] };
   }
   const gap = 12;
   const per = Math.max(...input.positions.map((p) => p.cards.length));
@@ -121,7 +121,7 @@ function cardsBlock(input: ShareInput, cardW: number, cardH: number, posSize: nu
         const x = left + i * (colW + between);
         const label = p.name ? fitText(p.name.toUpperCase(), colW, 1, font, measure)[0] ?? "" : "";
         const items: ShareItem[] = label ? [{ kind: "text", text: label, x: x + colW / 2, y: top + posSize * 0.8, font, color: ACCENT, align: "center" }] : [];
-        return [...items, ...p.cards.map((c, k): ShareItem => ({ kind: "card", x: x + k * (cardW + gap), y: top + labelH, w: cardW, h: cardH, name: c.name, reversed: c.reversed }))];
+        return [...items, ...p.cards.map((c, k): ShareItem => ({ kind: "card", x: x + k * (cardW + gap), y: top + labelH, w: cardW, h: cardH, name: c.name, reversed: c.reversed, ...(c.dark ? { dark: true } : {}) }))];
       })
   };
 }

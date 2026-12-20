@@ -1,4 +1,4 @@
-import { drawPools, isDrawDeck, type CardDeck, type DrawDeckId } from "@astro/cards";
+import { drawPools, isDrawDeck, ORACLE_IDS, type CardDeck, type DrawDeckId } from "@astro/cards";
 import { and, desc, eq, getTableColumns, rowsOf, runInOrder, schema, sql, type AnyDb } from "@astro/db";
 import { SEASON_POSITIONS, createDeck, isTimeZone, localDay, nextLocalMidnight, seasonOf, type Orientation } from "@astro/draw";
 import { getSettings } from "@astro/server";
@@ -11,10 +11,19 @@ export type Actor =
   | { kind: "guest"; guestHash: string; ipHash: string; timeZone: string }
   /** A person reading through a partner's Telegram bot: `<partner>:<uuid>` (migration 0028). */
   | { kind: "partner"; subject: string; timeZone: string };
-export type Spread = "one" | "three";
-/** A reading's spread: a daily or paid spread, or a seasonal spread (Plan 5 Part 4b), whose cards come from one whole deck. */
-export type ReadingSpread = Spread | "season";
-export type Stage = "single" | "majors" | "minors";
+export type TarotSpread = "one" | "three";
+/** Oracle readings on their own (three ways, 20 Dec): a card of the day and Oracle three, from Astro Oracle's 52. */
+export type OracleSpread = "oracle_one" | "oracle_three";
+export type Spread = TarotSpread | OracleSpread;
+/**
+ * A reading's spread: a daily or paid spread, a seasonal spread (Plan 5 Part 4b), whose cards come from one whole
+ * deck, or a log of the person's own oracle deck (`oracle_own`, typed cards, no shuffle).
+ */
+export type ReadingSpread = Spread | "season" | "oracle_own";
+export type Stage = "single" | "majors" | "minors" | "oracle";
+export const isOracleSpread = (spread: string): spread is OracleSpread => spread === "oracle_one" || spread === "oracle_three";
+/** Oracle three's positions, in drawing order. */
+export const ORACLE_POSITIONS = ["keep", "release", "embrace"] as const;
 
 export interface DrawnCard {
   position: number;
@@ -64,7 +73,7 @@ type Plan = { stage: Stage; cards: readonly string[]; count: number }[];
  * Each draw deck's stages, built once: one card from the whole deck (78 or 80); Three pairs from its trumps (22, or 24
  * with La Foundre and Le Consultant) then its 56 Minors.
  */
-function plansOf(deck: DrawDeckId): Record<Spread, Plan> {
+function plansOf(deck: DrawDeckId): Record<TarotSpread, Plan> {
   const pool = drawPools(deck);
   return {
     one: [{ stage: "single", cards: pool.all, count: 1 }],
@@ -74,10 +83,15 @@ function plansOf(deck: DrawDeckId): Record<Spread, Plan> {
     ]
   };
 }
-const STAGES: Record<DrawDeckId, Record<Spread, Plan>> = { astro: plansOf("astro"), astro_marseille: plansOf("astro_marseille") };
+const STAGES: Record<DrawDeckId, Record<TarotSpread, Plan>> = { astro: plansOf("astro"), astro_marseille: plansOf("astro_marseille") };
+/** Oracle readings: one stage of all 52 Astro Oracle cards, one or three picked in order. */
+const ORACLE_PLANS: Record<OracleSpread, Plan> = {
+  oracle_one: [{ stage: "oracle", cards: ORACLE_IDS, count: 1 }],
+  oracle_three: [{ stage: "oracle", cards: ORACLE_IDS, count: 3 }]
+};
 
-/** The stages a spread is shuffled and picked in, from this deck's cards. */
-export const stagesFor = (spread: Spread, deck: DrawDeckId): Plan => STAGES[deck][spread];
+/** The stages a spread is shuffled and picked in: a tarot spread from this deck's cards, an oracle one from Astro Oracle. */
+export const stagesFor = (spread: Spread, deck: DrawDeckId): Plan => (isOracleSpread(spread) ? ORACLE_PLANS[spread] : STAGES[deck][spread]);
 
 /**
  * How a reading's cards are picked: by its spread and its own deck (set when it started, never changed), and for a
@@ -86,6 +100,7 @@ export const stagesFor = (spread: Spread, deck: DrawDeckId): Plan => STAGES[deck
  */
 function planOf(s: { spread: ReadingSpread; season: string | null; deck: CardDeck }): Plan | null {
   const deck: DrawDeckId = isDrawDeck(s.deck) ? s.deck : "astro";
+  if (s.spread === "oracle_own") return null; // typed cards: nothing to pick
   if (s.spread !== "season") return stagesFor(s.spread, deck);
   const kind = s.season ? seasonOf(s.season) : null;
   return kind ? [{ stage: "single", cards: stagesFor("one", deck)[0]!.cards, count: SEASON_POSITIONS[kind].length }] : null;
@@ -112,7 +127,7 @@ function deckView(d: DeckRow): DeckView {
   };
 }
 
-const stageRank = (s: Stage) => ({ single: 0, majors: 0, minors: 1 })[s];
+const stageRank = (s: Stage) => ({ single: 0, majors: 0, minors: 1, oracle: 0 })[s];
 
 async function decksFor(db: Pick<AnyDb, "select">, sessionId: string): Promise<DeckRow[]> {
   const rows = await db.select().from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, sessionId));
@@ -140,6 +155,7 @@ export async function newDecks(spread: Spread, reversalRate: number, deck: DrawD
 
 /** The query behind `findToday` (the latest reading for this spread, with its decks), for batching. */
 export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
+  // Guests have one daily reading, a tarot card; their query ignores the spread, so an oracle one never matches it.
   const daily = eq(schema.drawSession.kind, "daily");
   const where = actor.kind === "guest" ? and(ownerFilter(actor), daily) : and(ownerFilter(actor), eq(schema.drawSession.spread, spread), daily);
   return db.select(withDecks).from(schema.drawSession).where(where).orderBy(desc(schema.drawSession.createdAt)).limit(1);
@@ -201,20 +217,27 @@ const sessionOf = (j: SessionJson): SessionRow => ({
  * gives another draw.
  */
 export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Date = new Date()): Promise<StartResult> {
-  if (actor.kind === "partner") return startPartnerDraw(db, actor, spread, "astro", now); // partners use startPartnerDraw with their deck
+  const oracle = isOracleSpread(spread);
+  // Oracle readings are for members only (spec 2026-12-20 §3); partners draw tarot through startPartnerDraw.
+  if (actor.kind === "partner") {
+    if (oracle) throw new DrawError("guest_spread");
+    return startPartnerDraw(db, actor, spread, "astro", now);
+  }
   if (actor.kind === "guest" && spread !== "one") throw new DrawError("guest_spread");
 
   const timeZone = zoneOf(actor);
   const day = localDay(now, timeZone);
-  const [{ reversal_rate: rate, guest_daily_cap: cap }, choice] = await Promise.all([
-    getSettings(db, ["reversal_rate", "guest_daily_cap"] as const),
+  const [{ reversal_rate: rate, guest_daily_cap: cap, oracle_readings: oracleOn }, choice] = await Promise.all([
+    getSettings(db, ["reversal_rate", "guest_daily_cap", "oracle_readings"] as const),
     drawChoiceFor(db, actor.kind === "user" ? actor.userId : null)
   ]);
-  const drawDeck = choice.deck;
-  // The guidance card is sealed alongside (never for guests); a reading already started keeps whatever it has.
+  // A new oracle reading needs the switch on; one already started today is returned below whatever it is now.
+  const drawDeck = oracle ? "astro_oracle" : choice.deck;
+  // The guidance card is sealed alongside (never for guests, never on an oracle reading); a reading already started
+  // keeps whatever it has. Oracle cards are always upright.
   const [decks, guidance] = await Promise.all([
-    Promise.all(stagesFor(spread, drawDeck).map(async (s) => ({ stage: s.stage, deck: await createDeck(s.cards, rate) }))),
-    actor.kind === "user" && choice.guidance ? sealGuidance(choice.guidance) : Promise.resolve(null)
+    Promise.all(stagesFor(spread, choice.deck).map(async (s) => ({ stage: s.stage, deck: await createDeck(s.cards, oracle ? 0 : rate) }))),
+    actor.kind === "user" && choice.guidance && !oracle ? sealGuidance(choice.guidance) : Promise.resolve(null)
   ]);
   const finish = (session: SessionRow, rows: DeckRow[], g: GuidanceJson | null): StartResult => {
     // A deleted reading keeps the day used, and there's no reading left to send the person to.
@@ -222,6 +245,15 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
     if (session.status === "complete") throw new DrawError("daily_limit", { sessionId: session.id, resetsAt: nextLocalMidnight(now, session.timeZone).toISOString() });
     return startResult(session, rows, g);
   };
+
+  // Switched off: today's oracle reading, if already started, still opens; no new one starts.
+  if (oracle && !oracleOn) {
+    const today = await findToday(db, actor, spread, now);
+    if (!today) throw new DrawError("oracle_off");
+    const [row] = await getReadingQuery(db, actor, today.sessionId);
+    if (!row) throw new DrawError("oracle_off");
+    return finish(row, toDecks(row.decks), null);
+  }
 
   try {
     const user = actor.kind === "user" ? actor.userId : null;
@@ -253,7 +285,7 @@ export const PARTNER_TTL_MS = 30 * 24 * 3600_000;
  * member rules without an account. The partner picks the deck for its bot; the shuffle is Astro's as for everyone.
  * One database call (`start_partner_draw`, migration 0028).
  */
-export async function startPartnerDraw(db: AnyDb, actor: Extract<Actor, { kind: "partner" }>, spread: Spread, deck: DrawDeckId, now: Date = new Date()): Promise<StartResult> {
+export async function startPartnerDraw(db: AnyDb, actor: Extract<Actor, { kind: "partner" }>, spread: TarotSpread, deck: DrawDeckId, now: Date = new Date()): Promise<StartResult> {
   const timeZone = zoneOf(actor);
   const day = localDay(now, timeZone);
   const { reversal_rate: rate } = await getSettings(db, ["reversal_rate"] as const);

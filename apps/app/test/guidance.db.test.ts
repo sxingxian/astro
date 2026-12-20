@@ -15,7 +15,7 @@ let n = 0;
 
 async function member(role: "theme" | "advice" | "none" = "advice"): Promise<Actor & { kind: "user" }> {
   const id = `gm-${++n}-${Date.now()}`;
-  await db.insert(schema.user).values({ id, name: id, email: `${id}@example.com`, emailVerified: true, timeZone: "Asia/Singapore", guidanceRole: role });
+  await db.insert(schema.user).values({ id, name: id, email: `${id}@example.com`, emailVerified: true, timeZone: "Asia/Singapore", guidanceRole: role, readMode: role === "none" ? "tarot" : "both" }); // as migration 0043 sets it
   return { kind: "user", userId: id, timeZone: "Asia/Singapore" };
 }
 const setSwitch = (on: boolean) => db.execute(sql`insert into app_setting (key, value) values ('guidance_cards', ${JSON.stringify(on)}::jsonb) on conflict (key) do update set value = excluded.value`);

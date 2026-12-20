@@ -14,6 +14,7 @@ const FILTERS = [
   { key: "all", label: "app.journal.filter_all" },
   { key: "one", label: "app.journal.one" },
   { key: "three", label: "app.journal.three" },
+  { key: "oracle", label: "app.journal.filter_oracle" },
   { key: "paid", label: "app.journal.paid_filter" },
   { key: "own", label: "app.journal.filter_own" },
   { key: "ziwei", label: "app.journal.filter_ziwei" }
@@ -72,7 +73,7 @@ export default function JournalPage() {
   useTitle(t("app.journal.meta"));
   const [sp] = useSearchParams();
   const f = sp.get("filter");
-  const filter: JournalFilter = f === "one" || f === "three" || f === "paid" || f === "own" || f === "ziwei" ? f : "all";
+  const filter: JournalFilter = f === "one" || f === "three" || f === "oracle" || f === "paid" || f === "own" || f === "ziwei" ? f : "all";
   const cursor = sp.get("cursor");
   const { data, error } = useData<{ items: JournalEntry[]; nextCursor: string | null; waiting?: Waiting[] }>(`/api/journal?${new URLSearchParams({ filter, ...(cursor ? { cursor } : {}) })}`);
   if (error) return <Failed error={error} />;

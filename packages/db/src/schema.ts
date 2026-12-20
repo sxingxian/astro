@@ -37,8 +37,10 @@ export const user = pgTable("user", {
   /** The Ask page's remembered guidance choice: a role for AI readings, "none" when it's off. */
   paidGuidance: text("paid_guidance", { enum: ["theme", "advice", "none"] }).notNull().default("none"),
   /** The name of the person's own oracle deck, last typed on Log a draw (60 characters at most). */
-  oracleDeckName: text("oracle_deck_name")
-}, (t) => [check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
+  oracleDeckName: text("oracle_deck_name"),
+  /** How they read cards on Today (three ways, 20 Dec): tarot only, oracle, or tarot with guidance cards. */
+  readMode: text("read_mode", { enum: ["tarot", "oracle", "both"] }).notNull().default("tarot")
+}, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
   "session",
@@ -124,7 +126,8 @@ export const drawSession = pgTable(
      * person and bot. Astro never learns their Telegram id or name. One free reading per spread per day, like a member.
      */
     partnerSubject: text("partner_subject"),
-    spread: text("spread", { enum: ["one", "three", "season"] }).notNull(),
+    /** Tarot: one, three, season. Oracle (three ways, 20 Dec): a card of the day, Oracle three, or a log of the person's own oracle deck. */
+    spread: text("spread", { enum: ["one", "three", "season", "oracle_one", "oracle_three", "oracle_own"] }).notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     timeZone: text("time_zone").notNull(),
     status: text("status", { enum: ["picking", "complete", "deleted"] }).notNull().default("picking"),
@@ -139,7 +142,7 @@ export const drawSession = pgTable(
     /** Astro's sealed deck, or cards drawn from a physical deck by a reader or by the person (can't be verified). */
     source: text("source", { enum: ["sealed", "reader_deck", "own_deck"] }).notNull().default("sealed"),
     /** The deck the cards came from: "astro" or "astro_marseille" for sealed draws, a physical deck for logged ones. */
-    deck: text("deck", { enum: ["astro", "astro_marseille", "medieval_feathers"] }).notNull().default("astro"),
+    deck: text("deck", { enum: ["astro", "astro_marseille", "medieval_feathers", "astro_oracle", "own_oracle"] }).notNull().default("astro"),
     /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
     question: text("question"),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -148,7 +151,12 @@ export const drawSession = pgTable(
     deletedAt: ts("deleted_at")
   },
   (t) => [
-    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season')`),
+    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own')`),
+    // Oracle readings: Astro Oracle draws are members' daily or paid readings; own oracle decks are logs. No guests or partners.
+    check(
+      "draw_session_oracle_check",
+      sql`(${t.spread} in ('oracle_one', 'oracle_three')) = (${t.deck} = 'astro_oracle') and (${t.spread} = 'oracle_own') = (${t.deck} = 'own_oracle') and (${t.deck} <> 'astro_oracle' or (${t.source} = 'sealed' and ${t.kind} in ('daily', 'paid'))) and (${t.deck} <> 'own_oracle' or (${t.source} = 'own_deck' and ${t.kind} = 'own')) and (${t.spread} not like 'oracle%' or (${t.guestHash} is null and ${t.partnerSubject} is null))`
+    ),
     check("draw_session_status_check", sql`${t.status} in ('picking', 'complete', 'deleted')`),
     check("draw_session_actor_check", sql`num_nonnulls(${t.userId}, ${t.guestHash}, ${t.partnerSubject}) = 1`),
     check("draw_session_partner_check", sql`${t.partnerSubject} is null or (${t.partnerSubject} ~ '^[a-z]{2,16}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and ${t.kind} in ('daily', 'paid'))`),
@@ -156,7 +164,7 @@ export const drawSession = pgTable(
     check("draw_session_season_check", sql`(${t.kind} = 'season') = (${t.season} is not null) and (${t.kind} <> 'season' or ${t.userId} is not null) and (${t.kind} = 'season') = (${t.spread} = 'season') and (${t.season} is null or ${t.season} ~ '^(lny|mid-autumn|new-year|birthday)-[0-9]{4}$')`),
     uniqueIndex("draw_session_season_uq").on(t.userId, t.season).where(sql`${t.kind} = 'season'`),
     check("draw_session_source_check", sql`${t.source} in ('sealed', 'reader_deck', 'own_deck')`),
-    check("draw_session_deck_check", sql`${t.deck} = 'astro' or (${t.deck} = 'astro_marseille' and ${t.source} = 'sealed') or (${t.deck} = 'medieval_feathers' and ${t.source} in ('reader_deck', 'own_deck'))`),
+    check("draw_session_deck_check", sql`${t.deck} in ('astro', 'astro_oracle', 'own_oracle') or (${t.deck} = 'astro_marseille' and ${t.source} = 'sealed') or (${t.deck} = 'medieval_feathers' and ${t.source} in ('reader_deck', 'own_deck'))`),
     check("draw_session_question_check", sql`${t.question} is null or (${t.kind} = 'own' and char_length(${t.question}) <= 280)`),
     uniqueIndex("draw_session_user_day_uq").on(t.userId, t.spread, t.localDay).where(sql`${t.userId} is not null and ${t.kind} = 'daily'`),
     uniqueIndex("draw_session_guest_day_uq").on(t.guestHash, t.localDay).where(sql`${t.guestHash} is not null`),
@@ -172,14 +180,19 @@ export const drawDeck = pgTable(
   "draw_deck",
   {
     sessionId: uuid("session_id").notNull().references(() => drawSession.id, { onDelete: "cascade" }),
-    stage: text("stage", { enum: ["single", "majors", "minors"] }).notNull(),
+    /** `oracle`: an Astro Oracle reading's 52 cards, always upright (three ways, 20 Dec). */
+    stage: text("stage", { enum: ["single", "majors", "minors", "oracle"] }).notNull(),
     order: text("order").array().notNull(),
     orientations: text("orientations").array().notNull(),
     salt: text("salt").notNull(),
     fingerprint: char("fingerprint", { length: 32 }).notNull(),
     picks: integer("picks").array().notNull().default(sql`'{}'::integer[]`)
   },
-  (t) => [primaryKey({ columns: [t.sessionId, t.stage] }), check("draw_deck_stage_check", sql`${t.stage} in ('single', 'majors', 'minors')`)]
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.stage] }),
+    check("draw_deck_stage_check", sql`${t.stage} in ('single', 'majors', 'minors', 'oracle')`),
+    check("draw_deck_oracle_check", sql`${t.stage} <> 'oracle' or (cardinality(${t.order}) = 52 and ${t.orientations} <@ array['upright']::text[])`)
+  ]
 );
 
 /**
@@ -221,6 +234,26 @@ export const guidanceCard = pgTable(
       sql`${t.source} <> 'own_deck' or (${t.order} is null and ${t.salt} is null and ${t.fingerprint} is null and ${t.pick} is null and ${t.paidReadingId} is null and char_length(${t.cardName}) between 1 and 60 and (${t.deckName} is null or char_length(${t.deckName}) between 1 and 60) and (${t.message} is null or char_length(${t.message}) between 1 and 280))`
     ),
     check("guidance_card_picked_check", sql`(${t.pick} is null) = (${t.pickedAt} is null)`)
+  ]
+);
+
+/**
+ * A card from the person's own oracle deck, logged on its own (three ways, 20 Dec): its name and their own words,
+ * in drawing order. Only for `oracle_own` logs; Astro adds no meaning to it.
+ */
+export const ownOracleCard = pgTable(
+  "own_oracle_card",
+  {
+    sessionId: uuid("session_id").notNull().references(() => drawSession.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull(),
+    cardName: text("card_name").notNull(),
+    message: text("message")
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.position] }),
+    check("own_oracle_card_position_check", sql`${t.position} between 1 and 3`),
+    check("own_oracle_card_name_check", sql`char_length(${t.cardName}) between 1 and 60`),
+    check("own_oracle_card_message_check", sql`${t.message} is null or char_length(${t.message}) between 1 and 280`)
   ]
 );
 
