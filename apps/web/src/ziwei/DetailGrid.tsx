@@ -1,10 +1,10 @@
 import { auxStarText, palaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
 import {
-  BOSHI_ZH, BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, CHANGSHENG_ZH, isYangStem, JIANGQIAN_ZH, MINOR_ZH, PALACE_ZH, STAR_ZH, STEM_ZH, SUIQIAN_ZH,
-  type AuxStar, type Branch, type ChartPalace, type MainStar, type StarPlacement, type ZiweiChart
+  BOSHI_ZH, BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, CHANGSHENG_ZH, isYangStem, JIANGQIAN_ZH, MINOR_ZH, MOVING_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, PALACES, STAR_ZH, STEM_ZH, STEMS, SUIQIAN_ZH,
+  type AuxStar, type Branch, type ChartPalace, type MainStar, type Mutagen, type Palace, type Star, type StarPlacement, type ZiweiChart
 } from "@astro/ziwei";
-import { chartDetail, type ChartDetail, type PalaceDetail } from "@astro/ziwei/engine";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { chartDetail, chartLayers, type ChartDetail, type ChartLayer, type PalaceDetail } from "@astro/ziwei/engine";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useSession } from "../session";
 import { MutagenChip, MutagenLegend, SPOT, type ChartNow, type ChartOwner, type Lang } from "./ChartGrid";
 import { hourName } from "./compute";
@@ -16,6 +16,19 @@ import { hourName } from "./compute";
  */
 
 const KIND_TEXT = { helpful: "text-accent", difficult: "text-[#F2A37B]", other: "text-moon" } as const;
+
+/** E2: the decade (大, teal) and year (流, rose) laid over the birth chart. */
+type Layers = { decade: ChartLayer | null; year: ChartLayer | null };
+const TEAL = "#6FD6C2";
+const ROSE = "#F2A0C6";
+const SHORT: Record<Palace, string> = { life: "命", siblings: "兄", partner: "夫", children: "子", wealth: "财", health: "疾", travel: "迁", friends: "友", career: "官", home: "田", inner: "福", parents: "父" };
+/** The palace a layer calls this branch: its own Life palace, then backwards round the branches like the birth chart. */
+const layerPalace = (l: ChartLayer, b: Branch): Palace => PALACES[(BRANCHES.indexOf(l.branch) - BRANCHES.indexOf(b) + 12) % 12]!;
+const layerMutagen = (l: ChartLayer | null, star: Star): Mutagen | null => (l ? (MUTAGENS.find((m) => l.mutagens[m] === star) ?? null) : null);
+/** Which decade (by its palace) and year (lunar) are laid over the chart; both null shows the birth chart alone. */
+type When = { decade: Branch | null; year: number | null };
+const H3 = "m-0 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-haze";
+const layerChip = (colour: string, m: Mutagen): CSSProperties => ({ color: colour, border: `1px ${m === "ji" ? "dashed" : "solid"} ${colour}` });
 
 /** The ages, Chinese count, when a year's branch reaches this palace: first at the step from the birth year's branch. */
 const yearAges = (chart: ZiweiChart, b: Branch, n: number) => {
@@ -30,18 +43,24 @@ const anchor = (b: Branch): [number, number] => {
   return [clamp((c - 0.5) * 100), clamp((r - 0.5) * 100)];
 };
 
-function StarColumn({ s, main, lib }: { s: StarPlacement<string>; main: boolean; lib: ZiweiLibrary }) {
+function StarColumn({ s, main, lib, layers }: { s: StarPlacement<string>; main: boolean; lib: ZiweiLibrary; layers: Layers }) {
   const colour = main ? "font-semibold text-moon" : KIND_TEXT[auxStarText(lib, s.star as AuxStar).kind];
+  const dm = layerMutagen(layers.decade, s.star as Star);
+  const ym = layerMutagen(layers.year, s.star as Star);
+  const chip = "whitespace-nowrap rounded-[3px] px-[2px] py-px text-[8.5px] leading-none lg:text-[10px]";
   return (
     <span className="flex flex-col items-center gap-px">
       <span lang="zh" className={`leading-[1.04] [text-orientation:upright] [writing-mode:vertical-rl] ${main ? "text-[13px] lg:text-[16px]" : "text-[11px] lg:text-[13px]"} ${colour}`}>{STAR_ZH[s.star as MainStar]}</span>
       <span className="min-h-[8.5px] text-[8.5px] leading-none text-muted lg:min-h-[10px] lg:text-[10px]">{s.brightness ? BRIGHTNESS_ZH[s.brightness] : ""}</span>
       {s.mutagen ? <MutagenChip m={s.mutagen} /> : null}
+      {dm ? <span lang="zh" className={chip} style={layerChip(TEAL, dm)}>大{MUTAGEN_ZH[dm]}</span> : null}
+      {ym ? <span lang="zh" className={chip} style={layerChip(ROSE, ym)}>流{MUTAGEN_ZH[ym]}</span> : null}
     </span>
   );
 }
 
-function DetailCell({ chart, p, d, lib, selected, related, marks, onPick }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; selected: boolean; related: boolean; marks: string[]; onPick: () => void }) {
+function DetailCell({ chart, p, d, lib, layers, selected, related, marks, onPick }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; layers: Layers; selected: boolean; related: boolean; marks: string[]; onPick: () => void }) {
+  const n = BRANCHES.indexOf(p.branch);
   const { t } = useSession();
   const [r, c] = SPOT[p.branch];
   const life = p.branch === chart.lifeBranch;
@@ -57,10 +76,12 @@ function DetailCell({ chart, p, d, lib, selected, related, marks, onPick }: { ch
       className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[9px] p-1 text-left text-moon lg:p-1.5 ${frame}`}
     >
       <span className="flex min-h-0 flex-1 items-start gap-px overflow-hidden lg:gap-1">
-        {p.main.map((s) => <StarColumn key={s.star} s={s} main lib={lib} />)}
-        {p.aux.map((s) => <StarColumn key={s.star} s={s} main={false} lib={lib} />)}
+        {p.main.map((s) => <StarColumn key={s.star} s={s} main lib={lib} layers={layers} />)}
+        {p.aux.map((s) => <StarColumn key={s.star} s={s} main={false} lib={lib} layers={layers} />)}
       </span>
       <span lang="zh" className="flex max-h-[2.6em] flex-wrap gap-x-1 overflow-hidden text-[9px] leading-[1.3] text-haze lg:text-[11px]">
+        {layers.decade?.moving[n]!.map((m) => <span key={`d${m}`} style={{ color: TEAL }}>运{MOVING_ZH[m]}</span>)}
+        {layers.year?.moving[n]!.map((m) => <span key={`y${m}`} style={{ color: ROSE }}>流{MOVING_ZH[m]}</span>)}
         {d.minor.map((m) => <span key={m}>{MINOR_ZH[m]}</span>)}
       </span>
       <span lang="zh" className="flex justify-between gap-0.5 whitespace-nowrap text-[8.5px] text-haze lg:text-[10px]">
@@ -74,6 +95,8 @@ function DetailCell({ chart, p, d, lib, selected, related, marks, onPick }: { ch
       <span lang="zh" className="hidden justify-end whitespace-nowrap text-[10px] text-haze lg:flex">流年 {yearAges(chart, p.branch, 4).join(" ")}</span>
       <span className="flex min-h-3 flex-wrap gap-0.5 lg:min-h-4">
         {p.body ? <span lang="zh" className={`${tag} border border-gold text-gold`}>身</span> : null}
+        {layers.decade ? <span lang="zh" className={`${tag} text-night`} style={{ background: TEAL }}>大{SHORT[layerPalace(layers.decade, p.branch)]}</span> : null}
+        {layers.year ? <span lang="zh" className={`${tag} text-night`} style={{ background: ROSE }}>流{SHORT[layerPalace(layers.year, p.branch)]}</span> : null}
         {marks.map((m) => <span key={m} className={`${tag} bg-accent font-mono uppercase text-night`}>{m}</span>)}
       </span>
       <span className="flex items-baseline justify-between gap-0.5 whitespace-nowrap">
@@ -150,11 +173,76 @@ function Compass({ lib }: { lib: ZiweiLibrary }) {
   );
 }
 
-function DetailWords({ chart, p, d, lib }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary }) {
+/** E2: ten-year periods, then the years of the chosen one. Tapping one lays it over the chart and picks its Life palace. */
+function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartNow | null; when: When; onWhen: (w: When, pick: Branch | null) => void }) {
+  const { t } = useSession();
+  const decades = [...chart.palaces].sort((a, b) => a.decade[0] - b.decade[0]);
+  const chosen = when.decade ? chart.palaces[BRANCHES.indexOf(when.decade)]! : null;
+  const startOf = (age: number) => chart.lunar.year + age - 1;
+  const chip = "flex min-h-12 flex-none flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-moon";
+  const look = (on: boolean, colour: string): CSSProperties => (on ? { border: `1.5px solid ${colour}`, background: "#111A2E" } : { border: "1px solid var(--color-nebula)", background: "#0B1020" });
+  const sub = "whitespace-nowrap text-[10.5px] text-haze";
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className={H3}>{t("app.chart.tl_decades")}</h3>
+      <div role="group" aria-label={t("app.chart.tl_decades")} className="flex gap-1.5 overflow-x-auto pb-1">
+        <button type="button" aria-pressed={!when.decade} onClick={() => onWhen({ decade: null, year: null }, null)} className={chip} style={look(!when.decade, "#8CB2FF")}>
+          <span className="text-[13px] font-semibold">{t("app.chart.tl_birth")}</span>
+          <span className={sub}>{t("app.chart.tl_birth_sub")}</span>
+        </button>
+        {decades.map((p) => (
+          <button key={p.branch} type="button" aria-pressed={when.decade === p.branch} onClick={() => onWhen({ decade: p.branch, year: null }, p.branch)} className={chip} style={look(when.decade === p.branch, TEAL)}>
+            <span className="whitespace-nowrap text-[13px] font-semibold">
+              {p.decade[0]}–{p.decade[1]} {now?.decade.branch === p.branch ? <span className="text-[9.5px] font-normal" style={{ color: TEAL }}>{t("app.chart.tl_now")}</span> : null}
+            </span>
+            <span lang="zh" className={sub}>{STEM_ZH[p.stem]}{BRANCH_ZH[p.branch]} · {startOf(p.decade[0])}</span>
+          </button>
+        ))}
+      </div>
+      {chosen ? (
+        <>
+          <h3 className={H3}>{t("app.chart.tl_years", { from: String(chosen.decade[0]), to: String(chosen.decade[1]) })}</h3>
+          <div role="group" aria-label={t("app.chart.tl_years", { from: String(chosen.decade[0]), to: String(chosen.decade[1]) })} className="flex gap-1.5 overflow-x-auto pb-1">
+            {Array.from({ length: 10 }, (_, k) => startOf(chosen.decade[0]) + k).map((y) => {
+              const on = when.year === y;
+              const branch = BRANCHES[(y - 4) % 12]!;
+              return (
+                <button key={y} type="button" aria-pressed={on} onClick={() => onWhen({ decade: chosen.branch, year: on ? null : y }, on ? chosen.branch : branch)} className={chip} style={look(on, ROSE)}>
+                  <span className="whitespace-nowrap text-[13px] font-semibold">
+                    {y} {now?.lunar?.year === y ? <span className="text-[9.5px] font-normal" style={{ color: ROSE }}>{t("app.chart.tl_now")}</span> : null}
+                  </span>
+                  <span className={sub}><span lang="zh">{STEM_ZH[STEMS[(y - 4) % 10]!]}{BRANCH_ZH[branch]}</span> · {t("app.chart.tl_age", { age: String(y - chart.lunar.year + 1) })}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function LayerKey({ layers }: { layers: Layers }) {
+  const { t } = useSession();
+  if (!layers.decade && !layers.year) return null;
+  const tag = "mr-1 rounded-[3px] px-[3px] py-px text-[10px]";
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-haze">
+      {layers.decade ? <span><span lang="zh" className={tag} style={layerChip(TEAL, "lu")}>大</span>{t("app.chart.key_decade")}</span> : null}
+      {layers.year ? <span><span lang="zh" className={tag} style={layerChip(ROSE, "lu")}>流</span>{t("app.chart.key_year")}</span> : null}
+    </div>
+  );
+}
+
+const giving = (l: ChartLayer) => MUTAGENS.map((m) => `${MUTAGEN_ZH[m]} ${STAR_ZH[l.mutagens[m]]}`).join(" · ");
+
+function DetailWords({ chart, p, d, lib, layers, when }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; layers: Layers; when: When }) {
   const { t } = useSession();
   const i = BRANCHES.indexOf(p.branch);
+  const moving = [...(layers.decade?.moving[i]!.map((m) => `运${MOVING_ZH[m]}`) ?? []), ...(layers.year?.moving[i]!.map((m) => `流${MOVING_ZH[m]}`) ?? [])];
+  const dp = layers.decade ? chart.palaces[BRANCHES.indexOf(layers.decade.branch)]!.decade : null;
   const name = (b: Branch) => palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name;
-  const h3 = "m-0 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-haze";
+  const h3 = H3;
   return (
     <div className="flex flex-col gap-2.5 border-t border-nebula pt-3">
       {p.aux.length ? (
@@ -192,6 +280,19 @@ function DetailWords({ chart, p, d, lib }: { chart: ZiweiChart; p: ChartPalace; 
         <br />
         {t("app.chart.d_direction", { direction: lib.labels.direction[p.branch] })}
       </p>
+      {layers.decade && dp ? (
+        <p className="m-0 border-t border-nebula pt-2.5 text-[13px] leading-relaxed text-moon">
+          <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full" style={{ background: TEAL }} />
+          {t("app.chart.d_layer_decade", { from: String(dp[0]), to: String(dp[1]), palace: palaceText(lib, layerPalace(layers.decade, p.branch)).name, stem: STEM_ZH[layers.decade.stem], list: giving(layers.decade) })}
+        </p>
+      ) : null}
+      {layers.year && when.year ? (
+        <p className="m-0 text-[13px] leading-relaxed text-moon">
+          <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full" style={{ background: ROSE }} />
+          {t("app.chart.d_layer_year", { year: String(when.year), palace: palaceText(lib, layerPalace(layers.year, p.branch)).name, stem: STEM_ZH[layers.year.stem], list: giving(layers.year) })}
+        </p>
+      ) : null}
+      {moving.length ? <p lang="zh" className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.d_moving", { stars: moving.join("、") })}</p> : null}
       <p className="m-0 text-[13px] leading-relaxed text-moon">
         {t("app.chart.d_trines", { a: name(BRANCHES[(i + 4) % 12]!), b: name(BRANCHES[(i + 8) % 12]!), c: name(BRANCHES[(i + 6) % 12]!) })}
       </p>
@@ -214,6 +315,17 @@ export default function DetailView(props: {
   const { chart, now, owner, lang, pick, onPick, marks, controls, words, simple } = props;
   const { t } = useSession();
   const d = useMemo(() => chartDetail(chart), [chart]);
+  const [when, setWhen] = useState<When>({ decade: null, year: null });
+  const layers = useMemo<Layers>(() => {
+    if (!when.decade) return { decade: null, year: null };
+    try {
+      const start = chart.lunar.year + chart.palaces[BRANCHES.indexOf(when.decade)]!.decade[0] - 1;
+      const got = chartLayers(chart, when.year ?? start);
+      return { decade: got.decade, year: when.year ? got.year : null };
+    } catch {
+      return { decade: null, year: null };
+    }
+  }, [chart, when]);
   if (!d) return <>{simple(<p role="status" className="m-0 rounded-xl bg-accent/8 px-3 py-2 text-[13px] text-moon">{t("app.chart.detail_off")}</p>)}</>;
   const lib = ziweiLibrary(lang);
   const i = BRANCHES.indexOf(pick);
@@ -225,19 +337,21 @@ export default function DetailView(props: {
         {controls}
         <div className="relative lg:m-4">
           <Compass lib={lib} />
-          <div className="grid grid-cols-4 grid-rows-[repeat(4,168px)] gap-[3px] lg:grid-rows-[repeat(4,196px)] lg:gap-[5px]">
+          <div className="grid grid-cols-4 grid-rows-[repeat(4,168px)] gap-[3px] lg:grid-rows-[repeat(4,228px)] lg:gap-[5px]">
             {chart.palaces.map((p, n) => (
-              <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} selected={p.branch === pick} related={related.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
+              <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} layers={layers} selected={p.branch === pick} related={related.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
             ))}
             <Centre chart={chart} d={d} lib={lib} lang={lang} now={now} owner={owner} />
           </div>
           <Trines pick={pick} />
         </div>
         <MutagenLegend lib={lib} />
+        <LayerKey layers={layers} />
+        <Timeline chart={chart} now={now} when={when} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
       </div>
       <section aria-live="polite" className="flex max-w-[792px] flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5 xl:sticky xl:top-10">
         {words}
-        <DetailWords chart={chart} p={sel} d={d.palaces[i]!} lib={lib} />
+        <DetailWords chart={chart} p={sel} d={d.palaces[i]!} lib={lib} layers={layers} when={when} />
       </section>
     </div>
   );

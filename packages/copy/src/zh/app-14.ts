@@ -24,5 +24,16 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.d_small": "小限：{ages} 岁",
   "app.chart.d_year_ages": "流年经过：{ages} 岁",
   "app.chart.d_direction": "方位：{direction}",
-  "app.chart.d_trines": "三方四正：{a}、{b}会照，{c}对照。"
+  "app.chart.d_trines": "三方四正：{a}、{b}会照，{c}对照。",
+  "app.chart.tl_decades": "大限",
+  "app.chart.tl_years": "{from}–{to} 岁的流年",
+  "app.chart.tl_birth": "本命",
+  "app.chart.tl_birth_sub": "只看本命盘",
+  "app.chart.tl_now": "现在",
+  "app.chart.tl_age": "{age} 岁",
+  "app.chart.key_decade": "大限的宫位与四化",
+  "app.chart.key_year": "流年的宫位与四化",
+  "app.chart.d_layer_decade": "{from}–{to} 岁：这里是大限的{palace}。大限天干{stem}：{list}。",
+  "app.chart.d_layer_year": "{year} 年：这里是流年的{palace}。流年天干{stem}：{list}。",
+  "app.chart.d_moving": "此宫流曜：{stars}"
 };

@@ -8,7 +8,7 @@ import {
   BRANCHES, BRANCH_BY_ZH, BRIGHTNESS_BY_ZH, BUREAU_BY_ZH, MUTAGENS, MUTAGEN_BY_ZH, PALACE_BY_ZH, STAR_BY_ZH, STEM_BY_ZH,
   AUX_STARS, MAIN_STARS, MINOR_ZH, CHANGSHENG_ZH, BOSHI_ZH, JIANGQIAN_ZH, SUIQIAN_ZH,
   type AuxStar, type Branch, type CalcAs, type MainStar, type Mutagen, type Star, type Stem,
-  type MinorStar, type ChangSheng, type BoShi, type JiangQian, type SuiQian
+  type MinorStar, type ChangSheng, type BoShi, type JiangQian, type SuiQian, MOVING_ZH, type MovingStar
 } from "./keys.ts";
 import { ENGINE, RULES } from "./rules.ts";
 import { sunTime, type SunTime } from "./suntime.ts";
@@ -254,4 +254,36 @@ export function chartDetail(chart: ZiweiChart): ChartDetail | null {
   } catch {
     return null;
   }
+}
+
+const MOVING_BY_ZH = zhTo(MOVING_ZH);
+// One cast per chart object while the screen is open, so stepping through years costs only the timing lookup.
+const casts = new WeakMap<ZiweiChart, Astrolabe>();
+
+/** A decade (大限) or year (流年) laid over the birth chart. */
+export interface ChartLayer extends TimingLayer {
+  /** The layer's moving stars (运 for a decade, 流 for a year) per palace, in branch order like the chart's. */
+  moving: MovingStar[][];
+}
+
+const movingOf = (lists: { name: string }[][], prefix: string): MovingStar[][] => {
+  // The engine lists a layer's stars from 寅; the chart's palaces start at 子.
+  const byBranch = BRANCHES.map((_, i) => lists[(i + 10) % 12] ?? []);
+  return byBranch.map((l) => l.filter((s) => s.name.startsWith(prefix)).map((s) => MOVING_BY_ZH[s.name.slice(1)]).filter((k): k is MovingStar => k !== undefined));
+};
+
+/**
+ * The decade and year layers for a lunar year of the person's life (worked out at 1 July of that year, inside it).
+ * The decade is null before the first ten-year period starts (童限).
+ */
+export function chartLayers(chart: ZiweiChart, year: number): { decade: ChartLayer | null; year: ChartLayer & { yearBranch: Branch } } {
+  let a = casts.get(chart);
+  if (!a) casts.set(chart, (a = cast(chart.solarDate, chart.hour, chart.calcAs).a));
+  const h = a.horoscope(`${year}-7-1`, 6);
+  const age = year - chart.lunar.year + 1;
+  const first = Math.min(...chart.palaces.map((p) => p.decade[0]));
+  return {
+    decade: age < first ? null : { ...layer(h.decadal), moving: movingOf(h.decadal.stars ?? [], "运") },
+    year: { ...layer(h.yearly), yearBranch: must(BRANCH_BY_ZH[h.yearly.earthlyBranch], "year branch"), moving: movingOf(h.yearly.stars ?? [], "流") }
+  };
 }

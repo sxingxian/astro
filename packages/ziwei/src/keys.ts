@@ -132,3 +132,11 @@ export const DIRECTION_ZH: Record<Branch, string> = {
 
 /** Yang stems (甲丙戊庚壬) mark a yang year; with "calculate as" this gives 阳男, 阴男, 阳女 or 阴女. */
 export const isYangStem = (s: Stem) => STEMS.indexOf(s) % 2 === 0;
+
+/**
+ * The moving stars a decade (运) or year (流) adds: 禄 羊 陀 魁 钺 昌 曲 马 鸾 喜. Shown as the layer's prefix and
+ * this character, e.g. 流禄, 运羊.
+ */
+export const MOVING_STARS = ["lu", "yang", "tuo", "kui", "yue", "chang", "qu", "ma", "luan", "xi"] as const;
+export type MovingStar = (typeof MOVING_STARS)[number];
+export const MOVING_ZH: Record<MovingStar, string> = { lu: "禄", yang: "羊", tuo: "陀", kui: "魁", yue: "钺", chang: "昌", qu: "曲", ma: "马", luan: "鸾", xi: "喜" };
