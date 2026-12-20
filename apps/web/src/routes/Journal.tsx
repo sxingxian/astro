@@ -131,7 +131,9 @@ export default function JournalPage() {
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question || t("app.paid.general") : it.own?.question ?? drawnNames(it, t)}</span>
                   {it.guidance && (it.guidance.card || it.guidance.typed) ? (
                     <span data-testid="guidance-chip" className="self-start rounded-full border border-gold/45 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-gold">
-                      {t("app.guidance.chip", { role: t(it.guidance.role === "theme" ? "app.guidance.theme" : "app.guidance.advice"), name: it.guidance.card ? oracleName(it.guidance.card, t.locale) : it.guidance.typed! })}
+                      {it.guidance.card && it.guidance.then
+                        ? t("app.guidance.chip_both", { theme: oracleName(it.guidance.card, t.locale), advice: oracleName(it.guidance.then, t.locale) })
+                        : t("app.guidance.chip", { role: t(it.guidance.role === "theme" || it.guidance.role === "both" ? "app.guidance.theme" : "app.guidance.advice"), name: it.guidance.card ? oracleName(it.guidance.card, t.locale) : it.guidance.typed! })}
                     </span>
                   ) : null}
                   {it.note ? <span className="truncate text-xs text-haze">{t("app.journal.note_prefix", { note: it.note })}</span> : null}

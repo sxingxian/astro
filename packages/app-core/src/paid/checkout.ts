@@ -13,7 +13,7 @@ import { reviewView, type ReviewView } from "../reviews";
 import { handOff, noNotify, type Notify } from "./reader/desk";
 import { checkoutGuidance, guidanceDrawnSql, guidanceTag, guidanceTagSql, paidGuidance, sealPaidGuidance } from "./guidance";
 import { guidanceView, type GuidanceView } from "../draw/guidance";
-import type { GuidanceRole } from "@astro/cards";
+import type { GuidanceSeal } from "@astro/cards";
 import { readerAvailable, readerOptions, usedToday } from "./reader/checkout";
 import { reverseEarning } from "./reader/earnings";
 import type { Send, StripeFor } from "./types";
@@ -104,7 +104,7 @@ export interface CheckoutInput {
   /** Where leaving Stripe without paying returns to (an app path); the Ask tab when not given. */
   backTo?: string;
   /** A guidance card (spec 2026-12-09 §6.4): AI readings give its role; a chosen oracle reader's give none (they set it). */
-  guidance?: { role: GuidanceRole | null } | null;
+  guidance?: { role: GuidanceSeal | null } | null;
 }
 
 /**
@@ -288,7 +288,7 @@ export async function markPaid(db: AnyDb, send: Send, readingId: string, session
     return "writing";
   }
   // The chosen reader stopped reading oracle cards after checkout: refunded at once and told why (never changed silently).
-  if (r.guidance === "reader" && r.readsOracle !== true) return (await refuse("oracle_off")) ? "refused" : "already";
+  if (r.kind === "reader" && r.guidance && r.readsOracle !== true) return (await refuse("oracle_off")) ? "refused" : "already";
   // The reader picks the tarot but there's a guidance card: the person draws it first, then the request goes to readers.
   if (r.kind === "reader" && r.pickedBy === "reader" && r.guidance) {
     const moved = await db

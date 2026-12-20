@@ -5,14 +5,14 @@ import { useState } from "react";
 import type { T } from "../session";
 
 const CHOICES: Choice[] = ["theme", "advice", "none"];
-const EXPLAIN = { theme: "app.guidance.explain_theme", advice: "app.guidance.explain_advice", none: "app.guidance.explain_none" } as const;
+const EXPLAIN = { theme: "app.guidance.explain_theme", advice: "app.guidance.explain_advice", both: "app.guidance.explain_both", none: "app.guidance.explain_none" } as const;
 
 /**
- * Today's guidance card row (board G1): Theme · Advice · None as a glass switch, saved on each tap and kept for the
+ * Today's guidance card row (board G1): Theme · Advice · None (with the three-way switch, Theme · Advice · Both) as a glass switch, saved on each tap and kept for the
  * next draw; "What's this?" opens the explainer. It also reaches a draw that's open but untouched; one with a card
  * already picked keeps its guidance card, and the row says so.
  */
-export function GuidanceChoice({ t, initial, onChange, choices = CHOICES }: { t: T; initial: Choice; onChange?: (c: Choice) => void; /** With the three-way switch (spec 2026-12-20), Theme · Advice only: tarot alone is the switch's Tarot. */ choices?: Choice[] }) {
+export function GuidanceChoice({ t, initial, onChange, choices = CHOICES }: { t: T; initial: Choice; onChange?: (c: Choice) => void; /** With the three-way switch (spec 2026-12-20), Theme · Advice · Both: tarot alone is the switch's Tarot. */ choices?: Choice[] }) {
   const [choice, setChoice] = useState<Choice>(initial);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,7 @@ export function GuidanceChoice({ t, initial, onChange, choices = CHOICES }: { t:
         </div>
         <button type="button" onClick={() => setOpen(true)} className="min-h-11 flex-none border-0 bg-transparent px-1 text-sm text-accent">{t("app.guidance.whats_this")}</button>
       </div>
-      <div role="radiogroup" aria-label={t("app.guidance.role_label")} className={`glass grid gap-0.5 rounded-full p-[3px] ${choices.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+      <div role="radiogroup" aria-label={t("app.guidance.role_label")} className={`glass grid gap-0.5 rounded-full p-[3px] ${choices.length === 2 ? "grid-cols-2" : choices.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
         {choices.map((c) => (
           <button
             key={c}

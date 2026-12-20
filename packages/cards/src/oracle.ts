@@ -48,5 +48,8 @@ export const oracleName = (id: string, locale: "en" | "zh" = "en"): string => (l
 export const GUIDANCE_ROLES = ["theme", "advice"] as const;
 export type GuidanceRole = (typeof GUIDANCE_ROLES)[number];
 /** The person's choice before a draw: a role, or no guidance card. */
-export const GUIDANCE_CHOICES = ["theme", "advice", "none"] as const;
+/** How a guidance card is sealed: one card in a role, or Both (spec 2026-12-20 §6): a Theme card and an Advice card from one shuffle. */
+export const GUIDANCE_SEALS = ["theme", "advice", "both"] as const;
+export type GuidanceSeal = (typeof GUIDANCE_SEALS)[number];
+export const GUIDANCE_CHOICES = ["theme", "advice", "both", "none"] as const;
 export type GuidanceChoice = (typeof GUIDANCE_CHOICES)[number];

@@ -9,7 +9,7 @@ export type ReadMode = "tarot" | "oracle" | "both";
  * tap and kept for next time. Only the ways the owner offers are shown. Tarot + Oracle comes back with the person's
  * guidance role, for the row below it.
  */
-export function ReadModeSwitch({ t, modes, initial, onChange }: { t: T; modes: ReadMode[]; initial: ReadMode; onChange: (mode: ReadMode, role?: "theme" | "advice") => void }) {
+export function ReadModeSwitch({ t, modes, initial, onChange }: { t: T; modes: ReadMode[]; initial: ReadMode; onChange: (mode: ReadMode, role?: "theme" | "advice" | "both") => void }) {
   const [mode, setMode] = useState<ReadMode>(initial);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -20,7 +20,7 @@ export function ReadModeSwitch({ t, modes, initial, onChange }: { t: T; modes: R
     setMode(next); // shown at once; put back if the save fails
     setBusy(true);
     setFailed(false);
-    const res = await postJson<{ role?: "theme" | "advice" }>("/api/account/read-mode", { mode: next }, {}, "PUT");
+    const res = await postJson<{ role?: "theme" | "advice" | "both" }>("/api/account/read-mode", { mode: next }, {}, "PUT");
     setBusy(false);
     if (!res.ok) {
       setMode(before);

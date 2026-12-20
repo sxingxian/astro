@@ -18,7 +18,7 @@ import { guidanceLabel } from "./GuidanceBlock";
  * daily draws and paid readings, so both look and behave the same; only the words around it and where it leads differ.
  * A card with no role yet (a real reader sets it) shows Astro's message alone.
  */
-export function GuidanceDraw({ g, back, lede, aside, pick, next, bar = true }: { g: GuidanceView; back: string; lede: string; aside?: ReactNode; /** False where the screen's own top bar is already shown (paid readings). */ bar?: boolean; pick: (position: number) => Promise<{ id: string } | null>; next: { href: string; label: string } }) {
+export function GuidanceDraw({ g, taken, back, lede, aside, pick, next, bar = true }: { g: GuidanceView; /** Both's Theme card place, when drawing its Advice card. */ taken?: number[]; back: string; lede: string; aside?: ReactNode; /** False where the screen's own top bar is already shown (paid readings). */ bar?: boolean; pick: (position: number) => Promise<{ id: string } | null>; next: { href: string; label: string } }) {
   const { t } = useSession();
   const oracle = useOracle(true);
   const [selected, setSelected] = useState<number[]>([]);
@@ -74,7 +74,7 @@ export function GuidanceDraw({ g, back, lede, aside, pick, next, bar = true }: {
           lede={lede}
           slots={[{ label: t("app.guidance.slot"), filled: selected.length === 1 }]}
           compactPhone
-          fan={<FanPicker back="oracle" size={g.size} selected={selected} limit={1} label={t("app.guidance.fan")} onToggle={(i) => setSelected([i])} />}
+          fan={<FanPicker back="oracle" size={g.size} selected={selected} limit={1} taken={taken} label={t("app.guidance.fan")} onToggle={(i) => setSelected([i])} />}
           footer={
             <>
               <FormError message={failed ? t("app.guidance.failed") : null} />

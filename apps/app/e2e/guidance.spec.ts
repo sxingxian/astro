@@ -22,7 +22,7 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
   await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
   const choice = page.getByRole("radiogroup", { name: "Guidance card role" });
   await expect(choice.getByRole("radio", { name: "Advice" })).toHaveAttribute("aria-checked", "true");
-  await expect(choice.getByRole("radio")).toHaveCount(2);
+  await expect(choice.getByRole("radio")).toHaveCount(3);
   await choice.getByRole("radio", { name: "Theme" }).click();
   await expect(page.getByText("Theme: you draw it first.")).toBeVisible();
   await expect(page.getByText("One card from the full deck of 78 + a guidance card")).toBeVisible();
@@ -64,6 +64,60 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
   await page.goto(`/reading/${id}/verify`);
   await expect(page.getByTestId("verify-guidance")).toContainText("Guidance card · Astro Oracle · 52 cards");
   expect(oracleName("oracle-patience")).toBe("Patience");
+});
+
+test("Both: a Theme card first, today's card, then an Advice card from the same 52; both on the reading, in Journal and in Verify", async ({ page }) => {
+  await offer(true);
+  await signUpVerified(page, uniqueEmail("both"));
+  await page.goto("/today");
+  await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Tarot + Oracle" }).click();
+  await page.getByRole("radiogroup", { name: "Guidance card role" }).getByRole("radio", { name: "Both" }).click();
+  await expect(page.getByText("Both: a Theme card before your tarot cards")).toBeVisible();
+
+  await page.getByRole("link", { name: "Draw today's card" }).click();
+  await expect(page).toHaveURL(/\/guidance\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("Theme · Guidance card")).toBeVisible();
+  await pickCard(page, 7, 52);
+  await page.getByRole("button", { name: "Turn the card" }).click();
+  await expect(page.getByRole("link", { name: "Draw your tarot cards" })).toBeVisible();
+  const theme = (await page.locator("h1").innerText()).trim();
+  await page.getByRole("link", { name: "Draw your tarot cards" }).click();
+
+  await expect(page).toHaveURL(/\/draw\/one$/);
+  await pickCard(page, 3, 78);
+  await page.getByRole("button", { name: "Turn the card" }).click();
+  await expect(page).toHaveURL(/\/guidance\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop()!;
+  await expect(page.getByText("Advice · Guidance card")).toBeVisible();
+  // The Theme card's place is taken: it stays dim and can't be picked.
+  const taken = page.getByRole("button", { name: "Card 7 of 52" });
+  await expect(taken).toHaveAttribute("aria-disabled", "true");
+  await taken.focus();
+  await page.keyboard.press("Enter");
+  await expect(taken).toHaveAttribute("aria-pressed", "false");
+  await pickCard(page, 9, 52);
+  await page.getByRole("button", { name: "Turn the card" }).click();
+  await expect(page.getByRole("link", { name: "See your reading" })).toBeVisible();
+  const advice = (await page.locator("h1").innerText()).trim();
+  expect(advice).not.toBe(theme);
+  await page.getByRole("link", { name: "See your reading" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/reading/${id}$`));
+  const blocks = page.getByTestId("guidance");
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.first()).toContainText(theme);
+  await expect(blocks.last()).toContainText(advice);
+  await expect(blocks.first().getByRole("button")).toHaveCount(0);
+  await blocks.last().getByRole("button", { name: "Read both messages" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your guidance cards" });
+  await expect(sheet).toContainText(theme);
+  await expect(sheet).toContainText(advice);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/journal");
+  await expect(page.getByTestId("guidance-chip").first()).toHaveText(`Guidance · ${theme} · ${advice}`);
+  await page.goto(`/reading/${id}/verify`);
+  await expect(page.getByTestId("verify-guidance")).toContainText("Guidance card · Astro Oracle · 52 cards");
 });
 
 test("Advice: today's card first, then the guidance card; leaving early keeps it waiting on the reading", async ({ page }) => {

@@ -7,7 +7,7 @@ import type { DrawnForPrompt } from "../prompts";
 import type { Draft } from "../replies";
 import { readerAvailable } from "./checkout";
 import { guidanceDrawnSql, oracleReaderOkSql, paidGuidance } from "../guidance";
-import type { GuidanceRole } from "@astro/cards";
+import type { GuidanceSeal } from "@astro/cards";
 import type { StoredBirth, ZiweiChart } from "@astro/ziwei";
 import { openSnapshot, type ZiweiScope, type ZiweiTiming } from "../ziwei";
 import { openBirth } from "../ziwei-birth";
@@ -290,9 +290,10 @@ export interface DeskRequest {
   followUp: { question: string; draft: string | null } | null;
   /**
    * The guidance card the person drew (spec 2026-12-09 §6.4, G14): the card once drawn, and the role this reader chose
-   * (null until they choose; Send waits for it). Readers see it, never draw it.
+   * (null until they choose; Send waits for it). Readers see it, never draw it. Two cards: role "both", the first
+   * card the Theme and `adviceCardId` the Advice (spec 2026-12-20 §6).
    */
-  guidance: { cardId: string | null; role: GuidanceRole | null } | null;
+  guidance: { cardId: string | null; role: GuidanceSeal | null; adviceCardId?: string | null } | null;
   /**
    * A Zi Wei request (Part D2): its number, what it reads, the chart and timing it was bought with, and the birth details
    * the chart was cast from. The birth details only while this reader holds it (not on an offer), and gone once it closes.
@@ -374,7 +375,9 @@ export async function deskRequest(db: AnyDb, readerId: string, readingId: string
     checkDefault: profile?.checkDefault !== false,
     reply: r.reply,
     followUp: r.follow_up_question ? { question: r.follow_up_question, draft: r.follow_up_draft } : null,
-    guidance: g ? { cardId: g.pick !== null && g.order ? g.order[g.pick]! : null, role: g.role } : null,
+    guidance: g
+      ? { cardId: g.pick !== null && g.order ? g.order[g.pick]! : null, role: g.role, ...(g.role === "both" ? { adviceCardId: g.advice_pick != null && g.order ? g.order[g.advice_pick]! : null } : {}) }
+      : null,
     ziwei
   };
 }

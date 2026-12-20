@@ -1,4 +1,4 @@
-import { isDrawDeck, type DrawDeckId } from "@astro/cards";
+import { GUIDANCE_SEALS, isDrawDeck, type DrawDeckId, type GuidanceSeal } from "@astro/cards";
 import { eq, schema, sql, type AnyDb } from "@astro/db";
 import { SETTINGS } from "@astro/server";
 
@@ -53,7 +53,7 @@ export function readModeOf(stored: string | null | undefined, guidanceOn: boolea
 export interface DrawChoice {
   deck: DrawDeckId;
   /** The guidance card to seal with the next tarot draw: the person's role while they read Tarot + Oracle and the switch is on, else none. */
-  guidance: "theme" | "advice" | null;
+  guidance: GuidanceSeal | null;
 }
 
 /** The query behind `drawChoiceFor`: deck, guidance role and both switches, in one round trip. */
@@ -68,7 +68,7 @@ export function drawChoiceQuery(db: AnyDb, userId: string) {
 export function drawChoiceShape(rows: { deck: string | null; offered: unknown; guidanceRole: string | null; guidanceOffered: unknown; readMode?: string | null }[]): DrawChoice {
   const r = rows[0];
   // Only Tarot + Oracle seals a guidance card; Tarot (and Oracle, whose readings never have one) seal none.
-  const role = r && r.readMode === "both" && isOffered(r.guidanceOffered) && (r.guidanceRole === "theme" || r.guidanceRole === "advice") ? r.guidanceRole : null;
+  const role = r && r.readMode === "both" && isOffered(r.guidanceOffered) && GUIDANCE_SEALS.includes(r.guidanceRole as GuidanceSeal) ? (r.guidanceRole as GuidanceSeal) : null;
   return { deck: drawDeckShape(rows), guidance: role };
 }
 

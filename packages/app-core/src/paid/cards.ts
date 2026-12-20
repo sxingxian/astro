@@ -125,9 +125,15 @@ export async function drawnGuidance(db: AnyDb, readingId: string, sessionId: str
   const raw = rows[0]?.g;
   const g: GuidanceJson | null = typeof raw === "string" ? (JSON.parse(raw) as GuidanceJson) : (raw ?? null);
   if (!g?.role) return null;
-  if (g.source === "own_deck") return { role: g.role, typed: { deckName: g.deck_name, cardName: g.card_name ?? "", message: g.message } };
+  if (g.source === "own_deck") return { role: g.role === "theme" ? "theme" : "advice", typed: { deckName: g.deck_name, cardName: g.card_name ?? "", message: g.message } };
   if (g.pick === null || !g.order) return null;
-  const id = g.order[g.pick]!;
-  const m = applyOracleOverrides(oracleMeaningIn(id, locale), await liveSnapshot(db, "meanings", false, locale));
-  return { role: g.role, name: oracleName(id, locale), ...(locale === "zh" ? { alias: oracleCard(id).name } : {}), meaning: `${m.message} ${g.role === "theme" ? m.asTheme : m.asAdvice}` };
+  // Both: the reading waits for the second card, so a missing Advice card means it isn't drawn yet.
+  if (g.role === "both" && (g.advice_pick === null || g.advice_pick === undefined)) return null;
+  const overrides = await liveSnapshot(db, "meanings", false, locale);
+  const card = (id: string, role: "theme" | "advice"): GuidanceForPrompt => {
+    const m = applyOracleOverrides(oracleMeaningIn(id, locale), overrides);
+    return { role, name: oracleName(id, locale), ...(locale === "zh" ? { alias: oracleCard(id).name } : {}), meaning: `${m.message} ${role === "theme" ? m.asTheme : m.asAdvice}` };
+  };
+  if (g.role === "both") return { ...card(g.order[g.pick]!, "theme"), then: card(g.order[g.advice_pick!]!, "advice") };
+  return card(g.order[g.pick]!, g.role);
 }

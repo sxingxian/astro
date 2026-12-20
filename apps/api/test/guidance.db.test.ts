@@ -55,6 +55,32 @@ describe("guidance card on Today and free draws", () => {
     expect(reading.guidance.reveal.order).toHaveLength(52);
   });
 
+  it("Both: a Theme card first and an Advice card after the tarot, from one shuffle, never the same card", async () => {
+    await offer(true);
+    const p = await person();
+    expect((await put("/api/account/guidance", { choice: "both" }, p.cookie)).status).toBe(200);
+    const start = await json(await post("/api/draw/start", { spread: "one" }, p.cookie));
+    expect(start.guidance).toMatchObject({ role: "theme", picked: false, reveal: null, then: { role: "advice", picked: false, card: null } });
+    expect((await post("/api/draw/pick", { sessionId: start.sessionId, stage: "single", positions: [0] }, p.cookie)).status).toBe(409);
+    const theme = await json(await post("/api/draw/guidance", { sessionId: start.sessionId, position: 7 }, p.cookie));
+    expect(theme.card).toMatchObject({ position: 7, role: "theme" });
+    // The Advice card waits for the tarot; the Theme pick repeated is a retry, not a second card.
+    expect((await post("/api/draw/guidance", { sessionId: start.sessionId, position: 9 }, p.cookie)).status).toBe(409);
+    expect((await json(await post("/api/draw/guidance", { sessionId: start.sessionId, position: 7 }, p.cookie))).card.role).toBe("theme");
+    expect((await post("/api/draw/pick", { sessionId: start.sessionId, stage: "single", positions: [0] }, p.cookie)).status).toBe(200);
+    // Not the Theme card's place again, but any other.
+    expect((await json(await post("/api/draw/guidance", { sessionId: start.sessionId, position: 7 }, p.cookie))).card.role).toBe("theme");
+    const advice = await json(await post("/api/draw/guidance", { sessionId: start.sessionId, position: 9 }, p.cookie));
+    expect(advice.card).toMatchObject({ position: 9, role: "advice" });
+    expect(advice.card.id).not.toBe(theme.card.id);
+    expect((await post("/api/draw/guidance", { sessionId: start.sessionId, position: 10 }, p.cookie)).status).toBe(409);
+    const reading = await json(await get(`/api/draw/${start.sessionId}`, p.cookie));
+    expect(reading.guidance).toMatchObject({ role: "theme", card: { id: theme.card.id }, then: { role: "advice", picked: true, card: { id: advice.card.id, position: 9 } } });
+    expect(reading.guidance.reveal.order[9]).toBe(advice.card.id);
+    // The database holds the rule too.
+    await expect(admin`update guidance_card set advice_pick = pick where session_id = ${start.sessionId}`).rejects.toThrow(/guidance_card_both_check/);
+  });
+
   it("a choice changed after opening a draw reaches it while nothing is picked (the reported bug)", async () => {
     await offer(true);
     const p = await person();

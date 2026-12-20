@@ -9,11 +9,11 @@ import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { ASK_DRAFT as DRAFT } from "../ask-draft";
 import { AskGuidance } from "../guidance/AskGuidance";
-import type { GuidanceChoice, GuidanceRole } from "@astro/cards";
+import type { GuidanceChoice, GuidanceSeal } from "@astro/cards";
 
 type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | "guidance" | null;
 /** The guidance card choice: null until the person touches it, then the remembered choice no longer applies. */
-type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; guidanceOn: boolean | null; guidanceRole: GuidanceRole | null };
+type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; guidanceOn: boolean | null; guidanceRole: GuidanceSeal | null };
 type WithGuidance = { guidance?: { offered: boolean; remembered: GuidanceChoice } };
 const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 
@@ -32,7 +32,7 @@ const readDraft = (cancelled: boolean): Draft => {
       readerId: typeof d?.readerId === "string" && d.readerId.length <= 64 ? d.readerId : null,
       pickedBy: d?.pickedBy === "reader" ? "reader" : "person",
       guidanceOn: typeof d?.guidanceOn === "boolean" ? d.guidanceOn : null,
-      guidanceRole: d?.guidanceRole === "theme" || d?.guidanceRole === "advice" ? d.guidanceRole : null
+      guidanceRole: d?.guidanceRole === "theme" || d?.guidanceRole === "advice" || d?.guidanceRole === "both" ? d.guidanceRole : null
     };
   } catch {
     return { question: "", spread: "three", kind: "ai", readerId: null, pickedBy: "person", guidanceOn: null, guidanceRole: null };
@@ -132,10 +132,11 @@ function AskForm() {
   const gOffer = ai.data.guidance;
   const chosenReader = chosen && reader ? reader.readers.find((r) => r.id === chosen) : undefined;
   const gOn = draft.guidanceOn ?? (gOffer?.remembered ?? "none") !== "none";
-  const gRole: GuidanceRole = draft.guidanceRole ?? (gOffer?.remembered === "theme" ? "theme" : "advice");
+  const gRole: GuidanceSeal = draft.guidanceRole ?? (gOffer?.remembered === "theme" || gOffer?.remembered === "both" ? gOffer.remembered : "advice");
   const gMode = !gOffer?.offered ? null : !isReader ? "ai" : !chosenReader ? "none_any" : !chosenReader.readsOracle ? "none_reader" : draft.pickedBy === "reader" ? "reader_first" : "reader_last";
   const withGuidance = gOn && (gMode === "ai" || gMode === "reader_first" || gMode === "reader_last");
-  const guidanceBody = withGuidance ? { guidance: { role: isReader ? null : gRole } } : {};
+  // A reader's One card has no role yet (the reader sets it); Two cards are Both.
+  const guidanceBody = withGuidance ? { guidance: { role: isReader ? (gRole === "both" ? "both" : null) : gRole } } : {};
 
   async function pay() {
     if (!canPay) return;
@@ -320,7 +321,7 @@ function AskForm() {
             {[
               [t("app.ask.summary_by"), isReader ? (reader.readers.find((r) => r.id === chosen)?.displayName ?? t("app.ask.summary_by_reader")) : t("app.ask.summary_by_ai")],
               [t("app.ask.summary_spread"), t(draft.spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
-              ...(gMode ? [[t("app.guidance.title"), !withGuidance ? t("app.guidance.none") : isReader ? t("app.guidance.ask_summary_reader") : t(gRole === "theme" ? "app.guidance.theme" : "app.guidance.advice")]] : []),
+              ...(gMode ? [[t("app.guidance.title"), !withGuidance ? t("app.guidance.none") : gRole === "both" ? t(isReader ? "app.guidance.ask_summary_two" : "app.guidance.both") : isReader ? t("app.guidance.ask_summary_reader") : t(gRole === "theme" ? "app.guidance.theme" : "app.guidance.advice")]] : []),
               [t("app.ask.summary_time"), isReader ? t("app.ask.summary_reader_time", { hours }) : t("app.ask.summary_time_value")],
               [t("app.ask.summary_price"), priceText]
             ].map(([k, v]) => (

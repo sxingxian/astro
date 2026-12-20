@@ -30,8 +30,10 @@ test("AI reading with an Advice card: chosen on Ask, drawn after the tarot, show
   const add = page.getByRole("switch", { name: "Add a guidance card" });
   await expect(add).toHaveAttribute("aria-checked", "false");
   await add.click();
-  await expect(page.getByRole("radio", { name: "Advice · drawn last" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText("You draw it yourself, with your tarot cards.")).toBeVisible();
+  const roles = page.getByRole("radiogroup", { name: "Guidance card role" });
+  await expect(roles.getByRole("radio")).toHaveCount(3);
+  await expect(roles.getByRole("radio", { name: "Advice" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("An Advice card, drawn after your tarot. You draw it yourself.")).toBeVisible();
   await page.getByRole("button", { name: /^Pay .* and pick cards$/ }).click();
 
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
@@ -69,8 +71,13 @@ test("a real reader who reads oracle cards: the person draws it last, the reader
   await page.getByRole("button", { name: /^Mei/ }).click();
   await page.getByRole("switch", { name: "Add a guidance card" }).click();
   await expect(page.getByText("Mei decides whether it's the theme or the advice. You draw the card yourself, after your tarot cards.")).toBeVisible();
+  const count = page.getByRole("radiogroup", { name: "How many guidance cards" });
+  await expect(count.getByRole("radio", { name: "One card" })).toHaveAttribute("aria-checked", "true");
+  await count.getByRole("radio", { name: "Two cards" }).click();
+  await expect(page.getByText("One is the theme and one is the advice. You draw both; Mei reads them.")).toBeVisible();
+  await count.getByRole("radio", { name: "One card" }).click();
   await page.getByText("I'll pick", { exact: true }).click();
-  await page.getByRole("radio", { name: /One card/ }).click();
+  await page.getByRole("radiogroup", { name: "Spread" }).getByRole("radio", { name: /One card/ }).click();
   await page.getByRole("button", { name: /^Pay .+ and pick cards$/ }).click();
 
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
@@ -108,4 +115,36 @@ test("a real reader who reads oracle cards: the person draws it last, the reader
   expect(g?.role).toBe("theme");
   await mei.context.close();
   await dan.context.close();
+});
+
+test("AI reading with Both: the Theme card before the tarot, the Advice card after, both on the reading", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("paid-both"));
+  await page.goto("/ask");
+  await page.getByLabel("Your question").fill("What should I focus on this week?");
+  await page.getByRole("radiogroup", { name: "Spread" }).getByRole("radio", { name: /One card/ }).click();
+  await page.getByRole("switch", { name: "Add a guidance card" }).click();
+  await page.getByRole("radiogroup", { name: "Guidance card role" }).getByRole("radio", { name: "Both" }).click();
+  await expect(page.getByText("A Theme card before your tarot and an Advice card after it. You draw both yourself.")).toBeVisible();
+  await page.getByRole("button", { name: /^Pay .* and pick cards$/ }).click();
+
+  await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
+  await expect(page.getByText("Theme · Guidance card")).toBeVisible({ timeout: 30_000 });
+  await drawGuidance(page, "Draw your tarot cards");
+  await expect(page).toHaveURL(/\/pick$/, { timeout: 30_000 });
+  await pickCard(page, 4, 78);
+  await page.getByRole("button", { name: /Turn the card|Turn your card/ }).click();
+  // The Advice card comes from the same 52; the Theme card's place can't be picked again.
+  await expect(page.getByText("Advice · Guidance card")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Card 11 of 52" })).toHaveAttribute("aria-disabled", "true");
+  await pickCard(page, 20, 52);
+  await page.getByRole("button", { name: "Turn the card" }).click();
+  await page.getByRole("link", { name: "See your reading" }).click();
+
+  await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
+  const blocks = page.getByTestId("guidance");
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.first()).toContainText("Theme · Guidance card");
+  await expect(blocks.last()).toContainText("Advice · Guidance card");
+  await blocks.last().getByRole("button", { name: "Read both messages" }).click();
+  await expect(page.getByRole("dialog", { name: "Your guidance cards" })).toBeVisible();
 });

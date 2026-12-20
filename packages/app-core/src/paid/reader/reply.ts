@@ -224,7 +224,8 @@ export async function deliverAnswer(
 
 /**
  * The reader sets whether the guidance card is the theme or the advice (G14). Only the reader holding the request,
- * while they hold it and before it's sent: once delivered (or while being checked) it can't change.
+ * while they hold it and before it's sent: once delivered (or while being checked) it can't change. Two cards (Both)
+ * come with their roles set: the first drawn is the Theme, the second the Advice.
  */
 export async function setGuidanceRole(db: AnyDb, readerId: string, readingId: string, role: GuidanceRole, now: Date): Promise<void> {
   await activeReader(db, readerId);
@@ -234,7 +235,7 @@ export async function setGuidanceRole(db: AnyDb, readerId: string, readingId: st
     await db.execute(sql`
       update guidance_card g set role = ${role}
       from paid_reading r
-      where g.paid_reading_id = r.id and r.id = ${readingId}::uuid and r.kind = 'reader' and r.reader_id = ${readerId}
+      where g.role is distinct from 'both' and g.paid_reading_id = r.id and r.id = ${readingId}::uuid and r.kind = 'reader' and r.reader_id = ${readerId}
         and r.status in ('claimed', 'reader_picking') and r.hold_until > ${now.toISOString()}::timestamptz
       returning g.id`)
   );

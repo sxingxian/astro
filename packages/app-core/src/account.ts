@@ -1,4 +1,4 @@
-import { GUIDANCE_CHOICES, isDrawDeck, type DrawDeckId, type GuidanceChoice } from "@astro/cards";
+import { GUIDANCE_CHOICES, isDrawDeck, type DrawDeckId, type GuidanceChoice, type GuidanceSeal } from "@astro/cards";
 import { and, eq, isNull, lt, ne, or, rowsOf, schema, sql, type AnyDb } from "@astro/db";
 import { isBirthday, isTimeZone } from "@astro/draw";
 import { HttpError } from "@astro/server";
@@ -81,7 +81,7 @@ export async function setGuidanceRole(db: AnyDb, userId: string, choice: Guidanc
  * Tarot + Oracle uses the person's guidance role (Advice when they had chosen None). Like the role, the choice reaches
  * open, untouched tarot draws: Tarot removes their guidance card, Tarot + Oracle seals one. Oracle leaves them alone.
  */
-export async function setReadMode(db: AnyDb, userId: string, mode: ReadMode, now: Date = new Date()): Promise<{ kept: number; role: "theme" | "advice" }> {
+export async function setReadMode(db: AnyDb, userId: string, mode: ReadMode, now: Date = new Date()): Promise<{ kept: number; role: GuidanceSeal }> {
   if (!READ_MODES.includes(mode)) throw new RangeError("not a read mode");
   const offered = mode === "oracle" ? oracleOfferedSql : mode === "both" ? guidanceOfferedSql : sql`true`;
   const [row] = rowsOf<{ role: string }>(
@@ -90,7 +90,7 @@ export async function setReadMode(db: AnyDb, userId: string, mode: ReadMode, now
       where id = ${userId} and ${offered} returning guidance_role as role`)
   );
   if (!row) throw new HttpError(409, mode === "oracle" ? "oracle_off" : "guidance_off");
-  const role = row.role === "theme" ? "theme" : "advice";
+  const role: GuidanceSeal = row.role === "theme" || row.role === "both" ? row.role : "advice";
   if (mode === "oracle") return { kept: 0, role };
   return { ...(await applyGuidanceToOpenReadings(db, userId, mode === "both" ? role : "none", now)), role };
 }
