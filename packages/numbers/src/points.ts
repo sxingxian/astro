@@ -9,7 +9,7 @@ import { DEFAULT_DATE_WEIGHTS, DEFAULT_PERSONAL_WEIGHTS, type DateWeights, type 
 export const POINT_MIN = -5;
 export const POINT_MAX = 5;
 export const SOUND_DIGITS = ["8", "9", "6", "4"] as const;
-export const PERSONAL_LAYERS = ["lifePath", "personalDay", "expression", "personalYear", "personalMonth", "birthDay", "kuaOwn", "kuaFeeder", "kuaDrain", "dayFeedsKua", "dayClashesKua", "loShuMissing", "taste"] as const;
+export const PERSONAL_LAYERS = ["lifePath", "personalDay", "expression", "personalYear", "personalMonth", "birthDay", "kuaOwn", "kuaFeeder", "kuaDrain", "dayFeedsKua", "dayClashesKua", "loShuMissing", "taste", "patternHeart", "patternMirror", "patternOpposite", "patternLearn"] as const;
 export const DATE_LAYERS = ["universalDay", "weekdayPlanet", "universalMonth", "universalYear", "dayOfMonth", "stemElement", "branchElement", "feedsStem"] as const;
 
 type Sounds = Record<(typeof SOUND_DIGITS)[number], number>;
@@ -32,12 +32,14 @@ function read<K extends string>(raw: unknown, layers: readonly K[]): Record<K, n
   return { ...out, sounds: Object.fromEntries(SOUND_DIGITS.map((d) => [d, point(s[d], `sound ${d}`)])) as Sounds };
 }
 
+/** Layers added after the first published versions: older versions keep their defaults; none can be below 0. */
+const LATER_LAYERS = ["taste", "patternHeart", "patternMirror", "patternOpposite", "patternLearn"] as const;
+
 /** Throws a RangeError naming the first bad or unknown point. */
 export function readPersonalPoints(raw: unknown): PersonalPoints {
-  // Versions published before the taste layer (16 Dec) have no `taste`: they keep its default.
-  const o = raw && typeof raw === "object" && !Array.isArray(raw) && !("taste" in raw) ? { ...raw, taste: DEFAULT_PERSONAL_WEIGHTS.taste } : raw;
+  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...Object.fromEntries(LATER_LAYERS.map((k) => [k, DEFAULT_PERSONAL_WEIGHTS[k]])), ...raw } : raw;
   const p = read(o, PERSONAL_LAYERS);
-  if (p.taste < 0) throw new RangeError("taste must be a whole number from 0 to 5");
+  for (const k of LATER_LAYERS) if (p[k] < 0) throw new RangeError(`${k} must be a whole number from 0 to 5`);
   return p;
 }
 export const readDatePoints = (raw: unknown): DatePoints => read(raw, DATE_LAYERS);

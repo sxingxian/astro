@@ -1085,6 +1085,38 @@ export const numbersTaste = pgTable(
 );
 
 /**
+ * One small record per person per day they open Numbers (owner, 20 Dec): that day's pattern numbers, which reached
+ * the top 5 and how the person marked them. Sealed (NUMBERS_DATA_KEY, AAD `numbers_record:<uid>:<date>`), kept 2 years.
+ */
+export const numbersRecord = pgTable(
+  "numbers_record",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    localDate: date("local_date", { mode: "string" }).notNull(),
+    sealed: bytea("sealed").notNull()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.localDate] }), check("numbers_record_sealed_check", sql`octet_length(${t.sealed}) between 29 and 4096`)]
+);
+
+/**
+ * How the pattern methods land, across everyone, per week (Monday of the person's local date): how often a method's
+ * number reached a top 5, and the Feels right / Not for me marks on them. Counts only: no people, no numbers.
+ */
+export const numbersMethodWeek = pgTable(
+  "numbers_method_week",
+  {
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    method: text("method").notNull(),
+    shown: integer("shown").notNull().default(0),
+    yes: integer("yes").notNull().default(0),
+    no: integer("no").notNull().default(0)
+  },
+  (t) => [primaryKey({ columns: [t.weekStart, t.method] }), check("numbers_method_week_method_check", sql`${t.method} in ('heart', 'mirror', 'opposite')`)]
+);
+
+/**
  * Numbers points per layer (Part B3), owner-edited in the portal. Versions 1, 2, 3…; `published_at` empty is the draft
  * (at most one). Published versions never change. A day uses the latest version published before that day began in
  * the person's time zone; with none, the engine's own defaults ("w0").

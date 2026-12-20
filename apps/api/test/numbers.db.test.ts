@@ -153,7 +153,7 @@ describe("switch, keys and data", () => {
     expect(await json(await call("GET", "/api/export?part=numbers", p.cookie))).toEqual({ rows: [], next: null });
     await save(p.cookie);
     const page = await json(await call("GET", "/api/export?part=numbers", p.cookie));
-    expect(page.rows).toEqual([{ ...details, firstSaved: "2026-12-09", lastChanged: "2026-12-09", days: [], marks: [] }]);
+    expect(page.rows).toEqual([{ ...details, firstSaved: "2026-12-09", lastChanged: "2026-12-09", days: [], marks: [], records: [] }]);
   });
 
   it("goes when the account goes, and the portal's role can't read it", async () => {
@@ -262,3 +262,67 @@ describe("Feels right / Not for me", () => {
     expect((await call("GET", "/api/numbers/me", q.cookie)).status).toBe(500);
   });
 });
+
+describe("pattern numbers: daily record, learning and weekly counts", () => {
+  // On 2 Jan 2027 this birth date's heart, 9686, ranks first (a whole-number bonus of 2 by default).
+  const JAN2 = Date.parse("2027-01-02T04:00:00Z");
+  const weeks = () => admin`select week_start::text as week, method, shown, yes, no from numbers_method_week order by method`;
+
+  it("keeps a sealed record of the day, counts the method that reached the top 5, and learns from a mark", async () => {
+    await admin`delete from numbers_method_week`;
+    const p = await person();
+    await save(p.cookie);
+    clock = JAN2;
+    try {
+      const full = await json(await call("GET", "/api/numbers/today", p.cookie));
+      expect(full.date).toBe("2027-01-02");
+      // A record, sealed: no plain numbers in it.
+      const [row] = await admin`select sealed from numbers_record where user_id = ${p.uid} and local_date = '2027-01-02'`;
+      expect(row).toBeDefined();
+      expect(Buffer.from(row!.sealed as Uint8Array).toString("latin1")).not.toContain("9686");
+      expect(await weeks()).toEqual([{ week: "2026-12-28", method: "heart", shown: 1, yes: 0, no: 0 }]);
+
+      // The pass holder marks the heart (rank 1): the record, the counts and their learning follow; taking it back undoes it.
+      await admin`insert into daily_pass (user_id, days, status, currency, amount_minor, stripe_mode, time_zone, starts_on, ends_on, paid_at) values (${p.uid}, 30, 'paid', 'sgd', 900, 'live', 'Asia/Singapore', '2026-12-20', '2027-01-18', now())`;
+      const day = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+      const rank = day.fourDigit.findIndex((x: { value: string }) => x.value === "9686") + 1;
+      expect(rank).toBeGreaterThan(0);
+      expect(day.fourDigit[rank - 1].pattern).toBe(2);
+      expect(JSON.stringify(day)).not.toMatch(/heart|mirror|opposite/); // no workings in what the app gets
+      await call("POST", "/api/numbers/mark", p.cookie, { format: "four", rank, vote: -1 });
+      await call("POST", "/api/numbers/mark", p.cookie, { format: "four", rank, vote: 1 });
+      expect(await weeks()).toEqual([{ week: "2026-12-28", method: "heart", shown: 1, yes: 1, no: 0 }]);
+      const records = (await json(await call("GET", "/api/export?part=numbers", p.cookie))).rows[0].records;
+      expect(records).toEqual([{ date: "2027-01-02", birth: "8719", heart: "9686", mirror: "4131", opposite: "0313", top: { heart: rank }, marks: { heart: 1 } }]);
+
+      // Next day: the mark counts for its digits (taste) and the heart method has learnt +1 for this person.
+      clock = JAN2 + 86_400_000;
+      const next = await json(await call("GET", "/api/numbers/today/full", p.cookie));
+      const want = await personalNumbers({ userId: p.uid, profile: details as never, today: "2027-01-03", key: SEED, taste: tasteOf("9686"), learn: { heart: 1 } });
+      expect(next.fourDigit).toEqual(want.fourDigit);
+    } finally {
+      clock = Date.parse("2026-12-09T08:00:00Z");
+    }
+  });
+
+  it("drops the day's record when the details change, all of them on turning off; the portal sees counts only", async () => {
+    const p = await person();
+    await save(p.cookie);
+    await call("GET", "/api/numbers/today", p.cookie);
+    expect((await admin`select count(*)::int as n from numbers_record where user_id = ${p.uid}`)[0]!.n).toBe(1);
+    await save(p.cookie, { ...details, sounds: false, understood: true });
+    expect((await admin`select count(*)::int as n from numbers_record where user_id = ${p.uid}`)[0]!.n).toBe(0);
+    await call("GET", "/api/numbers/today", p.cookie);
+    await call("DELETE", "/api/numbers/me", p.cookie, {});
+    expect((await admin`select count(*)::int as n from numbers_record where user_id = ${p.uid}`)[0]!.n).toBe(0);
+    const [g] = await admin`select has_table_privilege('astro_admin', 'numbers_record', 'select') as record, has_table_privilege('astro_admin', 'numbers_method_week', 'select') as weeks, has_table_privilege('astro_admin', 'numbers_method_week', 'insert') as write`;
+    expect(g).toEqual({ record: false, weeks: true, write: false });
+  });
+});
+
+/** Net marks per digit for one "Feels right" on a 4-digit number (as tasteFor works them out). */
+function tasteOf(value: string): number[] {
+  const t = Array(10).fill(0);
+  for (const d of new Set(value.split("").map(Number))) t[d] += 1;
+  return t;
+}

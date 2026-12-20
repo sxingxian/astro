@@ -1,8 +1,8 @@
 import { confirmPasses, passView, startPassCheckout, activePass } from "@astro/app-core/paid/pass";
-import { clearDaysFrom, clearMarks, clearProfile, listDays, markSchema, marksOn, nextChangeAt, openProfile, pickMask, readDay, readMarks, readProfileRow, saveDay, saveSchema, sealProfile, tasteFor, toProfile, weightsFor, writeMark, writeProfile } from "@astro/app-core/numbers";
+import { clearDaysFrom, clearMarks, clearProfile, clearRecordsFrom, learnedFor, listDays, markSchema, marksOn, methodsOf, nextChangeAt, openProfile, pickMask, readDay, readMarks, readProfileRow, recordMark, saveDay, saveRecord, saveSchema, sealProfile, tasteFor, toProfile, weightsFor, writeMark, writeProfile } from "@astro/app-core/numbers";
 import type { AnyDb } from "@astro/db";
 import { localDay } from "@astro/draw";
-import { dateNumbers, parseYmd, personalNumbers, type PersonalResult } from "@astro/numbers";
+import { dateNumbers, parseYmd, patternNumbers, personalNumbers, type PersonalResult } from "@astro/numbers";
 import { getSetting } from "@astro/server";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
@@ -27,10 +27,12 @@ async function dayOf(c: C, db: AnyDb, uid: string, sealedProfile: Uint8Array, to
   const weights = await weightsFor(db, today, tz);
   const kept = await readDay(db, env.numbersKey!, uid, today, weights.tag);
   if (kept) return kept;
-  const [profile, marks] = await Promise.all([openProfile(env.numbersKey!, uid, sealedProfile), readMarks(db, env.numbersKey!, uid)]);
+  const [profile, { marks, learn }] = await Promise.all([openProfile(env.numbersKey!, uid, sealedProfile), learnedFor(db, env.numbersKey!, uid, today)]);
   if (profile.birth > today) return null;
-  const day = await personalNumbers({ userId: uid, profile, today, key: env.numbersSeed!, weights: weights.personal, taste: tasteFor(marks, today) });
+  const day = await personalNumbers({ userId: uid, profile, today, key: env.numbersSeed!, weights: weights.personal, taste: tasteFor(marks, today), learn });
   await saveDay(db, env.numbersKey!, uid, day, weights.tag);
+  // The 2-year record (pattern numbers, which reached the top 5); never shown in the app.
+  await saveRecord(db, env.numbersKey!, uid, day, patternNumbers(parseYmd(profile.birth)!, parseYmd(today)!));
   return day;
 }
 
@@ -72,6 +74,7 @@ export function numbersRoutes(app: App) {
       const today = localDay(now, user.tz);
       await clearDaysFrom(db, user.uid, today);
       await clearMarks(db, c.get("env").numbersKey!, user.uid, today);
+      await clearRecordsFrom(db, user.uid, today);
       return c.json({ ok: true, savedAt: saved.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
     })
   );
@@ -130,7 +133,11 @@ export function numbersRoutes(app: App) {
       const day = await readDay(db, env.numbersKey!, user.uid, today, (await weightsFor(db, today, user.tz)).tag);
       const mask = day ? pickMask(day, body.format, body.rank) : null;
       if (mask === null) return fail(c, 409, "no_day");
-      const marks = await writeMark(db, env.numbersKey!, user.uid, today, body.format, body.rank, body.vote, mask);
+      // A mark on one of today's pattern numbers also teaches that method, for this person and in the weekly counts.
+      const profile = await openProfile(env.numbersKey!, user.uid, row.sealed);
+      const methods = body.format === "four" ? methodsOf(patternNumbers(parseYmd(profile.birth)!, parseYmd(today)!), day!.fourDigit[body.rank - 1]!.value) : 0;
+      const { marks, before } = await writeMark(db, env.numbersKey!, user.uid, today, body.format, body.rank, body.vote, mask, methods);
+      await recordMark(db, env.numbersKey!, user.uid, today, methods, body.vote, before);
       const on = marksOn(marks, today);
       // The free pick's answer carries only its own two marks (named like the free view's fields).
       return c.json(body.rank < 5 ? { ok: true, marks: on } : { ok: true, freeMarks: { fourDigit: on.four[5] ?? 0, set: on.sets[5] ?? 0 } });

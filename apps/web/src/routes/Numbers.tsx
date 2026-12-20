@@ -494,7 +494,9 @@ function Why({ full, pick, onBack, vote, onMark }: { full: Full; pick: Pick; onB
           <h3 className="m-0 text-[15px] font-semibold">{t("app.numbers.why_whole_title")}</h3>
           {pick.p.sumIsA ? <p className={help}>{t("app.numbers.why_whole_a", { n: String(lp) })} · +2</p> : null}
           {pick.p.sumIsB ? <p className={help}>{t("app.numbers.why_whole_b", { n: String(c.personalDay) })} · +2</p> : null}
-          {!pick.p.sumIsA && !pick.p.sumIsB ? <p className={help}>{t("app.numbers.why_whole_none")}</p> : null}
+          {/* How pattern numbers are worked out is for the portal only (owner, 20 Dec); people see this one line. */}
+          {pick.p.pattern ? <p className={help}>{t("app.numbers.why_pattern")} · +{pick.p.pattern}</p> : null}
+          {!pick.p.sumIsA && !pick.p.sumIsB && !pick.p.pattern ? <p className={help}>{t("app.numbers.why_whole_none")}</p> : null}
         </section>
       ) : (
         <p className={help}>{t("app.numbers.why_sets_note")}</p>

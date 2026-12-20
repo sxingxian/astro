@@ -1603,6 +1603,7 @@ export const app = {
   "app.numbers.why_whole_title": { group: "Numbers", label: "Whole number", where: "Why this number, 4-digit", default: "The whole number", max: S },
   "app.numbers.why_whole_a": { group: "Numbers", label: "Reduces to Life Path", where: "Why this number ({n})", default: "Its digits reduce to {n}, your Life Path", max: M },
   "app.numbers.why_whole_b": { group: "Numbers", label: "Reduces to Personal Day", where: "Why this number ({n})", default: "Its digits reduce to {n}, your Personal Day", max: M },
+  "app.numbers.why_pattern": { group: "Numbers", label: "Today's pattern bonus", where: "Why this number, under The whole number (no method or workings: those stay in the portal)", default: "One of today's pattern numbers", max: M },
   "app.numbers.why_whole_none": { group: "Numbers", label: "No whole-number bonus", where: "Why this number", default: "Its digits don't reduce to your Life Path or Personal Day, so no bonus.", max: M },
   "app.numbers.why_sets_note": { group: "Numbers", label: "Sets note", where: "Why this number, sets", default: "Each number scores by its digits, with a little more for your birth day and month. The extra number is the best one left outside the six.", max: L },
   "app.numbers.why_fs_title": { group: "Numbers", label: "Feng shui", where: "Why this number", default: "Feng shui today", max: S },

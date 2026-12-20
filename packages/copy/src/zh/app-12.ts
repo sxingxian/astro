@@ -104,6 +104,7 @@ export const zhApp12: Partial<Record<keyof typeof app, string>> = {
   "app.numbers.why_whole_title": "整个数字",
   "app.numbers.why_whole_a": "各位数字相加约简为 {n}，即你的生命灵数",
   "app.numbers.why_whole_b": "各位数字相加约简为 {n}，即你的个人日",
+  "app.numbers.why_pattern": "今天的规律数之一",
   "app.numbers.why_whole_none": "各位数字相加不等于你的生命灵数或个人日，所以没有加分。",
   "app.numbers.why_sets_note": "每个号码按其数字计分，与你的出生日和月份相同的号码再加一点。特别号是六个号码以外得分最高的一个。",
   "app.numbers.why_fs_title": "今日风水",

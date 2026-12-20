@@ -1626,3 +1626,26 @@ Turning it off stops new oracle readings. Readings already started can still be 
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
 
 **Check afterwards:** buy a Zi Wei year reading in test mode. The reading may mention a minor or moving star (流禄, 天喜 …) alongside the main ones.
+
+## 67. Numbers: pattern numbers, a 2-year daily record and learning
+
+> **Why:** owner decision (20 Dec). Four classic digit methods join the 4-digit ranking, worked from the person's own dates (never from draw results). How they're worked out is shown only in the portal, each day is recorded for 2 years, and the methods learn from people's marks over the weeks. Nothing here says or implies better odds.
+
+**How it works, in short**
+
+- **Pattern numbers**, worked out each day from the person's birth date and today's date: **today's heart** (the 8 birth digits and today's day and month, 12 digits, folded to 4 by adding neighbours and keeping the last digit), its **mirror** (+5 to each digit) and its **opposite** (each digit from 9). Each gets a small whole-number bonus in the 4-digit ranking, so one reaches someone's top 5 now and then (about 1 day in 12 at the default 2 points). The **birth number** (the birth date folded) never changes, so it gets no bonus and is shown only in the portal.
+- **What people see:** nothing new, except that a pattern number in their top 5 has one plain line in its reasons: "One of today's pattern numbers · +2". The method and the workings are never sent to the app.
+- **Learning:** a Feels right / Not for me mark on a pattern number also teaches its method, for that person: +1 or −1 per mark, fading by half every 180 days (about a twentieth after 2 years). From the next day, the method's bonus for them moves by that much, capped by **Learning** in Portal → Numbers. Reset my taste clears it.
+- **Daily record:** for each day a person opens Numbers, one small sealed row (`numbers_record`, under `NUMBERS_DATA_KEY`): that day's pattern numbers, which reached the top 5, and their marks on them. Kept 2 years. In Download my data; deleted when Numbers is turned off or the account is deleted; a day's record is dropped when the details change. The portal's database role can't read it.
+- **Weekly counts** (`numbers_method_week`): per week and method, how often its number reached a top 5 and how many Feels right / Not for me marks it got. Counts only, no people or numbers; the portal can read them.
+- **Portal → Numbers:**
+  - four new points rows: Today's heart, Mirror, Opposite (0–5, default 2) and Learning (0–5, default 2; 0 turns learning off). Versions published before this read them as 2.
+  - **Preview** shows the pattern workings for the test birth date and day: every row of the fold, the four numbers, and where they land in the live and draft top 5.
+  - **Pattern methods · last 4 weeks:** the counts and a suggested change per method (up 1 when marks lean clearly to Feels right, down 1 when they lean to Not for me; needs 30 showings and 20 marks). **Copy suggestions to the draft**, then save and publish with your code as usual.
+- Migration `0044_numbers_patterns`. The privacy notice's Numbers line now mentions the 2-year record; if you edited it in **Portal → Text → Legal**, add that sentence there too.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set. Days already opened today keep their numbers; the bonus starts with each person's next new day.
+
+**Check afterwards:** Portal → Numbers → Preview: set a birth date and day, and check the workings appear under the two columns.

@@ -309,6 +309,13 @@
       "when": 1797745277309,
       "tag": "0043_oracle_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797760962995,
+      "tag": "0044_numbers_patterns",
+      "breakpoints": true
     }
   ]
 }
