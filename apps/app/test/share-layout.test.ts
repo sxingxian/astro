@@ -120,3 +120,78 @@ describe("firstSentence", () => {
     }
   });
 });
+
+describe("shareLayout, Zi Wei month", () => {
+  const month = (zh = false): ShareInput => ({
+    label: zh ? "我的这个月 · 紫微斗数" : "My month · 紫微斗数",
+    date: zh ? "农历11月 · 2026年12月20日 – 2027年1月17日" : "Lunar month 11 · 20 Dec 2026 – 17 Jan 2027",
+    positions: [],
+    question: null,
+    lines: [],
+    verified: false,
+    host: "astroapp.midnightpoetry.studio",
+    copy: { invite: zh ? "在自己的命盘里看这个月，免费" : "Find this month in your own chart, free", fair: "" },
+    ziwei: {
+      spot: [1, 1],
+      cellTop: "官禄",
+      cellSub: zh ? "乙巳" : "CAREER",
+      month: "冬月",
+      monthSub: zh ? "农历11月" : "Lunar month 11",
+      title: zh ? "官禄" : "Career",
+      titleAlt: zh ? "乙巳" : "官禄",
+      stars: zh ? "此宫没有主星，借对宫的廉贞 · 贪狼" : "No main star · borrows Lian Zhen · Tan Lang",
+      chips: [{ mark: "lu", text: zh ? "化禄 → 田宅" : "Abundance → Home" }, { mark: "ji", text: zh ? "化忌 → 父母" : "Friction → Parents" }],
+      lines: [
+        { label: "Focus", text: "Work asks for steadiness this month. Keep going." },
+        { label: "Help", text: "Home is where support comes from. Lean on it." },
+        { label: "Watch", text: "Go gently with parents and elders. Listen first." }
+      ]
+    }
+  });
+  const shapes = ["story", "square"] as const;
+
+  it("lights only this month's palace, in its real place, with twelve cells round the edge", () => {
+    for (const shape of shapes) {
+      const cells = shareLayout(month(), { shape, question: false, lines: false }, measure).items.filter((i) => i.kind === "cell");
+      expect(cells).toHaveLength(12);
+      const lit = cells.filter((c) => c.kind === "cell" && c.lit);
+      expect(lit).toHaveLength(1);
+      const first = cells[0] as Extract<ShareItem, { kind: "cell" }>;
+      expect(lit[0]).toMatchObject({ x: first.x, y: first.y });
+    }
+  });
+
+  it("leaves Focus, Help and Watch out unless lines are ticked, and shows only their first sentence", () => {
+    for (const shape of shapes) {
+      expect(texts(shareLayout(month(), { shape, question: false, lines: false }, measure).items)).not.toContain("steadiness");
+      const on = texts(shareLayout(month(), { shape, question: false, lines: true }, measure).items);
+      expect(on).toContain("FOCUS");
+      expect(on.replace(/\n/g, " ")).toContain("steadiness");
+      expect(on).not.toContain("Keep going");
+    }
+  });
+
+  it("keeps everything inside the margins in both shapes, both languages, lines on and off", () => {
+    for (const zh of [false, true])
+      for (const shape of shapes)
+        for (const lines of [false, true]) {
+          const out = shareLayout(month(zh), { shape, question: false, lines }, measure);
+          for (const it of out.items) {
+            expect(it.y).toBeGreaterThanOrEqual(0);
+            expect(it.y).toBeLessThanOrEqual(out.height - 40);
+            if (it.kind === "cell" || it.kind === "chip") {
+              expect(it.x).toBeGreaterThanOrEqual(72);
+              expect(it.x + it.w).toBeLessThanOrEqual(1080 - 72 + 0.5);
+              expect(it.y + it.h).toBeLessThanOrEqual(out.height - 72);
+            }
+          }
+          expect(texts(out.items)).toContain("astroapp.midnightpoetry.studio");
+          expect(texts(out.items)).not.toContain("fair shuffle");
+        }
+  });
+
+  it("has nowhere to put birth details", () => {
+    const keys = Object.keys(month().ziwei!);
+    for (const k of ["solarDate", "hour", "birth", "name", "palaces", "calcAs"]) expect(keys).not.toContain(k);
+  });
+});
