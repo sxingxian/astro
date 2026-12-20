@@ -1562,3 +1562,30 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 **After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
 
 **Check afterwards:** on the Chart tab, choose **Detailed** and tap a palace. Under **Minor stars** each star has a short meaning.
+
+## 65. Zi Wei: AI readings use the detailed chart (Part E6)
+
+> **Why:** owner, 20 Dec, item 5 of the added list. Plan `claude/zi-wei-detailed-chart-plan.md`.
+
+**How it works, in short**
+
+- **At checkout, the app sends what only it can work out:** each palace's minor stars and four spirits, and the decade's and year's moving stars (运禄 … 流禄 …).
+  - The server accepts known keys only. Anything else is refused, so nothing free-form can reach the AI.
+  - The detail is sealed with the reading's chart under `ZIWEI_DATA_KEY`, like the chart.
+- **The AI writer and both checkers now also see:**
+  - the minor stars, with their short meanings, and the spirits of the palace being read;
+  - the moving stars of the decade and the year;
+  - where the birth year's transformations start (来因宫), and every 自化;
+  - where the palace being read sends its own transformations (飞星).
+  - The writer is told these are secondary: use a few, briefly.
+- **Still never sent to the AI:** name, birth date, time or place, 八字, or the sex label.
+- **Readings bought before this, or from an older copy of the app, still work.** They get 来因, 自化 and 飞星 (worked out from the chart) but no minor stars.
+- **About 500–700 more tokens per reading.**
+- **Real readers:** they already see the detailed chart on their Desk (Part E1), so nothing changes for them.
+- No migration; no new settings.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** buy a Zi Wei year reading in test mode. The reading may mention a minor or moving star (流禄, 天喜 …) alongside the main ones.
