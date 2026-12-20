@@ -341,6 +341,10 @@ Where the build is simpler than, or differs from, the plan above:
 - **The portal dashboard** has no guidance count yet.
 - Typed cards (the person's own oracle deck) are allowed with the switch off, as §9 says; the Astro Oracle choice on
   Log a draw shows only while it's on, and the server refuses one when it's off.
+- **Changing the choice after opening a draw (fixed 20 Dec):** opening a draw page starts the reading and seals its
+  card, so a later change on Today now also reaches open daily and seasonal readings with nothing picked yet (role
+  swapped, card removed for None, or a fresh card sealed). A reading with any card picked keeps its guidance card, and
+  Today says the choice applies from the next draw.
 
 ## 14. As built (Part B, 9 Dec 2026)
 

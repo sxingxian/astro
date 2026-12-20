@@ -9,13 +9,15 @@ const EXPLAIN = { theme: "app.guidance.explain_theme", advice: "app.guidance.exp
 
 /**
  * Today's guidance card row (board G1): Theme · Advice · None as a glass switch, saved on each tap and kept for the
- * next draw; "What's this?" opens the explainer. A draw already started keeps its own card.
+ * next draw; "What's this?" opens the explainer. It also reaches a draw that's open but untouched; one with a card
+ * already picked keeps its guidance card, and the row says so.
  */
 export function GuidanceChoice({ t, initial, onChange }: { t: T; initial: Choice; onChange?: (c: Choice) => void }) {
   const [choice, setChoice] = useState<Choice>(initial);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [kept, setKept] = useState(false);
 
   async function pick(next: Choice) {
     if (next === choice || busy) return;
@@ -23,13 +25,15 @@ export function GuidanceChoice({ t, initial, onChange }: { t: T; initial: Choice
     setChoice(next); // shown at once; put back if the save fails
     setBusy(true);
     setFailed(false);
-    const res = await postJson("/api/account/guidance", { choice: next }, {}, "PUT");
+    setKept(false);
+    const res = await postJson<{ kept?: number }>("/api/account/guidance", { choice: next }, {}, "PUT");
     setBusy(false);
     if (!res.ok) {
       setChoice(before);
       setFailed(true);
       return;
     }
+    setKept((res.data.kept ?? 0) > 0);
     onChange?.(next);
   }
 
@@ -60,6 +64,7 @@ export function GuidanceChoice({ t, initial, onChange }: { t: T; initial: Choice
         ))}
       </div>
       <p className="m-0 text-sm leading-relaxed text-haze" aria-live="polite">{t(EXPLAIN[choice])}</p>
+      {kept ? <p className="m-0 text-sm leading-relaxed text-gold" aria-live="polite">{t("app.guidance.kept")}</p> : null}
       {failed ? <p role="alert" className="m-0 text-sm text-error">{t("app.guidance.save_failed")}</p> : null}
       <Sheet id="guidance-about" title={t("app.guidance.sheet_title")} open={open} onClose={() => setOpen(false)}>
         <p className="m-0 leading-relaxed text-haze">{t("app.guidance.sheet_text")}</p>

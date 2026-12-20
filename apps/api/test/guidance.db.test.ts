@@ -55,6 +55,38 @@ describe("guidance card on Today and free draws", () => {
     expect(reading.guidance.reveal.order).toHaveLength(52);
   });
 
+  it("a choice changed after opening a draw reaches it while nothing is picked (the reported bug)", async () => {
+    await offer(true);
+    const p = await person();
+    await put("/api/account/guidance", { choice: "theme" }, p.cookie);
+    const opened = await json(await post("/api/draw/start", { spread: "one" }, p.cookie)); // opening the draw page
+    expect(opened.guidance).toMatchObject({ role: "theme" });
+    // Back on Today: None. Continuing the reading has no guidance card, and the tarot can be picked at once.
+    expect(await json(await put("/api/account/guidance", { choice: "none" }, p.cookie))).toMatchObject({ kept: 0 });
+    const again = await json(await post("/api/draw/start", { spread: "one" }, p.cookie));
+    expect(again.sessionId).toBe(opened.sessionId);
+    expect(again.guidance).toBeNull();
+    // Advice now: a fresh sealed card, drawn after the tarot; then Theme just swaps the role of the same shuffle.
+    await put("/api/account/guidance", { choice: "advice" }, p.cookie);
+    const advice = await json(await post("/api/draw/start", { spread: "one" }, p.cookie));
+    expect(advice.guidance).toMatchObject({ role: "advice", size: 52, picked: false });
+    await put("/api/account/guidance", { choice: "theme" }, p.cookie);
+    const theme = await json(await post("/api/draw/start", { spread: "one" }, p.cookie));
+    expect(theme.guidance).toMatchObject({ role: "theme", fingerprint: advice.guidance.fingerprint });
+  });
+
+  it("leaves a reading with a card already picked as it is, and says so", async () => {
+    await offer(true);
+    const p = await person();
+    await put("/api/account/guidance", { choice: "advice" }, p.cookie);
+    const start = await json(await post("/api/draw/start", { spread: "three" }, p.cookie));
+    expect((await post("/api/draw/pick", { sessionId: start.sessionId, stage: "majors", positions: [0, 1, 2] }, p.cookie)).status).toBe(200);
+    expect(await json(await put("/api/account/guidance", { choice: "none" }, p.cookie))).toMatchObject({ kept: 1 });
+    expect((await json(await get(`/api/draw/${start.sessionId}`, p.cookie))).guidance).toMatchObject({ role: "advice", picked: false });
+    // Choosing Advice again matches the reading: nothing to report.
+    expect(await json(await put("/api/account/guidance", { choice: "advice" }, p.cookie))).toMatchObject({ kept: 0 });
+  });
+
   it("refuses guidance picks from guests, strangers and out of range", async () => {
     await offer(true);
     const p = await person();
