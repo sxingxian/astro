@@ -72,6 +72,64 @@ function card(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: numb
   ctx.restore();
 }
 
+/** A cell of the Zi Wei square: dim outline, or (this month's palace) gold, filled and glowing. */
+function cell(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: number; h: number; lit: boolean }) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(it.x, it.y, it.w, it.h, it.w * 0.12);
+  if (it.lit) {
+    ctx.shadowColor = "rgba(233, 180, 76, 0.4)";
+    ctx.shadowBlur = it.w * 0.35;
+    ctx.fillStyle = "#111A2E";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(2, it.w / 50);
+    ctx.strokeStyle = GOLD;
+  } else {
+    ctx.fillStyle = "rgba(11, 16, 32, 0.6)";
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, it.w / 90);
+    ctx.strokeStyle = "#1E2A47";
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A pill with the 禄 (filled blue) or 忌 (dashed gold) mark, then its text. */
+function chip(ctx: CanvasRenderingContext2D, it: { x: number; y: number; w: number; h: number; mark: "lu" | "ji"; text: string; font: string }) {
+  const lu = it.mark === "lu";
+  const size = it.h / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(it.x, it.y, it.w, it.h, it.h / 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = lu ? "rgba(140, 178, 255, 0.4)" : "rgba(233, 180, 76, 0.45)";
+  ctx.stroke();
+  const box = size * 1.1;
+  const bx = it.x + size * 0.8;
+  const by = it.y + (it.h - box) / 2;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, box, box, box * 0.2);
+  if (lu) {
+    ctx.fillStyle = ACCENT;
+    ctx.fill();
+  } else {
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = GOLD;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.font = display(Math.round(box * 0.72), 600);
+  ctx.fillStyle = lu ? NIGHT : GOLD;
+  ctx.textAlign = "center";
+  ctx.fillText(lu ? "禄" : "忌", bx + box / 2, by + box * 0.78);
+  ctx.font = it.font;
+  ctx.fillStyle = MOON;
+  ctx.textAlign = "left";
+  ctx.fillText(it.text, bx + box + size * 0.5, it.y + it.h / 2 + size * 0.36);
+  ctx.restore();
+}
+
 /** Draws the layout on a canvas and returns a PNG. Made entirely in the browser: nothing is uploaded. */
 export async function renderShare(layout: Layout): Promise<Blob> {
   // Wait for the app's own fonts (self-hosted), or the canvas falls back to system fonts.
@@ -95,6 +153,8 @@ export async function renderShare(layout: Layout): Promise<Blob> {
   for (const it of layout.items) {
     if (it.kind === "mark") mark(ctx, it.x, it.y, it.size, Math.max(1.5, it.size / 17));
     else if (it.kind === "card") card(ctx, it);
+    else if (it.kind === "cell") cell(ctx, it);
+    else if (it.kind === "chip") chip(ctx, it);
     else {
       ctx.font = it.font;
       ctx.fillStyle = it.color;

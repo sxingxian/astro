@@ -346,4 +346,4 @@ Where the build is simpler than, or differs from, the plan above:
   each step's own picture. Its label reads "Four ways to read".
 - **Wording:** 33 lines for the new page (**Oracle cards page**), five for the new home step, one menu line, in
   English and 中文. The guidance cards page and home step now mention Both (Theme, Advice or Both).
-- **Deployment steps:** DEPLOYMENT §70.
+- **Deployment steps:** DEPLOYMENT §71 (after Part C's §70).

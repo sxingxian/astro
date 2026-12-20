@@ -1685,7 +1685,33 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 
 **Smaller app download (also in this PR):** the app's first download carried the portal's notes for every line of wording (label, where it shows, length limit), which the app never uses. It now carries only the wording itself: about 20 KB less to load on every first visit (Draw today's card: 200 KB down to 180 KB, gzipped), which also brings it back under the app's 200 KB budget that the new lines had just tipped over. Nothing to do; the portal's **Text** pages are unchanged.
 
-## 70. Three ways to read, Part D (oracle cards on the landing site)
+
+## 69. Zi Wei: share this month as an image
+
+> **Why:** owner, 20 Dec, "Build it" (all three recommendations). Plan `claude/zi-wei-month-share-plan.md`, mockups S1–S4.
+
+**How it works, in short**
+
+- **"Share this month" sits under the monthly reading.** It's there for signed-in people on the Chart tab and for guests trying Zi Wei on the landing.
+- **It opens the same share sheet as a card reading:** Story or Square, a preview, Save image and Share…
+- **The image shows:**
+  - this month's palace lit, in its real place on a plain 4×4 square (the other cells are empty), with the month's name (冬月 …) in the middle;
+  - the palace name, its stars (or which stars it borrows), and where the month's 禄 and 忌 land.
+- **Lines are off by default.** With the tick on, it adds the first sentence of Focus, Help and Watch.
+- **Never on the image:** birth date, time or place, name, or any other palace's stars. The image is made on the phone, like card shares.
+- English and 中文. No migration, no new settings, no new server code. The share count uses the existing `/api/count/share`.
+- New wording keys (Site wording → Share): `app.share.zw_*`.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. Nothing to set.
+
+**Check afterwards:**
+1. Open the **Chart** tab and scroll to this month's reading.
+2. Tap **Share this month** and check that the preview lights the palace named in the reading.
+3. Tick **Include the month's lines**, then switch to **Square**. Both should still fit inside the image.
+
+## 71. Three ways to read, Part D (oracle cards on the landing site)
 
 > **Why:** spec `docs/spec/2026-12-20-three-ways-design.md` §18. The landing site gets an Oracle cards page in English and Chinese, and Oracle becomes its own way on the home page.
 
@@ -1698,7 +1724,7 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 - The sitemap lists the new pages, and search engines that take IndexNow are told on the next landing deploy, as for the other pages. New share images for the page in both languages.
 - **New portal wording:** **Portal → Text → Landing → Oracle cards page** (33 lines), **Three ways** (5 lines for the Oracle step, plus "Four ways to read"), and **Header** ("Menu: oracle cards"), English and 中文.
 
-**Before "merge":** nothing. Merge Part C (#162) first if it's still open: the deploy notes are numbered after it.
+**Before "merge":** nothing. Merge Part C (#162) first: these notes are numbered after its §70.
 
 **After the merge (about 5 minutes, all in the browser):**
 
