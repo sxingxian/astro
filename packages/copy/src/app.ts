@@ -1518,6 +1518,7 @@ export const app = {
   "app.chart.luck_forward": { group: "Zi Wei chart", label: "Luck periods: forwards", where: "Inside the start line", default: "forwards", max: 20 },
   "app.chart.luck_backward": { group: "Zi Wei chart", label: "Luck periods: backwards", where: "Inside the start line", default: "backwards", max: 20 },
   "app.chart.luck_note": { group: "Zi Wei chart", label: "Luck periods: what they are", where: "Detailed chart ({day})", default: "Four Pillars (八字) is a separate system, shown alongside. 十神 are read against the day stem {day}.", max: L },
+  "app.chart.luck_now": { group: "Zi Wei chart", label: "Luck periods: the current one", where: "Detailed chart ({pillar}, {gloss})", default: "Now, {pillar}: {gloss}.", max: M },
   "app.numbers.meta": { group: "Numbers", label: "Page title", where: "Browser tab", default: "Numbers", max: S },
   "app.numbers.eyebrow": { group: "Numbers", label: "Label above the title", where: "Numbers tab", default: "Numbers · 数字", max: S },
   "app.numbers.title": { group: "Numbers", label: "Title", where: "Numbers tab, after set-up", default: "Your numbers", max: S },

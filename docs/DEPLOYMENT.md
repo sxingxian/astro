@@ -1541,7 +1541,29 @@ Zi Wei readings count toward the same **paid questions per person per day** limi
 
 **Check afterwards:** on the Chart tab, choose **Detailed** and scroll under the timeline. The eight luck periods show, with the current one outlined.
 
-## 64. Three ways to read, Part A (Tarot, Oracle, Tarot + Oracle)
+## 64. Zi Wei: short meanings on the detailed chart (Part E5)
+
+> **Why:** plan `claude/zi-wei-detailed-chart-plan.md`. The detailed chart showed minor stars, spirits and 十神 in Chinese only.
+
+**How it works, in short**
+
+- **On the detailed chart, the palace in words** now gives each minor star a short meaning (天喜 "good news, celebrations"). Each of the four spirits gets one too (博士 大耗 "Big spend: larger outgoings").
+- **The luck periods** say what the current pillar's 十神 means ("Now, 甲辰: 比肩 · Peer: friends and equals").
+- **96 meanings in English and 中文:** 38 minor stars, 48 spirits and 10 十神.
+  - Claude's own wording, kept to the safety rules: no lifespan, illness or fixed fate. Darker traditional names get gentle meanings, e.g. 丧门 "Heavy news: be there for others", 病 "Ebb: energy runs lower".
+  - A test checks every meaning is there in both languages, short, and free of those topics.
+- **They're in the Zi Wei library** (keys `ziwei.gloss.<set>_<key>.text`), so the portal can edit them once its Zi Wei library page is built (with the admin rebuild).
+- **Not in this part:** brightness for the eight minor stars iztro leaves blank. Schools disagree, so it waits for the owner to choose a source.
+- **Portal → Text:** 1 new line under "Zi Wei chart".
+- No migration; no server change.
+
+**Before "merge":** nothing.
+
+**After the merge (about 5 minutes):** wait until **astro-api** and **astro-admin** show **Success**. Nothing to set.
+
+**Check afterwards:** on the Chart tab, choose **Detailed** and tap a palace. Under **Minor stars** each star has a short meaning.
+
+## 65. Three ways to read, Part A (Tarot, Oracle, Tarot + Oracle)
 
 > **Why:** owner request and decisions (20 Dec), plan `claude/oracle-expansion-plan.md`, spec `docs/spec/2026-12-20-three-ways-design.md`, boards W1–W4, W7, W8. People with an account choose how to read cards on Today: **Tarot**, **Oracle** or **Tarot + Oracle** (the guidance card). Oracle readings are new and stay hidden until you switch them on.
 

@@ -50,5 +50,6 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.luck_start": "出生后 {years} 年 {months} 个月起运（{year} 年），{direction}。",
   "app.chart.luck_forward": "顺行",
   "app.chart.luck_backward": "逆行",
-  "app.chart.luck_note": "八字是另一套体系，这里并列显示。十神以日干{day}为准。"
+  "app.chart.luck_note": "八字是另一套体系，这里并列显示。十神以日干{day}为准。",
+  "app.chart.luck_now": "现在行{pillar}运：{gloss}。"
 };
