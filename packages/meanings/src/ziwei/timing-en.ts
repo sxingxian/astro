@@ -61,6 +61,21 @@ export const timingEn: TimingTexts = {
     }
   },
 
+  yearFocus: {
+    life: "This year turns towards you: your direction, your daily habits and the choices only you can make. It's a year to set your own course and follow it through.",
+    siblings: "This year runs through siblings and peers. Partnerships of equals, shared projects and the people beside you take more of your time. Be generous, and keep agreements clear.",
+    partner: "This year runs through your closest bond. Commitment, shared plans and honest conversations take centre stage. Give the relationship time, and let it grow at its own pace.",
+    children: "This year runs through children, students and creative work. Something you nurture can grow well now. Teach, make and encourage, and leave room for play.",
+    wealth: "This year runs through money and resources. Earning, saving and planning ask for steady attention. Build a clear budget early, and the year rewards careful hands.",
+    health: "This year runs through rest and pace. Look after routines, sleep and the rhythm of your days. A steady, kind pace carries you further than pushing hard.",
+    travel: "This year runs through movement and the wider world: travel, new places, new people and how others see you. Step out, say yes to openings, and keep a base to come home to.",
+    friends: "This year runs through friends, colleagues and networks. Teamwork and the right introductions move things forward. Choose your circle well, and give as much as you receive.",
+    career: "This year runs through work and standing. Responsibilities grow, and your effort is more visible. Take on what you can do well, and let results speak for you.",
+    home: "This year runs through home and family roots. Your living space, property and family matters ask for attention. A settled base makes the rest of the year easier.",
+    inner: "This year runs through your inner life: contentment, interests and peace of mind. Make time for what restores you, and the year feels fuller rather than busier.",
+    parents: "This year runs through parents, mentors and the people above you. Guidance, paperwork and relationships with authority come forward. Ask for advice, listen well, and keep things in writing."
+  },
+
   monthFocus: {
     life: "This month centres on you: your choices, your energy and your direction. It's a good time to decide what matters most, and to act on it.",
     siblings: "This month centres on siblings and peers. Shared plans, team-mates and the people who stand beside you as equals ask for your attention.",

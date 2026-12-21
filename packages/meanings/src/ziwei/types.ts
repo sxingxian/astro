@@ -78,6 +78,8 @@ export interface TimingTexts {
   mutagenInPalace: Record<Mutagen, Record<Palace, string>>;
   /** Monthly reading, Focus: the month running through a palace. 12–40 words. */
   monthFocus: Record<Palace, string>;
+  /** Year ahead (Part 5): the year running through a palace (流年命宫). 15–45 words. */
+  yearFocus: Record<Palace, string>;
   /** An empty palace borrows the opposite palace's stars. Placeholders: {stars}, {palace}. */
   borrows: string;
 }
