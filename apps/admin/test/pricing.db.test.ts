@@ -131,11 +131,12 @@ describe("savePrices", () => {
 
   it("lists every product, spread and currency, unset ones included", async () => {
     const all = await listPrices(db);
-    expect(all).toHaveLength(56);
+    expect(all).toHaveLength(64);
     expect(all.filter((p) => p.product === "daily_pass").map((p) => p.spread)).toEqual(["d14", "d14", "d30", "d30", "d14", "d14", "d30", "d30"]);
     expect(all.find((p) => p.product === "reader_reading" && p.spread === "one" && p.currency === "sgd" && p.mode === "live")?.amountMinor).toBeNull();
-    // Zi Wei reader readings (Part D2): their own three prices, in both currencies and modes.
-    expect(all.filter((p) => p.product === "ziwei_reader")).toHaveLength(12);
+    // Zi Wei reader readings (Part D2): their own four prices (with the whole chart, Part 4), in both currencies and modes.
+    expect(all.filter((p) => p.product === "ziwei_reader")).toHaveLength(16);
+    expect(all.filter((p) => p.spread === "chart").map((p) => p.product)).toEqual(expect.arrayContaining(["ziwei_ai", "ziwei_reader"]));
   });
 
   it("keeps test and live prices apart, each synced with its own mode's key", async () => {

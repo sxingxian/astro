@@ -21,7 +21,7 @@ export class ContactDetailsError extends HttpError {
 }
 
 /** A reader's reply within the same limits as an AI reading's (Part 2a): 1–7 paragraphs, a closing question. */
-function validReply(reply: unknown, spread: "one" | "three"): Draft {
+function validReply(reply: unknown, spread: "one" | "three" | "chart"): Draft {
   const parsed = parseDraft(JSON.stringify(reply ?? null), spread);
   if (!parsed || "declined" in parsed) throw new HttpError(422, "bad_reply");
   return { paragraphs: parsed.paragraphs.map((p) => p.trim()), closing: parsed.closing.trim() };
@@ -32,28 +32,32 @@ function validReply(reply: unknown, spread: "one" | "three"): Draft {
  * (never was, or moved to another reader): 404, so nobody learns about others' requests. Theirs, but the hold ended
  * or it has moved on: 409 `not_held`.
  */
-async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: Date, status: "claimed" | "follow_up" = "claimed"): Promise<"one" | "three"> {
+/** A reply's room: one card 2,000 characters; three pairs, or a Zi Wei decade, year or question, 4,000; a whole Zi Wei chart 6,000. */
+type Room = "one" | "three" | "chart";
+const ROOM: Record<Room, number> = { one: 2_000, three: 4_000, chart: 6_000 };
+
+async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: Date, status: "claimed" | "follow_up" = "claimed"): Promise<Room> {
   await activeReader(db, readerId);
   if (!UUID.test(readingId)) throw new HttpError(404, "not_found");
   const pr = schema.paidReading;
   const [r] = await db
-    .select({ spread: pr.spread, service: pr.service, status: pr.status, holdUntil: pr.holdUntil })
+    .select({ spread: pr.spread, service: pr.service, scope: pr.ziweiScope, status: pr.status, holdUntil: pr.holdUntil })
     .from(pr)
     .where(and(eq(pr.id, readingId), eq(pr.kind, "reader"), eq(pr.readerId, readerId)));
   if (!r) throw new HttpError(404, "not_found");
   if (r.status !== status || !r.holdUntil || r.holdUntil <= now) throw new HttpError(409, "not_held");
-  // A Zi Wei reply has a three-card reading's room (an AI Zi Wei reading has the same limits).
-  return r.service === "ziwei" ? "three" : (r.spread ?? "one");
+  // A Zi Wei reply has a three-card reading's room, or more for a whole chart (an AI Zi Wei reading has the same limits).
+  return r.service === "ziwei" ? (r.scope === "chart" ? "chart" : "three") : (r.spread ?? "one");
 }
 
 /** Work in progress: up to 7 paragraphs (one more for a guidance card) and a closing, any of them still empty, within the same length limits. */
-function validDraft(draft: unknown, spread: "one" | "three"): Draft {
+function validDraft(draft: unknown, spread: Room): Draft {
   const d = draft as { paragraphs?: unknown; closing?: unknown } | null;
   const paragraphs = Array.isArray(d?.paragraphs) ? d.paragraphs : null;
   const closing = typeof d?.closing === "string" ? d.closing : null;
   if (!paragraphs || paragraphs.length < 1 || paragraphs.length > 7 || closing === null || closing.length > 300) throw new HttpError(422, "bad_reply");
   if (!paragraphs.every((p): p is string => typeof p === "string" && p.length <= 1_200)) throw new HttpError(422, "bad_reply");
-  if (paragraphs.reduce((n, p) => n + p.length, 0) + closing.length > (spread === "one" ? 2_000 : 4_000)) throw new HttpError(422, "bad_reply");
+  if (paragraphs.reduce((n, p) => n + p.length, 0) + closing.length > ROOM[spread]) throw new HttpError(422, "bad_reply");
   return { paragraphs, closing };
 }
 

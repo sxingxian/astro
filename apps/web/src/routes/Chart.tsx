@@ -93,9 +93,30 @@ function GuestChart() {
 interface ReadingRow {
   id: string;
   status: string;
-  scope: "decade" | "year" | "question";
+  scope: "decade" | "year" | "question" | "chart";
   question: string;
   localDay: string;
+}
+
+interface AskPrices {
+  state: string;
+  prices: Record<string, number | null>;
+  reader: { state: string; prices: Record<string, number | null> };
+}
+
+/** R3 "Go deeper": the paid whole-chart reading, shown only once it's on sale by AI or by a Zi Wei reader. */
+function GoDeeper() {
+  const { t } = useSession();
+  const { data: ask } = useData<AskPrices>("/api/ziwei/ask");
+  const open = (s: string) => s === "open" || s === "limit";
+  if (!ask || !((open(ask.state) && ask.prices.chart != null) || (open(ask.reader.state) && ask.reader.prices.chart != null))) return null;
+  return (
+    <section aria-labelledby="zw-deeper" className="flex flex-col gap-2.5 rounded-[16px] border border-accent/35 bg-ink p-4">
+      <h3 id="zw-deeper" className="m-0 text-[16px] font-semibold">{t("app.chart.full_deeper_title")}</h3>
+      <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t("app.chart.full_deeper_body")}</p>
+      <a href="/chart/ask?scope=chart" className="btn-primary min-h-11 self-start px-5">{t("app.chart.full_deeper")}</a>
+    </section>
+  );
 }
 
 /** Paid Zi Wei readings (Part C2): "Get a reading", and the person's readings so far. */
@@ -196,7 +217,7 @@ function AccountChart() {
           <button type="button" className="btn-ghost shrink-0" onClick={() => setNoteSeen(true)}>{t("app.chart.updated_ok")}</button>
         </div>
       ) : null}
-      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} />
+      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} deeper={<GoDeeper />} />
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
       {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />

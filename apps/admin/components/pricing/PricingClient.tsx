@@ -8,7 +8,7 @@ import { money } from "@/lib/money";
 
 export interface PriceView {
   product: "ai_reading" | "reader_reading" | "challenge" | "daily_pass" | "ziwei_ai" | "ziwei_reader";
-  spread: "one" | "three" | "d14" | "d30" | "decade" | "year" | "question";
+  spread: "one" | "three" | "d14" | "d30" | "decade" | "year" | "question" | "chart";
   currency: "sgd" | "usd";
   mode: Mode;
   amountMinor: number | null;
@@ -19,7 +19,7 @@ export interface PriceView {
 }
 
 type Mode = "test" | "live";
-const SPREAD = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question" } as const;
+const SPREAD = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart" } as const;
 const MODE = { test: "Test", live: "Live" } as const;
 const CURRENCY = { sgd: "SGD · Singapore", usd: "USD · everywhere else" } as const;
 const key = (p: Pick<PriceView, "product" | "spread" | "currency" | "mode">) => `${p.mode}/${p.product}/${p.spread}/${p.currency}`;
@@ -344,7 +344,7 @@ export function PricingClient({ prices: initial, onSale: initialOnSale, limit: i
       <section className="panel flex flex-col gap-4 p-5" aria-labelledby="ziwei-h">
         <div className="flex flex-col gap-1">
           <h2 id="ziwei-h" className="m-0 text-base font-semibold">Zi Wei AI readings · {MODE[view]} prices</h2>
-          <p className="m-0 text-sm text-haze">The current decade, this year, or a question, read from the person&apos;s saved chart, written and checked like tarot AI readings (card held, charged on delivery). They count toward the same daily limit. Needs Zi Wei switched on in Site settings.</p>
+          <p className="m-0 text-sm text-haze">The whole chart, the current decade, this year, or a question, read from the person&apos;s saved chart, written and checked like tarot AI readings (card held, charged on delivery). They count toward the same daily limit. Needs Zi Wei switched on in Site settings.</p>
         </div>
         {priceTable(ziweiRows, "ziwei_ai")}
         <div className="flex min-h-11 items-center justify-between gap-3">

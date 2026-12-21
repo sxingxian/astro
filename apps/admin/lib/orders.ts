@@ -14,7 +14,7 @@ export interface OrderRow {
   spread: "one" | "three" | null;
   /** tarot, or a Zi Wei reading (Part C2) with its scope instead of a spread. */
   service: "tarot" | "ziwei" | "oracle";
-  ziweiScope: "decade" | "year" | "question" | null;
+  ziweiScope: "decade" | "year" | "question" | "chart" | null;
   /** xtr: Telegram Stars, a partner's order (spec 2026-12-10). */
   currency: "sgd" | "usd" | "xtr";
   amountMinor: number;

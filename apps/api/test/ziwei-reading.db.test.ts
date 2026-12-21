@@ -59,7 +59,7 @@ async function drain(ai: ReturnType<typeof fakeAi>, ziweiKey: string | undefined
 }
 
 /** A person with a saved chart who buys a Zi Wei reading through checkout and the webhook: writing, first step queued. */
-async function bought(scope: "decade" | "year" | "question", question = "", detail: unknown = undefined) {
+async function bought(scope: "decade" | "year" | "question" | "chart", question = "", detail: unknown = undefined) {
   const p = await person();
   expect((await send("PUT", "/api/ziwei/me", p.cookie, { birth, chart })).status).toBe(200);
   const res = await send("POST", "/api/ziwei/checkout", p.cookie, { scope, question, timing: sentTiming, ...(detail === undefined ? {} : { detail }) });
@@ -125,6 +125,32 @@ describe("Zi Wei AI readings", () => {
     expect((await json(await get("/api/journal?filter=ziwei", p.cookie))).items).toEqual([expect.objectContaining({ id: p.id, ziwei: { kind: "reading", scope: "decade", question: "", status: "ready" } })]);
     // Download my data names it as a Zi Wei reading.
     expect((await json(await get("/api/export?part=paid", p.cookie))).rows[0]).toMatchObject({ service: "ziwei", read: "decade", spread: null });
+  });
+
+  it("sells a whole-chart reading once it's priced, written from every palace's star group and the patterns", async () => {
+    const p0 = await person();
+    expect((await send("PUT", "/api/ziwei/me", p0.cookie, { birth, chart })).status).toBe(200);
+    // No price yet: shown as unpriced, and checkout refuses it.
+    expect((await json(await get("/api/ziwei/ask", p0.cookie))).prices.chart).toBeNull();
+    expect((await send("POST", "/api/ziwei/checkout", p0.cookie, { scope: "chart", question: "", timing: sentTiming })).status).not.toBe(200);
+
+    await admin`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('ziwei_ai', 'chart', 'sgd', 'live', 3800, 'price_zw_chart')`;
+    expect((await json(await get("/api/ziwei/ask", p0.cookie))).prices.chart).toBe(3800);
+    const p = await bought("chart");
+    expect(stripe.calls.find((c) => c.path === "/v1/checkout/sessions")!.body.get("line_items[0][price]")).toBe("price_zw_chart");
+    expect(await row(p.id)).toMatchObject({ status: "writing", ziwei_scope: "chart", question: "" });
+
+    const ai = fakeAi({ writer: [{ text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] });
+    await drain(ai);
+    expect((await row(p.id)).status).toBe("ready");
+    const writer = ai.bodies.find((b) => b.body.includes("whole birth chart"))!.body;
+    expect(writer).toContain("Read the chart as a whole");
+    expect(writer).toContain("Astro's lines for each palace's star group");
+    expect(writer).toContain("Classic patterns (格局)");
+    for (const secret of ["1992-08-16", "Singapore", "870", "female", p.uid]) expect(writer).not.toContain(secret);
+    const view = await json(await get(`/api/ziwei/reading/${p.id}`, p.cookie));
+    expect(view).toMatchObject({ status: "ready", scope: "chart", palace: "life" });
+    expect((await json(await get("/api/export?part=paid", p.cookie))).rows[0]).toMatchObject({ service: "ziwei", read: "chart" });
   });
 
   it("writes from the detailed chart when the app sends it: minor stars, moving stars, 来因, 自化 and 飞星, still no birth details", async () => {

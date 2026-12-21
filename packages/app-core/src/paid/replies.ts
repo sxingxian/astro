@@ -2,7 +2,8 @@
 export type Draft = { paragraphs: string[]; closing: string };
 export type Check = { pass: boolean; issues: string[] };
 
-const LIMIT = { one: 2_000, three: 4_000 } as const;
+/** Characters in a whole draft: a one-card reading, a three-pair one (and Zi Wei's decade, year and question), a whole Zi Wei chart. */
+const LIMIT = { one: 2_000, three: 4_000, chart: 6_000 } as const;
 
 /**
  * The JSON inside a reply, with a surrounding Markdown code fence removed. Smaller models sometimes add a sentence
@@ -23,7 +24,7 @@ function jsonOf(text: string): unknown {
 const str = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
 
 /** A writer's draft, a declined question, or null when the reply isn't usable (counts as a failed try). */
-export function parseDraft(text: string, spread: "one" | "three"): Draft | { declined: "unsafe_question" } | null {
+export function parseDraft(text: string, spread: keyof typeof LIMIT): Draft | { declined: "unsafe_question" } | null {
   const j = jsonOf(text) as { paragraphs?: unknown; closing?: unknown; declined?: unknown } | null;
   if (!j || typeof j !== "object") return null;
   if (j.declined === "unsafe_question") return { declined: "unsafe_question" };

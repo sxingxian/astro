@@ -110,6 +110,7 @@ export const zhApp11: Partial<Record<keyof typeof app, string>> = {
   "app.chart.ask_name_decade": "大限解读",
   "app.chart.ask_name_year": "流年解读",
   "app.chart.ask_name_question": "问题解读",
+  "app.chart.ask_name_chart": "命盘总论",
   "app.chart.ask_failed": "无法开始付款，请稍后再试。",
   "app.chart.ask_no_chart": "请先排出你的命盘：解读是根据命盘来写的。",
   "app.chart.get_reading": "获取解读",

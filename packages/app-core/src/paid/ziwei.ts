@@ -21,7 +21,8 @@ import type { StripeFor } from "./types";
  * checks), written and checked by the same queue steps. The writer sees the chart and timing only, never birth details.
  */
 
-export const ZIWEI_SCOPES = ["decade", "year", "question"] as const;
+/** What a reading covers. "chart" (Part 4): the whole birth chart read together, with its star groups and patterns. */
+export const ZIWEI_SCOPES = ["decade", "year", "question", "chart"] as const;
 export type ZiweiScope = (typeof ZIWEI_SCOPES)[number];
 
 const STARS = [...MAIN_STARS, ...AUX_STARS] as const;
@@ -112,7 +113,7 @@ export async function ziweiOptions(db: AnyDb, userId: string, country: string | 
     s.ziwei_reader_on_sale ? availableReaders(db, userId, true) : Promise.resolve([])
   ]);
   const priceOf = (product: "ziwei_ai" | "ziwei_reader") => (v: ZiweiScope) => prices.find((p) => p.product === product && p.spread === v && p.priceId)?.amount ?? null;
-  const table = (product: "ziwei_ai" | "ziwei_reader") => ({ decade: priceOf(product)("decade"), year: priceOf(product)("year"), question: priceOf(product)("question") });
+  const table = (product: "ziwei_ai" | "ziwei_reader") => Object.fromEntries(ZIWEI_SCOPES.map((v) => [v, priceOf(product)(v)])) as Record<ZiweiScope, number | null>;
   const ai = table("ziwei_ai");
   const byReader = table("ziwei_reader");
   const priced = (t: Record<ZiweiScope, number | null>) => ZIWEI_SCOPES.some((v) => t[v] !== null);
@@ -253,7 +254,7 @@ export async function getZiweiReading(db: AnyDb, userId: string, id: string, key
     refundReason: r.refundReason,
     charged: !r.held || r.capturedAt !== null,
     problemReported: r.problem !== null,
-    palace: snap ? (snap.chart.palaces[BRANCHES.indexOf((r.ziweiScope === "decade" ? snap.timing.decade : snap.timing.year).branch)]?.palace ?? null) : null,
+    palace: snap ? (snap.chart.palaces[BRANCHES.indexOf(r.ziweiScope === "chart" ? snap.chart.lifeBranch : (r.ziweiScope === "decade" ? snap.timing.decade : snap.timing.year).branch)]?.palace ?? null) : null,
     kind: r.kind,
     readerName: named?.name ?? null,
     offerUntil: isReader && r.offerUntil ? r.offerUntil.toISOString() : null,

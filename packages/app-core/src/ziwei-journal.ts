@@ -41,7 +41,7 @@ export async function getEntry(db: AnyDb, userId: string, id: string) {
 export interface ZiweiJournalItem {
   id: string;
   localDay: string;
-  ziwei: { kind: "month" | "day"; palace: string } | { kind: "reading"; scope: "decade" | "year" | "question"; question: string; status: string };
+  ziwei: { kind: "month" | "day"; palace: string } | { kind: "reading"; scope: "decade" | "year" | "question" | "chart"; question: string; status: string };
 }
 
 type Row = { id: string; at: Date; local_day: string; kind: string; palace: string | null; scope: string | null; question: string | null; status: string | null };

@@ -330,6 +330,13 @@
       "when": 1797773284472,
       "tag": "0046_paid_oracle",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797855227438,
+      "tag": "0047_ziwei_whole_chart",
+      "breakpoints": true
     }
   ]
 }

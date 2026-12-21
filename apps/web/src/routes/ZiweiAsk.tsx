@@ -10,8 +10,9 @@ import { useSession, useTitle } from "../session";
 import { localToday, monthNow, readingDetail } from "../ziwei/compute";
 import { AskState, Choice, ReaderButton, Star } from "./Ask";
 
-// Z6: decade, this year or a question, read from the saved chart by AI (Part C2) or a real Zi Wei reader (Part D2).
-type Scope = "decade" | "year" | "question";
+// Z6: decade, this year or a question, read from the saved chart by AI (Part C2) or a real Zi Wei reader (Part D2);
+// and the whole chart (Part 4), offered only once a price is set for it.
+type Scope = "decade" | "year" | "question" | "chart";
 type State = "open" | "paused" | "limit" | "no_chart";
 interface Options {
   currency: "sgd" | "usd";
@@ -30,9 +31,9 @@ export default function ZiweiAsk() {
   useTitle(t("app.chart.ask_meta"));
   const { data: options, error } = useData<Options>("/api/ziwei/ask");
   const { data: me } = useData<Me>("/api/ziwei/me");
-  const [scope, setScope] = useState<Scope>(() => {
+  const [picked, setScope] = useState<Scope>(() => {
     const q = new URLSearchParams(window.location.search).get("scope");
-    return q === "year" || q === "question" ? q : "decade";
+    return q === "year" || q === "question" || q === "chart" ? q : "decade";
   });
   const [question, setQuestion] = useState("");
   const [kind, setKind] = useState<"ai" | "reader">("ai");
@@ -54,6 +55,9 @@ export default function ZiweiAsk() {
   if (error) return <Failed error={error} />;
   if (!options || !me) return <Loading />;
 
+  // The whole chart shows only when an AI or reader price is set for it; otherwise the screen is as before.
+  const scopes: Scope[] = options.prices.chart !== null || options.reader.prices.chart !== null ? ["chart", "decade", "year", "question"] : ["decade", "year", "question"];
+  const scope: Scope = scopes.includes(picked) ? picked : "decade";
   const lib = ziweiLibrary(t.locale === "zh" ? "zh" : "en");
   const palaceOf = (b: (typeof BRANCHES)[number]) => (chart ? palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name : "");
   const note =
@@ -61,7 +65,9 @@ export default function ZiweiAsk() {
       ? t("app.chart.scope_decade_note", { from: String(now.decade.range[0]), to: String(now.decade.range[1]), palace: palaceOf(now.decade.branch) })
       : scope === "year" && now
         ? t("app.chart.scope_year_note", { year: `${STEM_ZH[now.year.stem]}${BRANCH_ZH[now.year.yearBranch]}`, palace: palaceOf(now.year.branch) })
-        : t("app.chart.scope_question_note");
+        : scope === "chart"
+          ? t("app.chart.scope_chart_note")
+          : t("app.chart.scope_question_note");
   const byReader = kind === "reader";
   const sold = byReader ? options.reader : options;
   // A chosen reader who's no longer listed falls back to any Zi Wei reader.
@@ -97,8 +103,8 @@ export default function ZiweiAsk() {
         <>
           <div className="field">
             <span className="text-sm font-semibold text-haze">{t("app.chart.ask_what")}</span>
-            <div role="radiogroup" aria-label={t("app.chart.ask_what")} className="glass grid grid-cols-3 gap-0.5 rounded-full p-[3px]">
-              {(["decade", "year", "question"] as const).map((s) => (
+            <div role="radiogroup" aria-label={t("app.chart.ask_what")} className={`glass grid gap-0.5 p-[3px] ${scopes.length === 4 ? "grid-cols-2 rounded-[22px] sm:grid-cols-4 sm:rounded-full" : "grid-cols-3 rounded-full"}`}>
+              {scopes.map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={s === scope} onClick={() => (setScope(s), setRefused(null))} className={`min-h-10 rounded-full border-0 text-sm font-medium text-moon ${s === scope ? "glass-lens" : "bg-transparent"}`}>
                   {t(`app.chart.scope_${s}`)}
                 </button>

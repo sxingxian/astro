@@ -1886,3 +1886,27 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **New wording:** `app.chart.full_title`, `full_summary`, `full_body`, `full_body_life`, `full_hua`, `full_patterns`, `full_palaces`, `full_open`, `full_borrowed`.
 
 **Check afterwards:** open **Chart** and scroll below the chart. Tap a palace row: it opens to the full meaning. Signed out, build a chart: the summary and three palaces show above the sign-up card.
+
+## 80. Zi Wei: the paid "Whole chart" reading (命盘总论)
+
+> **Why:** owner, 21 Dec: "Build all", Part 4 of `claude/zi-wei-comprehensive-plan.md` (board R3), second half. Merge after #172.
+
+- **A fourth Zi Wei reading, "Whole chart":** the twelve palaces read together, with the patterns and the birth year's transformations. Sold by AI (`ziwei_ai`) and by Zi Wei readers (`ziwei_reader`), like decade, year and question.
+- **Hidden until you set a price.** Until then, the Ask screen shows the three readings as before, and nothing new appears on the Chart tab. Once a price is set:
+  - the Ask screen gains **Whole chart** (four choices; two rows on a phone);
+  - the Chart tab gains a **Go deeper** card under the full reading.
+- **What the AI gets:** the chart as before, plus every palace's star-group text and each pattern with Astro's meaning. Never a name, birth date, time or place. Decade, year and question readings now also get the pattern names.
+- **Length:** a whole-chart reading may run to 6,000 characters, for AI and for readers (the other Zi Wei readings stay at 4,000). Its palace in the reading's title is the Life palace.
+- **Telegram** is unchanged: the partner bot sends prices for three readings only. It can be added once the bot sends a whole-chart price.
+- **Database update (migration 0047):** widens two checks so a price and a reading can be "chart". It runs by itself in astro-api's build (§20).
+- **New wording:** `app.chart.scope_chart`, `scope_chart_note`, `ask_name_chart`, `full_deeper_title`, `full_deeper_body`, `full_deeper`.
+
+**After the merge:** wait for **astro-api** and **astro-admin** to show **Success**.
+
+**To start selling (when you're ready):**
+1. Portal → **Pricing** → Zi Wei AI readings → **Whole chart**: enter a price for SGD and USD, in test mode first, and **Save**. A suggestion: about 1.5× the year reading.
+2. Optionally do the same under Zi Wei reader readings.
+3. Check with a staff account in test mode: **Chart** → **Go deeper** → pay with a test card → the reading arrives.
+4. Then set the live prices.
+
+**Check afterwards:** before any price is set, **Chart → Ask** still shows three choices.

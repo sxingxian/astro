@@ -178,7 +178,7 @@ export const MutagenLegend = ({ lib }: { lib: ZiweiLibrary }) => (
  * Z2 / Z4 / E1: the twelve palaces on the classic square, the centre, the legend and the selected palace in words,
  * as the simple chart or (when picked, remembered on this device) the detailed one.
  */
-export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now: ChartNow | null; owner?: ChartOwner }) {
+export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: ZiweiChart; now: ChartNow | null; owner?: ChartOwner; deeper?: ReactNode }) {
   const { t } = useSession();
   // A chart saved or sealed under older rules (e.g. an earlier reading request on the Desk) shown under today's.
   const chart = useMemo(() => withReference(given), [given]);
@@ -197,6 +197,7 @@ export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now
   const patterns = (
     <>
       <FullReading chart={chart} lib={lib} lang={lang} patterns={found} />
+      {deeper}
       <Patterns chart={chart} found={found} lib={lib} lang={lang} lit={lit} onLight={setLit} />
     </>
   );
