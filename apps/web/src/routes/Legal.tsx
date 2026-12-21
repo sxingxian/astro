@@ -20,6 +20,7 @@ export default function LegalPage({ page }: { page: "terms" | "privacy" | "guide
         <div lang="en-GB" className="contents">
           <DocView doc={legal.doc} />
         </div>
+        {page === "guidelines" ? <p className="m-0 text-sm"><a href="/how-we-read">{t("app.how.meta")}</a></p> : null}
         {legal.version > 0 && legal.publishedAt ? (
           <p className="m-0 text-sm text-muted">{t("app.legal.updated", { date: formatDate(legal.publishedAt, "UTC", t.locale) })}</p>
         ) : null}

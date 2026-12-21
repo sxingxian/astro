@@ -27,6 +27,7 @@ export function Footer({ lang = "en", page = "home" }: { lang?: Locale; page?: P
           <span className="chapter mb-1">{copy("landing.footer.about")}</span>
           <a href={`${home}#promise`} className="flex min-h-11 items-center">{copy("landing.footer.promise")}</a>
           <a href={`${home}#faq`} className="flex min-h-11 items-center">{copy("landing.footer.faq")}</a>
+          <a href={links.how} className="flex min-h-11 items-center">{copy("landing.footer.how")}</a>
           <a href={pageHref(page, other)} hrefLang={other === "zh" ? "zh-Hans" : "en"} lang={other === "zh" ? "zh-Hans" : "en"} className="flex min-h-11 items-center">{other === "zh" ? "中文" : "English"}</a>
         </nav>
         <nav aria-label={copy("landing.footer.legal")} className="flex flex-col gap-1">

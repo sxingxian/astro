@@ -76,6 +76,7 @@ export function OfferAccept(props: { offerId: string; reader: boolean; portalRol
           <Step n={3} done={agreed}>
             {t("app.offer.step_guidelines")}
             {props.children}
+            <a className="self-start text-sm" href="/how-we-read">{t("app.how.meta")}</a>
             <label className="flex items-start gap-2.5">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-[18px] flex-none accent-accent" />
               {t("app.offer.agree")}

@@ -1,6 +1,7 @@
 import { getCard } from "@astro/cards";
 import type { SeasonPosition } from "@astro/draw";
 import { bond, spreadFacts } from "@astro/meanings";
+import { COACH_NOTE, coachQuestion } from "./coach";
 import type { Draft } from "./replies";
 
 /**
@@ -200,16 +201,21 @@ const MF_DECK =
 const deckLine = (cards: DrawnForPrompt[]) => (cards.some((c) => c.fromDeck === "medieval_feathers") ? `${MF_DECK}\n\n` : "");
 /** The question line; an own-deck or seasonal reading may have none (7 Dec), and then reads the whole spread. */
 const asked = (question: string) => (question.trim() ? `Question: ${question}` : "No question was asked: give a general reading of the spread as a whole.");
+/** The question coach's note (professional reader plan, Part 2), for the writer only: reflect, don't answer yes or no. */
+const coached = (question: string) => {
+  const kind = coachQuestion(question);
+  return kind ? `\n${COACH_NOTE[kind]}` : "";
+};
 const drawn = (cards: DrawnForPrompt[], ownDeck: boolean, g: GuidanceForPrompt | null) => `${deckLine(cards)}${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}${guidanceLine(g, true)}${spreadBlock(cards)}`;
 
 export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false, lang: Lang = "en", g: GuidanceForPrompt | null = null): { system: string; user: string } {
-  return { system: writer(lang, g, cards), user: `${asked(question)}\n\n${drawn(cards, ownDeck, g)}` };
+  return { system: writer(lang, g, cards), user: `${asked(question)}${coached(question)}\n\n${drawn(cards, ownDeck, g)}` };
 }
 
 export function revisePrompt(question: string, cards: DrawnForPrompt[], draft: Draft, issues: string[], ownDeck = false, lang: Lang = "en", g: GuidanceForPrompt | null = null): { system: string; user: string } {
   return {
     system: writer(lang, g, cards),
-    user: `${asked(question)}\n\n${drawn(cards, ownDeck, g)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
+    user: `${asked(question)}${coached(question)}\n\n${drawn(cards, ownDeck, g)}\n\nYour earlier draft:\n${draftText(draft)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}`
   };
 }
 
@@ -291,7 +297,7 @@ const challenger = (lang: Lang, g: GuidanceForPrompt | null, cards: DrawnForProm
   ].join("\n\n");
 
 export function challengePrompt(question: string, cards: DrawnForPrompt[], original: Draft, ownDeck = false, lang: Lang = "en", g: GuidanceForPrompt | null = null): { system: string; user: string } {
-  return { system: challenger(lang, g, cards), user: `${asked(question)}\n\n${drawn(cards, ownDeck, g)}\n\nThe first reading:\n${draftText(original)}` };
+  return { system: challenger(lang, g, cards), user: `${asked(question)}${coached(question)}\n\n${drawn(cards, ownDeck, g)}\n\nThe first reading:\n${draftText(original)}` };
 }
 
 export function challengeRevisePrompt(question: string, cards: DrawnForPrompt[], original: Draft, draft: Draft, issues: string[], ownDeck = false, lang: Lang = "en", g: GuidanceForPrompt | null = null): { system: string; user: string } {

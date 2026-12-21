@@ -204,6 +204,7 @@ export const landing = {
   "landing.footer.disclaimer": { group: "Footer", label: "Disclaimer", where: "Bottom of the page", default: "For reflection and entertainment. Not a substitute for medical, legal or financial advice.", max: 200 },
   "landing.footer.promise": { group: "Footer", label: "Promise link", where: "Bottom of the page", default: "Our promise", max: SHORT },
   "landing.footer.faq": { group: "Footer", label: "Questions link", where: "Bottom of the page", default: "Questions", max: SHORT },
+  "landing.footer.how": { group: "Footer", label: "How Astro reads link", where: "Bottom of the page", default: "How Astro reads", max: SHORT },
   "landing.footer.terms": { group: "Footer", label: "Terms link", where: "Bottom of the page", default: "Terms", max: SHORT },
   "landing.footer.privacy": { group: "Footer", label: "Privacy link", where: "Bottom of the page", default: "Privacy", max: SHORT },
   "landing.footer.copyright": { group: "Footer", label: "Copyright", where: "Bottom of the page", default: "© 2026 Midnight Poetry Studio", max: 80 },

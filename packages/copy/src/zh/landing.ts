@@ -199,6 +199,7 @@ export const zhLanding: Record<keyof typeof landing, string> = {
   "landing.footer.disclaimer": "仅供反思与娱乐，不能替代医疗、法律或财务方面的专业建议。",
   "landing.footer.promise": "我们的承诺",
   "landing.footer.faq": "常见问题",
+  "landing.footer.how": "Astro 如何解读",
   "landing.footer.terms": "条款",
   "landing.footer.privacy": "隐私",
   "landing.footer.copyright": "© 2026 Midnight Poetry Studio",

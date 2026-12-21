@@ -68,6 +68,6 @@ export function skeletonFor(pathname: string): Skeleton {
   if (pathname === "/ask") return "form";
   if (pathname.startsWith("/reading/")) return "reading";
   if (pathname === "/account" || pathname.startsWith("/check-in/") || pathname.startsWith("/desk/log/") || pathname === "/invite" || pathname === "/offer") return "form";
-  if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines" || pathname === "/promise") return "text";
+  if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines" || pathname === "/promise" || pathname === "/how-we-read") return "text";
   return "cards";
 }
