@@ -26,6 +26,14 @@ test("a member picks a focus, changes their mind, and the reading is framed for 
   await page.getByRole("button", { name: "Skip" }).first().click().catch(() => {});
   await expect(page.getByTestId("reading-focus").first()).toHaveText("For your work");
   await expect(page.getByTestId("take-away")).toContainText("Think of your work as you answer.");
+
+  // Part 4: the card's traditional details, folded away until opened.
+  const details = page.getByTestId("card-details");
+  await expect(details.getByText("Element", { exact: true })).toBeHidden();
+  await details.getByText("Card details").click();
+  await expect(details.getByText("Element", { exact: true })).toBeVisible();
+  await expect(details).toContainText(/Fire|Water|Air|Earth/);
+  await expect(details).toContainText("By tradition (Golden Dawn)");
 });
 
 test("guests draw with no focus chips", async ({ browser }) => {

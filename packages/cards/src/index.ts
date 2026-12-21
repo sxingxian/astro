@@ -43,3 +43,4 @@ export const cardIn = (id: string, locale: "en" | "zh" = "en"): Card => {
   return locale === "zh" ? { ...card, name: cardName(id, "zh"), keywords: [...cardKeywords(id, "zh")] as [string, string, string] } : card;
 };
 export { GUIDANCE_CHOICES, GUIDANCE_ROLES, GUIDANCE_SEALS, isOracleCard, ORACLE_IDS, ORACLE_SETS, oracleCard, oracleCards, oracleName, type GuidanceChoice, type GuidanceRole, type GuidanceSeal, type OracleCard, type OracleSet } from "./oracle";
+export { correspondence, rootOf, type Correspondence, type Court, type Planet, type Sign } from "./correspondences";

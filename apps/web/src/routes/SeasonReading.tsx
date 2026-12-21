@@ -15,6 +15,7 @@ import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { describe } from "@/lib/draw/describe";
 import { SpreadNotes } from "../reading/SpreadNotes";
+import { CardDetails } from "../reading/CardDetails";
 import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/lib/season";
 import { Failed, Loading, useData } from "../data";
 import { useMarseille } from "../marseille";
@@ -88,6 +89,7 @@ export default function SeasonReadingPage() {
               <p className="m-0 text-accent">{positionLine(pos, t)}</p>
               <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
               {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
+              <CardDetails cardId={c.card.id} t={t} marseille={marseilleDeck} />
             </section>
           );
         })}
