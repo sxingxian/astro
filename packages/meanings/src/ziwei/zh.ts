@@ -6,6 +6,7 @@ import { inPalaceZhB } from "./in-palace/zh-b";
 import { inPalaceZhA } from "./in-palace/zh-a";
 import { pairsZh1 } from "./pairs/zh-1";
 import { pairsZh2 } from "./pairs/zh-2";
+import { pairsZh3 } from "./pairs/zh-3";
 import { timingZh } from "./timing-zh";
 import type { ZiweiLibrary } from "./types";
 
@@ -226,7 +227,7 @@ export const ziweiZh: ZiweiLibrary = {
   ],
 
   inPalace: [...inPalaceZhA, ...inPalaceZhB, ...inPalaceZhC, ...inPalaceZhD],
-  pairs: [...pairsZh1, ...pairsZh2],
+  pairs: [...pairsZh1, ...pairsZh2, ...pairsZh3],
   timing: timingZh,
 
   labels: {
