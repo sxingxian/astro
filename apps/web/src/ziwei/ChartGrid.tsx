@@ -1,9 +1,10 @@
 import { auxStarText, mainStarText, mutagenText, palaceStarsLine, palaceText, starGroup, starInPalaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type StarPlacement, type ZiweiChart, withReference } from "@astro/ziwei";
+import { BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, findPatterns, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type PatternKey, type StarPlacement, type ZiweiChart, withReference } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "../session";
 import { hourName } from "./compute";
+import { Patterns } from "./Patterns";
 
 export type Lang = "en" | "zh";
 
@@ -28,7 +29,7 @@ export function MutagenChip({ m, className = "" }: { m: Mutagen; className?: str
 // The library's "pinyin" field is the star's own name: "Zi Wei" in English, "紫微" in 中文.
 const starLabel = (lib: ZiweiLibrary, s: StarPlacement<string>, main: boolean) => (main ? mainStarText(lib, s.star as never) : auxStarText(lib, s.star as never)).pinyin;
 
-function Cell({ p, lib, lang, selected, life, mark, onPick }: { p: ChartPalace; lib: ZiweiLibrary; lang: Lang; selected: boolean; life: boolean; mark: string | null; onPick: () => void }) {
+function Cell({ p, lib, lang, selected, life, lit, mark, onPick }: { p: ChartPalace; lib: ZiweiLibrary; lang: Lang; selected: boolean; life: boolean; lit: boolean; mark: string | null; onPick: () => void }) {
   const { t } = useSession();
   const name = palaceText(lib, p.palace).name;
   const other = lang === "zh" ? palaceText(ziweiLibrary("en"), p.palace).name : PALACE_ZH[p.palace];
@@ -41,7 +42,7 @@ function Cell({ p, lib, lang, selected, life, mark, onPick }: { p: ChartPalace; 
       aria-label={t("app.chart.palace_aria", { palace: name })}
       onClick={onPick}
       style={{ gridRow: r, gridColumn: c }}
-      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[10px] px-1.5 pb-1 pt-1.5 text-left text-moon lg:px-2.5 lg:pt-2 ${selected ? "border-[1.5px] border-accent bg-[#111A2E]" : life ? "border border-gold/70 bg-[#0B1020]" : "border border-nebula bg-[#0B1020]"}`}
+      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[10px] px-1.5 pb-1 pt-1.5 text-left text-moon lg:px-2.5 lg:pt-2 ${selected ? "border-[1.5px] border-accent bg-[#111A2E]" : life ? "border border-gold/70 bg-[#0B1020]" : "border border-nebula bg-[#0B1020]"}${lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : ""}`}
     >
       <span className="flex items-baseline justify-between gap-0.5">
         <span className="truncate font-mono text-[8.5px] uppercase text-haze lg:text-[11px] lg:tracking-[0.06em]">{name}</span>
@@ -189,6 +190,10 @@ export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now
   const sel = at(pick);
   const life = at(chart.lifeBranch);
   const lifeStars = life.main.map((s) => mainStarText(ziweiLibrary("zh"), s.star).pinyin).join(" ");
+  const found = useMemo(() => findPatterns(chart), [chart]);
+  const [lit, setLit] = useState<PatternKey | null>(null);
+  const litSet = new Set(found.find((x) => x.key === lit)?.palaces ?? []);
+  const patterns = <Patterns chart={chart} found={found} lib={lib} lang={lang} lit={lit} onLight={setLit} />;
   const choose = (v: View) => {
     setView(v);
     keepView(v);
@@ -219,9 +224,9 @@ export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now
       <div className="flex flex-col gap-3">
         {controls}
         {note}
-        <div className="grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
+        <div data-zw-grid className="grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
           {chart.palaces.map((p) => (
-            <Cell key={p.branch} p={p} lib={lib} lang={lang} selected={p.branch === pick} life={p.branch === chart.lifeBranch} mark={marks[p.branch] ? `${marks[p.branch]![0]}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
+            <Cell key={p.branch} p={p} lib={lib} lang={lang} selected={p.branch === pick} life={p.branch === chart.lifeBranch} lit={litSet.has(p.branch)} mark={marks[p.branch] ? `${marks[p.branch]![0]}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
           ))}
           <div className="col-[2/4] row-[2/4] flex flex-col justify-center gap-1.5 rounded-xl border border-gold/45 bg-[#0B1020] p-2.5 text-center">
             <span className="text-xl tracking-[0.08em] text-gold">命 · {lifeStars || "—"}</span>
@@ -235,6 +240,7 @@ export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now
           </div>
         </div>
         <MutagenLegend lib={lib} />
+        {patterns}
       </div>
 
       <section aria-live="polite" className="flex flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:sticky lg:top-10 lg:p-5">
@@ -246,7 +252,7 @@ export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now
   if (view === "simple") return simple();
   return (
     <Suspense fallback={simple()}>
-      <DetailView chart={chart} now={now} owner={owner ?? null} lang={lang} pick={pick} onPick={setPick} marks={marks} controls={controls} words={words} simple={simple} />
+      <DetailView chart={chart} now={now} owner={owner ?? null} lang={lang} pick={pick} onPick={setPick} marks={marks} lit={litSet} patterns={patterns} controls={controls} words={words} simple={simple} />
     </Suspense>
   );
 }

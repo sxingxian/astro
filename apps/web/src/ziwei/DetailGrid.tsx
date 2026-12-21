@@ -85,13 +85,14 @@ interface LensMarks {
   fly: Partial<Record<Star, Mutagen>>;
 }
 
-function DetailCell({ chart, p, d, lib, layers, lens, selected, related, marks, onPick }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; layers: Layers; lens: LensMarks; selected: boolean; related: boolean; marks: string[]; onPick: () => void }) {
+function DetailCell({ chart, p, d, lib, layers, lens, selected, related, lit, marks, onPick }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; layers: Layers; lens: LensMarks; selected: boolean; related: boolean; lit: boolean; marks: string[]; onPick: () => void }) {
   const n = BRANCHES.indexOf(p.branch);
   const { t } = useSession();
   const [r, c] = SPOT[p.branch];
   const life = p.branch === chart.lifeBranch;
   const frame = selected ? "border-[1.5px] border-accent bg-[#111A2E]" : life ? "border border-gold/75 bg-[#0B1020]" : related ? "border border-[#3A4E7A] bg-[#0E1630]" : "border border-nebula bg-[#0B1020]";
   const tag = "rounded-[3px] px-[3px] py-px text-[8.5px] leading-none lg:text-[10px]";
+  const glow = lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : "";
   return (
     <button
       type="button"
@@ -99,7 +100,7 @@ function DetailCell({ chart, p, d, lib, layers, lens, selected, related, marks, 
       aria-label={t("app.chart.palace_aria", { palace: palaceText(lib, p.palace).name })}
       onClick={onPick}
       style={{ gridRow: r, gridColumn: c }}
-      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[9px] p-1 text-left text-moon lg:p-1.5 ${frame}`}
+      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[9px] p-1 text-left text-moon lg:p-1.5 ${frame}${glow}`}
     >
       <span className="flex min-h-0 flex-1 items-start gap-px overflow-hidden lg:gap-1">
         {p.main.map((s) => <StarColumn key={s.star} s={s} main lib={lib} layers={layers} fly={lens.fly[s.star]} />)}
@@ -435,11 +436,13 @@ export default function DetailView(props: {
   pick: Branch;
   onPick: (b: Branch) => void;
   marks: Partial<Record<Branch, string[]>>;
+  lit: ReadonlySet<Branch>;
+  patterns: ReactNode;
   controls: ReactNode;
   words: ReactNode;
   simple: (note?: ReactNode) => ReactNode;
 }) {
-  const { chart, now, owner, lang, pick, onPick, marks, controls, words, simple } = props;
+  const { chart, now, owner, lang, pick, onPick, marks, lit, patterns, controls, words, simple } = props;
   const { t } = useSession();
   const d = useMemo(() => chartDetail(chart), [chart]);
   const [when, setWhen] = useState<When>({ decade: null, year: null });
@@ -491,11 +494,11 @@ export default function DetailView(props: {
             </button>
           ))}
         </div>
-        <div ref={ref} className="relative lg:m-4">
+        <div ref={ref} data-zw-grid className="relative lg:m-4">
           <Compass lib={lib} />
           <div className="grid grid-cols-4 grid-rows-[repeat(4,168px)] gap-[3px] lg:grid-rows-[repeat(4,228px)] lg:gap-[5px]">
             {chart.palaces.map((p, n) => (
-              <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} layers={layers} lens={lensMarks(p.branch)} selected={p.branch === pick} related={related.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
+              <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} layers={layers} lens={lensMarks(p.branch)} selected={p.branch === pick} related={related.has(p.branch)} lit={lit.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
             ))}
             <Centre chart={chart} d={d} lib={lib} lang={lang} now={now} owner={owner} />
           </div>
@@ -506,6 +509,7 @@ export default function DetailView(props: {
         <LayerKey layers={layers} />
         <Timeline chart={chart} now={now} when={when} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
         {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} lib={lib} /> : null}
+        {patterns}
       </div>
       <section aria-live="polite" className="flex max-w-[792px] flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5 xl:sticky xl:top-10">
         {words}

@@ -1,4 +1,4 @@
-import type { AuxStar, BoShi, Branch, Brightness, Bureau, ChangSheng, JiangQian, MainStar, MinorStar, Mutagen, Palace, StarPair, SuiQian, TenGod } from "@astro/ziwei";
+import type { AuxStar, BoShi, Branch, Brightness, Bureau, ChangSheng, JiangQian, MainStar, MinorStar, Mutagen, Palace, PatternKey, StarPair, SuiQian, TenGod } from "@astro/ziwei";
 
 /**
  * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
@@ -63,6 +63,15 @@ export interface StarPairText {
 
 export const sp = (pair: StarPair, palace: Palace, text: string): StarPairText => ({ pair, palace, text });
 
+/** A classic pattern (格局): a short name and its meaning. EN 40–75 words, 中文 60–150 characters. */
+export interface PatternText {
+  pattern: PatternKey;
+  name: string;
+  text: string;
+}
+
+export const pt = (pattern: PatternKey, name: string, text: string): PatternText => ({ pattern, name, text });
+
 /** Batch 3: the lines the monthly and daily readings are built from. */
 export interface TimingTexts {
   /** Each transformation landing in each palace: 20–45 words. Used for Help (化禄) and Watch / Go easy (化忌), and later for decade and year screens. */
@@ -104,6 +113,8 @@ export interface ZiweiLibrary {
   inPalace: readonly StarInPalaceText[];
   /** Star-group meanings for the pairs written so far (key order); a pair without text falls back to each star's own. */
   pairs: readonly StarPairText[];
+  /** All 40 patterns, in catalogue order. */
+  patterns: readonly PatternText[];
   timing: TimingTexts;
   labels: Labels;
   glosses: Glosses;
