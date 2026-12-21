@@ -1,4 +1,5 @@
 import { correspondence, rootOf } from "@astro/cards";
+import { useState } from "react";
 import type { T } from "../session";
 
 const EL = { fire: "app.card.fire", water: "app.card.water", air: "app.card.air", earth: "app.card.earth" } as const;
@@ -26,9 +27,13 @@ function rows(cardId: string, t: T, marseille: boolean): [string, string][] {
 
 /** "Card details" (professional reader plan, Part 4, board 6): traditional correspondences, folded away by default. */
 export function CardDetails({ cardId, t, title, marseille = false }: { cardId: string; t: T; title?: string; marseille?: boolean }) {
+  // Rendered only while open: a closed <details> still lays out its content in Chrome.
+  const [open, setOpen] = useState(false);
   return (
-    <details data-testid="card-details" className="text-sm">
+    <details data-testid="card-details" className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-accent">{title ?? t("app.details.title")}</summary>
+      {open ? (
+        <>
       <dl className="m-0 mt-2.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
         {rows(cardId, t, marseille).map(([k, v]) => (
           <div key={k} className="contents">
@@ -38,6 +43,8 @@ export function CardDetails({ cardId, t, title, marseille = false }: { cardId: s
         ))}
       </dl>
       <p className="m-0 mt-2 text-xs text-muted">{t("app.details.tradition")}</p>
+        </>
+      ) : null}
     </details>
   );
 }
