@@ -61,6 +61,37 @@ export const timingEn: TimingTexts = {
     }
   },
 
+  together: {
+    lu: {
+      life: "Abundance lands in {who} Life palace: in this pairing, warmth and encouragement flow straight to {who} sense of self. Simple presence and appreciation go a long way.",
+      siblings: "Abundance lands in {who} Siblings palace: this pairing feels easy among peers and equals. Shared projects and side-by-side support come naturally.",
+      partner: "Abundance lands in {who} Partner palace: there's natural ease in close commitment here. Kindness in small daily things keeps the bond generous.",
+      children: "Abundance lands in {who} Children palace: this pairing nurtures what {who} side creates, teaches or raises. Encouragement here bears fruit.",
+      wealth: "Abundance lands in {who} Wealth palace: practical support around money and resources comes easily in this pairing. Keep exchanges clear so generosity stays light.",
+      health: "Abundance lands in {who} rest and pace: this pairing tends to be soothing. Shared routines, walks and unhurried time restore {who} energy.",
+      travel: "Abundance lands in {who} Travel palace: this pairing opens doors out in the world. Trips, introductions and new ground together feel lucky.",
+      friends: "Abundance lands in {who} Friends palace: this pairing widens {who} circle. Introductions and shared friendships bring good things.",
+      career: "Abundance lands in {who} Career palace: support flows towards {who} work and standing. Encouragement, contacts or practical help tend to arrive here.",
+      home: "Abundance lands in {who} Home palace: this pairing brings comfort to home and family life. A shared space or family time feels easy.",
+      inner: "Abundance lands in {who} Inner life: this pairing brings contentment and a quieter mind. Time together tends to feel restful.",
+      parents: "Abundance lands in {who} Parents palace: this pairing brings respect and good guidance. Advice and support between you are well received."
+    },
+    ji: {
+      life: "Friction lands in {who} Life palace: in this pairing, {who} sense of self is where feelings run strongest. Patience and room to be different keep things kind.",
+      siblings: "Friction lands in {who} Siblings palace: expectations among peers can rub here. Clear roles and fair shares keep the pairing easy.",
+      partner: "Friction lands in {who} Partner palace: close commitment is where you may expect most of each other. Listen first and say things plainly, once.",
+      children: "Friction lands in {who} Children palace: views on raising, teaching or creating can differ here. Agree on a few shared principles and let the rest be.",
+      wealth: "Friction lands in {who} Wealth palace: money matters need extra care in this pairing. Keep accounts separate and agreements in writing.",
+      health: "Friction lands in {who} rest and pace: tiredness can make small things feel big here. Protect sleep and quiet time, and talk when rested.",
+      travel: "Friction lands in {who} Travel palace: plans away from home may need more patience. Agree on pace and plans before you set out.",
+      friends: "Friction lands in {who} Friends palace: other people's opinions can pull at this pairing. Keep your own counsel and talk directly.",
+      career: "Friction lands in {who} Career palace: work and ambition are where this pairing needs care. Respect each other's choices and keep work talk kind.",
+      home: "Friction lands in {who} Home palace: home and family matters ask for patience. Agree on shared space and small routines early.",
+      inner: "Friction lands in {who} Inner life: worry can travel between you here. Make room for calm, and say what you need gently.",
+      parents: "Friction lands in {who} Parents palace: elders, authority or advice can be a sensitive topic. Ask before advising, and listen well."
+    }
+  },
+
   yearFocus: {
     life: "This year turns towards you: your direction, your daily habits and the choices only you can make. It's a year to set your own course and follow it through.",
     siblings: "This year runs through siblings and peers. Partnerships of equals, shared projects and the people beside you take more of your time. Be generous, and keep agreements clear.",

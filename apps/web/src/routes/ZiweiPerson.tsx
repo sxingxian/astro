@@ -1,5 +1,5 @@
 import { formatDate } from "@astro/copy/dates";
-import type { StoredBirth } from "@astro/ziwei";
+import type { StoredBirth, ZiweiChart } from "@astro/ziwei";
 import { useId, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { postJson } from "@/lib/client";
@@ -11,6 +11,7 @@ import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
 import { RELATIONS, type Kept, type Relation } from "../ziwei/KeptCharts";
 import { MonthReading } from "../ziwei/MonthReading";
+import { Together } from "../ziwei/Together";
 
 // Part 6, board R5: add, open, correct (first day) and delete a chart kept for someone else, with their permission.
 
@@ -84,6 +85,8 @@ export default function ZiweiPerson() {
   const adding = params.id === "new";
   useTitle(t(adding ? "app.chart.people_new_title" : "app.chart.people_meta"));
   const { data, error } = useData<{ people: Kept[] }>(user ? "/api/ziwei/people" : null);
+  // Your own chart, for Together (合盘). Missing: Together asks you to save it first.
+  const { data: me } = useData<{ profile: { chart: ZiweiChart } | null }>(user && params.id !== "new" ? "/api/ziwei/me" : null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -144,6 +147,7 @@ export default function ZiweiPerson() {
         <h1 className="m-0 font-display text-4xl font-medium">{t("app.chart.people_chart_title", { name: person.label })}</h1>
       </div>
       <ChartGrid chart={person.chart} now={month?.timing ?? null} owner={{ firstName: null, sunTime: person.birth.time.kind === "clock" }} />
+      {me ? <Together me={me.profile?.chart ?? null} them={person.chart} name={person.label} relation={person.relation} /> : null}
       <a href={`/chart/year?person=${person.id}`} className="page-narrow flex items-center justify-between gap-3 rounded-[18px] border border-nebula bg-ink p-4 text-moon no-underline">
         <span className="text-[16px] font-semibold">{t("app.chart.people_year")}</span>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-accent"><path d="m9 6 6 6-6 6" /></svg>

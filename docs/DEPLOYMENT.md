@@ -1958,3 +1958,18 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 > **为他人保存的命盘。** 使用紫微斗数时，你最多可以为家人或朋友保存五张命盘。只有在你确认已取得对方同意后才能保存。我们会加密保存对方的出生资料和命盘，以及你为对方填写的名字或昵称（名字单独加密）。只有你看得到。这些资料不会提供给老师或 AI 服务，也不会用于其他用途。你可以在保存后一天内修改资料，并可随时删除。下载你的资料时会包含这些命盘；删除账户时会一并删除。
 
 **Check afterwards:** **Chart** → **Charts you keep** → **Add someone**. Saving without the tick is refused. After saving, open the chart and its year ahead.
+
+## 83. Zi Wei: together (合盘, free part)
+
+> **Why:** owner, 21 Dec: "Build all", Part 7 of `claude/zi-wei-comprehensive-plan.md` (board R6), first half. Merge after #176. The paid "Together" AI reading follows in its own PR.
+
+- **A kept chart's page gains "Together · 合盘"** (when you've saved your own chart):
+  - **How you meet:** your palace for that relationship against their Life palace: 夫妻 for a partner, 父母 for a parent, 子女 for a child, 兄弟 for a sibling, 交友 for a friend or someone else.
+  - **Your birth year in their chart, and theirs in yours:** where each person's 化禄 and 化忌 land in the other's chart, with a line for each.
+  - **Where both charts shine:** palaces where both have a bright (庙/旺) main star.
+- **Framing:** it describes how two charts meet, never whether a relationship will last. No scores; the safety tests refuse words like "soulmate", "compatibility", "break up" or "divorce" (and 分手, 离婚, 配对分数).
+- **New library lines:** 化禄 and 化忌 landing in each palace of the other chart, 24 per language (`ziwei.together.<lu|ji>_<palace>.text`). An edit that drops `{who}` is ignored.
+- Worked out in the browser. Nothing stored or sent, no migration, nothing to set.
+- **New wording:** `app.chart.together_title`, `together_intro`, `together_your_palace`, `together_their_life`, `together_mine`, `together_theirs`, `together_shared`, `together_no_chart`, `together_empty`.
+
+**Check afterwards:** **Chart** → open a kept chart → **Together**.
