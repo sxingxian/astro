@@ -1,4 +1,4 @@
-import { auxStarText, mainStarText, mutagenText, palaceStarsLine, palaceText, starInPalaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
+import { auxStarText, mainStarText, mutagenText, palaceStarsLine, palaceText, starGroup, starInPalaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
 import { BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type StarPlacement, type ZiweiChart, withReference } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
@@ -102,6 +102,10 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
   const { t } = useSession();
   const sel = p;
   const selName = palaceText(lib, sel.palace).name;
+  // The star group (星系) this palace is read by. A pair is read as one; an empty palace reads the stars across.
+  const group = starGroup(lib, chart, sel.branch);
+  const groupText = group.pairText ?? (group.borrowed && group.stars.length === 1 ? (starInPalaceText(lib, group.stars[0]!, sel.palace)?.text ?? null) : null);
+  const groupNames = group.stars.map((s) => (lang === "zh" ? mainStarText(lib, s).pinyin : `${mainStarText(lib, s).pinyin} · ${mainStarText(lib, s).name}`)).join(lang === "zh" ? "、" : " and ");
   return (
     <>
       <div className="flex items-baseline justify-between gap-2.5">
@@ -110,9 +114,17 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
       </div>
       <p className="m-0 text-[13px] text-accent">{palaceStarsLine(lib, chart, sel.branch, lang)}</p>
       <p className="m-0 text-sm leading-relaxed text-haze">{palaceText(lib, sel.palace).short}</p>
+      {groupText ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-accent">{t("app.chart.star_group")}</h3>
+          {group.borrowed ? <p className="m-0 text-[13px] text-haze">{t("app.chart.star_group_borrowed", { stars: groupNames })}</p> : null}
+          <p className="m-0 text-[14.5px] leading-relaxed">{groupText}</p>
+        </div>
+      ) : null}
       {sel.main.map((s) => {
         const star = mainStarText(lib, s.star);
-        const text = starInPalaceText(lib, s.star, sel.palace)?.text;
+        // A pair's own meaning replaces each star's (written for the pair); a single star keeps its own.
+        const text = group.pairText ? undefined : starInPalaceText(lib, s.star, sel.palace)?.text;
         return (
           <div key={s.star} className="flex flex-col gap-1">
             <h3 className="m-0 text-sm font-semibold">
@@ -125,7 +137,7 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
           </div>
         );
       })}
-      {sel.main.length === 0 ? <p className="m-0 text-[14.5px] leading-relaxed">{palaceText(lib, sel.palace).about}</p> : null}
+      {sel.main.length === 0 && !groupText ? <p className="m-0 text-[14.5px] leading-relaxed">{palaceText(lib, sel.palace).about}</p> : null}
       {sel.aux.filter((s) => s.mutagen).map((s) => (
         <p key={s.star} className="m-0 text-[13px] leading-relaxed text-haze">
           <MutagenChip m={s.mutagen!} className="mr-1" />

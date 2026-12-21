@@ -1,4 +1,4 @@
-import { BRANCHES, type Branch, type MainStar, type Palace, type Star, type ZiweiChart, type ChartPalace } from "@astro/ziwei";
+import { BRANCHES, pairOf, type Branch, type MainStar, type Palace, type Star, type StarPair, type ZiweiChart, type ChartPalace } from "@astro/ziwei";
 import type { Timing, TimingLayer } from "@astro/ziwei/engine";
 import type { ZiweiLibrary } from "./types";
 
@@ -43,6 +43,28 @@ function starName(lib: ZiweiLibrary, star: Star, locale: "en" | "zh"): string {
 
 const list = (names: string[], locale: "en" | "zh") =>
   locale === "zh" ? names.join("、") : names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/**
+ * The star group (星系) a palace is read by: its own main stars, or, for an empty palace, the stars across the chart
+ * read in this palace (借星安宫, as the reference app and the monthly reading do). `text` is the pair's meaning in this
+ * palace when there is a pair and it's written, else each star's own meaning here; `pair` is null for one star.
+ */
+export interface StarGroup {
+  stars: MainStar[];
+  borrowed: boolean;
+  pair: StarPair | null;
+  /** The pair's meaning in this palace, or null (one star, or a pair not written yet). */
+  pairText: string | null;
+}
+
+export function starGroup(lib: ZiweiLibrary, chart: ZiweiChart, b: Branch): StarGroup {
+  const own = palaceAt(chart, b);
+  const borrowed = own.main.length === 0;
+  const stars = (borrowed ? palaceAt(chart, opposite(b)) : own).main.map((s) => s.star as MainStar);
+  const pair = pairOf(stars);
+  const pairText = pair ? (lib.pairs.find((x) => x.pair === pair && x.palace === own.palace)?.text ?? null) : null;
+  return { stars, borrowed, pair, pairText };
+}
 
 /** The palace's main stars in words; an empty palace borrows the opposite palace's main stars. */
 export function palaceStarsLine(lib: ZiweiLibrary, chart: ZiweiChart, b: Branch, locale: "en" | "zh"): string {

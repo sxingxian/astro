@@ -1,4 +1,4 @@
-import type { AuxStar, BoShi, Branch, Brightness, Bureau, ChangSheng, JiangQian, MainStar, MinorStar, Mutagen, Palace, SuiQian, TenGod } from "@astro/ziwei";
+import type { AuxStar, BoShi, Branch, Brightness, Bureau, ChangSheng, JiangQian, MainStar, MinorStar, Mutagen, Palace, StarPair, SuiQian, TenGod } from "@astro/ziwei";
 
 /**
  * The Zi Wei library (spec 2026-12-09-ziwei-design §5.6, §12): Astro's own words for the chart, in English and 中文.
@@ -54,6 +54,15 @@ export interface StarInPalaceText {
 
 export const ip = (star: MainStar, palace: Palace, text: string): StarInPalaceText => ({ star, palace, text });
 
+/** A pair of main stars sharing a palace, read together as one star group (星系): 24 pairs × 12 palaces, 35–70 words. */
+export interface StarPairText {
+  pair: StarPair;
+  palace: Palace;
+  text: string;
+}
+
+export const sp = (pair: StarPair, palace: Palace, text: string): StarPairText => ({ pair, palace, text });
+
 /** Batch 3: the lines the monthly and daily readings are built from. */
 export interface TimingTexts {
   /** Each transformation landing in each palace: 20–45 words. Used for Help (化禄) and Watch / Go easy (化忌), and later for decade and year screens. */
@@ -93,6 +102,8 @@ export interface ZiweiLibrary {
   mutagens: readonly MutagenText[];
   /** All 168 star-in-palace meanings (14 main stars × 12 palaces). */
   inPalace: readonly StarInPalaceText[];
+  /** Star-group meanings for the pairs written so far (key order); a pair without text falls back to each star's own. */
+  pairs: readonly StarPairText[];
   timing: TimingTexts;
   labels: Labels;
   glosses: Glosses;
