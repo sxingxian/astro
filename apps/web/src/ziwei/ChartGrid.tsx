@@ -4,6 +4,7 @@ import type { Timing } from "@astro/ziwei/engine";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "../session";
 import { hourName } from "./compute";
+import { FullReading } from "./FullReading";
 import { Patterns } from "./Patterns";
 
 export type Lang = "en" | "zh";
@@ -193,7 +194,12 @@ export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now
   const found = useMemo(() => findPatterns(chart), [chart]);
   const [lit, setLit] = useState<PatternKey | null>(null);
   const litSet = new Set(found.find((x) => x.key === lit)?.palaces ?? []);
-  const patterns = <Patterns chart={chart} found={found} lib={lib} lang={lang} lit={lit} onLight={setLit} />;
+  const patterns = (
+    <>
+      <FullReading chart={chart} lib={lib} lang={lang} patterns={found} />
+      <Patterns chart={chart} found={found} lib={lib} lang={lang} lit={lit} onLight={setLit} />
+    </>
+  );
   const choose = (v: View) => {
     setView(v);
     keepView(v);

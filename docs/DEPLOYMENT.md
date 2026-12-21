@@ -1873,3 +1873,16 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - Everything is worked out in the browser from the saved chart. Nothing new is stored or sent, no migration, nothing to set.
 
 **Check afterwards:** open **Chart** and scroll below the chart. Tap a pattern: its palaces get a green ring. Tap it again to clear.
+
+## 79. Zi Wei: the whole chart, read together (命盘分析, free part)
+
+> **Why:** owner, 21 Dec: "Build all", Part 4 of `claude/zi-wei-comprehensive-plan.md` (board R3), first half. Merge after #171. The paid "Whole chart" reading follows in its own PR.
+
+- **The Chart tab gains "Your whole chart, read together · 命盘分析"**, under the chart and above Patterns:
+  - **In a few lines:** the Life palace's opening line, where your body palace (身宫) sits, where your birth year's 禄 权 科 忌 land (palace and star), and the names of your patterns.
+  - **Palace by palace:** all twelve palaces, 命宫 first, each read by its star group (borrowed from across the chart when empty). One line each; tap to read the rest.
+- **Guests** (signed out) see the summary and three palaces (命宫, 官禄, 财帛), just above the existing "See all twelve palaces" sign-up card.
+- It's built from the library texts already written (star groups, star-in-palace, patterns), in the browser. No AI, nothing stored or sent, no migration, nothing to set.
+- **New wording:** `app.chart.full_title`, `full_summary`, `full_body`, `full_body_life`, `full_hua`, `full_patterns`, `full_palaces`, `full_open`, `full_borrowed`.
+
+**Check afterwards:** open **Chart** and scroll below the chart. Tap a palace row: it opens to the full meaning. Signed out, build a chart: the summary and three palaces show above the sign-up card.
