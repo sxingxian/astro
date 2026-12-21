@@ -12,7 +12,7 @@ export const glossesZh: Glosses = {
     tian_shi: "留意时机", tian_shang: "小挫折，稳步前行", tian_xing: "规矩、自律与原则",
     tian_yao: "魅力与艺术感", xian_chi: "享乐与吸引力", tian_ku: "需要说出口的情绪",
     tian_xu: "计划易落空，需要落实", yin_sha: "暗处的小是非，宜坦诚", gu_chen: "独立与独处",
-    gua_su: "自立与安静", jie_lu: "计划暂时受阻", kong_wang: "努力易落空，宜务实",
+    gua_su: "自立与安静", jie_lu: "计划暂时受阻", jie_kong: "前路暂停片刻，计划宜具体", kong_wang: "努力易落空，宜务实",
     xun_kong: "实际比表面单薄", tian_kong: "理想高远，略显疏离", hua_gai: "艺术、灵性与独处",
     fei_lian: "流言与口舌", po_sui: "精力分散，小有损耗"
   },

@@ -1,7 +1,7 @@
 import { auxStarText, mainStarText, mutagenText, palaceStarsLine, palaceText, starInPalaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type StarPlacement, type ZiweiChart } from "@astro/ziwei";
+import { BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type StarPlacement, type ZiweiChart, withReference } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "../session";
 import { hourName } from "./compute";
 
@@ -166,8 +166,10 @@ export const MutagenLegend = ({ lib }: { lib: ZiweiLibrary }) => (
  * Z2 / Z4 / E1: the twelve palaces on the classic square, the centre, the legend and the selected palace in words,
  * as the simple chart or (when picked, remembered on this device) the detailed one.
  */
-export function ChartGrid({ chart, now, owner }: { chart: ZiweiChart; now: ChartNow | null; owner?: ChartOwner }) {
+export function ChartGrid({ chart: given, now, owner }: { chart: ZiweiChart; now: ChartNow | null; owner?: ChartOwner }) {
   const { t } = useSession();
+  // A chart saved or sealed under older rules (e.g. an earlier reading request on the Desk) shown under today's.
+  const chart = useMemo(() => withReference(given), [given]);
   const [lang, setLang] = useState<Lang>(t.locale === "zh" ? "zh" : "en");
   const [view, setView] = useState<View>(readView);
   const lib = ziweiLibrary(lang);

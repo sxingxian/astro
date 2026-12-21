@@ -10,7 +10,8 @@ import {
   type AuxStar, type Branch, type CalcAs, type MainStar, type Mutagen, type Star, type Stem,
   type MinorStar, type ChangSheng, type BoShi, type JiangQian, type SuiQian, MOVING_ZH, type MovingStar
 } from "./keys.ts";
-import { ENGINE, RULES } from "./rules.ts";
+import { ENGINE, OLD_RULES } from "./rules.ts";
+import { jieKongBranch, KUI_YUE, REPLACED_MINOR, withReference, xunKongBranch } from "./reference.ts";
 import { sunTime, type SunTime } from "./suntime.ts";
 import type { ChartPalace, StarPlacement, ZiweiChart } from "./chart.ts";
 
@@ -127,10 +128,12 @@ function cast(date: string, hour: number, calcAs: CalcAs): { a: Astrolabe; chart
       decade: [p.decadal.range[0], p.decadal.range[1]]
     };
   }
+  // Cast under the engine's own rules first, then brought to Astro's (brightness, 辛-year 魁钺) the same way a saved
+  // chart is, so a recast and a brought-up saved chart always come out identical.
   const chart: ZiweiChart = {
     v: 1,
     engine: ENGINE,
-    rules: RULES,
+    rules: OLD_RULES[0],
     calcAs,
     solarDate: `${y}-${pad(m)}-${pad(d)}`,
     lunar: { year: raw.lunarDate.lunarYear, month: raw.lunarDate.lunarMonth, day: raw.lunarDate.lunarDay, leap: raw.lunarDate.isLeap },
@@ -142,7 +145,7 @@ function cast(date: string, hour: number, calcAs: CalcAs): { a: Astrolabe; chart
     bodyBranch: must(BRANCH_BY_ZH[a.earthlyBranchOfBodyPalace], "body branch"),
     palaces: palaces.map((p) => must(p ?? undefined, "palace missing"))
   };
-  return { a, chart };
+  return { a, chart: withReference(chart) };
 }
 
 /** The whole path: birth details → chart. */
@@ -224,11 +227,15 @@ export interface ChartDetail {
 /**
  * The detail for a saved chart, recast from its own date, hour and "calculate as". Null when the recast chart isn't
  * the saved one (a chart saved by another engine version): the detailed view then stays off rather than mix the two.
+ * A chart saved under older Astro rules is brought up to the current ones first.
  */
-export function chartDetail(chart: ZiweiChart): ChartDetail | null {
+export function chartDetail(saved: ZiweiChart): ChartDetail | null {
   try {
+    const chart = withReference(saved);
     const { a, chart: again } = cast(chart.solarDate, chart.hour, chart.calcAs);
     if (JSON.stringify(again.palaces) !== JSON.stringify(chart.palaces) || again.lifeBranch !== chart.lifeBranch) return null;
+    const jieKong = jieKongBranch(chart.yearStem);
+    const xunKong = xunKongBranch(chart.yearStem, chart.yearBranch);
     const [y, m, d] = ymd(chart.solarDate);
     const gz = getHeavenlyStemAndEarthlyBranchBySolarDate(`${y}-${m}-${d}`, chart.hour);
     const pillar = (p: string[]) => ({ stem: must(STEM_BY_ZH[must(p[0], "stem")], "pillar stem"), branch: must(BRANCH_BY_ZH[must(p[1], "branch")], "pillar branch") });
@@ -237,7 +244,12 @@ export function chartDetail(chart: ZiweiChart): ChartDetail | null {
       palaces: BRANCHES.map((b) => {
         const p = must(byBranch.get(BRANCH_ZH_OF[b]), "palace");
         return {
-          minor: p.adjectiveStars.map((s) => MINOR_BY_ZH[s.name]).filter((k): k is MinorStar => k !== undefined),
+          // 截空 and 旬空 as the reference app shows them, in place of the engine's 截路, 空亡 and 旬空.
+          minor: [
+            ...p.adjectiveStars.map((s) => MINOR_BY_ZH[s.name]).filter((k): k is MinorStar => k !== undefined && !REPLACED_MINOR.includes(k)),
+            ...(b === jieKong ? (["jie_kong"] as const) : []),
+            ...(b === xunKong ? (["xun_kong"] as const) : [])
+          ],
           spirits: {
             changsheng: must(CHANGSHENG_BY_ZH[p.changsheng12], "长生"),
             boshi: must(BOSHI_BY_ZH[p.boshi12], "博士"),
@@ -266,10 +278,19 @@ export interface ChartLayer extends TimingLayer {
   moving: MovingStar[][];
 }
 
-const movingOf = (lists: { name: string }[][], prefix: string): MovingStar[][] => {
+const movingOf = (lists: { name: string }[][], prefix: string, stem: Stem): MovingStar[][] => {
   // The engine lists a layer's stars from 寅; the chart's palaces start at 子.
   const byBranch = BRANCHES.map((_, i) => lists[(i + 10) % 12] ?? []);
-  return byBranch.map((l) => l.filter((s) => s.name.startsWith(prefix)).map((s) => MOVING_BY_ZH[s.name.slice(1)]).filter((k): k is MovingStar => k !== undefined));
+  const out = byBranch.map((l) => l.filter((s) => s.name.startsWith(prefix)).map((s) => MOVING_BY_ZH[s.name.slice(1)]).filter((k): k is MovingStar => k !== undefined));
+  // The moving 魁 and 钺 follow the layer's stem the way the birth chart's do (see KUI_YUE).
+  const want = KUI_YUE[stem];
+  for (const [star, to] of [["kui", want.kui], ["yue", want.yue]] as const) {
+    const from = out.findIndex((l) => l.includes(star));
+    if (from < 0 || BRANCHES[from] === to) continue;
+    out[from] = out[from]!.filter((k) => k !== star);
+    out[BRANCHES.indexOf(to)]!.push(star);
+  }
+  return out;
 };
 
 /**
@@ -283,8 +304,8 @@ export function chartLayers(chart: ZiweiChart, year: number): { decade: ChartLay
   const age = year - chart.lunar.year + 1;
   const first = Math.min(...chart.palaces.map((p) => p.decade[0]));
   return {
-    decade: age < first ? null : { ...layer(h.decadal), moving: movingOf(h.decadal.stars ?? [], "运") },
-    year: { ...layer(h.yearly), yearBranch: must(BRANCH_BY_ZH[h.yearly.earthlyBranch], "year branch"), moving: movingOf(h.yearly.stars ?? [], "流") }
+    decade: age < first ? null : { ...layer(h.decadal), moving: movingOf(h.decadal.stars ?? [], "运", layer(h.decadal).stem) },
+    year: { ...layer(h.yearly), yearBranch: must(BRANCH_BY_ZH[h.yearly.earthlyBranch], "year branch"), moving: movingOf(h.yearly.stars ?? [], "流", layer(h.yearly).stem) }
   };
 }
 

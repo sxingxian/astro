@@ -22,7 +22,8 @@ describe("detailed chart glosses", () => {
   }
 
   it("can be edited in the portal", () => {
-    expect(ZIWEI_FIELDS.filter((f) => f.key.startsWith("ziwei.gloss.")).length).toBe(38 + 48 + 10);
+    // 39 minor stars since 21 Dec 2026 (截空 joined; 截路 and 空亡 stay for older readings), 48 spirits, 10 十神.
+    expect(ZIWEI_FIELDS.filter((f) => f.key.startsWith("ziwei.gloss.")).length).toBe(39 + 48 + 10);
     expect(ziweiWith("en", { "ziwei.gloss.minor_tian_xi.text": "Good news" }).glosses.minor.tian_xi).toBe("Good news");
     expect(ziweiWith("en", {}).glosses.tenGod.bi_jian).toBe(ziweiLibrary("en").glosses.tenGod.bi_jian);
   });

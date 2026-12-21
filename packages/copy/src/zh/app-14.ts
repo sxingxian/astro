@@ -66,5 +66,8 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.share.zw_cn_note": "关闭后图片全部用英文",
   "app.share.zw_label_plain": "我的这个月 · 紫微斗数",
   "app.share.zw_month_short": "{month}月",
-  "app.share.zw_month_short_leap": "闰{month}月"
+  "app.share.zw_month_short_leap": "闰{month}月",
+  "app.chart.updated_moved": "我们已按照古典星曜表更新了你的命盘。依你的出生年份，天魁和天钺现在位于不同的宫位，部分星曜亮度也有调整。",
+  "app.chart.updated_marks": "我们已按照古典星曜表更新了你的命盘，部分星曜亮度有所调整。",
+  "app.chart.updated_ok": "知道了"
 };
