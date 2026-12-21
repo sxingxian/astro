@@ -139,6 +139,29 @@ export function CheckInsToggle({ enabled: initial }: { enabled: boolean }) {
   );
 }
 
+/** Account → Read with reversed cards (professional reader plan, Part 5): off reads every card upright. */
+export function ReversedToggle({ enabled: initial }: { enabled: boolean }) {
+  const t = useT();
+  const [enabled, setEnabled] = useState(initial);
+  const { busy, error, run } = useAction();
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex min-h-11 items-center justify-between gap-4">
+        <span>{t("app.settings.reversed_title")}<span className="block text-sm text-muted">{t(enabled ? "app.settings.reversed_on" : "app.settings.reversed_off")}</span></span>
+        <input type="checkbox" role="switch" checked={enabled} disabled={busy} className="size-6 accent-accent" onChange={(e) => {
+          const next = e.target.checked;
+          void run(async () => {
+            const res = await postJson("/api/account/reversed", { on: next });
+            if (!res.ok) throw new Error(t("app.settings.reversed_failed"));
+            setEnabled(next);
+          });
+        }} />
+      </label>
+      <FormError message={error} />
+    </div>
+  );
+}
+
 /**
  * Account → Your deck (board F1): Astro's deck or Astro Marseille for the person's own draws, each with a sample card
  * (Justice in each deck), from their next draw. Shown only while the owner offers Astro Marseille. `art` is the

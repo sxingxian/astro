@@ -41,7 +41,7 @@ function retryAt(c: Row | undefined): Date | null {
 
 const challengeRow = async (db: AnyDb, readingId: string) => (await db.select().from(schema.readingChallenge).where(eq(schema.readingChallenge.paidReadingId, readingId)))[0];
 
-type ReadingRef = { id: string; userId: string; kind: "ai" | "reader"; status: string; spread: "one" | "three" | null; currency: "sgd" | "usd" };
+type ReadingRef = { id: string; userId: string; kind: "ai" | "reader"; status: string; spread: "one" | "three" | "celtic" | null; currency: "sgd" | "usd" };
 
 /** The challenge price for a reading: its spread and currency, in the current Stripe mode (test mode: staff only). */
 async function challengePrice(db: AnyDb, r: ReadingRef): Promise<{ amount: number; priceId: string; mode: StripeMode } | null> {

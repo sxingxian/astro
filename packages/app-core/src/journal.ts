@@ -15,7 +15,7 @@ export interface JournalItem {
   id: string;
   localDay: string;
   /** Oracle spreads (three ways, 20 Dec): an Astro Oracle card of the day or Oracle three, or an own oracle deck's log. */
-  spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own";
+  spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own" | "sao" | "mbs" | "paths" | "celtic";
   cardNames: string[];
   /** The drawn cards, for showing their names in the page's language. */
   cards: { id: string; reversed: boolean }[];
@@ -62,6 +62,8 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
       id: s.id,
       localDay: s.localDay,
       spread: s.spread,
+      // Read upright (professional reader plan, Part 5): names without ", reversed".
+      upright: sql<boolean | null>`(select not u.read_reversed from "user" u where u.id = ${s.userId})`,
       private: s.private,
       completedAt: s.completedAt,
       note: schema.readingNote.body,
@@ -110,7 +112,7 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .limit(limit + 1);
 }
 
-type ListRow = { guidance?: { role: "theme" | "advice" | "both" | null; card: string | null; typed: string | null; then?: string | null } | null; typed?: string[] | null; id: string; localDay: string; spread: JournalItem["spread"]; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
+type ListRow = { upright?: boolean | null; guidance?: { role: "theme" | "advice" | "both" | null; card: string | null; typed: string | null; then?: string | null } | null; typed?: string[] | null; id: string; localDay: string; spread: JournalItem["spread"]; season?: string | null; private: boolean; completedAt: Date | null; note: string | null; deck: ListDeck | null; paidId?: string | null; paidStatus?: string | null; paidQuestion?: string | null; paidKind?: "ai" | "reader" | null; kind?: "daily" | "paid" | "own" | "season"; ownQuestion?: string | null; physicalDeck?: CardDeck; aiCount?: number | null };
 
 export function listReadingsShape(rows: ListRow[], limit = 20): { items: JournalItem[]; nextCursor: string | null } {
   const page = rows.slice(0, limit);
@@ -118,7 +120,7 @@ export function listReadingsShape(rows: ListRow[], limit = 20): { items: Journal
     const deck = r.deck;
     // Oracle cards: Astro Oracle's names (always upright), or the person's own typed names (no ids, shown as text).
     const oracle = r.spread.startsWith("oracle");
-    const cards = r.spread === "oracle_own" ? [] : (deck?.picks ?? []).map((p) => ({ id: deck!.order[p] as string, reversed: deck!.orientations[p] === "reversed" }));
+    const cards = r.spread === "oracle_own" ? [] : (deck?.picks ?? []).map((p) => ({ id: deck!.order[p] as string, reversed: !r.upright && deck!.orientations[p] === "reversed" }));
     const cardNames = r.spread === "oracle_own" ? (r.typed ?? []) : cards.map((c) => (oracle ? oracleName(c.id) : `${getCard(c.id).name}${c.reversed ? ", reversed" : ""}`));
     const note = r.note?.trim() ? r.note.trim() : null;
     const item: JournalItem = { id: r.id, localDay: r.localDay, spread: r.spread, cardNames, cards, hasNote: Boolean(note), note: note && note.length > 80 ? `${note.slice(0, 79)}…` : note, private: r.private, ...(r.physicalDeck === "medieval_feathers" ? { physicalDeck: r.physicalDeck } : r.physicalDeck === "astro_marseille" ? { drawDeck: r.physicalDeck } : {}), ...(r.guidance ? { guidance: r.guidance } : {}) };

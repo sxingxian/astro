@@ -16,7 +16,7 @@ export const STRIPE_MAX = 99_999_999;
 export const RANGE_MESSAGE = "Each price must be between 0.50 and 999,999.99 (Stripe's limits).";
 
 const PRODUCT_NAME: Record<Product, string> = { ai_reading: "Astro AI reading", reader_reading: "Astro reader reading", challenge: "Astro challenge to a reading", daily_pass: "Astro Daily pass", ziwei_ai: "Astro Zi Wei reading", ziwei_reader: "Astro Zi Wei reader reading" };
-const SPREAD_NAME: Record<Spread, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart", pair: "Together (two charts)" };
+const SPREAD_NAME: Record<Spread, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart", pair: "Together (two charts)", celtic: "Celtic Cross" };
 
 export interface PriceRow {
   product: Product;
@@ -133,7 +133,8 @@ export async function setStripeMode(db: Db, deps: Pick<PricingDeps, "stripeFor" 
   if (!can(staff.role, "pricing.edit")) throw new HttpError(403, "forbidden");
   if (mode === "live") {
     if (!deps.stripeFor("live")) throw new HttpError(409, "stripe_not_connected");
-    const live = (await listPrices(db)).filter((p) => p.mode === "live" && p.product === "ai_reading");
+    // The Celtic Cross is optional: unpriced, it simply isn't offered (professional reader plan, Part 5).
+    const live = (await listPrices(db)).filter((p) => p.mode === "live" && p.product === "ai_reading" && p.spread !== "celtic");
     if (live.some((p) => !p.stripePriceId || p.syncError)) throw new HttpError(409, "live_prices_missing");
   }
   const { from } = await setSetting(db, staff, "stripe_mode", mode);

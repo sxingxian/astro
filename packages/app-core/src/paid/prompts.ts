@@ -1,5 +1,5 @@
 import { getCard } from "@astro/cards";
-import type { SeasonPosition } from "@astro/draw";
+import type { SeasonPosition, SPREAD_POSITIONS } from "@astro/draw";
 import { bond, spreadFacts } from "@astro/meanings";
 import { COACH_NOTE, coachQuestion } from "./coach";
 import type { Draft } from "./replies";
@@ -9,7 +9,7 @@ import type { Draft } from "./replies";
  * Every card comes with Astro's own meaning for it, so the writer has nothing to invent.
  */
 export type DrawnForPrompt = {
-  position: "single" | "past" | "present" | "future" | SeasonPosition | "keep" | "release" | "embrace";
+  position: "single" | "past" | "present" | "future" | SeasonPosition | "keep" | "release" | "embrace" | (typeof SPREAD_POSITIONS.celtic)[number];
   role: "card" | "major" | "clarifier";
   /** A seasonal spread's card: the spread and the position, as the writer is told them ("Lunar New Year spread · Spring"). */
   label?: string;
@@ -57,7 +57,9 @@ export const SAFETY_RULES = [
 const draftShape = (g: GuidanceForPrompt | null, cards: DrawnForPrompt[] = []) =>
   oracleOf(cards)
     ? `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–${cards.length > 1 ? 5 : 3} short paragraphs${cards.length > 1 ? " (each card, then the cards together)" : ""}, then "closing": one gentle question for the person to sit with.`
-    : `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–7 short paragraphs (one per position for three pairs or a seasonal spread${g ? `, and one for ${g.then ? "each guidance card" : "the guidance card"}` : ""}${cards.length >= 3 ? ", then a last one on the cards together" : ""}), then "closing": one gentle question for the person to sit with.`;
+    : cards.length === 10
+      ? `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 3–7 short paragraphs: the cross (cards 1–6) in up to three, the staff (cards 7–10) in up to two, then a last one on the cards together. Name every card. Then "closing": one gentle question for the person to sit with.`
+      : `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–7 short paragraphs (one per position for three pairs or a seasonal spread${g ? `, and one for ${g.then ? "each guidance card" : "the guidance card"}` : ""}${cards.length >= 3 ? ", then a last one on the cards together" : ""}), then "closing": one gentle question for the person to sit with.`;
 const CHECK_SHAPE = 'Reply with JSON only: {"pass": true|false, "issues": ["…"]}. "issues" lists each problem in one short sentence; empty when it passes.';
 
 const where = (c: DrawnForPrompt) => (c.label ?? (c.position === "single" ? "The card" : `${c.position[0]!.toUpperCase()}${c.position.slice(1)} · ${c.role === "major" ? "theme" : "clarifier"}`));

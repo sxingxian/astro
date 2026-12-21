@@ -1,3 +1,4 @@
+import { SPREAD_POSITIONS } from "@astro/draw";
 import { FlipCard } from "@/components/draw/FlipCard";
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { ShareButton } from "@/components/share/ShareButton";
@@ -89,8 +90,10 @@ function Rows({ rows }: { rows: [string, string][] }) {
 }
 
 /** The spread's name: a seasonal spread's own name when the reading is of one (priced as Three pairs); an Oracle reading's own. */
-const spreadName = (t: ReturnType<typeof useSession>["t"], s: "one" | "three", reading?: PaidView["reading"], service?: PaidView["service"]) =>
-  reading?.spread === "season"
+const spreadName = (t: ReturnType<typeof useSession>["t"], s: "one" | "three" | "celtic", reading?: PaidView["reading"], service?: PaidView["service"]) =>
+  s === "celtic"
+    ? t("app.spreads.celtic_title")
+    : reading?.spread === "season"
     ? seasonName(kindOf(reading.season), t)
     : reading?.spread === "oracle_own"
       ? t("app.journal.oracle_own")
@@ -201,6 +204,7 @@ function cardsOf(view: PaidView, t: ReturnType<typeof useSession>["t"]): Card[] 
     return (decks[0]?.cards ?? []).map((c, i) => ({ label: names[i] ?? "", id: c.cardId, reversed: false, oracle: true }));
   }
   if (view.spread === "one") return (decks[0]?.cards ?? []).map((c) => ({ label: "", ...named(c) }));
+  if (view.spread === "celtic") return (decks[0]?.cards ?? []).map((c, i) => ({ label: `${i + 1}. ${t(`app.spreads.celtic_${SPREAD_POSITIONS.celtic[i]!}` as "app.spreads.celtic_heart")}`, ...named(c) }));
   const majors = decks.find((d) => d.stage === "majors")?.cards ?? [];
   const minors = decks.find((d) => d.stage === "minors")?.cards ?? [];
   const labels = [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")];

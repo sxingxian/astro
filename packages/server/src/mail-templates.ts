@@ -67,7 +67,7 @@ export function aiServiceDeletedEmail(to: string, details: { service: string; by
 
 /** Tells the person their paid reading is ready. Never includes the question or the reading; links only to it. */
 /** The spread named in reading emails; an oracle reading (spec 2026-12-20 §7) names its own. */
-export type EmailSpread = "one" | "three" | "season" | "ziwei" | "oracle_one" | "oracle_three";
+export type EmailSpread = "one" | "three" | "season" | "ziwei" | "oracle_one" | "oracle_three" | "celtic";
 
 export function readingReadyEmail(to: string, spread: EmailSpread, day: Date, url: string, t: EmailT = defaultEmailT): Mail {
   const title = t("email.ready.title");
@@ -169,5 +169,5 @@ export const ownerCapEmail = (to: string, spent: string, cap: string, t: EmailT 
 export const ownerProfileWaitingEmail = (to: string, readerName: string, t: EmailT = defaultEmailT): Mail => simple(t, to, "owner_profile_waiting", { name: readerName });
 
 /** The spread a paid reading's emails name: Zi Wei, an oracle spread, or the tarot spread. */
-export const emailSpread = (service: "tarot" | "ziwei" | "oracle", spread: "one" | "three" | null): Exclude<EmailSpread, "season"> =>
+export const emailSpread = (service: "tarot" | "ziwei" | "oracle", spread: "one" | "three" | "celtic" | null): Exclude<EmailSpread, "season"> =>
   service === "ziwei" ? "ziwei" : service === "oracle" ? (spread === "three" ? "oracle_three" : "oracle_one") : (spread ?? "one");

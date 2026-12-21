@@ -57,6 +57,7 @@ export const zhEmail: Record<keyof typeof email, string> = {
   "email.ready.button": "打开你的解读",
   "email.ready.spread_one": "单张牌",
   "email.ready.spread_three": "三组对牌",
+  "email.ready.spread_celtic": "凯尔特十字",
   "email.ready.spread_season": "节令牌阵",
   "email.ready.spread_oracle_one": "神谕卡",
   "email.ready.spread_oracle_three": "神谕三张",

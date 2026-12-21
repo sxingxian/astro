@@ -41,7 +41,7 @@ export type StartOutcome =
   | { kind: "sign-up" }
   | { kind: "error"; message: "app.draw.guest_limit" | "app.draw.shuffle_failed" | "app.oracle.off" };
 
-export async function startReading(spread: "one" | "three" | "oracle_one" | "oracle_three", turnstileToken?: string): Promise<StartOutcome> {
+export async function startReading(spread: "one" | "three" | "oracle_one" | "oracle_three" | "sao" | "mbs" | "paths", turnstileToken?: string): Promise<StartOutcome> {
   const res = await postJson<StartState & { sessionId?: string }>("/api/draw/start", { spread, timeZone: localTimeZone(), turnstileToken });
   if (res.ok) return res.data.status === "complete" ? { kind: "done", sessionId: res.data.sessionId } : { kind: "ready", state: res.data };
   if (res.status === 409 && res.data.error === "daily_limit" && res.data.sessionId) return { kind: "done", sessionId: res.data.sessionId };

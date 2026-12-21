@@ -41,7 +41,12 @@ export const user = pgTable("user", {
   /** How they read cards on Today (three ways, 20 Dec): tarot only, oracle, or tarot with guidance cards. */
   readMode: text("read_mode", { enum: ["tarot", "oracle", "both"] }).notNull().default("tarot"),
   /** Ask's own remembered way to read (spec 2026-12-20 §4): Tarot or Oracle; a paid choice never changes Today's. */
-  paidReadMode: text("paid_read_mode", { enum: ["tarot", "oracle"] }).notNull().default("tarot")
+  paidReadMode: text("paid_read_mode", { enum: ["tarot", "oracle"] }).notNull().default("tarot"),
+  /**
+   * Read with reversed cards (professional reader plan, Part 5). Off: every card is shown and read upright. Draws are
+   * still sealed with their orientations, so Verify checks them as before.
+   */
+  readReversed: boolean("read_reversed").notNull().default(true)
 }, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_paid_read_mode_check", sql`${t.paidReadMode} in ('tarot', 'oracle')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'both', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'both', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
@@ -129,7 +134,7 @@ export const drawSession = pgTable(
      */
     partnerSubject: text("partner_subject"),
     /** Tarot: one, three, season. Oracle (three ways, 20 Dec): a card of the day, Oracle three, or a log of the person's own oracle deck. */
-    spread: text("spread", { enum: ["one", "three", "season", "oracle_one", "oracle_three", "oracle_own"] }).notNull(),
+    spread: text("spread", { enum: ["one", "three", "season", "oracle_one", "oracle_three", "oracle_own", "sao", "mbs", "paths", "celtic"] }).notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     timeZone: text("time_zone").notNull(),
     status: text("status", { enum: ["picking", "complete", "deleted"] }).notNull().default("picking"),
@@ -155,7 +160,11 @@ export const drawSession = pgTable(
     deletedAt: ts("deleted_at")
   },
   (t) => [
-    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own')`),
+    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own', 'sao', 'mbs', 'paths', 'celtic')`),
+    // The Celtic Cross (Part 5): only the cards of a paid AI reading.
+    check("draw_session_celtic_check", sql`${t.spread} <> 'celtic' or (${t.kind} = 'paid' and ${t.source} = 'sealed')`),
+    // Professional spreads (Part 5): members' daily draws from Astro's own decks.
+    check("draw_session_extra_check", sql`${t.spread} not in ('sao', 'mbs', 'paths') or (${t.userId} is not null and ${t.kind} = 'daily' and ${t.source} = 'sealed')`),
     check("draw_session_focus_check", sql`${t.focus} is null or (${t.focus} in ('self', 'love', 'work', 'growth') and ${t.userId} is not null)`),
     // Oracle readings: Astro Oracle draws are members' daily or paid readings; own oracle decks are logs. No guests or partners.
     check(
@@ -587,9 +596,9 @@ export const CURRENCIES = ["sgd", "usd"] as const;
 export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
 export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass", "ziwei_ai", "ziwei_reader"] as const;
 /** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days), or a Zi Wei reading's scope. */
-export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question", "chart", "pair"] as const;
+export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question", "chart", "pair", "celtic"] as const;
 /** The options each product is sold in. */
-export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question", "chart", "pair"], ziwei_reader: ["decade", "year", "question", "chart"] } as const;
+export const SPREADS_OF = { ai_reading: ["one", "three", "celtic"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question", "chart", "pair"], ziwei_reader: ["decade", "year", "question", "chart"] } as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -608,7 +617,7 @@ export const paidReading = pgTable(
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["ai", "reader"] }).notNull().default("ai"),
     /** A tarot reading's spread; null for a Zi Wei reading, which reads a chart instead of cards. */
-    spread: text("spread", { enum: ["one", "three"] }),
+    spread: text("spread", { enum: ["one", "three", "celtic"] }),
     /** tarot (cards), ziwei (a Zi Wei Dou Shu chart, Part C2), or oracle (Astro Oracle cards alone, spec 2026-12-20 §7). */
     service: text("service", { enum: ["tarot", "ziwei", "oracle"] }).notNull().default("tarot"),
     /** A Zi Wei reading reads the current decade, this year, or a question. */
@@ -701,7 +710,10 @@ export const paidReading = pgTable(
     check("paid_reading_xtr_check", sql`${t.currency} <> 'xtr' or ${t.partnerSubject} is not null`),
     check("paid_reading_kind_check", sql`${t.kind} in ('ai', 'reader')`),
     check("paid_reading_stripe_mode_check", inList(t.stripeMode, STRIPE_MODES)),
-    check("paid_reading_spread_check", sql`${t.spread} is null or ${t.spread} in ('one', 'three')`),
+    check("paid_reading_spread_check", sql`${t.spread} is null or ${t.spread} in ('one', 'three', 'celtic')`),
+    // The Celtic Cross (professional reader plan, Part 5): AI tarot readings only, picked by the person.
+    check("paid_reading_celtic_check", sql`${t.spread} is distinct from 'celtic' or (${t.kind} = 'ai' and ${t.service} = 'tarot' and ${t.pickedBy} = 'person')`),
+
     // A tarot or oracle reading has a spread; a Zi Wei reading has a scope and its sealed chart instead, and no cards.
     // The person always draws an oracle reading's cards (spec 2026-12-20 §13 call 2).
     check(

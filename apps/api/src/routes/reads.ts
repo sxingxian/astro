@@ -125,11 +125,14 @@ export function readRoutes(app: App) {
     }
     const db = c.get("db")();
     const actor: Actor = { kind: "user", userId: w.uid, timeZone: w.tz };
-    const [one, three, oracleOne, oracleThree, due, recent, reader, paid, seasons, deck] = await runBatch(db, [
+    const [one, three, oracleOne, oracleThree, sao, mbs, paths, due, recent, reader, paid, seasons, deck] = await runBatch(db, [
       findTodayQuery(db, actor, "one"),
       findTodayQuery(db, actor, "three"),
       findTodayQuery(db, actor, "oracle_one"),
       findTodayQuery(db, actor, "oracle_three"),
+      findTodayQuery(db, actor, "sao"),
+      findTodayQuery(db, actor, "mbs"),
+      findTodayQuery(db, actor, "paths"),
       dueCheckInsQuery(db, w.uid, now),
       listReadingsQuery(db, w.uid, { limit: 3 }),
       readerStatusQuery(db, w.uid),
@@ -153,7 +156,9 @@ export function readRoutes(app: App) {
       // The three ways to read (spec 2026-12-20 §4): the one Today shows, and today's oracle readings.
       read: { mode: readModeOf(deck[0]?.readMode, isOffered(deck[0]?.guidanceOffered), isOffered(deck[0]?.oracleOffered)), oracleOffered: isOffered(deck[0]?.oracleOffered) },
       oracleOne: findTodayShape(oracleOne, now),
-      oracleThree: findTodayShape(oracleThree, now)
+      oracleThree: findTodayShape(oracleThree, now),
+      // Professional spreads (professional reader plan, Part 5): today's, one of each a day.
+      spreads: { sao: findTodayShape(sao, now), mbs: findTodayShape(mbs, now), paths: findTodayShape(paths, now) }
     });
   });
 
@@ -214,7 +219,7 @@ export function readRoutes(app: App) {
     const db = c.get("db")();
     const [user, sessions, reader] = await runBatch(db, [
       db
-        .select({ name: schema.user.name, checkInsEnabled: schema.user.checkInsEnabled, timeZoneChangedAt: schema.user.timeZoneChangedAt, twoFactorEnabled: schema.user.twoFactorEnabled, birthday: schema.user.birthday, birthdaySetAt: schema.user.birthdaySetAt, deck: schema.user.deck, deckOffered: deckOfferedSql })
+        .select({ name: schema.user.name, checkInsEnabled: schema.user.checkInsEnabled, readReversed: schema.user.readReversed, timeZoneChangedAt: schema.user.timeZoneChangedAt, twoFactorEnabled: schema.user.twoFactorEnabled, birthday: schema.user.birthday, birthdaySetAt: schema.user.birthdaySetAt, deck: schema.user.deck, deckOffered: deckOfferedSql })
         .from(schema.user)
         .where(eq(schema.user.id, w.uid))
         .limit(1),
@@ -229,7 +234,7 @@ export function readRoutes(app: App) {
     const u = user[0];
     if (!u) return signedOut(c);
     return c.json({
-      user: { id: w.uid, sessionId: w.sid, email: w.email, name: u.name, timeZone: w.tz, timeZoneChangedAt: u.timeZoneChangedAt, checkInsEnabled: u.checkInsEnabled, twoFactorEnabled: Boolean(u.twoFactorEnabled), birthday: u.birthday, birthdaySetAt: u.birthdaySetAt },
+      user: { id: w.uid, sessionId: w.sid, email: w.email, name: u.name, timeZone: w.tz, timeZoneChangedAt: u.timeZoneChangedAt, checkInsEnabled: u.checkInsEnabled, readReversed: u.readReversed, twoFactorEnabled: Boolean(u.twoFactorEnabled), birthday: u.birthday, birthdaySetAt: u.birthdaySetAt },
       sessions,
       reader: readerStatusShape(reader).reader,
       // The person's chosen deck (kept while the switch is off) and whether the owner offers the choice.

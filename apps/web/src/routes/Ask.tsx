@@ -15,7 +15,7 @@ import type { GuidanceChoice, GuidanceSeal } from "@astro/cards";
 
 type Refused = "support" | "paused" | "limit" | "verify" | "failed" | "reader_unavailable" | "guidance" | "oracle_off" | "no_oracle_readers" | null;
 /** The way to read and the guidance choice: null until the person touches them, then the remembered ones no longer apply. */
-type Draft = { question: string; spread: "one" | "three"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; mode: ReadMode | null; guidanceRole: GuidanceSeal | null };
+type Draft = { question: string; spread: "one" | "three" | "celtic"; kind: "ai" | "reader"; readerId: string | null; pickedBy: "person" | "reader"; mode: ReadMode | null; guidanceRole: GuidanceSeal | null };
 type WithGuidance = { guidance?: { offered: boolean; remembered: GuidanceChoice }; read?: { oracleOffered: boolean; remembered: "tarot" | "oracle" } };
 const FOCUS = ["love", "career", "growth", "family", "spiritual", "general"] as const;
 
@@ -29,7 +29,7 @@ const readDraft = (cancelled: boolean): Draft => {
     const keep = !d?.sent || cancelled;
     return {
       question: keep && typeof d?.question === "string" ? d.question.slice(0, 280) : "",
-      spread: d?.spread === "one" ? "one" : "three",
+      spread: d?.spread === "one" ? "one" : d?.spread === "celtic" ? "celtic" : "three",
       kind: d?.kind === "reader" ? "reader" : "ai",
       readerId: typeof d?.readerId === "string" && d.readerId.length <= 64 ? d.readerId : null,
       pickedBy: d?.pickedBy === "reader" ? "reader" : "person",
@@ -155,11 +155,14 @@ function AskForm() {
   // A chosen reader who's no longer listed (stopped taking requests), or reads tarot only for an Oracle reading, falls back to any reader.
   const chosen = isReader && draft.readerId && reader.readers.some((r) => r.id === draft.readerId && (!oracle || r.readsOracle)) ? draft.readerId : null;
   const pickedBy = oracle ? "person" : draft.pickedBy;
+  // The Celtic Cross (professional reader plan, Part 5): AI tarot readings only, once the owner sets its price.
+  const celticOffered = !isReader && mode === "tarot" && (ai.data.prices.celtic ?? null) !== null;
+  const spread = draft.spread === "celtic" && !celticOffered ? "three" : draft.spread;
 
   // Paused, limit and support replace the pay button; a failed attempt shows a message above it, so it can be retried.
   const soft = refused === "verify" || refused === "failed" || refused === "reader_unavailable" || refused === "guidance" || refused === "oracle_off" || refused === "no_oracle_readers";
   const state: Refused = soft ? null : (refused ?? (data.state === "open" ? null : data.state));
-  const price = data.prices[draft.spread];
+  const price = (data.prices as Record<string, number | null | undefined>)[spread] ?? null;
   const priceText = price === null ? "" : formatMoney(price, data.currency);
   const question = draft.question.trim();
   const canPay = !busy && !state && question.length > 0 && price !== null;
@@ -179,7 +182,7 @@ function AskForm() {
     if (!user?.emailVerified) return setRefused("verify");
     setBusy(true);
     const service = oracle ? { service: "oracle" } : {};
-    const body = isReader ? { question, spread: draft.spread, kind: "reader", readerId: chosen, pickedBy, ...guidanceBody, ...service } : { question, spread: draft.spread, ...guidanceBody, ...service };
+    const body = isReader ? { question, spread, kind: "reader", readerId: chosen, pickedBy, ...guidanceBody, ...service } : { question, spread, ...guidanceBody, ...service };
     const res = await postJson<{ url: string }>("/api/ask", body);
     const url = res.ok ? checkoutUrl(res.data.url) : null;
     if (url) {
@@ -192,9 +195,9 @@ function AskForm() {
     setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" || code === "oracle_off" || code === "no_oracle_readers" ? code : code === "email_not_verified" ? "verify" : code?.startsWith("guidance_") ? "guidance" : "failed");
   }
 
-  const spreadButton = (s: "one" | "three") => {
-    const on = draft.spread === s;
-    const p = data.prices[s];
+  const spreadButton = (s: "one" | "three" | "celtic") => {
+    const on = spread === s;
+    const p = (data.prices as Record<string, number | null | undefined>)[s] ?? null;
     return (
       <button
         key={s}
@@ -204,7 +207,7 @@ function AskForm() {
         onClick={() => setDraft((d) => ({ ...d, spread: s }))}
         className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm ${on ? "bg-accent font-semibold text-night" : "text-haze"}`}
       >
-        <span>{t(s === "one" ? "app.ask.spread_one" : oracle ? "app.oracle.three_title" : "app.ask.spread_three")}</span>
+        <span>{t(s === "celtic" ? "app.spreads.celtic_title" : s === "one" ? "app.ask.spread_one" : oracle ? "app.oracle.three_title" : "app.ask.spread_three")}</span>
         {p !== null ? <span className={`text-xs ${on ? "font-medium" : "text-muted"}`}>{formatMoney(p, data.currency)}</span> : null}
       </button>
     );
@@ -347,6 +350,7 @@ function AskForm() {
             <div role="radiogroup" aria-labelledby="ask-spread" className="flex gap-1 rounded-[18px] border border-accent/20 bg-night p-1">
               {spreadButton("one")}
               {spreadButton("three")}
+              {celticOffered ? spreadButton("celtic") : null}
             </div>
             {oracle ? <span className="text-xs text-haze">{t("app.oracle.ask_price_note")}</span> : null}
             <span className="text-xs text-muted">{t("app.ask.currency_note")}</span>
@@ -377,7 +381,7 @@ function AskForm() {
             {[
               [t("app.ask.summary_by"), isReader ? (reader.readers.find((r) => r.id === chosen)?.displayName ?? t("app.ask.summary_by_reader")) : t("app.ask.summary_by_ai")],
               ...(modes.length > 1 ? [[t("app.read.label"), t(`app.read.${mode}`)]] : []),
-              [t("app.ask.summary_spread"), t(oracle ? (draft.spread === "one" ? "app.oracle.ask_summary_one" : "app.oracle.ask_summary_three") : draft.spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
+              [t("app.ask.summary_spread"), t(oracle ? (spread === "one" ? "app.oracle.ask_summary_one" : "app.oracle.ask_summary_three") : spread === "celtic" ? "app.spreads.celtic_sub" : spread === "one" ? "app.ask.summary_cards_one" : "app.ask.summary_cards_three")],
               ...(gMode ? [[t("app.guidance.title"), !withGuidance ? t("app.guidance.none") : gRole === "both" ? t(isReader ? "app.guidance.ask_summary_two" : "app.guidance.both") : isReader ? t("app.guidance.ask_summary_reader") : t(gRole === "theme" ? "app.guidance.theme" : "app.guidance.advice")]] : []),
               [t("app.ask.summary_time"), isReader ? t("app.ask.summary_reader_time", { hours }) : t("app.ask.summary_time_value")],
               [t("app.ask.summary_price"), priceText]

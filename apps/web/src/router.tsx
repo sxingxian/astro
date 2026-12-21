@@ -23,6 +23,7 @@ const CheckIn = lazy(() => import("./routes/CheckIn"));
 const DrawOne = lazy(() => import("./routes/DrawOne"));
 const DrawThree = lazy(() => import("./routes/DrawThree"));
 const DrawOracle = lazy(() => import("./routes/DrawOracle"));
+const DrawSpread = lazy(() => import("./routes/DrawSpread"));
 const Chart = lazy(() => import("./routes/Chart"));
 const Numbers = lazy(() => import("./routes/Numbers"));
 const NumbersDate = lazy(() => import("./routes/NumbersDate"));
@@ -204,6 +205,7 @@ export const router = createBrowserRouter([
           { path: "/draw/three", element: <DrawThree />, handle: { tab: "today", back: () => "/today", title: "app.draw.three_meta", immersive: true } satisfies Screen },
           { path: "/draw/oracle-one", element: <DrawOracle />, handle: { tab: "today", back: () => "/today", title: "app.oracle.one_meta", immersive: true } satisfies Screen },
           { path: "/draw/oracle-three", element: <DrawOracle />, handle: { tab: "today", back: () => "/today", title: "app.oracle.three_meta", immersive: true } satisfies Screen },
+          { path: "/draw/spread/:spread", element: <DrawSpread />, handle: { tab: "today", back: () => "/today", title: "app.spreads.more_title", immersive: true } satisfies Screen },
           { path: "/guidance/:id", element: <Guidance />, handle: { tab: "today", back: () => "/today", title: "app.guidance.draw_meta", immersive: true } satisfies Screen },
           { path: "/reading/:id", element: <Reading />, handle: { tab: "today", back: () => "/today", title: "app.reading.meta", immersive: true } satisfies Screen },
           { path: "/reading/:id/verify", element: <Verify />, handle: { tab: (u) => (u ? "journal" : "today"), back: (p, s) => verifyBack(p.id ?? "", s), title: "app.verify.meta" } satisfies Screen },

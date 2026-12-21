@@ -255,3 +255,32 @@ describe("setFocus (professional reader plan, Part 3)", () => {
     await expect(db.update(schema.drawSession).set({ focus: "work" }).where(eq(schema.drawSession.id, gr.sessionId))).rejects.toThrow();
   });
 });
+
+describe("professional spreads and reading upright (professional reader plan, Part 5)", () => {
+  it("draws Situation · Action · Outcome and Two paths from the whole deck, members only, once a day", async () => {
+    const a = await member();
+    const sao = await startDraw(db, a, "sao", noon);
+    expect(sao.decks).toEqual([{ stage: "single", size: 78, fingerprint: expect.stringMatching(/^[0-9a-f]{32}$/), picks: [], cards: [] }]);
+    expect(sao.guidance).toBeNull();
+    expect((await errorOf(pick(db, a, sao.sessionId, "single", [1, 2])))).toMatchObject({ code: "bad_positions" });
+    expect((await pick(db, a, sao.sessionId, "single", [4, 40, 70])).status).toBe("complete");
+    expect((await errorOf(startDraw(db, a, "sao", noon))).code).toBe("daily_limit");
+    const paths = await startDraw(db, a, "paths", noon);
+    expect((await pick(db, a, paths.sessionId, "single", [0, 1, 2, 3, 4])).cards).toHaveLength(5);
+    expect((await errorOf(startDraw(db, guest(), "mbs", noon))).code).toBe("guest_spread");
+    expect((await errorOf(startDraw(db, { kind: "partner", subject: `p:${Date.now()}`, timeZone: "UTC" }, "mbs", noon))).code).toBe("guest_spread");
+  });
+
+  it("shows every card upright when the person reads upright, and keeps the sealed orientations for Verify", async () => {
+    const a = await member();
+    const r = await startDraw(db, a, "paths", noon);
+    await pick(db, a, r.sessionId, "single", [0, 1, 2, 3, 4]);
+    // Force reversals into the sealed deck so the test doesn't depend on the shuffle.
+    await db.execute(sql`update draw_deck set orientations = array_fill('reversed'::text, array[78]) where session_id = ${r.sessionId}`);
+    expect((await getReading(db, a, r.sessionId)).decks[0]!.cards.every((c) => c.orientation === "reversed")).toBe(true);
+    await db.update(schema.user).set({ readReversed: false }).where(eq(schema.user.id, a.userId));
+    const upright = await getReading(db, a, r.sessionId);
+    expect(upright.decks[0]!.cards.every((c) => c.orientation === "upright")).toBe(true);
+    expect(upright.reveal![0]!.orientations.every((o) => o === "reversed")).toBe(true);
+  });
+});

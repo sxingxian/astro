@@ -47,7 +47,7 @@ async function heldSpread(db: AnyDb, readerId: string, readingId: string, now: D
   if (!r) throw new HttpError(404, "not_found");
   if (r.status !== status || !r.holdUntil || r.holdUntil <= now) throw new HttpError(409, "not_held");
   // A Zi Wei reply has a three-card reading's room, or more for a whole chart (an AI Zi Wei reading has the same limits).
-  return r.service === "ziwei" ? (r.scope === "chart" ? "chart" : "three") : (r.spread ?? "one");
+  return r.service === "ziwei" ? (r.scope === "chart" ? "chart" : "three") : r.spread === "celtic" ? "chart" : (r.spread ?? "one");
 }
 
 /** Work in progress: up to 7 paragraphs (one more for a guidance card) and a closing, any of them still empty, within the same length limits. */

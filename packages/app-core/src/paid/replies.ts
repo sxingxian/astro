@@ -3,7 +3,7 @@ export type Draft = { paragraphs: string[]; closing: string };
 export type Check = { pass: boolean; issues: string[] };
 
 /** Characters in a whole draft: a one-card reading, a three-pair one (and Zi Wei's decade, year and question), a whole Zi Wei chart. */
-const LIMIT = { one: 2_000, three: 4_000, chart: 6_000 } as const;
+const LIMIT = { one: 2_000, three: 4_000, chart: 6_000, celtic: 6_000 } as const;
 
 /**
  * The JSON inside a reply, with a surrounding Markdown code fence removed. Smaller models sometimes add a sentence

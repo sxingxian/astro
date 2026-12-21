@@ -2045,3 +2045,22 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **Paid readings** already get each card's element and number from Part 1; astrology is left out to keep prompts short (owner, 21 Dec).
 - **Wording** in the portal: Text → "Card details" (labels, number words, court roles, planet and sign names).
 - **No database change.**
+
+## 89. Professional reader: more spreads, the Celtic Cross and reading upright
+
+> **Why:** owner, 22 Dec: "Build all and merge all", Part 5 of `claude/professional-reader-plan.md` (mockup board 8). Merge after Part 4.
+
+- **More spreads** on Today (signed in, in Tarot or Tarot + Oracle), one of each a day, drawn from the whole sealed deck:
+  - **Situation · Action · Outcome** (3 cards);
+  - **Mind · Body · Spirit** (3);
+  - **Two paths** (5: you now, then each path and where it leads).
+- Each reading shows its positions with a line for each, "Reading the spread", Card details, and a question to sit with. Verify, Journal, Share and today's focus work as for the other draws. No guidance card on these spreads.
+- **Read with reversed cards** (Account → Preferences), on by default. Off:
+  - every card shows and reads upright, in readings, Journal names and Patterns;
+  - paid readings and readers read the cards upright too;
+  - draws are still sealed with their orientations, so Verify checks them as before.
+- **The Celtic Cross** (10 cards), on Ask for **AI readings only** (tarot, picked by the person, no guidance card). **Hidden until you set its price.** The writer reads the cross (cards 1–6), then the staff (7–10), then the cards together, up to 6,000 characters, with the same two checkers and refund rules. Readers don't get it (the database refuses it), and "Challenge this reading" is offered only if you price a challenge for it too.
+- **Wording** in the portal: Text → "Spreads" and "Reading settings"; email → "Spread name: Celtic Cross".
+- **Database update (migration 0051):** allows the three new spreads (members' daily draws only) and the Celtic Cross (paid AI tarot readings only), each by check; adds the Celtic Cross price option; adds `user.read_reversed` (default on). It runs by itself in astro-api's build.
+
+**To sell the Celtic Cross (when ready):** Portal → **Pricing** → Astro AI reading → **Celtic Cross (AI only)**: set SGD and USD, test mode first, then live. Going live doesn't need it. Check with a staff account: Ask → Tarot → AI → **Celtic Cross**.

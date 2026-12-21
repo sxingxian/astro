@@ -20,7 +20,8 @@ import type { Send, StripeFor } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type Spread = "one" | "three";
+/** The Celtic Cross (professional reader plan, Part 5) is AI tarot only, picked by the person, with no guidance card. */
+export type Spread = "one" | "three" | "celtic";
 
 /**
  * One thing a paid reading needs before it can be sold, met or not. Only staff are sent these, and only while paused,
@@ -30,7 +31,7 @@ export type PauseCheck = { id: "mode" | "keys" | "prices" | "on_sale" | "ai" | "
 
 export interface AskOptions {
   currency: Currency;
-  prices: { one: number | null; three: number | null };
+  prices: { one: number | null; three: number | null; celtic?: number | null };
   state: "open" | "paused" | "limit";
   /** The Stripe mode selling now. In test mode only staff can buy, so the Ask form can say "use a test card". */
   mode: StripeMode;
@@ -75,7 +76,7 @@ export async function askOptions(db: AnyDb, userId: string, country: string | nu
   const priced = priceOf("one") !== null || priceOf("three") !== null;
   const open = paidReady && staff && settings.ai_reading_on_sale && ready && priced;
   const checks: PauseCheck[] = [{ id: "mode", ok: true }, { id: "keys", ok: paidReady }, { id: "prices", ok: priced }, { id: "on_sale", ok: settings.ai_reading_on_sale }, { id: "ai", ok: servicesOk }, { id: "safety", ok: safe }, { id: "cap", ok: underCap, spent: spend.spent, cap: spend.cap }];
-  return { currency, prices: { one: priceOf("one"), three: priceOf("three") }, state: !open ? "paused" : used >= max ? "limit" : "open", limit: max, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode, ...(!open && staffUser ? { checks } : {}) };
+  return { currency, prices: { one: priceOf("one"), three: priceOf("three"), celtic: priceOf("celtic") }, state: !open ? "paused" : used >= max ? "limit" : "open", limit: max, resetsAt: nextLocalMidnight(now, tz).toISOString(), mode, ...(!open && staffUser ? { checks } : {}) };
 }
 
 /** Ask's Read with (spec 2026-12-20 §4): whether Oracle readings are offered, and the way last bought. */
@@ -133,6 +134,7 @@ export async function startCheckout(
   const chosen = kind === "reader" ? (input.readerId ?? null) : null;
   const pickedBy = kind === "reader" ? (input.pickedBy ?? "person") : "person";
   const service = input.service ?? "tarot";
+  if (input.spread === "celtic" && (kind !== "ai" || service !== "tarot" || ownDraw || input.guidance)) throw new HttpError(422, "celtic_ai_only");
   if (service === "oracle") {
     // An Oracle reading (spec 2026-12-20 §7): the person always draws its cards, and it carries no guidance card.
     if (pickedBy !== "person") throw new HttpError(422, "oracle_picked_by");
@@ -153,7 +155,7 @@ export async function startCheckout(
   const guidance = ownDraw || service === "oracle" ? undefined : await checkoutGuidance(db, { userId: input.userId, kind, readerId: chosen, guidance: input.guidance });
   const stripe = deps.stripeFor?.(options.mode);
   if (!stripe) return { refused: "paused" };
-  const amount = options.prices[input.spread];
+  const amount = (options.prices as Record<Spread, number | null | undefined>)[input.spread] ?? null;
   if (amount === null) return { refused: "paused" };
 
   const open = await db
