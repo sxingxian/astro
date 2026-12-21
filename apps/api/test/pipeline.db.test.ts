@@ -85,7 +85,7 @@ describe("the reading pipeline", () => {
     const [writer, c1, c2] = [ai.bodies.find((b) => b.path.includes("/anthropic/"))!, ai.bodies.find((b) => b.path.includes("/openai/"))!, ai.bodies.find((b) => b.path.includes("google-ai-studio"))!];
     expect(writer.body).toContain("Simplified Chinese");
     // Each card under its Chinese name with the English beside it, and its Chinese meaning.
-    expect(writer.body).toMatch(/\p{Script=Han}+ \([A-Z][a-z]+[^)]*\), (upright|reversed)\. Astro's meaning: \p{Script=Han}/u);
+    expect(writer.body).toMatch(/\p{Script=Han}+ \([A-Z][a-z]+[^)]*\), (upright|reversed), (Fire|Water|Air|Earth), (Major \d+|number \d+|court card)\. Astro's meaning: \p{Script=Han}/u);
     for (const b of [c1, c2]) expect(b.body).toContain("written in Simplified Chinese");
     expect(mails.map((m) => m.subject)).toEqual([zhEmail["email.ready.subject"]]);
   });

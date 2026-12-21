@@ -1,7 +1,7 @@
-import { om, type OracleMeaning } from "./types";
+import { om, type OracleBase } from "./types";
 
 /** Orbits: people, patterns, belonging. */
-export const orbits: OracleMeaning[] = [
+export const orbits: OracleBase[] = [
   om(
     "Connection",
     ["closeness", "reaching out", "bonds"],

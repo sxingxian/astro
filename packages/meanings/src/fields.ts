@@ -13,7 +13,8 @@ export const MEANING_FIELDS = [
   { field: "as_clarifier", label: "As the clarifier", max: 500 },
   { field: "positions.past", label: "In the past position", max: 400 },
   { field: "positions.present", label: "In the present position", max: 400 },
-  { field: "positions.future", label: "In the future position", max: 400 }
+  { field: "positions.future", label: "In the future position", max: 400 },
+  { field: "reflect", label: "Question to sit with", max: 200 }
 ] as const;
 
 export type MeaningField = (typeof MEANING_FIELDS)[number]["field"];
@@ -32,6 +33,7 @@ export function fieldText(m: Meaning, field: MeaningField): string | undefined {
     case "positions.past": return m.positions.past;
     case "positions.present": return m.positions.present;
     case "positions.future": return m.positions.future;
+    case "reflect": return m.reflect;
   }
 }
 
@@ -47,6 +49,7 @@ export function applyOverrides(m: Meaning, overrides: Readonly<Record<string, st
     reversed: { summary: o("reversed.summary") ?? m.reversed.summary, body: o("reversed.body") !== undefined ? paragraphs(o("reversed.body")!) : m.reversed.body },
     asTheme: m.asTheme !== undefined ? (o("as_theme") ?? m.asTheme) : undefined,
     asClarifier: m.asClarifier !== undefined ? (o("as_clarifier") ?? m.asClarifier) : undefined,
-    positions: { past: o("positions.past") ?? m.positions.past, present: o("positions.present") ?? m.positions.present, future: o("positions.future") ?? m.positions.future }
+    positions: { past: o("positions.past") ?? m.positions.past, present: o("positions.present") ?? m.positions.present, future: o("positions.future") ?? m.positions.future },
+    reflect: m.reflect !== undefined ? (o("reflect") ?? m.reflect) : undefined
   };
 }

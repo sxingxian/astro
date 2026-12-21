@@ -14,6 +14,7 @@ import { ReadingNotes } from "@/components/journal/ReadingNotes";
 import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { describe } from "@/lib/draw/describe";
+import { SpreadNotes } from "../reading/SpreadNotes";
 import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/lib/season";
 import { Failed, Loading, useData } from "../data";
 import { useMarseille } from "../marseille";
@@ -74,6 +75,7 @@ export default function SeasonReadingPage() {
           ))}
         </ol>
         <DeckTag deck={reading.deck} />
+        <SpreadNotes cards={cards.map((c) => ({ cardId: c.card.id, reversed: c.reversed }))} mixed t={t} />
         {guidanceBlock("theme")}
 
         {cards.map((c, i) => {

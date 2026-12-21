@@ -1,7 +1,7 @@
-import { om, type OracleMeaning } from "./types";
+import { om, type OracleBase } from "./types";
 
 /** Suns: energy, action, voice. */
-export const suns: OracleMeaning[] = [
+export const suns: OracleBase[] = [
   om(
     "Courage",
     ["nerve", "honesty", "the next step"],

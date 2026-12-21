@@ -24,6 +24,7 @@ import { formatDate } from "@astro/copy/dates";
 import { GuidanceBlock, guidanceAt, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 import { oracleName } from "@astro/cards";
+import { bondLine, SpreadNotes, TakeAway } from "../reading/SpreadNotes";
 
 // Ported from apps/app/app/reading/[id]/page.tsx; data from GET /api/reading/:id.
 // Liquid glass reading (owner, 6 Dec): boards L2 (reveal), L3 (one card), L4 (Three pairs, phones), L5 (desktop).
@@ -34,6 +35,8 @@ const LABEL = { past: "app.draw.past", present: "app.draw.present", future: "app
 const ORACLE_POSITIONS = ["keep", "release", "embrace"] as const;
 
 const dayLabel = (r: Reading, t: T) => formatDate(r.localDay, "UTC", t.locale);
+/** A keyword inside a sentence: lower case in English ("From upheaval to hope…"). */
+const inLine = (word: string, t: T) => (t.locale === "zh" ? word : word.toLowerCase());
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The card just picked on /draw/one, handed over for the full-screen reveal. Read once. */
@@ -258,6 +261,7 @@ export default function ReadingPage() {
                 <p className="m-0 leading-relaxed">{m.asAdvice}</p>
               </div>
             </section>
+            <TakeAway question={m.reflect} affirmation={m.affirmation} signedIn={Boolean(user)} t={tr} />
             {footer}
           </article>
           {phoneBar}
@@ -279,6 +283,9 @@ export default function ReadingPage() {
             </div>
             {deskRow}
           </div>
+          {cards.length === 3 ? (
+            <SpreadNotes cards={[]} mixed t={tr} story={tr("app.spread.story_oracle", Object.fromEntries(cards.map((c, i) => [ORACLE_POSITIONS[i]!, inLine(oracle.meaning(c.cardId).keywords[0], tr)])))} />
+          ) : null}
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:gap-5">
             {cards.map((c, i) => {
               const pos = ORACLE_POSITIONS[i] ?? "keep";
@@ -306,6 +313,7 @@ export default function ReadingPage() {
               );
             })}
           </div>
+          {cards[2] ? <TakeAway question={oracle.meaning(cards[2].cardId).reflect} affirmation={oracle.meaning(cards[2].cardId).affirmation} signedIn={Boolean(user)} t={tr} /> : null}
           {footer}
         </article>
         {phoneBar}
@@ -363,6 +371,7 @@ export default function ReadingPage() {
             {t.side.body.map((p, i) => <p key={i} className="m-0 leading-relaxed text-haze">{p}</p>)}
           </section>
           {guidanceBlock("advice")}
+          <TakeAway question={t.meaning.reflect} signedIn={Boolean(user)} t={tr} />
           {footer}
         </article>
         {phoneBar}
@@ -435,6 +444,14 @@ export default function ReadingPage() {
           })}
         </div>
 
+        {pairs.length === 3 ? (
+          <SpreadNotes
+            cards={[...pairs.map((p) => ({ cardId: p.m.card.id, reversed: p.m.reversed })), ...pairs.map((p) => ({ cardId: p.c.card.id, reversed: p.c.reversed }))]}
+            mixed={false}
+            story={tr("app.spread.story_three", { past: inLine(pairs[0]!.m.card.keywords[0], tr), present: inLine(pairs[1]!.m.card.keywords[0], tr), future: inLine(pairs[2]!.m.card.keywords[0], tr) })}
+            t={tr}
+          />
+        ) : null}
         {guidanceBlock("theme", true)}
         <div className="flex flex-col lg:grid lg:grid-cols-3 lg:items-start lg:border-t lg:border-moon/10">
           {pairs.map(({ pos, i, m, c, text }) => (
@@ -446,6 +463,7 @@ export default function ReadingPage() {
               <p className="m-0 font-display text-[22px] font-semibold leading-snug">{m.title} <span className="font-medium text-muted">{tr("app.reading.with")}</span> {c.title}</p>
               <p data-testid="meaning-summary" className="m-0 text-[16px] leading-relaxed">{text.theme}</p>
               <p className="m-0 leading-relaxed text-haze">{text.clarifier}</p>
+              <p data-testid="pair-bond" className="m-0 text-[13px] leading-relaxed text-haze">{bondLine(m.card.id, c.card.id, tr)}</p>
               <details className="text-sm">
                 <summary className="cursor-pointer text-accent">{tr("app.reading.read_both")}</summary>
                 <div className="mt-3 flex flex-col gap-3 leading-relaxed text-haze">
@@ -459,6 +477,7 @@ export default function ReadingPage() {
           ))}
         </div>
         {guidanceBlock("advice", true)}
+        <TakeAway question={pairs.find((p) => p.pos === "present")?.m.meaning.reflect} signedIn={Boolean(user)} t={tr} />
         <DeckTag deck={reading.deck} />
         {footer}
       </article>

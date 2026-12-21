@@ -14,4 +14,6 @@ export interface Meaning {
   /** Minors: what the card means as the clarifier beside a Major. */
   asClarifier?: string;
   positions: { past: string; present: string; future: string };
+  /** A question to sit with (professional reader plan, Part 1). */
+  reflect?: string;
 }

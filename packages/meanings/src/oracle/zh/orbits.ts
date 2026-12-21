@@ -1,7 +1,7 @@
-import { om, type OracleMeaning } from "../types";
+import { om, type OracleBase } from "../types";
 
 /** 轨道组：人、模式、归属。 */
-export const orbits: OracleMeaning[] = [
+export const orbits: OracleBase[] = [
   om(
     "Connection",
     ["亲近", "伸出手", "联系"],

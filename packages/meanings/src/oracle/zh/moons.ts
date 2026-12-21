@@ -1,7 +1,7 @@
-import { om, type OracleMeaning } from "../types";
+import { om, type OracleBase } from "../types";
 
 /** 月亮组：感受、休息、内在生活。 */
-export const moons: OracleMeaning[] = [
+export const moons: OracleBase[] = [
   om(
     "Rest",
     ["停下", "恢复", "足够"],

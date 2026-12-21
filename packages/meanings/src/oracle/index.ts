@@ -3,6 +3,7 @@ import { moons } from "./moons";
 import { orbits } from "./orbits";
 import { stars } from "./stars";
 import { suns } from "./suns";
+import { ORACLE_LINES } from "./reflect";
 import type { OracleMeaning } from "./types";
 
 export type { OracleMeaning } from "./types";
@@ -11,7 +12,7 @@ export type { OracleMeaning } from "./types";
  * Astro Oracle's meanings (spec 2026-12-09 §5.2): a separate entry (`@astro/meanings/oracle`) so readings without a
  * guidance card never load it. Overrides use the keys "oracle.<cardId>.<field>".
  */
-export const oracleMeanings: readonly OracleMeaning[] = [...suns, ...moons, ...stars, ...orbits];
+export const oracleMeanings: readonly OracleMeaning[] = [...suns, ...moons, ...stars, ...orbits].map((m) => ({ ...m, ...ORACLE_LINES[m.cardId]! }));
 
 const byId = new Map(oracleMeanings.map((m) => [m.cardId, m]));
 
@@ -26,7 +27,9 @@ export const ORACLE_FIELDS = [
   { field: "keywords", label: "Keywords (three, comma separated)", max: 120 },
   { field: "message", label: "Message", max: 900 },
   { field: "as_theme", label: "As the theme", max: 240 },
-  { field: "as_advice", label: "As the advice", max: 240 }
+  { field: "as_advice", label: "As the advice", max: 240 },
+  { field: "affirmation", label: "Affirmation", max: 140 },
+  { field: "reflect", label: "Question to sit with", max: 200 }
 ] as const;
 export type OracleField = (typeof ORACLE_FIELDS)[number]["field"];
 export const ORACLE_PREFIX = "oracle.";
@@ -38,6 +41,8 @@ export function oracleFieldText(m: OracleMeaning, field: OracleField): string {
     case "message": return m.message;
     case "as_theme": return m.asTheme;
     case "as_advice": return m.asAdvice;
+    case "affirmation": return m.affirmation;
+    case "reflect": return m.reflect;
   }
 }
 
@@ -56,7 +61,9 @@ export function applyOracleOverrides(m: OracleMeaning, overrides: Readonly<Recor
     keywords: (kw !== undefined ? parseKeywords(kw) : null) ?? m.keywords,
     message: o("message") ?? m.message,
     asTheme: o("as_theme") ?? m.asTheme,
-    asAdvice: o("as_advice") ?? m.asAdvice
+    asAdvice: o("as_advice") ?? m.asAdvice,
+    affirmation: o("affirmation") ?? m.affirmation,
+    reflect: o("reflect") ?? m.reflect
   };
 }
 

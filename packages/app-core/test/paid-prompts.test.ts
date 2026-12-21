@@ -74,7 +74,7 @@ describe("prompts in Chinese (Plan 5 Part 4a)", () => {
     expect(p.system).toContain("in Simplified Chinese (简体中文)");
     expect(p.system).toContain("even if the question is in English");
     expect(p.system).not.toContain("British English");
-    expect(p.user).toContain("- The card: 星星 (The Star), upright. Astro's meaning: 艰难之后的希望与复苏。");
+    expect(p.user).toContain("- The card: 星星 (The Star), upright, Air, Major 17. Astro's meaning: 艰难之后的希望与复苏。");
     expect(revisePrompt("q", zhCards, draft, ["x"], false, "zh").system).toContain("Simplified Chinese");
   });
 
@@ -142,7 +142,7 @@ describe("prompts with a guidance card (spec 2026-12-09 §7)", () => {
 
   it("leaves readings without one exactly as before", () => {
     expect(writerPrompt("q", cards, false, "en", null)).toEqual(writerPrompt("q", cards));
-    expect(writerPrompt("q", cards).system).toContain("1–6 short paragraphs");
+    expect(writerPrompt("q", cards).system).toContain("1–7 short paragraphs");
     expect(all(writerPrompt("q", cards))).not.toMatch(/guidance/i);
   });
 
@@ -151,5 +151,36 @@ describe("prompts with a guidance card (spec 2026-12-09 §7)", () => {
     expect(p.system).toContain("read the guidance card as the advice");
     expect(p.system).toContain("reads it as the theme instead");
     expect(p.user).toContain("- Guidance card (advice): Patience");
+  });
+});
+
+describe("reading the spread (professional reader plan, Part 1)", () => {
+  const pair = (position: "past" | "present" | "future", major: string, minor: string): DrawnForPrompt[] => [
+    { position, role: "major", cardId: major, name: major, orientation: "upright", meaning: "m" },
+    { position, role: "clarifier", cardId: minor, name: minor, orientation: "upright", meaning: "c" }
+  ];
+  const three = [...pair("past", "the-tower", "five-of-swords"), ...pair("present", "the-star", "two-of-cups"), ...pair("future", "the-sun", "ace-of-wands")];
+
+  it("gives the writer the spread facts, each card's element and number, and asks for the cards together", () => {
+    const p = writerPrompt("q", three);
+    expect(p.user).toContain("The spread as a whole:");
+    expect(p.user).toContain("- Elements: Fire 3, Water 1, Air 2, Earth 0.");
+    expect(p.user).toContain("- The Major Arcana rise in number from first to last: a building arc.");
+    expect(p.user).toContain("- Present pair: Air with Water, elements that sit side by side.");
+    expect(p.user).toContain("the-tower, upright, Fire, Major 16.");
+    expect(p.user).toContain("five-of-swords, upright, Air, number 5.");
+    expect(p.system).toContain("then a last one on the cards together");
+    expect(p.system).toContain("weave in the notes");
+  });
+
+  it("holds checker 2 to the facts, and leaves one card and oracle readings alone", () => {
+    const c2 = checker2Prompt(three, { paragraphs: ["a"], closing: "b" });
+    expect(c2.system).toContain("contradicts the notes");
+    expect(c2.user).toContain("The spread as a whole:");
+    const one: DrawnForPrompt[] = [{ position: "single", role: "card", cardId: "the-star", name: "The Star", orientation: "upright", meaning: "m" }];
+    expect(writerPrompt("q", one).user).not.toContain("The spread as a whole");
+    expect(writerPrompt("q", one).system).not.toContain("cards together");
+    const oracle: DrawnForPrompt[] = ["keep", "release", "embrace"].map((position) => ({ position: position as "keep", role: "card", cardId: "oracle-hope", name: "Hope", orientation: "upright", meaning: "m", oracle: "astro" }));
+    expect(writerPrompt("q", oracle).user).not.toContain("The spread as a whole");
   });
 });

@@ -1,4 +1,5 @@
 import { UnknownCardError } from "@astro/cards";
+import { REFLECT_ZH } from "../../zh/reflect";
 import type { Meaning } from "../../types";
 import { marseilleMeaning } from "../index";
 import { cups } from "./cups";
@@ -9,7 +10,7 @@ import { swords } from "./swords";
 import { wands } from "./wands";
 
 /** Astro Marseille's meanings in Simplified Chinese (`@astro/meanings/marseille/zh`): same fields and paragraph counts as its English. */
-export const marseilleZhMeanings: readonly Meaning[] = [...majors, ...wands, ...cups, ...swords, ...pentacles, ...extras];
+export const marseilleZhMeanings: readonly Meaning[] = [...majors, ...wands, ...cups, ...swords, ...pentacles, ...extras].map((m) => ({ ...m, reflect: REFLECT_ZH[m.cardId] }));
 
 const byId = new Map(marseilleZhMeanings.map((m) => [m.cardId, m]));
 

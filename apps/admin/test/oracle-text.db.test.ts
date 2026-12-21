@@ -22,12 +22,12 @@ afterAll(async () => {
 });
 
 describe("Astro Oracle meanings in the Card library", () => {
-  it("lists the 52 cards by set and shows one card's four fields", async () => {
+  it("lists the 52 cards by set and shows one card's six fields", async () => {
     const s = await cardScreen(db, "oracle-patience", "en", "astro_oracle");
     expect(s.cards).toHaveLength(52);
     expect(s.cards.filter((c) => c.group === "moons")).toHaveLength(13);
     expect(s.card).toMatchObject({ id: "oracle-patience", name: "Patience", numeral: "18" });
-    expect(s.fields.map((f) => f.key)).toEqual(["oracle.oracle-patience.keywords", "oracle.oracle-patience.message", "oracle.oracle-patience.as_theme", "oracle.oracle-patience.as_advice"]);
+    expect(s.fields.map((f) => f.key)).toEqual(["oracle.oracle-patience.keywords", "oracle.oracle-patience.message", "oracle.oracle-patience.as_theme", "oracle.oracle-patience.as_advice", "oracle.oracle-patience.affirmation", "oracle.oracle-patience.reflect"]);
     const zh = await cardScreen(db, "oracle-patience", "zh", "astro_oracle");
     expect(zh.card.name).toBe("耐心");
     expect(zh.fields[1]!.english).toContain("Some things can't be hurried");

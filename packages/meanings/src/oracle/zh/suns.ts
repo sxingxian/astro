@@ -1,7 +1,7 @@
-import { om, type OracleMeaning } from "../types";
+import { om, type OracleBase } from "../types";
 
 /** 太阳组：能量、行动、声音。 */
-export const suns: OracleMeaning[] = [
+export const suns: OracleBase[] = [
   om(
     "Courage",
     ["胆量", "诚实", "下一步"],
