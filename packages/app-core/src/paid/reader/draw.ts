@@ -9,6 +9,7 @@ import { activeReader } from "./desk";
 export type { OwnDeckCards } from "../../draw/own-deck";
 
 type Held = { userId: string; timeZone: string; spread: "one" | "three"; status: string; drawSessionId: string | null };
+// Readers never get the Celtic Cross (AI only, by check), so a reader's spread is one or three.
 
 /** The reading, if this reader holds it. Anyone else gets "not found". */
 async function heldBy(db: AnyDb, readerId: string, readingId: string): Promise<Held> {
@@ -22,6 +23,7 @@ async function heldBy(db: AnyDb, readerId: string, readingId: string): Promise<H
     .where(and(eq(pr.id, readingId), eq(pr.readerId, readerId), eq(pr.kind, "reader"), eq(pr.pickedBy, "reader")));
   if (!r?.spread) throw new HttpError(404, "not_found");
   if (r.status !== "reader_picking") throw new HttpError(409, "cards_set");
+  if (r.spread === "celtic") throw new HttpError(404, "not_found");
   return { ...r, spread: r.spread };
 }
 

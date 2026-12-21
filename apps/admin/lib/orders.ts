@@ -11,7 +11,7 @@ export interface OrderRow {
   id: string;
   email: string;
   kind: "ai" | "reader";
-  spread: "one" | "three" | null;
+  spread: "one" | "three" | "celtic" | null;
   /** tarot, or a Zi Wei reading (Part C2) with its scope instead of a spread. */
   service: "tarot" | "ziwei" | "oracle";
   ziweiScope: "decade" | "year" | "question" | "chart" | "pair" | null;

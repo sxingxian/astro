@@ -85,8 +85,8 @@ export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Da
   const decks = await db.select({ stage: schema.drawDeck.stage, size: sql<number>`cardinality(${schema.drawDeck.order})`, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, r.sessionId));
   // A partner person's paid reading is picked as them (its draw is theirs, not an account's).
   const actor = r.userId ? { kind: "user" as const, userId: r.userId, timeZone: r.timeZone } : { kind: "partner" as const, subject: r.partner!, timeZone: r.timeZone };
-  const want = r.spread === "one" ? 1 : 3;
-  for (const stage of r.spread === "one" ? (["single"] as const) : (["majors", "minors"] as const)) {
+  const want = r.spread === "one" ? 1 : r.spread === "celtic" ? 10 : 3;
+  for (const stage of r.spread === "one" || r.spread === "celtic" ? (["single"] as const) : (["majors", "minors"] as const)) {
     const d = decks.find((x) => x.stage === stage);
     if (!d || (d.picks ?? []).length >= want) continue;
     const taken = new Set<number>();

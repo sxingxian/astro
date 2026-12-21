@@ -1,3 +1,4 @@
+import { DrawSpread } from "@/components/draw/DrawSpread";
 import type { PaidView } from "@astro/app-core/paid/checkout";
 import { DrawOne } from "@/components/draw/DrawOne";
 import { DrawThree } from "@/components/draw/DrawThree";
@@ -73,6 +74,8 @@ export default function AskPickPage() {
     <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
       {data.service === "oracle" ? (
         <DrawOracle spread={data.spread === "three" ? "oracle_three" : "oracle_one"} paid={paid} />
+      ) : data.spread === "celtic" ? (
+        <DrawSpread spread="celtic" paid={paid} />
       ) : data.spread === "one" ? (
         <DrawOne mode={config.turnstileMode} siteKey={config.turnstileSiteKey} paid={paid} />
       ) : (

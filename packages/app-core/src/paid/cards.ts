@@ -2,7 +2,7 @@ import { cardName, getCard, isMarseille, mfHasTitle, mfTitleKey, oracleCard, ora
 import { catalogue, defaultFor } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
 import { eq, rowsOf, schema, sql, type AnyDb } from "@astro/db";
-import { SEASON_POSITIONS, seasonOf, type SeasonKind } from "@astro/draw";
+import { SEASON_POSITIONS, SPREAD_POSITIONS, seasonOf, type SeasonKind } from "@astro/draw";
 import { applyOverrides, pairText } from "@astro/meanings";
 import { marseilleMeaningIn } from "@astro/meanings/marseille/zh";
 import { applyOracleOverrides } from "@astro/meanings/oracle";
@@ -20,7 +20,7 @@ const sentence = (s: string, locale: "en" | "zh") =>
  * The cards picked for a reading, with Astro's published meaning for each in the reading's language (as the reading
  * page shows them). In Chinese each card also carries its English name, so the checkers can match it either way.
  */
-export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "three", locale: "en" | "zh" = "en"): Promise<DrawnForPrompt[]> {
+export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "three" | "celtic", locale: "en" | "zh" = "en"): Promise<DrawnForPrompt[]> {
   const [decks, overrides, session] = await Promise.all([
     db.select({ stage: schema.drawDeck.stage, order: schema.drawDeck.order, orientations: schema.drawDeck.orientations, picks: schema.drawDeck.picks }).from(schema.drawDeck).where(eq(schema.drawDeck.sessionId, sessionId)),
     // Always the newest published meanings (one small read per step): a publish applies to the next step at once.
@@ -84,6 +84,15 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
       const side = c.reversed ? m.reversed : m.upright;
       const position = positions[i]!;
       return { position, role: "card" as const, label: `${SEASON_NAMES[season]} · ${POSITION_NAMES[position]}`, cardId: c.cardId, ...named(c.cardId), orientation: orientation(c.reversed), meaning: [sentence(side.summary, locale), ...side.body].join(locale === "zh" ? "" : " ") };
+    });
+  }
+  // The Celtic Cross (professional reader plan, Part 5): one card per position, read with its position's meaning.
+  if (spread === "celtic") {
+    return picked("single").slice(0, SPREAD_POSITIONS.celtic.length).map((c, i) => {
+      const m = meaningOf(c.cardId);
+      const side = c.reversed ? m.reversed : m.upright;
+      const position = SPREAD_POSITIONS.celtic[i]!;
+      return { position, role: "card" as const, label: `Celtic Cross · ${i + 1}. ${CELTIC_NAMES[position]}`, cardId: c.cardId, ...named(c.cardId), orientation: orientation(c.reversed), meaning: [sentence(side.summary, locale), ...side.body].join(locale === "zh" ? "" : " ") };
     });
   }
   if (spread === "one") {
@@ -169,3 +178,17 @@ export async function drawnGuidance(db: AnyDb, readingId: string, sessionId: str
   if (g.role === "both") return { ...card(g.order[g.pick]!, "theme"), then: card(g.order[g.advice_pick!]!, "advice") };
   return card(g.order[g.pick]!, g.role);
 }
+
+/** The Celtic Cross's positions as the writer is told them: the cross (1–6), then the staff (7–10). */
+const CELTIC_NAMES: Record<(typeof SPREAD_POSITIONS.celtic)[number], string> = {
+  heart: "the heart of the matter",
+  crossing: "what crosses it (the challenge)",
+  root: "the root, beneath it",
+  past: "what is passing, behind",
+  crown: "what is aimed for, above",
+  next: "what comes next, ahead",
+  self: "the person, how they meet it",
+  around: "the people and surroundings",
+  hopes: "hopes and fears",
+  outcome: "where things could go"
+};

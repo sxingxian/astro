@@ -20,7 +20,9 @@ export type Spread = TarotSpread | OracleSpread | ExtraSpread;
  * A reading's spread: a daily or paid spread, a seasonal spread (Plan 5 Part 4b), whose cards come from one whole
  * deck, or a log of the person's own oracle deck (`oracle_own`, typed cards, no shuffle).
  */
-export type ReadingSpread = Spread | "season" | "oracle_own";
+export type ReadingSpread = Spread | "season" | "oracle_own" | "celtic";
+/** A spread a deck can be shuffled for: the free ones, and the Celtic Cross of a paid AI reading (Part 5). */
+export type ShuffleSpread = Spread | "celtic";
 export type Stage = "single" | "majors" | "minors" | "oracle";
 export const isOracleSpread = (spread: string): spread is OracleSpread => spread === "oracle_one" || spread === "oracle_three";
 /** Oracle three's positions, in drawing order. */
@@ -80,7 +82,7 @@ type Plan = { stage: Stage; cards: readonly string[]; count: number }[];
  * Each draw deck's stages, built once: one card from the whole deck (78 or 80); Three pairs from its trumps (22, or 24
  * with La Foundre and Le Consultant) then its 56 Minors.
  */
-function plansOf(deck: DrawDeckId): Record<TarotSpread | ExtraSpread, Plan> {
+function plansOf(deck: DrawDeckId): Record<TarotSpread | ExtraSpread | "celtic", Plan> {
   const pool = drawPools(deck);
   return {
     one: [{ stage: "single", cards: pool.all, count: 1 }],
@@ -91,10 +93,11 @@ function plansOf(deck: DrawDeckId): Record<TarotSpread | ExtraSpread, Plan> {
     // Professional spreads: one card per position from the whole deck.
     sao: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.sao.length }],
     mbs: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.mbs.length }],
-    paths: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.paths.length }]
+    paths: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.paths.length }],
+    celtic: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.celtic.length }]
   };
 }
-const STAGES: Record<DrawDeckId, Record<TarotSpread | ExtraSpread, Plan>> = { astro: plansOf("astro"), astro_marseille: plansOf("astro_marseille") };
+const STAGES: Record<DrawDeckId, Record<TarotSpread | ExtraSpread | "celtic", Plan>> = { astro: plansOf("astro"), astro_marseille: plansOf("astro_marseille") };
 /** Oracle readings: one stage of all 52 Astro Oracle cards, one or three picked in order. */
 const ORACLE_PLANS: Record<OracleSpread, Plan> = {
   oracle_one: [{ stage: "oracle", cards: ORACLE_IDS, count: 1 }],
@@ -102,7 +105,7 @@ const ORACLE_PLANS: Record<OracleSpread, Plan> = {
 };
 
 /** The stages a spread is shuffled and picked in: a tarot spread from this deck's cards, an oracle one from Astro Oracle. */
-export const stagesFor = (spread: Spread, deck: DrawDeckId): Plan => (isOracleSpread(spread) ? ORACLE_PLANS[spread] : STAGES[deck][spread]);
+export const stagesFor = (spread: ShuffleSpread, deck: DrawDeckId): Plan => (isOracleSpread(spread) ? ORACLE_PLANS[spread] : STAGES[deck][spread]);
 
 /**
  * How a reading's cards are picked: by its spread and its own deck (set when it started, never changed), and for a
@@ -162,7 +165,7 @@ function startResult(s: SessionRow, decks: DeckRow[], guidance: GuidanceJson | n
 }
 
 /** A spread's freshly shuffled, sealed decks (one per stage) from this deck's cards, ready to save. */
-export async function newDecks(spread: Spread, reversalRate: number, deck: DrawDeckId): Promise<({ stage: Stage } & Awaited<ReturnType<typeof createDeck>>)[]> {
+export async function newDecks(spread: ShuffleSpread, reversalRate: number, deck: DrawDeckId): Promise<({ stage: Stage } & Awaited<ReturnType<typeof createDeck>>)[]> {
   return Promise.all(stagesFor(spread, deck).map(async (s) => ({ stage: s.stage, ...(await createDeck(s.cards, reversalRate)) })));
 }
 

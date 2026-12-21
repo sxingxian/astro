@@ -43,13 +43,13 @@ export const sendOf = (env: Env): Send => async (m, opts) => {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const pickBody = z.object({ stage: z.enum(["single", "majors", "minors", "oracle"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(3) });
+const pickBody = z.object({ stage: z.enum(["single", "majors", "minors", "oracle"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(10) }); // 10: the Celtic Cross
 
 const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
 
 const askBody = z.object({
   question: z.string().trim().min(1).max(280),
-  spread: z.enum(["one", "three"]),
+  spread: z.enum(["one", "three", "celtic"]),
   kind: z.enum(["ai", "reader"]).default("ai"),
   readerId: z.string().min(1).max(64).nullish(),
   pickedBy: z.enum(["person", "reader"]).default("person"),

@@ -15,7 +15,7 @@ export interface JournalItem {
   id: string;
   localDay: string;
   /** Oracle spreads (three ways, 20 Dec): an Astro Oracle card of the day or Oracle three, or an own oracle deck's log. */
-  spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own" | "sao" | "mbs" | "paths";
+  spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own" | "sao" | "mbs" | "paths" | "celtic";
   cardNames: string[];
   /** The drawn cards, for showing their names in the page's language. */
   cards: { id: string; reversed: boolean }[];

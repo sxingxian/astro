@@ -184,3 +184,16 @@ describe("reading the spread (professional reader plan, Part 1)", () => {
     expect(writerPrompt("q", oracle).user).not.toContain("The spread as a whole");
   });
 });
+
+describe("the Celtic Cross (professional reader plan, Part 5)", () => {
+  const ids = ["the-star", "five-of-cups", "the-tower", "ace-of-wands", "the-sun", "two-of-swords", "queen-of-cups", "eight-of-pentacles", "the-moon", "the-world"];
+  const positions = ["heart", "crossing", "root", "past", "crown", "next", "self", "around", "hopes", "outcome"] as const;
+  const cards: DrawnForPrompt[] = ids.map((cardId, i) => ({ position: positions[i]!, role: "card", label: `Celtic Cross · ${i + 1}`, cardId, name: cardId, orientation: "upright", meaning: "m" }));
+
+  it("asks for the cross, the staff, then the cards together, within seven paragraphs, with the spread facts", () => {
+    const p = writerPrompt("q", cards);
+    expect(p.system).toContain("3–7 short paragraphs: the cross (cards 1–6) in up to three, the staff (cards 7–10) in up to two, then a last one on the cards together");
+    expect(p.user).toContain("The spread as a whole:");
+    expect(p.user).toContain("- Celtic Cross · 10: the-world, upright, Earth, Major 21.");
+  });
+});
