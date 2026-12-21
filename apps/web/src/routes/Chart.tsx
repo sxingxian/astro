@@ -1,5 +1,6 @@
 import { formatDate } from "@astro/copy/dates";
-import type { StoredBirth, ZiweiChart } from "@astro/ziwei";
+import { ziweiLibrary } from "@astro/meanings/ziwei";
+import { findPatterns, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
 import { useMemo, useState } from "react";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
@@ -9,6 +10,7 @@ import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
 import { DailyInsight } from "../ziwei/DailyInsight";
+import { FullReading } from "../ziwei/FullReading";
 import { MonthReading } from "../ziwei/MonthReading";
 
 // Zi Wei Dou Shu, Part B (spec 2026-12-09 §5.1–5.2, boards Z1–Z4). This screen's chunk carries the engine; charts are
@@ -48,6 +50,9 @@ function Header({ title, intro }: { title: string; intro?: string }) {
 
 const Footer = () => <p className="m-0 text-xs leading-relaxed text-muted">{useSession().t("app.chart.footer")}</p>;
 
+/** Guests see the full reading's summary and the three palaces of the life triangle (命 官 财); an account shows all twelve. */
+const GUEST_PALACES = ["life", "career", "wealth"] as const;
+
 function GuestChart() {
   const { t } = useSession();
   const [chart, setChart] = useState<ZiweiChart | null>(null);
@@ -73,6 +78,7 @@ function GuestChart() {
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="mt-0.5 flex-none text-accent"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M10 18h4" /></svg>
         {t("app.chart.guest_privacy")}
       </p>
+      <FullReading chart={chart} lib={ziweiLibrary(t.locale === "zh" ? "zh" : "en")} lang={t.locale === "zh" ? "zh" : "en"} patterns={findPatterns(chart)} only={GUEST_PALACES} />
       <section className="flex flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4">
         <h2 className="m-0 text-[17px] font-semibold">{t("app.chart.signup_title")}</h2>
         <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t("app.chart.signup_body")}</p>

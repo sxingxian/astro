@@ -5,7 +5,7 @@ import { ziweiZh } from "./zh";
 
 export { POLARITIES } from "./types";
 export type { AuxStarText, Glosses, Labels, Polarity, MainStarText, MutagenText, PalaceText, PatternText, StarInPalaceText, StarPairText, TimingTexts, ZiweiLibrary } from "./types";
-export { dailyReading, monthlyReading, palaceStarsLine, starGroup, type ReadingLine, type StarGroup, type TimingReading } from "./compose";
+export { birthMutagens, dailyReading, firstSentence, monthlyReading, palaceReadings, palaceStarsLine, starGroup, type PalaceReading, type ReadingLine, type StarGroup, type TimingReading } from "./compose";
 
 /**
  * Astro's Zi Wei library (spec 2026-12-09-ziwei-design §12): a separate entry (`@astro/meanings/ziwei`), loaded only

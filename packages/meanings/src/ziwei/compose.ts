@@ -1,4 +1,4 @@
-import { BRANCHES, pairOf, type Branch, type MainStar, type Palace, type Star, type StarPair, type ZiweiChart, type ChartPalace } from "@astro/ziwei";
+import { BRANCHES, PALACES, pairOf, type Branch, type MainStar, type Mutagen, type Palace, type Star, type StarPair, type ZiweiChart, type ChartPalace } from "@astro/ziwei";
 import type { Timing, TimingLayer } from "@astro/ziwei/engine";
 import type { ZiweiLibrary } from "./types";
 
@@ -101,3 +101,39 @@ export const monthlyReading = (lib: ZiweiLibrary, chart: ZiweiChart, timing: Pic
 /** The daily insight (Daily pass) for the day in `timing`. `leanOn` comes from the server (`@astro/meanings/ziwei-day`). */
 export const dailyReading = (lib: ZiweiLibrary, chart: ZiweiChart, timing: Pick<Timing, "day">, locale: "en" | "zh", leanOn: Record<Palace, string>): TimingReading =>
   reading(lib, chart, timing.day, leanOn, locale);
+
+/** The first sentence of a meaning: a one-line lead for lists. Ends at 。！？, or at . ! ? before a space or the end. */
+export function firstSentence(text: string): string {
+  const m = /^.+?(?:[.!?](?=\s|$)|[。！？])/su.exec(text.trim());
+  return (m ? m[0] : text).trim();
+}
+
+/** One palace in the full chart reading (命盘分析). */
+export interface PalaceReading {
+  palace: Palace;
+  branch: Branch;
+  /** The star group it's read by (borrowed from across the chart when the palace is empty). */
+  stars: MainStar[];
+  borrowed: boolean;
+  /** The group's meaning here: the pair's, else the one star's, else the palace's own description. */
+  text: string;
+  lead: string;
+}
+
+/** All twelve palaces in their classic order (命宫 first), each read by its star group. */
+export function palaceReadings(lib: ZiweiLibrary, chart: ZiweiChart): PalaceReading[] {
+  return PALACES.map((palace) => {
+    const p = chart.palaces.find((x) => x.palace === palace)!;
+    const g = starGroup(lib, chart, p.branch);
+    const one = g.stars.length === 1 ? lib.inPalace.find((x) => x.star === g.stars[0] && x.palace === palace)?.text : undefined;
+    const text = g.pairText ?? one ?? lib.palaces.find((x) => x.palace === palace)!.about;
+    return { palace, branch: p.branch, stars: g.stars, borrowed: g.borrowed, text, lead: firstSentence(text) };
+  });
+}
+
+/** Where the birth year's four transformations land: the star and its palace. */
+export function birthMutagens(chart: ZiweiChart): Record<Mutagen, { star: Star; palace: Palace }> {
+  const out = {} as Record<Mutagen, { star: Star; palace: Palace }>;
+  for (const p of chart.palaces) for (const s of [...p.main, ...p.aux]) if (s.mutagen) out[s.mutagen] = { star: s.star, palace: p.palace };
+  return out;
+}
