@@ -10,6 +10,7 @@ export const links = {
   signIn: `${APP_URL}/sign-in`,
   terms: `${APP_URL}/terms`,
   privacy: `${APP_URL}/privacy`,
+  how: `${APP_URL}/how-we-read`,
   // The app's Ask page, with the option already chosen.
   deeperAi: `${APP_URL}/ask?kind=ai`,
   deeperHuman: `${APP_URL}/ask?kind=reader`

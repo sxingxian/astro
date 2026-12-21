@@ -217,7 +217,7 @@ export default function ReadingPage() {
           <a className="btn-primary" href="/sign-up">{tr("app.reading.keep_button")}</a>
         </div>
       )}
-      <p className="m-0 text-xs text-muted">{tr("app.reading.disclaimer")}</p>
+      <p className="m-0 text-xs text-muted">{tr("app.reading.disclaimer")} <a href="/how-we-read">{tr("app.how.meta")}</a></p>
     </div>
   );
 

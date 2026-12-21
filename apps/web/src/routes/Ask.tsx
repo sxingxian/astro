@@ -1,12 +1,13 @@
 import type { AskOptions, PauseCheck } from "@astro/app-core/paid/checkout";
 import type { ReaderOptions } from "@astro/app-core/paid/reader/checkout";
 import { formatMoney } from "@astro/app-core/paid/money";
+import { coachQuestion } from "@astro/app-core/paid/coach";
 import { postJson } from "@/lib/client";
 import { ReviewsSheet } from "@/components/reviews/ReviewsSheet";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
-import { useSession, useTitle } from "../session";
+import { useSession, useTitle, type T } from "../session";
 import { ASK_DRAFT as DRAFT } from "../ask-draft";
 import { AskGuidance } from "../guidance/AskGuidance";
 import { ReadModeRow, type ReadMode } from "../guidance/ReadMode";
@@ -55,6 +56,29 @@ export function checkoutUrl(url: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The question coach (professional reader plan, Part 2, board 7): a gentle open version of a yes-or-no, "when" or
+ * someone-else question. It never blocks; the person can keep their words.
+ */
+function QuestionCoach({ question, t, onUse }: { question: string; t: T; onUse: (q: string) => void }) {
+  const kind = coachQuestion(question);
+  if (!kind) return null;
+  const suggestion = t(`app.coach.try_${kind}`);
+  return (
+    <div role="status" data-testid="question-coach" className="flex flex-col gap-2.5 rounded-[14px] border border-accent/30 bg-accent/5 p-3">
+      <p className="m-0 text-sm leading-relaxed">{t(`app.coach.${kind}`)}</p>
+      <div className="rounded-[10px] border border-dashed border-accent/40 bg-night px-3 py-2.5">
+        <span className="block text-xs text-muted">{t("app.coach.try")}</span>
+        <span className="text-[15px]">{suggestion}</span>
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="button" className="btn-ghost min-h-11 px-4 text-sm" onClick={() => onUse(suggestion)}>{t("app.coach.use")}</button>
+        <span className="text-xs text-muted">{t("app.coach.keep")}</span>
+      </div>
+    </div>
+  );
 }
 
 /** Ask: one paid question (mockups P1, P2, D1). Guests see the sign-up prompt. */
@@ -251,9 +275,10 @@ function AskForm() {
               }}
             />
             <span className="flex justify-between gap-3 text-xs text-muted">
-              <span>{t("app.ask.question_hint")}</span>
+              <span>{t("app.ask.question_hint")} <a href="/how-we-read">{t("app.how.meta")}</a></span>
               <span>{t("app.ask.count", { n: String(draft.question.length) })}</span>
             </span>
+            <QuestionCoach question={draft.question} t={t} onUse={(q) => setDraft((d) => ({ ...d, question: q }))} />
           </div>
           <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
             <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>

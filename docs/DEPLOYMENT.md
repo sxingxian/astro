@@ -2009,3 +2009,14 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
   - readers see the same notes on the Desk, marked "A starting point, not a script".
 - **Wording** is editable in the portal: Text → "Reading the spread" and "Take-away". Each card's question is in Card library → "Question to sit with"; oracle cards also have "Affirmation". All drafted in English and Chinese.
 - **No database change.** Nothing to do after merging; it deploys with the usual build.
+
+## 86. Professional reader: the question coach and "How Astro reads"
+
+> **Why:** owner, 22 Dec: "Build all and merge all", Part 2 of `claude/professional-reader-plan.md` (mockup boards 7 and 9). Merge after #179.
+
+- **Question coach on Ask.** A question that asks for a yes or a no, asks when, or asks what someone else thinks or will do gets a gentle open suggestion under the box, with **Use this**. It never blocks: the person can keep their words and pay as before.
+- **The AI writer is told the same** (writer, rewrite and "Challenge this reading"): no yes or no, no dates, nothing about what another person thinks. The crisis screen and refunds are unchanged.
+- **"How Astro reads"** at `/how-we-read` in the app (guests too, English and Chinese): six rules (you decide, no fear, about you, not advice, private, checked) and how to ask a good question, with a link to findahelpline.com.
+- **Linked from:** the Ask question hint, the foot of every free reading, the reader guidelines page, the reader offer, and the landing footer (About column).
+- **Wording** in the portal: Text → "Ask" (coach lines), "How Astro reads", and Landing → Footer → "How Astro reads link".
+- **No database change.** Rebuild the landing site as usual after merging so its footer shows the link.
