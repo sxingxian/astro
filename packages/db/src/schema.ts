@@ -965,6 +965,57 @@ export const ziweiProfile = pgTable(
   ]
 );
 
+/** How a kept chart's person relates to the account holder (Part 6, owner 21 Dec 2026). */
+export const ZIWEI_RELATIONS = ["partner", "parent", "child", "sibling", "friend", "other"] as const;
+/** At most this many other people's charts per account, and this many adds per 30 days (delete-and-re-add counts). */
+export const ZIWEI_PEOPLE_MAX = 5;
+export const ZIWEI_PEOPLE_ADDS_PER_30D = 10;
+
+/**
+ * Charts the account holder keeps for other people (Part 6), with their permission (a required tick, kept as
+ * `consentAt`). The birth details and chart are sealed under ZIWEI_DATA_KEY, bound to the owner and the row; the
+ * name or nickname is sealed on its own, so it never travels with the chart (paid readings, the AI, readers).
+ * The limits are kept by a trigger (migration 0048), under a per-account lock.
+ */
+export const ziweiPerson = pgTable(
+  "ziwei_person",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    relation: text("relation", { enum: ZIWEI_RELATIONS }).notNull(),
+    label: bytea("label").notNull(),
+    sealed: bytea("sealed").notNull(),
+    engine: text("engine").notNull(),
+    keyVersion: smallint("key_version").notNull().default(1),
+    consentAt: ts("consent_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    changedAt: ts("changed_at").notNull().defaultNow()
+  },
+  (t) => [
+    check("ziwei_person_relation_check", inList(t.relation, ZIWEI_RELATIONS)),
+    check("ziwei_person_label_check", sql`octet_length(${t.label}) between 29 and 512`),
+    check("ziwei_person_sealed_check", sql`octet_length(${t.sealed}) between 29 and 16384`),
+    check("ziwei_person_engine_check", sql`char_length(${t.engine}) <= 80`),
+    check("ziwei_person_key_version_check", sql`${t.keyVersion} >= 1`),
+    index("ziwei_person_user_idx").on(t.userId, t.createdAt)
+  ]
+);
+
+/** When each kept chart was added: the 30-day add limit counts these, so deleting one doesn't hand back an add. */
+export const ziweiPersonAdd = pgTable(
+  "ziwei_person_add",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    at: ts("at").notNull().defaultNow()
+  },
+  (t) => [index("ziwei_person_add_user_at_idx").on(t.userId, t.at)]
+);
+
 /* ---------- Numbers (spec 2026-12-09-numbers §9) ---------- */
 
 /**

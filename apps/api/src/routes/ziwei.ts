@@ -2,6 +2,7 @@ import { clearProfile, firstNameOf, nextChangeAt, openStoredProfile, profileProb
 import { confirmFromStripe } from "@astro/app-core/paid/checkout";
 import { activePass, confirmPasses, passView, startPassCheckout } from "@astro/app-core/paid/pass";
 import { getEntry, saveEntry, saveEntrySchema } from "@astro/app-core/ziwei-journal";
+import { addPerson, addPersonSchema, deletePerson, editPerson, editPersonSchema, listPeople } from "@astro/app-core/ziwei-people";
 import { detailSchema, getZiweiReading, listZiweiReadings, startZiweiCheckout, timingSchema, ZIWEI_SCOPES, ziweiOptions } from "@astro/app-core/paid/ziwei";
 import { localDay } from "@astro/draw";
 import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
@@ -12,6 +13,7 @@ import { who, type App, type C } from "../context";
 import { fail, failure, mutation } from "../mutate";
 import { countryOf, notifyOf, nudge, sendOf, stripeOf } from "./ask";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const today = (c: C) => new Date(c.get("now")()).toISOString().slice(0, 10);
 
 /** Saving and reading need the switch on and the data key set; deleting works whenever the key is set. */
@@ -222,6 +224,62 @@ export function ziweiRoutes(app: App) {
       const shut = await closed(c, false);
       if (shut) return shut;
       await clearProfile(c.get("db")(), user.uid);
+      return c.json({ ok: true });
+    })
+  );
+
+  /**
+   * Part 6: charts kept for other people, with the account holder's tick that they have permission. Same checks as the
+   * person's own chart; the limits (5 kept, 10 adds in 30 days) are the database's. Never shared with anyone else.
+   */
+  app.get("/ziwei/people", async (c) => {
+    try {
+      const w = await who(c);
+      if (!w) return fail(c, 401, "signed_out");
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      c.header("cache-control", "no-store");
+      return c.json({ people: await listPeople(c.get("db")(), c.get("env").ziweiKey!, w.uid, new Date(c.get("now")())) });
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  app.post(
+    "/ziwei/people",
+    mutation(addPersonSchema, async (c, { user, body }) => {
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      if (profileProblems(body, today(c)).length) return fail(c, 400, "invalid_chart");
+      const out = await addPerson(c.get("db")(), c.get("env").ziweiKey!, user.uid, { ...body, chart: body.chart as ZiweiChart }, new Date(c.get("now")()));
+      if (out === "full") return fail(c, 409, "people_full");
+      if (out === "adds") return fail(c, 429, "people_adds");
+      return c.json({ ok: true, id: out.id });
+    })
+  );
+
+  app.put(
+    "/ziwei/people/:id",
+    mutation(editPersonSchema, async (c, { user, body }) => {
+      const shut = await closed(c, true);
+      if (shut) return shut;
+      const id = c.req.param("id") ?? "";
+      if (!UUID.test(id)) return fail(c, 404, "not_found");
+      if (profileProblems(body, today(c)).length) return fail(c, 400, "invalid_chart");
+      const out = await editPerson(c.get("db")(), c.get("env").ziweiKey!, user.uid, id, { ...body, chart: body.chart as ZiweiChart }, new Date(c.get("now")()));
+      if (out === "not_found") return fail(c, 404, "not_found");
+      if (out === "locked") return fail(c, 409, "person_locked");
+      return c.json({ ok: true });
+    })
+  );
+
+  app.delete(
+    "/ziwei/people/:id",
+    mutation(z.object({}), async (c, { user }) => {
+      const shut = await closed(c, false);
+      if (shut) return shut;
+      const id = c.req.param("id") ?? "";
+      if (!UUID.test(id) || !(await deletePerson(c.get("db")(), user.uid, id))) return fail(c, 404, "not_found");
       return c.json({ ok: true });
     })
   );

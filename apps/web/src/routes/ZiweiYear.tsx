@@ -25,9 +25,13 @@ const isMain = (s: Star) => (MAIN_STARS as readonly string[]).includes(s);
 export default function ZiweiYear() {
   const { t, user } = useSession();
   useTitle(t("app.chart.year_meta"));
-  const { data: me, error } = useData<Me>(user ? "/api/ziwei/me" : null);
-  const { data: ask } = useData<Ask>(user ? "/api/ziwei/ask" : null);
-  const chart = me?.profile?.chart ?? null;
+  // ?person=<id>: the year ahead of a chart kept for someone else (Part 6), with no paid-reading link.
+  const personId = new URLSearchParams(window.location.search).get("person");
+  const { data: me, error } = useData<Me>(user && !personId ? "/api/ziwei/me" : null);
+  const { data: kept, error: keptError } = useData<{ people: { id: string; label: string; chart: ZiweiChart }[] }>(user && personId ? "/api/ziwei/people" : null);
+  const { data: ask } = useData<Ask>(user && !personId ? "/api/ziwei/ask" : null);
+  const other = personId ? (kept?.people.find((p) => p.id === personId) ?? null) : null;
+  const chart = personId ? (other?.chart ?? null) : (me?.profile?.chart ?? null);
   const tz = user?.timeZone ?? localTimeZone();
   const today = localToday(tz);
   const current = useMemo(() => {
@@ -65,8 +69,8 @@ export default function ZiweiYear() {
       </div>
     );
   }
-  if (error) return <Failed error={error} />;
-  if (!me) return <Loading />;
+  if (error || keptError) return <Failed error={error ?? keptError} />;
+  if (personId ? !kept : !me) return <Loading />;
   if (!chart || !current || !ahead || !year) {
     return (
       <div data-page className="flex page-narrow flex-col gap-3">
@@ -93,7 +97,7 @@ export default function ZiweiYear() {
   return (
     <div data-page className="flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-1.5">
-        <p className="eyebrow text-accent">{t("app.chart.year_eyebrow")}</p>
+        <p className="eyebrow text-accent">{other ? `${t("app.chart.people_chart_title", { name: other.label })} · ` : ""}{t("app.chart.year_eyebrow")}</p>
         <h1 className="m-0 font-display text-4xl font-medium">{t("app.chart.year_title", { year: label(year) })}</h1>
       </div>
       <div role="group" aria-label={t("app.chart.year_pick")} className="flex gap-2">
@@ -148,7 +152,7 @@ export default function ZiweiYear() {
           ))}
         </div>
       </section>
-      {opened ? <MonthReading chart={chart} month={opened} /> : null}
+      {opened ? <MonthReading chart={chart} month={opened} share={!personId} /> : null}
 
       {selling ? (
         <section className="flex flex-col gap-2.5 rounded-[16px] border border-accent/35 bg-ink p-4">

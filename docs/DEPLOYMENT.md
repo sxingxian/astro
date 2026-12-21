@@ -1927,3 +1927,34 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **New wording:** `app.chart.year_open`, `year_open_body`, `year_meta`, `year_eyebrow`, `year_title`, `year_pick`, `year_runs`, `year_decade`, `year_four`, `year_on`, `year_months`, `year_months_hint`, `year_month_aria`, `year_deeper`, `year_deeper_btn`.
 
 **Check afterwards:** **Chart** → **Your year ahead** → switch to next year → tap a month: that month's reading opens.
+
+## 82. Zi Wei: charts you keep for family and friends
+
+> **Why:** owner, 21 Dec: "Build all", Part 6 of `claude/zi-wei-comprehensive-plan.md` (board R5). Merge after #175.
+
+- **Chart tab → "Charts you keep":** up to **5** charts for other people. Each has:
+  - a **name or nickname**;
+  - a **relationship** (partner, parent, child, sibling, friend, someone else);
+  - a required tick: **"I have their permission to save their birth details here."**
+- **What works on them, free:** their chart (Simple and Detailed), the full reading, patterns, this month's reading and their year ahead.
+- **Not yet:** paid readings for someone else (a follow-up), sharing their month (off for kept charts), and readings written about them in the third person (the texts still say "you").
+- **Privacy and security:**
+  - Their birth details and chart are **sealed** under `ZIWEI_DATA_KEY`, bound to your account and the row, like your own chart.
+  - Their **name is sealed separately** and is never stored with, or sent with, their chart.
+  - The portal can't read either table.
+- **Limits, kept by the database:**
+  - at most 5 kept;
+  - at most 10 adds in 30 days, so deleting and re-adding still counts;
+  - details can be corrected for **24 hours** after adding, then only deleted and added again.
+- **Download my data** includes them (`ziweiKept`). Deleting the account deletes them.
+- **Database update (migration 0048):** two new tables (`ziwei_person`, `ziwei_person_add`) and a limits trigger. It runs by itself in astro-api's build (§20).
+
+**After the merge:** wait for **astro-api** to show **Success**.
+
+**Owner step: add this to the Privacy notice and republish it** (Portal → Text → Privacy notice):
+
+> **Charts you keep for other people.** If you use Zi Wei Dou Shu, you can save up to five charts for family or friends. You can only save one after confirming that you have that person's permission. We store their birth details and chart encrypted, together with the name or nickname you give them, which is encrypted separately. Only you can see them. They are never shown to readers, sent to AI services or used for anything else. You can correct a chart's details within a day of saving it and delete it at any time. They are included when you download your data, and deleted with your account.
+
+> **为他人保存的命盘。** 使用紫微斗数时，你最多可以为家人或朋友保存五张命盘。只有在你确认已取得对方同意后才能保存。我们会加密保存对方的出生资料和命盘，以及你为对方填写的名字或昵称（名字单独加密）。只有你看得到。这些资料不会提供给老师或 AI 服务，也不会用于其他用途。你可以在保存后一天内修改资料，并可随时删除。下载你的资料时会包含这些命盘；删除账户时会一并删除。
+
+**Check afterwards:** **Chart** → **Charts you keep** → **Add someone**. Saving without the tick is refused. After saving, open the chart and its year ahead.

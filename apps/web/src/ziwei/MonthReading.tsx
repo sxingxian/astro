@@ -12,7 +12,8 @@ import { MutagenChip, SPOT } from "./ChartGrid";
 const MONTH_ZH = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"];
 
 /** Z3: this lunar month's palace, then Focus, Help (the month's 化禄) and Watch (its 化忌). Text from the library only. */
-export function MonthReading({ chart, month, save = false }: { chart: ZiweiChart; month: { timing: Timing; from: string; to: string }; save?: boolean }) {
+/** `share`: off for a chart kept for someone else (Part 6): their month isn't the person's to share. */
+export function MonthReading({ chart, month, save = false, share: canShare = true }: { chart: ZiweiChart; month: { timing: Timing; from: string; to: string }; save?: boolean; share?: boolean }) {
   const { t } = useSession();
   const locale = t.locale === "zh" ? "zh" : "en";
   const lib = ziweiLibrary(locale);
@@ -103,7 +104,7 @@ export function MonthReading({ chart, month, save = false }: { chart: ZiweiChart
       {part(t("app.chart.focus"), r.focus)}
       {r.help ? part(t("app.chart.help"), r.help.text, "lu", r.help) : null}
       {r.watch ? part(t("app.chart.watch"), r.watch.text, "ji", r.watch) : null}
-      <ShareButton
+      {canShare ? <ShareButton
         input={share}
         day={`${lunar.year}-${String(lunar.month).padStart(2, "0")}`}
         name="astro-month"
@@ -112,7 +113,7 @@ export function MonthReading({ chart, month, save = false }: { chart: ZiweiChart
         label={t("app.share.zw_button")}
         copy={{ title: t("app.share.zw_title"), lines: t("app.share.zw_lines"), linesNote: t("app.share.zw_lines_note"), privateNote: t("app.share.zw_private") }}
         alt={locale === "zh" ? undefined : { label: t("app.share.zw_cn"), note: t("app.share.zw_cn_note"), input: plain }}
-      />
+      /> : null}
     </section>
   );
 }
