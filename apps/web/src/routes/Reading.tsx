@@ -25,6 +25,7 @@ import { GuidanceBlock, guidanceAt, shareGuidance } from "../guidance/GuidanceBl
 import { useOracle } from "../oracle";
 import { oracleName } from "@astro/cards";
 import { bondLine, SpreadNotes, TakeAway } from "../reading/SpreadNotes";
+import { CardDetails } from "../reading/CardDetails";
 
 // Ported from apps/app/app/reading/[id]/page.tsx; data from GET /api/reading/:id.
 // Liquid glass reading (owner, 6 Dec): boards L2 (reveal), L3 (one card), L4 (Three pairs, phones), L5 (desktop).
@@ -375,6 +376,7 @@ export default function ReadingPage() {
             <h2 id="meaning" className="eyebrow max-lg:sr-only">{tr("app.reading.meaning")}</h2>
             <p data-testid="meaning-summary" className="m-0 text-[17px] leading-relaxed lg:font-display lg:text-2xl lg:leading-snug">{t.side.summary}</p>
             {t.side.body.map((p, i) => <p key={i} className="m-0 leading-relaxed text-haze">{p}</p>)}
+            <CardDetails cardId={t.card.id} t={tr} marseille={marseilleDeck} />
           </section>
           {guidanceBlock("advice")}
           <TakeAway question={t.meaning.reflect} lens={lens} signedIn={Boolean(user)} t={tr} />
@@ -476,8 +478,10 @@ export default function ReadingPage() {
                 <div className="mt-3 flex flex-col gap-3 leading-relaxed text-haze">
                   <p className="m-0 font-semibold text-moon">{m.title}</p>
                   {m.side.body.map((p, k) => <p key={`m${k}`} className="m-0">{p}</p>)}
+                  <CardDetails cardId={m.card.id} t={tr} title={`${tr("app.details.title")} · ${m.card.name}`} marseille={marseilleDeck} />
                   <p className="m-0 font-semibold text-moon">{c.title}</p>
                   {c.side.body.map((p, k) => <p key={`c${k}`} className="m-0">{p}</p>)}
+                  <CardDetails cardId={c.card.id} t={tr} title={`${tr("app.details.title")} · ${c.card.name}`} marseille={marseilleDeck} />
                 </div>
               </details>
             </section>

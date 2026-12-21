@@ -2031,3 +2031,17 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **Paid readings:** Ask already has the person's own question, so focus isn't asked for there. Free draws have no paid AI step today; if one is added, pass the focus to the writer as an area.
 - **Wording** in the portal: Text → "Today's focus".
 - **Database update (migration 0050):** adds `draw_session.focus`, with a check that only members' readings can have one. It runs by itself in astro-api's build.
+
+## 88. Professional reader: card details
+
+> **Why:** owner, 22 Dec: "Build all and merge all", Part 4 of `claude/professional-reader-plan.md` (mockup board 6). Merge after Part 3.
+
+- **"Card details"**, folded away under each card's meaning (one card, each card in Three pairs under **Read both card meanings**, and seasonal spreads):
+  - element;
+  - number and its single-digit root, with a few words on it ("17 → 8 · strength and steady effort");
+  - astrology: the traditional Golden Dawn sign or planet for Majors (modern planets for The Fool, The Hanged Man and Judgement), the decan for Twos to Tens ("Venus in Cancer");
+  - courts: their element of the suit and role ("Fire of Water · action and movement").
+- Labelled "By tradition (Golden Dawn)". Astro Marseille readings use Marseille numbers for Justice (VIII) and Strength (XI).
+- **Paid readings** already get each card's element and number from Part 1; astrology is left out to keep prompts short (owner, 21 Dec).
+- **Wording** in the portal: Text → "Card details" (labels, number words, court roles, planet and sign names).
+- **No database change.**
