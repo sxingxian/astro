@@ -3,7 +3,7 @@ import { AUDIT_GROUPS, type AuditGroup } from "./audit-groups";
 import { money } from "./money";
 
 const PRODUCT: Record<string, string> = { ai_reading: "AI reading", reader_reading: "Reader reading", challenge: "Challenge", daily_pass: "Daily pass", ziwei_ai: "Zi Wei AI reading", ziwei_reader: "Zi Wei reader reading" };
-const VARIANT: Record<string, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart" };
+const VARIANT: Record<string, string> = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart", pair: "Together (two charts)" };
 
 export { AUDIT_GROUPS, type AuditGroup };
 

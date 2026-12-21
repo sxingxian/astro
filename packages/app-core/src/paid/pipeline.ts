@@ -101,7 +101,7 @@ export async function runStep(deps: PipelineDeps, msg: StepMessage): Promise<voi
   // A failed call or an unusable reply counts as a try, and is recorded on the reading for Orders and refunds. The
   // next try uses a fallback from a company this reading doesn't use yet, or the same service again when the failure
   // may pass; out of tries or options, the reading is refunded.
-  const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.scope === "chart" ? "chart" : (r.spread ?? "three")) : parseCheck(out.text)) : null;
+  const parsed = out.ok ? (role === "writer" ? parseDraft(out.text, r.scope === "chart" || r.scope === "pair" ? "chart" : (r.spread ?? "three")) : parseCheck(out.text)) : null;
   if (!parsed) {
     const f = failedTry(out);
     if (svc) await coolDown(db, svc.id, f, now);

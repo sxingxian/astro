@@ -12,7 +12,7 @@ import { AskState, Choice, ReaderButton, Star } from "./Ask";
 
 // Z6: decade, this year or a question, read from the saved chart by AI (Part C2) or a real Zi Wei reader (Part D2);
 // and the whole chart (Part 4), offered only once a price is set for it.
-type Scope = "decade" | "year" | "question" | "chart";
+type Scope = "decade" | "year" | "question" | "chart" | "pair";
 type State = "open" | "paused" | "limit" | "no_chart";
 interface Options {
   currency: "sgd" | "usd";
@@ -33,8 +33,12 @@ export default function ZiweiAsk() {
   const { data: me } = useData<Me>("/api/ziwei/me");
   const [picked, setScope] = useState<Scope>(() => {
     const q = new URLSearchParams(window.location.search).get("scope");
-    return q === "year" || q === "question" || q === "chart" ? q : "decade";
+    return q === "year" || q === "question" || q === "chart" || q === "pair" ? q : "decade";
   });
+  // ?person=<id> (Part 7): a Together reading of your chart and one you keep. Only the two charts are sent.
+  const personId = new URLSearchParams(window.location.search).get("person");
+  const { data: kept } = useData<{ people: { id: string; label: string }[] }>(personId ? "/api/ziwei/people" : null);
+  const person = personId ? (kept?.people.find((p) => p.id === personId) ?? null) : null;
   const [question, setQuestion] = useState("");
   const [kind, setKind] = useState<"ai" | "reader">("ai");
   const [readerId, setReaderId] = useState<string | null>(null);
@@ -53,11 +57,12 @@ export default function ZiweiAsk() {
     }
   }, [chart, tz]);
   if (error) return <Failed error={error} />;
-  if (!options || !me) return <Loading />;
+  if (!options || !me || (personId && !kept)) return <Loading />;
 
   // The whole chart shows only when an AI or reader price is set for it; otherwise the screen is as before.
-  const scopes: Scope[] = options.prices.chart !== null || options.reader.prices.chart !== null ? ["chart", "decade", "year", "question"] : ["decade", "year", "question"];
-  const scope: Scope = scopes.includes(picked) ? picked : "decade";
+  const together = person !== null && options.prices.pair !== null;
+  const scopes: Scope[] = together ? ["pair"] : options.prices.chart !== null || options.reader.prices.chart !== null ? ["chart", "decade", "year", "question"] : ["decade", "year", "question"];
+  const scope: Scope = scopes.includes(picked) ? picked : scopes[0]!;
   const lib = ziweiLibrary(t.locale === "zh" ? "zh" : "en");
   const palaceOf = (b: (typeof BRANCHES)[number]) => (chart ? palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name : "");
   const note =
@@ -67,8 +72,11 @@ export default function ZiweiAsk() {
         ? t("app.chart.scope_year_note", { year: `${STEM_ZH[now.year.stem]}${BRANCH_ZH[now.year.yearBranch]}`, palace: palaceOf(now.year.branch) })
         : scope === "chart"
           ? t("app.chart.scope_chart_note")
+          : scope === "pair" && person
+            ? t("app.chart.scope_pair_note", { name: person.label })
           : t("app.chart.scope_question_note");
-  const byReader = kind === "reader";
+  // A Together reading is AI only for now.
+  const byReader = kind === "reader" && scope !== "pair";
   const sold = byReader ? options.reader : options;
   // A chosen reader who's no longer listed falls back to any Zi Wei reader.
   const chosen = readerId && options.reader.readers.some((r) => r.id === readerId) ? readerId : null;
@@ -79,7 +87,7 @@ export default function ZiweiAsk() {
     if (!now || (scope === "question" && !question.trim())) return;
     setBusy(true);
     setFailed(null);
-    const res = await postJson<{ url?: string; error?: string }>("/api/ziwei/checkout", { scope, question: scope === "question" ? question : "", timing: { decade: now.decade, year: now.year }, detail: chart ? readingDetail(chart, now.lunar.year) : null, kind, readerId: byReader ? chosen : null });
+    const res = await postJson<{ url?: string; error?: string }>("/api/ziwei/checkout", { scope, question: scope === "question" ? question : "", timing: { decade: now.decade, year: now.year }, detail: chart ? readingDetail(chart, now.lunar.year) : null, kind, readerId: byReader ? chosen : null, personId: scope === "pair" ? personId : null });
     if (res.ok && res.data.url) return window.location.assign(res.data.url);
     setBusy(false);
     const code = res.data.error;
@@ -103,7 +111,7 @@ export default function ZiweiAsk() {
         <>
           <div className="field">
             <span className="text-sm font-semibold text-haze">{t("app.chart.ask_what")}</span>
-            <div role="radiogroup" aria-label={t("app.chart.ask_what")} className={`glass grid gap-0.5 p-[3px] ${scopes.length === 4 ? "grid-cols-2 rounded-[22px] sm:grid-cols-4 sm:rounded-full" : "grid-cols-3 rounded-full"}`}>
+            <div role="radiogroup" aria-label={t("app.chart.ask_what")} className={`glass grid gap-0.5 p-[3px] ${scopes.length === 4 ? "grid-cols-2 rounded-[22px] sm:grid-cols-4 sm:rounded-full" : scopes.length === 1 ? "grid-cols-1 rounded-full" : "grid-cols-3 rounded-full"}`}>
               {scopes.map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={s === scope} onClick={() => (setScope(s), setRefused(null))} className={`min-h-10 rounded-full border-0 text-sm font-medium text-moon ${s === scope ? "glass-lens" : "bg-transparent"}`}>
                   {t(`app.chart.scope_${s}`)}
@@ -118,7 +126,7 @@ export default function ZiweiAsk() {
               <textarea id="zw-q" className="input min-h-[84px] resize-none py-2.5" rows={3} maxLength={280} value={question} onChange={(e) => (setQuestion(e.target.value), setRefused(null))} />
             </div>
           ) : null}
-          <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
+          {scope === "pair" ? null : <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
             <legend className="mb-2.5 p-0 text-sm font-semibold text-haze">{t("app.ask.who_label")}</legend>
             <Choice name="zw-who" on={!byReader} onSelect={() => (setKind("ai"), setRefused(null), setFailed(null))} title={t("app.ask.ai_title")} aside={t("app.ask.ai_time")} />
             <Choice
@@ -131,7 +139,7 @@ export default function ZiweiAsk() {
             >
               {byReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ziwei_reader.ask_reader_text")}</span> : null}
             </Choice>
-          </fieldset>
+          </fieldset>}
           {byReader && options.reader.readers.length ? (
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
               <legend className="mb-2 p-0 text-sm font-semibold text-haze">{t("app.ask.which_reader")}</legend>

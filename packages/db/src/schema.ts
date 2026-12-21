@@ -584,9 +584,9 @@ export const CURRENCIES = ["sgd", "usd"] as const;
 export const PAID_CURRENCIES = [...CURRENCIES, "xtr"] as const;
 export const PRODUCTS = ["ai_reading", "reader_reading", "challenge", "daily_pass", "ziwei_ai", "ziwei_reader"] as const;
 /** A price row's option: a reading's spread, or a Daily pass's length (14 or 30 days), or a Zi Wei reading's scope. */
-export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question", "chart"] as const;
+export const PRICE_SPREADS = ["one", "three", "d14", "d30", "decade", "year", "question", "chart", "pair"] as const;
 /** The options each product is sold in. */
-export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question", "chart"], ziwei_reader: ["decade", "year", "question", "chart"] } as const;
+export const SPREADS_OF = { ai_reading: ["one", "three"], reader_reading: ["one", "three"], challenge: ["one", "three"], daily_pass: ["d14", "d30"], ziwei_ai: ["decade", "year", "question", "chart", "pair"], ziwei_reader: ["decade", "year", "question", "chart"] } as const;
 /** Stripe's test mode (sandbox, test cards) or live mode (real money). Each has its own keys and prices. */
 export const STRIPE_MODES = ["test", "live"] as const;
 export type StripeMode = (typeof STRIPE_MODES)[number];
@@ -609,7 +609,7 @@ export const paidReading = pgTable(
     /** tarot (cards), ziwei (a Zi Wei Dou Shu chart, Part C2), or oracle (Astro Oracle cards alone, spec 2026-12-20 §7). */
     service: text("service", { enum: ["tarot", "ziwei", "oracle"] }).notNull().default("tarot"),
     /** A Zi Wei reading reads the current decade, this year, or a question. */
-    ziweiScope: text("ziwei_scope", { enum: ["decade", "year", "question", "chart"] }),
+    ziweiScope: text("ziwei_scope", { enum: ["decade", "year", "question", "chart", "pair"] }),
     /** The chart and timing it was bought with, sealed under ZIWEI_DATA_KEY (reading id bound in). Never birth details. */
     ziweiSealed: bytea("ziwei_sealed"),
     /**
@@ -705,7 +705,7 @@ export const paidReading = pgTable(
       "paid_reading_service_check",
       sql`${t.service} in ('tarot', 'ziwei', 'oracle') and (${t.service} <> 'ziwei') = (${t.spread} is not null) and (${t.service} = 'ziwei') = (${t.ziweiScope} is not null) and (${t.service} = 'ziwei') = (${t.ziweiSealed} is not null) and (${t.service} <> 'ziwei' or (${t.drawSessionId} is null and ${t.pickedBy} = 'person')) and (${t.service} <> 'oracle' or ${t.pickedBy} = 'person')`
     ),
-    check("paid_reading_ziwei_scope_check", sql`${t.ziweiScope} is null or ${t.ziweiScope} in ('decade', 'year', 'question', 'chart')`),
+    check("paid_reading_ziwei_scope_check", sql`${t.ziweiScope} is null or ${t.ziweiScope} in ('decade', 'year', 'question', 'chart', 'pair')`),
     check("paid_reading_ziwei_birth_check", sql`${t.ziweiBirth} is null or (${t.service} = 'ziwei' and ${t.kind} = 'reader' and octet_length(${t.ziweiBirth}) between 29 and 2048)`),
     check("paid_reading_ziwei_sealed_check", sql`${t.ziweiSealed} is null or octet_length(${t.ziweiSealed}) between 29 and 32768`),
     check("paid_reading_currency_check", inList(t.currency, PAID_CURRENCIES)),

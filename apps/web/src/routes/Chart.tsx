@@ -94,7 +94,7 @@ function GuestChart() {
 interface ReadingRow {
   id: string;
   status: string;
-  scope: "decade" | "year" | "question" | "chart";
+  scope: "decade" | "year" | "question" | "chart" | "pair";
   question: string;
   localDay: string;
 }
