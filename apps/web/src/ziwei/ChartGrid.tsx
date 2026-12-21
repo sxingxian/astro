@@ -105,7 +105,6 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
   // The star group (星系) this palace is read by. A pair is read as one; an empty palace reads the stars across.
   const group = starGroup(lib, chart, sel.branch);
   const groupText = group.pairText ?? (group.borrowed && group.stars.length === 1 ? (starInPalaceText(lib, group.stars[0]!, sel.palace)?.text ?? null) : null);
-  const groupNames = group.stars.map((s) => (lang === "zh" ? mainStarText(lib, s).pinyin : `${mainStarText(lib, s).pinyin} · ${mainStarText(lib, s).name}`)).join(lang === "zh" ? "、" : " and ");
   return (
     <>
       <div className="flex items-baseline justify-between gap-2.5">
@@ -117,7 +116,6 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
       {groupText ? (
         <div className="flex flex-col gap-1">
           <h3 className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-accent">{t("app.chart.star_group")}</h3>
-          {group.borrowed ? <p className="m-0 text-[13px] text-haze">{t("app.chart.star_group_borrowed", { stars: groupNames })}</p> : null}
           <p className="m-0 text-[14.5px] leading-relaxed">{groupText}</p>
         </div>
       ) : null}
