@@ -51,7 +51,13 @@ export interface StartResult {
   decks: DeckView[];
   /** The reading's guidance card (spec 2026-12-09), or null when it has none. */
   guidance: GuidanceView | null;
+  /** The area a signed-in person chose to read for (professional reader plan, Part 3), or null. */
+  focus: Focus | null;
 }
+
+/** The areas a signed-in person can read a free draw for. Only the area is kept, never their words. */
+export const FOCUSES = ["self", "love", "work", "growth"] as const;
+export type Focus = (typeof FOCUSES)[number];
 
 export interface Reading extends StartResult {
   localDay: string;
@@ -145,7 +151,7 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
 export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson, guidance: guidanceJsonSql };
 
 function startResult(s: SessionRow, decks: DeckRow[], guidance: GuidanceJson | null = null): StartResult {
-  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView), guidance: guidanceView(guidance) };
+  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView), guidance: guidanceView(guidance), focus: s.focus ?? null };
 }
 
 /** A spread's freshly shuffled, sealed decks (one per stage) from this deck's cards, ready to save. */
@@ -188,7 +194,7 @@ function pgCode(e: unknown): string | undefined {
 }
 
 /** A draw_session row as `to_jsonb` returns it. */
-type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; partner_subject?: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; deck?: CardDeck; question?: string | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
+type SessionJson = { id: string; user_id: string | null; guest_hash: string | null; partner_subject?: string | null; spread: Spread; local_day: string; time_zone: string; status: "picking" | "complete" | "deleted"; private: boolean; kind?: "daily" | "paid" | "own" | "season"; season?: string | null; source?: "sealed" | "reader_deck" | "own_deck"; deck?: CardDeck; question?: string | null; focus?: Focus | null; created_at: string; completed_at: string | null; deleted_at?: string | null };
 const sessionOf = (j: SessionJson): SessionRow => ({
   id: j.id,
   userId: j.user_id,
@@ -204,6 +210,7 @@ const sessionOf = (j: SessionJson): SessionRow => ({
   source: j.source ?? "sealed",
   deck: j.deck ?? "astro",
   question: j.question ?? null,
+  focus: j.focus ?? null,
   createdAt: new Date(j.created_at),
   completedAt: j.completed_at ? new Date(j.completed_at) : null,
   deletedAt: j.deleted_at ? new Date(j.deleted_at) : null
@@ -452,4 +459,19 @@ export async function pickGuidance(db: AnyDb, actor: Actor, sessionId: string, p
   const [session] = await getReadingQuery(db, actor, sessionId);
   if (!session || session.status === "deleted") throw new DrawError("not_found");
   return { card: await pickGuidanceCard(db, { id: session.id, status: session.status, guidance: session.guidance ?? null }, position, now) };
+}
+
+/**
+ * Sets (or clears) the area a signed-in person reads one of their free draws for (professional reader plan, Part 3).
+ * Members only: guests and partners have no focus. Daily draws only; a deleted reading is not found.
+ */
+export async function setFocus(db: AnyDb, actor: Actor, sessionId: string, focus: Focus | null): Promise<{ focus: Focus | null }> {
+  if (actor.kind !== "user" || !/^[0-9a-f-]{36}$/i.test(sessionId)) throw new DrawError("not_found");
+  const rows = await db
+    .update(schema.drawSession)
+    .set({ focus })
+    .where(and(eq(schema.drawSession.id, sessionId), eq(schema.drawSession.userId, actor.userId), eq(schema.drawSession.kind, "daily"), sql`${schema.drawSession.status} <> 'deleted'`))
+    .returning({ focus: schema.drawSession.focus });
+  if (!rows.length) throw new DrawError("not_found");
+  return { focus: rows[0]!.focus ?? null };
 }

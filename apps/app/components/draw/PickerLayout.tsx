@@ -9,7 +9,7 @@ import { useT } from "../CopyProvider";
  * the fan, then the button. Desktop follows mockup D2: one glowing panel with the heading on the left, the slots
  * top-right, the fan across the panel and the hint and button underneath.
  */
-export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer, below, compactPhone = false }: { eyebrow: string; title: string; lede?: string; note?: string; slots: { label: string; filled: boolean }[]; fan: ReactNode; footer: ReactNode; below?: ReactNode; compactPhone?: boolean }) {
+export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer, below, focus, compactPhone = false }: { eyebrow: string; title: string; lede?: string; note?: string; slots: { label: string; filled: boolean }[]; fan: ReactNode; footer: ReactNode; below?: ReactNode; focus?: ReactNode; compactPhone?: boolean }) {
   const t = useT();
   const filled = slots.filter((s) => s.filled).length;
   return (
@@ -20,6 +20,7 @@ export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer, b
           {note ? <p className="m-0 text-sm text-muted">{note}</p> : null}
           <h1 id="pick-h" className="m-0 font-display text-[32px] font-medium leading-tight lg:text-4xl">{title}</h1>
           {lede ? <p className="m-0 text-haze">{lede}</p> : null}
+          {focus}
         </div>
         <ol aria-label={t("app.draw.picks_label", { n: String(filled), total: String(slots.length) })} className={`m-0 list-none gap-2.5 p-0 lg:flex lg:flex-none ${compactPhone ? "hidden" : "flex"}`}>
           {slots.map((s) => (

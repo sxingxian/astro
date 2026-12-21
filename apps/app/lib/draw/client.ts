@@ -18,6 +18,8 @@ export interface StartState {
   decks: DeckState[];
   /** The reading's guidance card (spec 2026-12-09): Theme is drawn before the tarot, Advice after it. Both: `then` is the Advice card. */
   guidance?: GuidanceState | null;
+  /** The area a member chose to read for (professional reader plan, Part 3). */
+  focus?: "self" | "love" | "work" | "growth" | null;
 }
 type GuidanceState = { role: "theme" | "advice" | null; source: "sealed" | "own_deck"; size: number; fingerprint: string | null; picked: boolean; then?: GuidanceState };
 

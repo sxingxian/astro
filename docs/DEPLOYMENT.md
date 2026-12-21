@@ -2020,3 +2020,14 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **Linked from:** the Ask question hint, the foot of every free reading, the reader guidelines page, the reader offer, and the landing footer (About column).
 - **Wording** in the portal: Text → "Ask" (coach lines), "How Astro reads", and Landing → Footer → "How Astro reads link".
 - **No database change.** Rebuild the landing site as usual after merging so its footer shows the link.
+
+## 87. Professional reader: today's focus
+
+> **Why:** owner, 22 Dec: "Build all and merge all", Part 3 of `claude/professional-reader-plan.md` (mockup board 1). Owner's call: signed-in accounts only. Merge after #179 and Part 2.
+
+- **Today's focus** on the free draw screens (one card, Three pairs, Oracle card of the day, Oracle three), for signed-in people only: **Self · Love · Work · Growth**, optional. Tapping the chosen one again clears it. Guests see no chips.
+- **The reading shows it** ("For your work") and adds one line under the question to sit with ("Think of your work as you answer.").
+- **Only the area is saved**, never anything typed. The database refuses a focus on a guest's reading.
+- **Paid readings:** Ask already has the person's own question, so focus isn't asked for there. Free draws have no paid AI step today; if one is added, pass the focus to the writer as an area.
+- **Wording** in the portal: Text → "Today's focus".
+- **Database update (migration 0050):** adds `draw_session.focus`, with a check that only members' readings can have one. It runs by itself in astro-api's build.

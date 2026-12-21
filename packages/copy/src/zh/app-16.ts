@@ -72,5 +72,20 @@ export const zhApp16: Partial<Record<keyof typeof app, string>> = {
   "app.how.checked_title": "层层把关。",
   "app.how.checked_text": "每一次 AI 解读在你看到之前，都会对照牌和这些原则检查两次。真人解读师也同意遵守同样的原则。",
   "app.how.asking_title": "怎样问一个好问题",
-  "app.how.asking_text": "开放式的问题最好：用“什么”或“怎样”开头，让问题关于你自己。“关于这件事，我需要明白什么？”比“会不会发生？”能得到更丰富的解读。"
+  "app.how.asking_text": "开放式的问题最好：用“什么”或“怎样”开头，让问题关于你自己。“关于这件事，我需要明白什么？”比“会不会发生？”能得到更丰富的解读。",
+  "app.focus.label": "今天的焦点",
+  "app.focus.optional": "（可选）",
+  "app.focus.note": "决定解读从哪个角度来看。只保存所选的领域，不保存你写的任何字。",
+  "app.focus.self": "自己",
+  "app.focus.love": "感情",
+  "app.focus.work": "工作",
+  "app.focus.growth": "成长",
+  "app.focus.for_self": "关于你自己",
+  "app.focus.for_love": "关于感情",
+  "app.focus.for_work": "关于工作",
+  "app.focus.for_growth": "关于成长",
+  "app.focus.reflect_self": "只为自己、为今天的你来回答。",
+  "app.focus.reflect_love": "想着你爱的人来回答。",
+  "app.focus.reflect_work": "想着你的工作来回答。",
+  "app.focus.reflect_growth": "想着你正在成为的那个人来回答。"
 };

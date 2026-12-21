@@ -3,7 +3,7 @@ import { resetAndMigrate } from "@astro/db/testing";
 import { verifyCommitment } from "@astro/draw";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DrawError } from "@astro/app-core/draw/errors";
-import { getReading, pick, startDraw, type Actor } from "@astro/app-core/draw/service";
+import { getReading, pick, setFocus, startDraw, type Actor } from "@astro/app-core/draw/service";
 
 const url = process.env.DATABASE_URL_TEST;
 if (!url) throw new Error("DATABASE_URL_TEST is not set");
@@ -224,5 +224,34 @@ describe("review fixes", () => {
       ["Pacific/Kiritimati", "Etc/GMT+12", "Asia/Singapore", "America/New_York"].map((timeZone) => startDraw(db, { ...base, timeZone }, "one", noon))
     );
     expect(new Set(results.map((r) => r.sessionId)).size).toBe(1);
+  });
+});
+
+describe("setFocus (professional reader plan, Part 3)", () => {
+  it("lets a member set, change and clear the area of their own free draw, and shows it on the reading", async () => {
+    const a = await member();
+    const r = await startDraw(db, a, "three", noon);
+    expect(r.focus).toBeNull();
+    expect(await setFocus(db, a, r.sessionId, "work")).toEqual({ focus: "work" });
+    expect((await startDraw(db, a, "three", noon)).focus).toBe("work");
+    expect(await setFocus(db, a, r.sessionId, "love")).toEqual({ focus: "love" });
+    expect((await getReading(db, a, r.sessionId)).focus).toBe("love");
+    expect(await setFocus(db, a, r.sessionId, null)).toEqual({ focus: null });
+  });
+
+  it("is members only, and only for their own readings", async () => {
+    const a = await member();
+    const b = await member();
+    const r = await startDraw(db, a, "one", noon);
+    expect((await errorOf(setFocus(db, b, r.sessionId, "self"))).code).toBe("not_found");
+    const g = guest();
+    const gr = await startDraw(db, g, "one", noon);
+    expect((await errorOf(setFocus(db, g, gr.sessionId, "self"))).code).toBe("not_found");
+    expect((await errorOf(setFocus(db, a, "not-a-uuid", "self"))).code).toBe("not_found");
+  });
+
+  it("can't be stored on a guest's reading, even directly", async () => {
+    const gr = await startDraw(db, guest(), "one", noon);
+    await expect(db.update(schema.drawSession).set({ focus: "work" }).where(eq(schema.drawSession.id, gr.sessionId))).rejects.toThrow();
   });
 });

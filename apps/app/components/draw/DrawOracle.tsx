@@ -5,6 +5,7 @@ import { FormError } from "../AuthShell";
 import { useT } from "../CopyProvider";
 import { FanPicker } from "./FanPicker";
 import { FingerprintText } from "./FingerprintText";
+import { FocusChips } from "./FocusChips";
 import { PickerLayout } from "./PickerLayout";
 import { pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "@/lib/go";
@@ -55,6 +56,7 @@ export function DrawOracle({ spread, paid }: { spread: "oracle_one" | "oracle_th
       eyebrow={paid ? t("app.paid.pick_eyebrow") : t(three ? "app.oracle.three_eyebrow" : "app.oracle.one_eyebrow")}
       title={t(three ? "app.oracle.pick_three" : "app.oracle.pick_one")}
       lede={t(three ? "app.oracle.lede_three" : "app.oracle.lede_one")}
+      focus={!paid && state ? <FocusChips sessionId={state.sessionId} initial={state.focus ?? null} /> : undefined}
       slots={three ? POSITIONS.map((p, i) => ({ label: t(p), filled: selected[i] !== undefined })) : [{ label: t("app.draw.your_card"), filled: selected.length === 1 }]}
       compactPhone={!three}
       fan={deck ? <FanPicker back="oracle" size={deck.size} selected={selected} limit={limit} label={t("app.oracle.fan", { count: String(deck.size) })} onToggle={toggle} /> : null}
