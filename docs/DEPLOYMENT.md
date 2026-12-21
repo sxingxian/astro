@@ -1910,3 +1910,20 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 4. Then set the live prices.
 
 **Check afterwards:** before any price is set, **Chart → Ask** still shows three choices.
+
+## 81. Zi Wei: year ahead (流年)
+
+> **Why:** owner, 21 Dec: "Build all", Part 5 of `claude/zi-wei-comprehensive-plan.md` (board R4). Merge after #173.
+
+- **New screen, Chart → "Your year ahead · 流年"** (`/chart/year`), free for accounts:
+  - **Last year, this year, next year** (lunar years, e.g. 2026 丙午).
+  - **The year runs through:** the palace this year's 流年命宫 falls on, its stars, a line about that palace for the year, and the ten-year period it sits in.
+  - **The year's four transformations:** where 禄 权 科 忌 land on your birth chart, with Astro's line for each.
+  - **Month by month:** twelve lunar months with the palace each runs through. Tap one to open that month's reading below.
+  - **This year only, while year readings are on sale:** a link to the AI or reader year reading.
+- **Signed out**, the screen shows the existing "See all twelve palaces" sign-up prompt.
+- **New library lines:** 12 "the year runs through" lines in English and 中文 (`ziwei.year.<palace>.text`), with the same safety tests. 权 and 科 already had their lines.
+- Worked out in the browser from the saved chart. Nothing stored or sent, no migration, nothing to set.
+- **New wording:** `app.chart.year_open`, `year_open_body`, `year_meta`, `year_eyebrow`, `year_title`, `year_pick`, `year_runs`, `year_decade`, `year_four`, `year_on`, `year_months`, `year_months_hint`, `year_month_aria`, `year_deeper`, `year_deeper_btn`.
+
+**Check afterwards:** **Chart** → **Your year ahead** → switch to next year → tap a month: that month's reading opens.

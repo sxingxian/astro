@@ -56,6 +56,7 @@ export const ZIWEI_FIELDS: readonly ZiweiField[] = [
   ]),
   ...MUTAGENS.flatMap((m) => PALACES.map((p) => ({ key: k("mut", `${m}_${p}`, "text"), label: `${m} in ${p}`, max: 500 }))),
   ...PALACES.map((p) => ({ key: k("month", p, "text"), label: `month in ${p}: focus`, max: 400 })),
+  ...PALACES.map((p) => ({ key: k("year", p, "text"), label: `year in ${p}: what it runs through`, max: 400 })),
   ...PALACES.map((p) => ({ key: k("day", p, "text"), label: `day in ${p}: lean on`, max: 300 })),
   { key: k("label", "borrows", "text"), label: "empty palace (keep {stars} and {palace})", max: 200 },
   ...BRIGHTNESS.map((b) => ({ key: k("label", `brightness_${b}`, "text"), label: `brightness ${b}`, max: 20 })),
@@ -100,6 +101,7 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
         MUTAGENS.map((m) => [m, Object.fromEntries(PALACES.map((p) => [p, o("mut", `${m}_${p}`, "text") ?? lib.timing.mutagenInPalace[m][p]]))])
       ) as ZiweiLibrary["timing"]["mutagenInPalace"],
       monthFocus: Object.fromEntries(PALACES.map((p) => [p, o("month", p, "text") ?? lib.timing.monthFocus[p]])) as ZiweiLibrary["timing"]["monthFocus"],
+      yearFocus: Object.fromEntries(PALACES.map((p) => [p, o("year", p, "text") ?? lib.timing.yearFocus[p]])) as ZiweiLibrary["timing"]["yearFocus"],
       // An edit that drops a placeholder is ignored, so the line never shows "{stars}" or loses the star names.
       borrows: ((t) => (t !== undefined && t.includes("{stars}") && t.includes("{palace}") ? t : lib.timing.borrows))(o("label", "borrows", "text"))
     },

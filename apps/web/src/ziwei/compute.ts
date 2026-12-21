@@ -53,6 +53,20 @@ export function monthNow(chart: ZiweiChart, today: string): { timing: Timing; fr
   return { timing: t, from, to };
 }
 
+/**
+ * Year ahead (Part 5): a lunar year's timing (its decade and year layers, read mid-year) and its twelve months, each
+ * with the date of its 15th (to open that month's reading) and the palace it runs through. Leap months share their
+ * month's palace (the leap-15 rule), so twelve months cover the year.
+ */
+export function yearAhead(chart: ZiweiChart, year: number): { timing: Timing; months: { month: number; date: string; branch: Timing["month"]["branch"] }[] } {
+  const mid = timing(chart, lunarToSolar(year, 6, 15, false));
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const date = lunarToSolar(year, i + 1, 15, false);
+    return { month: i + 1, date, branch: timing(chart, date).month.branch };
+  });
+  return { timing: mid, months };
+}
+
 /** "未 Wei" for a two-hour period (0 早子 … 12 晚子). */
 export function hourName(hour: number): string {
   const b = BRANCHES[hour % 12]!;

@@ -218,6 +218,13 @@ function AccountChart() {
         </div>
       ) : null}
       <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} deeper={<GoDeeper />} />
+      <a href="/chart/year" className="page-narrow flex items-center justify-between gap-3 rounded-[18px] border border-nebula bg-ink p-4 text-moon no-underline">
+        <span className="flex flex-col gap-1">
+          <span className="text-[16px] font-semibold">{t("app.chart.year_open")}</span>
+          <span className="text-[13.5px] leading-relaxed text-haze">{t("app.chart.year_open_body")}</span>
+        </span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-accent"><path d="m9 6 6 6-6 6" /></svg>
+      </a>
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
       {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />

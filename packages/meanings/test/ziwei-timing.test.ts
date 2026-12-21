@@ -17,6 +17,7 @@ describe("Zi Wei timing lines (batch 3)", () => {
     for (const [lib, day] of [[en, DAY_LEAN_ON.en], [zh, DAY_LEAN_ON.zh]] as const) {
       for (const m of MUTAGENS) expect(Object.keys(lib.timing.mutagenInPalace[m]).sort()).toEqual([...PALACES].sort());
       expect(Object.keys(lib.timing.monthFocus).sort()).toEqual([...PALACES].sort());
+      expect(Object.keys(lib.timing.yearFocus).sort()).toEqual([...PALACES].sort());
       expect(Object.keys(day).sort()).toEqual([...PALACES].sort());
       expect(lib.timing.borrows).toContain("{stars}");
       expect(lib.timing.borrows).toContain("{palace}");
@@ -34,6 +35,10 @@ describe("Zi Wei timing lines (batch 3)", () => {
     for (const p of PALACES) {
       expect(words(en.timing.monthFocus[p]), p).toBeGreaterThanOrEqual(12);
       expect(words(en.timing.monthFocus[p]), p).toBeLessThanOrEqual(40);
+      expect(words(en.timing.yearFocus[p]), p).toBeGreaterThanOrEqual(15);
+      expect(words(en.timing.yearFocus[p]), p).toBeLessThanOrEqual(45);
+      expect(en.timing.yearFocus[p], p).not.toMatch(banned);
+      all.push(en.timing.yearFocus[p]);
       expect(words(DAY_LEAN_ON.en[p]), p).toBeGreaterThanOrEqual(10);
       expect(words(DAY_LEAN_ON.en[p]), p).toBeLessThanOrEqual(35);
       all.push(en.timing.monthFocus[p], DAY_LEAN_ON.en[p]);
@@ -52,6 +57,10 @@ describe("Zi Wei timing lines (batch 3)", () => {
     }
     for (const p of PALACES) {
       expect(chars(zh.timing.monthFocus[p]), p).toBeGreaterThanOrEqual(20);
+      expect(chars(zh.timing.yearFocus[p]), p).toBeGreaterThanOrEqual(30);
+      expect(chars(zh.timing.yearFocus[p]), p).toBeLessThanOrEqual(90);
+      expect(zh.timing.yearFocus[p], p).not.toMatch(zhBanned);
+      all.push(zh.timing.yearFocus[p]);
       expect(chars(DAY_LEAN_ON.zh[p]), p).toBeGreaterThanOrEqual(15);
       all.push(zh.timing.monthFocus[p], DAY_LEAN_ON.zh[p]);
     }
