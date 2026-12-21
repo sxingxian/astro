@@ -1836,3 +1836,9 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 **Check afterwards:** open **Chart**, then tap a palace with two main stars (Detailed or Simple). "Your star group" shows the pair's meaning.
 
 **Owner review (when convenient):** read the new texts in Portal → Zi Wei library, and edit any wording.
+
+## 75. Zi Wei: star groups, batch 2
+
+> **Why:** Part 2 of `claude/zi-wei-comprehensive-plan.md`, after §74. Merge after #167.
+
+Batch 2 adds 机巨, 机梁, 阳阴, 阳巨, 阳梁 and 武府 in all 12 palaces: 72 texts in English and 72 in 中文, editable in Portal → Zi Wei library. No migration, nothing to set. Wait for **astro-api: Success** after the merge.
