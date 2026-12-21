@@ -21,11 +21,11 @@
     "@astro/copy": "workspace:*",
     "@astro/db": "workspace:*",
     "@astro/draw": "workspace:*",
-    "@astro/numbers": "workspace:*",
     "@astro/meanings": "workspace:*",
+    "@astro/numbers": "workspace:*",
     "@astro/server": "workspace:*",
     "@astro/ziwei": "workspace:*",
-    "@neondatabase/serverless": "^1.2.1",
+    "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.28",
     "hono": "^4.13.14",
     "qrcode": "^1.5.4",
@@ -37,12 +37,12 @@
     "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.2",
     "better-call": "1.4.6",
-    "eslint": "^10.15.0",
+    "eslint": "^10.17.0",
     "postgres": "^4.1.1",
     "tsx": "^4.21.0",
     "typescript": "~6.0.0",
     "vitest": "^5.1.1",
-    "wrangler": "^4.168.0",
+    "wrangler": "^4.176.2",
     "ws": "^8.21.0"
   }
 }
