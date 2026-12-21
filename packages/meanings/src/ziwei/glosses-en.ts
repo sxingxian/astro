@@ -15,7 +15,7 @@ export const glossesEn: Glosses = {
     tian_shi: "mind the timing", tian_shang: "small setbacks; go carefully", tian_xing: "rules, discipline, firmness",
     tian_yao: "charm and artistic flair", xian_chi: "pleasure and attraction", tian_ku: "feelings that need words",
     tian_xu: "plans that feel hollow; firm them up", yin_sha: "small intrigues; keep things open", gu_chen: "independence, time alone",
-    gua_su: "self-reliance, quiet", jie_lu: "plans held up for a while", kong_wang: "effort that slips; keep it concrete",
+    gua_su: "self-reliance, quiet", jie_lu: "plans held up for a while", jie_kong: "a road paused for a while; keep plans concrete", kong_wang: "effort that slips; keep it concrete",
     xun_kong: "thinner than it looks", tian_kong: "lofty ideas, some distance", hua_gai: "art, spirit, solitude",
     fei_lian: "gossip, careless words", po_sui: "scattered energy, small losses"
   },

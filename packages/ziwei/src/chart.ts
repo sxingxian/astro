@@ -2,7 +2,7 @@ import {
   BRANCHES, BRIGHTNESS, BUREAUS, CALC_AS, MAIN_STARS, AUX_STARS, MUTAGENS, PALACES, STEMS, BUREAU_NUMBER,
   type Branch, type Brightness, type Bureau, type CalcAs, type MainStar, type AuxStar, type Mutagen, type Palace, type Stem
 } from "./keys.ts";
-import { RULES } from "./rules.ts";
+import { OLD_RULES, RULES, type Rules } from "./rules.ts";
 
 export interface StarPlacement<S extends string> {
   star: S;
@@ -29,7 +29,8 @@ export interface ChartPalace {
 export interface ZiweiChart {
   v: 1;
   engine: string;
-  rules: typeof RULES;
+  /** The rules it was cast under: `RULES`, or an older string still accepted (see `withReference`). */
+  rules: Rules;
   calcAs: CalcAs;
   /** The solar date the chart was cast for, after the sun-time step (YYYY-MM-DD). */
   solarDate: string;
@@ -93,7 +94,7 @@ export function chartProblems(x: unknown, today: string = new Date().toISOString
   if (!exactKeys(x, top)) return ["top-level keys"];
   check(x.v === 1, "version");
   check(typeof x.engine === "string" && /^iztro@\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(x.engine), "engine");
-  check(x.rules === RULES, "rules");
+  check(x.rules === RULES || (OLD_RULES as readonly unknown[]).includes(x.rules), "rules");
   check(isOneOf(CALC_AS, x.calcAs), "calcAs");
   check(realDay(x.solarDate) && (x.solarDate as string) >= "1900-02-01" && (x.solarDate as string) <= today, "solarDate");
   const l = x.lunar;

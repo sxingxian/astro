@@ -83,14 +83,16 @@ export const BUREAU_BY_ZH = invert(BUREAU_ZH);
 export const PALACE_BY_ZH: Record<string, Palace> = { ...invert(PALACE_ZH), 仆役: "friends", 事业: "career" };
 
 /**
- * The 38 minor stars (杂曜) the detailed chart shows. Shown in Chinese on the chart; short glosses come from the
+ * The minor stars (杂曜) the detailed chart shows (37 today). 截路 and 空亡 were shown until 21 Dec 2026, when one 截空
+ * replaced them to match the reference app; their keys stay so older paid-reading details still read. Shown in
+ * Chinese on the chart; short glosses come from the
  * library. 天福, 天月 and 天德 take longer keys so they never read like 天府, 天钺 or the 岁前 spirit 天德.
  */
 export const MINOR_STARS = [
   "long_chi", "feng_ge", "tian_xi", "hong_luan", "tai_fu", "feng_gao", "san_tai", "ba_zuo", "en_guang", "tian_gui",
   "yue_de", "tian_de_star", "jie_shen", "nian_jie", "tian_wu", "tian_fu_blessing", "tian_guan", "tian_cai", "tian_shou", "tian_chu",
   "tian_yue_moon", "tian_shi", "tian_shang", "tian_xing", "tian_yao", "xian_chi", "tian_ku", "tian_xu", "yin_sha", "gu_chen",
-  "gua_su", "jie_lu", "kong_wang", "xun_kong", "tian_kong", "hua_gai", "fei_lian", "po_sui"
+  "gua_su", "jie_lu", "kong_wang", "xun_kong", "tian_kong", "hua_gai", "fei_lian", "po_sui", "jie_kong"
 ] as const;
 export type MinorStar = (typeof MINOR_STARS)[number];
 export const MINOR_ZH: Record<MinorStar, string> = {
@@ -98,7 +100,7 @@ export const MINOR_ZH: Record<MinorStar, string> = {
   en_guang: "恩光", tian_gui: "天贵", yue_de: "月德", tian_de_star: "天德", jie_shen: "解神", nian_jie: "年解", tian_wu: "天巫",
   tian_fu_blessing: "天福", tian_guan: "天官", tian_cai: "天才", tian_shou: "天寿", tian_chu: "天厨", tian_yue_moon: "天月",
   tian_shi: "天使", tian_shang: "天伤", tian_xing: "天刑", tian_yao: "天姚", xian_chi: "咸池", tian_ku: "天哭", tian_xu: "天虚",
-  yin_sha: "阴煞", gu_chen: "孤辰", gua_su: "寡宿", jie_lu: "截路", kong_wang: "空亡", xun_kong: "旬空", tian_kong: "天空",
+  yin_sha: "阴煞", gu_chen: "孤辰", gua_su: "寡宿", jie_lu: "截路", kong_wang: "空亡", xun_kong: "旬空", jie_kong: "截空", tian_kong: "天空",
   hua_gai: "华盖", fei_lian: "蜚廉", po_sui: "破碎"
 };
 

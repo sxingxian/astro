@@ -16,6 +16,8 @@ import { MonthReading } from "../ziwei/MonthReading";
 
 interface Me {
   profile: { birth: StoredBirth; chart: ZiweiChart } | null;
+  /** Set once, when a chart saved under older rules was just brought up to date and a star moved or a mark changed. */
+  chartUpdated?: { moved: string[]; brightness: string[] } | null;
   /** The account name's first word, for the detailed chart's centre (only on this, the person's own chart). */
   firstName?: string | null;
   nextChangeAt: string | null;
@@ -130,6 +132,7 @@ function AccountChart() {
   const { data, error: loadError } = useData<Me>("/api/ziwei/me");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [noteSeen, setNoteSeen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const tz = user?.timeZone ?? localTimeZone();
@@ -181,6 +184,12 @@ function AccountChart() {
   return (
     <div data-page className="flex flex-col gap-6">
       <Header title={t("app.chart.title")} />
+      {data.chartUpdated && !noteSeen ? (
+        <div role="status" className="page-narrow flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="m-0 leading-relaxed">{t(data.chartUpdated.moved.length ? "app.chart.updated_moved" : "app.chart.updated_marks")}</p>
+          <button type="button" className="btn-ghost shrink-0" onClick={() => setNoteSeen(true)}>{t("app.chart.updated_ok")}</button>
+        </div>
+      ) : null}
       <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} />
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
       {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}

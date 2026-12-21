@@ -1,4 +1,4 @@
-import { clearProfile, firstNameOf, nextChangeAt, openProfile, profileProblems, readProfileRow, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
+import { clearProfile, firstNameOf, nextChangeAt, openStoredProfile, profileProblems, readProfileRow, refreshProfile, saveSchema, sealProfile, writeProfile } from "@astro/app-core/ziwei";
 import { confirmFromStripe } from "@astro/app-core/paid/checkout";
 import { activePass, confirmPasses, passView, startPassCheckout } from "@astro/app-core/paid/pass";
 import { getEntry, saveEntry, saveEntrySchema } from "@astro/app-core/ziwei-journal";
@@ -6,7 +6,7 @@ import { detailSchema, getZiweiReading, listZiweiReadings, startZiweiCheckout, t
 import { localDay } from "@astro/draw";
 import { dayLeanOnWith } from "@astro/meanings/ziwei-day";
 import { getSetting } from "@astro/server";
-import type { ZiweiChart } from "@astro/ziwei";
+import { referenceChanges, withReference, type ZiweiChart } from "@astro/ziwei";
 import { z } from "zod";
 import { who, type App, type C } from "../context";
 import { fail, failure, mutation } from "../mutate";
@@ -35,9 +35,19 @@ export function ziweiRoutes(app: App) {
       const row = await readProfileRow(c.get("db")(), w.uid);
       const next = nextChangeAt(row, c.get("now")());
       if (!row?.sealed) return c.json({ profile: null, nextChangeAt: next?.toISOString() ?? null });
-      const profile = await openProfile(c.get("env").ziweiKey!, w.uid, row.sealed);
+      const stored = await openStoredProfile(c.get("env").ziweiKey!, w.uid, row.sealed);
+      const chart = withReference(stored.chart);
+      const profile = { ...stored, chart };
+      // A chart saved under older rules is stored again under the current ones, once (owner, 21 Dec 2026). The app
+      // shows a one-time note when someone who knows the chart would notice: a star moved or a mark changed.
+      let chartUpdated: { moved: string[]; brightness: string[] } | null = null;
+      if (chart !== stored.chart) {
+        await refreshProfile(c.get("db")(), w.uid, await sealProfile(c.get("env").ziweiKey!, w.uid, profile), `${chart.engine} ${chart.rules}`);
+        const changes = referenceChanges(stored.chart, chart);
+        if (changes.moved.length || changes.brightness.length) chartUpdated = changes;
+      }
       const firstName = await firstNameOf(c.get("db")(), w.uid);
-      return c.json({ profile, firstName, savedAt: row.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null });
+      return c.json({ profile, firstName, savedAt: row.savedAt.toISOString(), nextChangeAt: next?.toISOString() ?? null, chartUpdated });
     } catch (e) {
       return failure(c, e);
     }

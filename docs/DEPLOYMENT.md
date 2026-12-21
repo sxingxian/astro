@@ -1792,3 +1792,31 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 3. **astro.midnightpoetry.studio/sitemap.xml** lists both new pages.
 
 **Workers Free:** nothing changes; the landing site is static pages.
+
+## 73. Zi Wei: the chart matches the reference app
+
+> **Why:** owner, 21 Dec: "exactly the same as how the online zi wei dou shu works", then "Build it". Evidence and plan: `claude/zi-wei-detailed-chart-plan.md` (seven reference charts read from the owner's app).
+
+**What changes**
+
+- **Brightness of all 28 main and helpful stars** now comes from Astro's own table (`packages/ziwei/src/brightness.ts`), not the engine's.
+  - 左辅 右弼 天魁 天钺 禄存 天马 地空 地劫 show brightness for the first time.
+  - Four main-star spots change: 太阳 酉 平, 太阴 酉 旺, 七杀 酉 旺, 天梁 巳 得.
+- **辛-year births** (1961, 1971, 1981, 1991, 2001, 2011, 2021): 天魁 sits in 寅 and 天钺 in 午, as in the reference app. The moving 魁 and 钺 of a 辛 decade or year follow the same rule.
+- **截空 and 旬空:** one of each, placed the way the reference app does (by the birth-year stem, and the first branch of the 旬 pair). 截路 and 空亡 are no longer shown.
+
+**Charts already saved**
+
+- The chart rules string gains `/ref-1`. Charts saved under the old string are still accepted everywhere.
+- They are brought up to date whenever they're read: by the person, in Download my data and in paid readings. No engine runs on the server; it's a table lookup.
+- The first time the person opens the Chart tab, the updated chart is stored. This doesn't count as a birth-details change: the dates and the change count stay the same.
+- If a star moved or a brightness mark changed, the Chart tab shows a one-time note. Filling in a blank mark doesn't count.
+- Readings already paid for keep the chart they were read from. The Desk shows those under the new rules too.
+
+**New wording** (Site wording → Zi Wei chart): `app.chart.updated_moved`, `app.chart.updated_marks`, `app.chart.updated_ok`. One new star meaning: 截空 (`ziwei.gloss.minor_jie_kong.text`).
+
+**Before "merge":** nothing. **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. No migration, nothing to set.
+
+**Check afterwards:**
+1. Open **Chart → Detailed**. 左辅, 右弼, 禄存 and the other helpful stars now show a small brightness mark.
+2. If you have a chart for someone born in a 辛 year, open it once: the note appears, then doesn't come back after **Got it** and a reload.

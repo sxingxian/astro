@@ -19,7 +19,10 @@ describe("chart detail", () => {
     });
     // iztro prints the 7th 岁前 spirit as 大耗; Astro keys it as 岁破.
     expect(at(d, "yin").spirits.suiqian).toBe("sui_po");
-    expect(at(d, "yin").minor).toHaveLength(7);
+    // 6 since 21 Dec 2026: the engine's 截路 sat here; the one 截空 of a 壬 year sits in 卯 (reference app).
+    expect(at(d, "yin").minor).toHaveLength(6);
+    expect(at(d, "mao").minor).toContain("jie_kong");
+    expect(at(d, "xu").minor).toContain("xun_kong");
     expect([d.lifeLord, d.bodyLord]).toEqual(["ju_men", "tian_liang"]);
     expect(d.pillars.map((p) => `${p.stem}${p.branch}`)).toEqual(["renshen", "wushen", "jiazi", "xinwei"]);
   });

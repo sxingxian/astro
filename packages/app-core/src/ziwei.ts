@@ -1,6 +1,6 @@
 import { eq, schema, sql, type AnyDb } from "@astro/db";
 import { decryptKey, encryptKey } from "@astro/server";
-import { CALC_AS, chartProblems, cityById, MAX_CHART_JSON, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
+import { CALC_AS, chartProblems, cityById, MAX_CHART_JSON, withReference, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
 import { z } from "zod";
 
 /**
@@ -65,10 +65,19 @@ export async function sealProfile(keyHex: string, userId: string, p: Profile): P
   return out;
 }
 
-/** Throws if the key, the user id or the stored bytes don't match. */
-export async function openProfile(keyHex: string, userId: string, sealed: Uint8Array): Promise<Profile> {
+/** The details exactly as stored, which may be a chart saved under older rules. Throws if the key, the user id or the bytes don't match. */
+export async function openStoredProfile(keyHex: string, userId: string, sealed: Uint8Array): Promise<Profile> {
   const bytes = new Uint8Array(sealed);
   return JSON.parse(await decryptKey(keyHex, { iv: bytes.subarray(0, 12), ciphertext: bytes.subarray(12) }, aad(userId))) as Profile;
+}
+
+/**
+ * The details with the chart under Astro's current rules (`withReference`: brightness and 辛-year 魁钺, owner 21 Dec
+ * 2026), so every reader of a stored chart (the person, exports, paid readings) sees the same chart. No engine needed.
+ */
+export async function openProfile(keyHex: string, userId: string, sealed: Uint8Array): Promise<Profile> {
+  const p = await openStoredProfile(keyHex, userId, sealed);
+  return { ...p, chart: withReference(p.chart) };
 }
 
 /** When the person may next change their details: null while they may change them now. */
@@ -110,6 +119,14 @@ export async function writeProfile(db: AnyDb, userId: string, sealed: Uint8Array
     })
     .returning({ savedAt: p.savedAt, changedAt: p.changedAt });
   return rows[0] ?? null;
+}
+
+/**
+ * Stores a chart brought up to the current rules in place of the old one. Not a change of details: the dates and the
+ * change count stay, and nothing happens if the chart was deleted meanwhile.
+ */
+export async function refreshProfile(db: AnyDb, userId: string, sealed: Uint8Array, engine: string): Promise<void> {
+  await db.update(p).set({ sealed, engine }).where(sql`${p.userId} = ${userId} and ${p.sealed} is not null`);
 }
 
 /** "Delete my chart": the details and chart go; the dates stay so the change limit still holds. */

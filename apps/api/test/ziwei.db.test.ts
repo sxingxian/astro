@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resetAndMigrate } from "@astro/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ZiweiChart } from "@astro/ziwei";
 import { createApp } from "../src/index";
 import { admin, closeAll, dbUrl, env as baseEnv, freshIp, http, person, tcp } from "./helpers";
 
@@ -48,7 +49,7 @@ describe("Zi Wei chart", () => {
     const raw = Buffer.from(row!.sealed as Uint8Array).toString("latin1");
     expect(raw).not.toContain("1992");
     expect(raw).not.toContain("female");
-    expect(row!.engine).toBe("iztro@2.5.8 lny/next-day-zi/leap-15/sun-time");
+    expect(row!.engine).toBe("iztro@2.5.8 lny/next-day-zi/leap-15/sun-time/ref-1");
 
     // Another person's copy of the sealed bytes doesn't open under their id.
     const q = await person();
@@ -112,6 +113,30 @@ describe("Zi Wei chart", () => {
     }
     expect((await call("GET", "/api/ziwei/me", "")).status).toBe(401);
     expect((await call("PUT", "/api/ziwei/me", "", { birth, chart })).status).toBe(401);
+  });
+
+  it("brings a chart saved under older rules up to date once, without counting it as a change", async () => {
+    // A 辛-year chart as Astro saved it before 21 Dec 2026: 天魁 in 午, 天钺 in 寅, older brightness.
+    const old = JSON.parse(readFileSync(new URL("../../../packages/ziwei/test/saved-before-ref1.json", import.meta.url), "utf8"))[1] as { date: string; hour: number; calcAs: string; chart: ZiweiChart };
+    const oldBirth = { date: { calendar: "solar", date: old.date }, time: { kind: "period", hour: old.hour }, city: 1880252, calcAs: old.calcAs };
+    const p = await person();
+    expect((await save(p.cookie, { birth: oldBirth, chart: old.chart })).status).toBe(200); // older rules are still accepted
+    const [before] = await admin`select engine, saved_at, changed_at, change_count from ziwei_profile where user_id = ${p.uid}`;
+    expect(before!.engine).toBe("iztro@2.5.8 lny/next-day-zi/leap-15/sun-time");
+
+    const first = await json(await call("GET", "/api/ziwei/me", p.cookie));
+    expect(first.profile.chart.rules).toBe("lny/next-day-zi/leap-15/sun-time/ref-1");
+    const where = (star: string) => (first.profile.chart as ZiweiChart).palaces.find((x) => x.aux.some((s) => s.star === star))?.branch;
+    expect([where("tian_kui"), where("tian_yue")]).toEqual(["yin", "wu"]);
+    expect(first.chartUpdated.moved.sort()).toEqual(["tian_kui", "tian_yue"]);
+
+    const [after] = await admin`select engine, saved_at, changed_at, change_count from ziwei_profile where user_id = ${p.uid}`;
+    expect(after!.engine).toBe("iztro@2.5.8 lny/next-day-zi/leap-15/sun-time/ref-1");
+    expect([after!.saved_at, after!.changed_at, after!.change_count]).toEqual([before!.saved_at, before!.changed_at, before!.change_count]);
+
+    const second = await json(await call("GET", "/api/ziwei/me", p.cookie));
+    expect(second.chartUpdated).toBeNull();
+    expect(second.profile).toEqual(first.profile);
   });
 
   it("puts the details and chart in Download my data", async () => {
