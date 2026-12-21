@@ -76,7 +76,7 @@ export function bondLine(majorId: string, minorId: string, t: T): string {
 }
 
 /** The take-away (boards 4 and 5): a question to sit with, an oracle card's affirmation, and a way into the notes. */
-export function TakeAway({ question, affirmation, signedIn, t }: { question?: string; affirmation?: string; signedIn: boolean; t: T }) {
+export function TakeAway({ question, affirmation, lens, signedIn, t }: { question?: string; affirmation?: string; lens?: string | null; signedIn: boolean; t: T }) {
   if (!question && !affirmation) return null;
   const write = () => {
     const box = document.getElementById("note") as HTMLTextAreaElement | null;
@@ -97,6 +97,7 @@ export function TakeAway({ question, affirmation, signedIn, t }: { question?: st
         <>
           {affirmation ? <h3 className="m-0 border-t border-moon/10 pt-3 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted">{t("app.reflect.ask")}</h3> : <h2 id="takeaway-h" className="eyebrow">{t("app.reflect.title")}</h2>}
           <p data-testid="reflect-question" className="m-0 text-lg leading-snug tracking-[-0.015em]">{question}</p>
+          {lens ? <p className="m-0 text-sm text-muted">{lens}</p> : null}
         </>
       ) : null}
       {signedIn ? <button type="button" className="btn-ghost min-h-11 self-start px-5" onClick={write}>{t("app.reflect.write")}</button> : null}

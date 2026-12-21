@@ -1,6 +1,6 @@
 import { DrawError } from "@astro/app-core/draw/errors";
 import { existingGuestHash, guestCookie, guestIdentity } from "@astro/app-core/draw/guest";
-import { findToday, getReading, pick, pickGuidance, startDraw, type Actor } from "@astro/app-core/draw/service";
+import { FOCUSES, findToday, getReading, pick, pickGuidance, setFocus, startDraw, type Actor } from "@astro/app-core/draw/service";
 import { verifyTurnstile } from "@astro/app-core/turnstile";
 import { isTimeZone } from "@astro/draw";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { isSecure } from "../env";
 import { fail, failure, sameOrigin } from "../mutate";
 
 const StartBody = z.object({ spread: z.enum(["one", "three", "oracle_one", "oracle_three"]), timeZone: z.string().max(64).optional(), turnstileToken: z.string().max(2048).optional() });
+const FocusBody = z.object({ sessionId: z.uuid(), focus: z.enum(FOCUSES).nullable() });
 const GuidanceBody = z.object({ sessionId: z.uuid(), position: z.number().int().min(0).max(51) });
 const PickBody = z.object({ sessionId: z.uuid(), stage: z.enum(["single", "majors", "minors", "oracle"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(4) }); // 4: the Lunar New Year spread
 
@@ -56,6 +57,19 @@ export function drawRoutes(app: App) {
       const actor = await actorOf(c);
       if (!actor) throw new DrawError("not_found");
       return c.json(await pick(c.get("db")(), actor, body.sessionId, body.stage, body.positions));
+    } catch (e) {
+      return failure(c, e);
+    }
+  });
+
+  // The area a member reads a free draw for (professional reader plan, Part 3). Members only.
+  app.post("/draw/focus", async (c) => {
+    if (!sameOrigin(c)) return fail(c, 403, "forbidden");
+    try {
+      const body = FocusBody.parse(await c.req.json().catch(() => null));
+      const actor = await actorOf(c);
+      if (!actor || actor.kind !== "user") throw new DrawError("not_found");
+      return c.json(await setFocus(c.get("db")(), actor, body.sessionId, body.focus));
     } catch (e) {
       return failure(c, e);
     }

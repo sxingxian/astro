@@ -169,6 +169,9 @@ export default function ReadingPage() {
     />
   ) : null;
   const verifyHref = `/reading/${reading.sessionId}/verify`;
+  // Today's focus (professional reader plan, Part 3): a tag at the top and a line under the question to sit with.
+  const focusTag = reading.focus ? <p data-testid="reading-focus" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent">{tr(`app.focus.for_${reading.focus}`)}</p> : null;
+  const lens = reading.focus ? tr(`app.focus.reflect_${reading.focus}`) : null;
   const fp = reading.decks[0]?.fingerprint ?? "";
   // L5: the verify link and the seal, in mono under the heading (desktop; phones have the shield in the top bar).
   const sealLine = (
@@ -247,6 +250,7 @@ export default function ReadingPage() {
               </div>
             </div>
             <header className="flex flex-col gap-3">
+              {focusTag}
               <p className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent lg:hidden">{tr("app.oracle.one_eyebrow")}</p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
@@ -261,7 +265,7 @@ export default function ReadingPage() {
                 <p className="m-0 leading-relaxed">{m.asAdvice}</p>
               </div>
             </section>
-            <TakeAway question={m.reflect} affirmation={m.affirmation} signedIn={Boolean(user)} t={tr} />
+            <TakeAway question={m.reflect} affirmation={m.affirmation} lens={lens} signedIn={Boolean(user)} t={tr} />
             {footer}
           </article>
           {phoneBar}
@@ -279,6 +283,7 @@ export default function ReadingPage() {
             <div className="flex flex-col gap-2">
               <p className="eyebrow">{tr("app.oracle.reading_three", { date: dayLabel(reading, tr) })}</p>
               <h1 className="m-0 font-display text-[28px] font-semibold leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr("app.oracle.reading_three_title")}</h1>
+              {focusTag}
               {sealLine}
             </div>
             {deskRow}
@@ -313,7 +318,7 @@ export default function ReadingPage() {
               );
             })}
           </div>
-          {cards[2] ? <TakeAway question={oracle.meaning(cards[2].cardId).reflect} affirmation={oracle.meaning(cards[2].cardId).affirmation} signedIn={Boolean(user)} t={tr} /> : null}
+          {cards[2] ? <TakeAway question={oracle.meaning(cards[2].cardId).reflect} affirmation={oracle.meaning(cards[2].cardId).affirmation} lens={lens} signedIn={Boolean(user)} t={tr} /> : null}
           {footer}
         </article>
         {phoneBar}
@@ -357,6 +362,7 @@ export default function ReadingPage() {
             <DeckTag deck={reading.deck} className="mt-1" />
           </div>
           <header className="flex flex-col gap-3">
+            {focusTag}
             {printed ? <p className="m-0 font-mono text-sm tracking-[0.04em] text-gold">{[printed.numeral, printed.title].filter(Boolean).join(" · ")}</p> : null}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className={`mr-1 font-mono text-[11px] uppercase tracking-[0.08em] ${t.reversed ? "text-gold" : "text-accent"}`}>{tr(t.reversed ? "app.card.reversed" : "app.card.upright")}</span>
@@ -371,7 +377,7 @@ export default function ReadingPage() {
             {t.side.body.map((p, i) => <p key={i} className="m-0 leading-relaxed text-haze">{p}</p>)}
           </section>
           {guidanceBlock("advice")}
-          <TakeAway question={t.meaning.reflect} signedIn={Boolean(user)} t={tr} />
+          <TakeAway question={t.meaning.reflect} lens={lens} signedIn={Boolean(user)} t={tr} />
           {footer}
         </article>
         {phoneBar}
@@ -444,6 +450,7 @@ export default function ReadingPage() {
           })}
         </div>
 
+        {focusTag}
         {pairs.length === 3 ? (
           <SpreadNotes
             cards={[...pairs.map((p) => ({ cardId: p.m.card.id, reversed: p.m.reversed })), ...pairs.map((p) => ({ cardId: p.c.card.id, reversed: p.c.reversed }))]}
@@ -477,7 +484,7 @@ export default function ReadingPage() {
           ))}
         </div>
         {guidanceBlock("advice", true)}
-        <TakeAway question={pairs.find((p) => p.pos === "present")?.m.meaning.reflect} signedIn={Boolean(user)} t={tr} />
+        <TakeAway question={pairs.find((p) => p.pos === "present")?.m.meaning.reflect} lens={lens} signedIn={Boolean(user)} t={tr} />
         <DeckTag deck={reading.deck} />
         {footer}
       </article>

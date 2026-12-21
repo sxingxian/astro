@@ -1,0 +1,2 @@
+ALTER TABLE "draw_session" ADD COLUMN "focus" text;--> statement-breakpoint
+ALTER TABLE "draw_session" ADD CONSTRAINT "draw_session_focus_check" CHECK ("draw_session"."focus" is null or ("draw_session"."focus" in ('self', 'love', 'work', 'growth') and "draw_session"."user_id" is not null));

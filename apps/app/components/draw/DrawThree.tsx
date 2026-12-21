@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FormError } from "../AuthShell";
 import { FanPicker } from "./FanPicker";
+import { FocusChips } from "./FocusChips";
 import { PickerLayout } from "./PickerLayout";
 import { useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
@@ -57,6 +58,7 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
       note={stage === "minors" ? t("app.draw.minors_label") : state?.deck === "astro_marseille" ? t("app.deck.am.trumps_label") : t("app.draw.majors_label")}
       title={stage === "majors" ? t("app.draw.majors_title") : t("app.draw.minors_title")}
       lede={stage === "majors" ? t("app.draw.majors_lede") : t("app.draw.minors_lede")}
+      focus={!paid && state && stage === "majors" ? <FocusChips sessionId={state.sessionId} initial={state.focus ?? null} /> : undefined}
       slots={POSITIONS.map((p, i) => ({ label: t(p), filled: selected[i] !== undefined }))}
       fan={deck ? <FanPicker key={stage} size={deck.size} selected={selected} limit={3} label={t(stage === "majors" ? "app.draw.fan_major" : "app.draw.fan_minor", { count: String(deck.size) })} onToggle={toggle} /> : null}
       footer={

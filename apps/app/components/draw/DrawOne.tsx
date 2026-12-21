@@ -6,6 +6,7 @@ import { Turnstile } from "../Turnstile";
 import { useT } from "../CopyProvider";
 import { FingerprintText } from "./FingerprintText";
 import { FanPicker } from "./FanPicker";
+import { FocusChips } from "./FocusChips";
 import { PickerLayout } from "./PickerLayout";
 import { guidanceDue, guidancePath, pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "@/lib/go";
@@ -32,7 +33,7 @@ function PositionDial({ size, at }: { size: number; at?: number }) {
 }
 
 /** The one-card draw: today's free card, or (with `paid`) the card for a paid question, from its sealed deck. */
-export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: string; paid?: PaidPick }) {
+export function DrawOne({ mode, siteKey, paid, member = false }: { mode: "on" | "off"; siteKey: string; paid?: PaidPick; member?: boolean }) {
   const t = useT();
   const [state, setState] = useState<StartState | null>(paid?.state ?? null);
   const [needsCheck, setNeedsCheck] = useState(false);
@@ -84,6 +85,7 @@ export function DrawOne({ mode, siteKey, paid }: { mode: "on" | "off"; siteKey: 
       slots={[{ label: t("app.draw.your_card"), filled: selected.length === 1 }]}
       compactPhone
       below={deck ? <PositionDial size={deck.size} at={selected[0]} /> : null}
+      focus={member && !paid && state ? <FocusChips sessionId={state.sessionId} initial={state.focus ?? null} /> : undefined}
       fan={
         <>
           {needsCheck ? <div className="px-5 lg:px-0"><p className="mb-3 mt-0 text-sm text-haze">{t("app.draw.quick_check")}</p><Turnstile mode={mode} siteKey={siteKey} action="draw" onToken={onToken} /></div> : null}

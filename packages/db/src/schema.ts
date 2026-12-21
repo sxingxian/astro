@@ -147,6 +147,8 @@ export const drawSession = pgTable(
     deck: text("deck", { enum: ["astro", "astro_marseille", "medieval_feathers", "astro_oracle", "own_oracle"] }).notNull().default("astro"),
     /** The question logged with an own-deck draw (280 characters at most); null for every other kind. */
     question: text("question"),
+    /** Professional reader plan, Part 3: the area a signed-in person chose to read for. Only the area, never their words. */
+    focus: text("focus", { enum: ["self", "love", "work", "growth"] }),
     createdAt: ts("created_at").notNull().defaultNow(),
     completedAt: ts("completed_at"),
     /** Set when the person deleted this free reading: only the day and spread remain, so the day stays used. */
@@ -154,6 +156,7 @@ export const drawSession = pgTable(
   },
   (t) => [
     check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own')`),
+    check("draw_session_focus_check", sql`${t.focus} is null or (${t.focus} in ('self', 'love', 'work', 'growth') and ${t.userId} is not null)`),
     // Oracle readings: Astro Oracle draws are members' daily or paid readings; own oracle decks are logs. No guests or partners.
     check(
       "draw_session_oracle_check",
