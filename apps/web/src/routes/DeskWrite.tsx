@@ -352,7 +352,7 @@ function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: Guidan
 function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const { t } = useSession();
   const three = view.spread === "three";
-  // A Zi Wei reply: free paragraphs with a three-card reply's room (7 paragraphs, 4,000 characters).
+  // A Zi Wei reply: free paragraphs with a three-card reply's room (7 paragraphs, 4,000 characters; 6,000 for a whole chart).
   const zw = Boolean(view.ziwei);
   const start: Draft = view.draft ?? { paragraphs: three ? ["", "", ""] : [""], closing: "" };
   const [draft, setDraft] = useState<Draft>(start);
@@ -362,7 +362,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
   const [role, setRole] = useState<GuidanceSeal | null>(view.guidance?.role ?? null);
   const needsRole = Boolean(view.guidance) && !role;
   const saved = useAutosave(`/api/desk/${encodeURIComponent(view.id)}/draft`, draft, !busy);
-  const max = three || zw ? 4_000 : 2_000;
+  const max = view.ziwei?.scope === "chart" ? 6_000 : three || zw ? 4_000 : 2_000;
   const used = draft.paragraphs.reduce((n, p) => n + p.length, 0) + draft.closing.length;
   const complete = draft.paragraphs.every((p) => p.trim()) && draft.closing.trim().length > 0 && used <= max;
   const edit = (i: number, v: string) => (setDraft((d) => ({ ...d, paragraphs: d.paragraphs.map((p, k) => (k === i ? v : p)) })), setProblem(null));

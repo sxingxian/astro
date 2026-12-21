@@ -18,7 +18,7 @@ import { Steps, timeOf, when, type Step } from "../paid/Steps";
 interface View {
   id: string;
   status: string;
-  scope: "decade" | "year" | "question";
+  scope: "decade" | "year" | "question" | "chart";
   question: string;
   currency: "sgd" | "usd";
   amount: number;
