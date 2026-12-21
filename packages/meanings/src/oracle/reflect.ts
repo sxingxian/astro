@@ -1,0 +1,62 @@
+/**
+ * Each Astro Oracle card's affirmation and question to sit with (professional reader plan, 21 Dec 2026, Part 1).
+ * Editable in the portal as "oracle.<cardId>.affirmation" and "oracle.<cardId>.reflect".
+ */
+const lines: Record<string, [affirmation: string, reflect: string]> = {
+  Courage: ["I can be afraid and take the next step anyway.", "What is the next brave, honest step, however small?"],
+  Joy: ["I let myself enjoy what is good right now.", "What lit you up lately, and how could you make room for more of it?"],
+  Voice: ["What I have to say deserves to be heard.", "What have you been holding back that wants to be said?"],
+  Play: ["I can take this lightly and still take it seriously.", "Where could a playful experiment teach you more than a careful plan?"],
+  Focus: ["I give my attention to one thing at a time.", "If you could only do one thing well this week, what would it be?"],
+  Warmth: ["I can be kind without losing my edges.", "Who could use a little of your warmth today, yourself included?"],
+  Begin: ["I don't need to see the whole path to take the first step.", "What would a five-minute start look like?"],
+  Vitality: ["I listen to my body and give it what it needs.", "What gives you energy, and what quietly drains it?"],
+  Confidence: ["I trust what I have already learned.", "When did you last handle something well, and what does that tell you?"],
+  Generosity: ["I give from fullness, not from fear.", "What could you share freely that would cost you little?"],
+  Boldness: ["I am allowed to be seen.", "Where are you playing smaller than you need to?"],
+  Celebrate: ["I pause to honour how far I've come.", "What milestone have you passed without marking it?"],
+  Effort: ["Showing up counts, even on the slow days.", "What steady effort is worth continuing, even unnoticed?"],
+  Rest: ["Rest is part of the work, not a reward for it.", "What would enough look like today?"],
+  Release: ["I let go of what has already done its job.", "What are you still carrying that you could set down?"],
+  Intuition: ["I trust the quiet signals I notice.", "What does your gut say, before your mind starts arguing?"],
+  Tenderness: ["I can be gentle with what is still healing.", "Where do you need more gentleness, from yourself first?"],
+  Patience: ["Good things can take the time they need.", "What are you rushing that would grow better if left alone?"],
+  Dream: ["My longings are worth listening to.", "What do you long for that you rarely say out loud?"],
+  Tides: ["This, too, is a season, and seasons turn.", "Which part of your life is ebbing, and which is flowing in?"],
+  Reflection: ["I learn from where I have been.", "Looking back, what would you tell yourself a year ago?"],
+  Softness: ["I can bend without breaking.", "Where could yielding be stronger than holding firm?"],
+  Mystery: ["I can be at peace with not knowing yet.", "What could you leave unanswered for now?"],
+  Renewal: ["My energy is returning, one day at a time.", "What is coming back to life in you?"],
+  Stillness: ["In the quiet, I can hear myself.", "What do you notice when you stop for a moment?"],
+  Comfort: ["I am allowed to be held and to hold myself.", "What truly comforts you, and how could you reach for it today?"],
+  Hope: ["There is light ahead, even if I can't see it all.", "What small sign of hope have you noticed lately?"],
+  Wish: ["I am allowed to want what I want.", "If you named your wish clearly, what would it be?"],
+  Vision: ["I keep the bigger picture in view.", "Where do you want this to lead in a year?"],
+  Wonder: ["I look at familiar things with fresh eyes.", "What ordinary thing surprised you recently?"],
+  Purpose: ["My life has meaning in the small things too.", "What makes this effort matter to you?"],
+  Clarity: ["I can see what is true, simply.", "What becomes obvious when you stop overthinking it?"],
+  Inspiration: ["Ideas come to me when I make room for them.", "What idea keeps coming back to you?"],
+  Faith: ["I can trust the process while I do my part.", "What can you trust today, even without proof?"],
+  Becoming: ["I am still growing, and that is enough.", "Who are you becoming, and what helps that person grow?"],
+  Possibility: ["More paths are open than I think.", "What option haven't you let yourself consider?"],
+  Calling: ["I follow what keeps calling me back.", "What keeps tugging at you, however quietly?"],
+  Horizon: ["I can hold today lightly and look far ahead.", "How does this look from five years away?"],
+  Curiosity: ["I ask questions before I decide.", "What would you like to understand better?"],
+  Connection: ["I reach out, and I let others reach me.", "Who would be glad to hear from you?"],
+  Boundaries: ["My no makes room for my yes.", "Where are you giving more than you can right now?"],
+  Belonging: ["I belong where I can be myself.", "Where do you feel most at ease being yourself?"],
+  Forgiveness: ["I set down what I no longer need to carry.", "What would forgiving, yourself or another, free you from?"],
+  Balance: ["I give and take in fair measure.", "What in your life needs a little less, and what a little more?"],
+  Trust: ["I can let people show me who they are.", "Where could you trust a little more, and where do you need a little more care?"],
+  Gratitude: ["I notice what is already good.", "What are three things you are glad of today?"],
+  Kinship: ["I am part of something larger than myself.", "Who are your people, by birth or by choice?"],
+  Listening: ["I listen to understand, not to reply.", "Who in your life would feel heard if you listened more closely?"],
+  Return: ["It is never too late to come back.", "What would you like to return to?"],
+  Exchange: ["What I give and what I receive can be fair.", "Where does give and take feel uneven, and what would even it out?"],
+  Devotion: ["I give my heart to what matters to me.", "What, or who, are you devoted to, and does it show?"],
+  Home: ["I carry home within me.", "What makes a place, or a person, feel like home to you?"]
+};
+
+export const ORACLE_LINES: Readonly<Record<string, { affirmation: string; reflect: string }>> = Object.fromEntries(
+  Object.entries(lines).map(([name, [affirmation, reflect]]) => [`oracle-${name.toLowerCase()}`, { affirmation, reflect }])
+);

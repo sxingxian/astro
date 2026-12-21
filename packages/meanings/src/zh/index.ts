@@ -14,12 +14,13 @@ import { swords1 } from "./swords-1";
 import { swords2 } from "./swords-2";
 import { wands1 } from "./wands-1";
 import { wands2 } from "./wands-2";
+import { REFLECT_ZH } from "./reflect";
 
 /**
  * Card meanings in Simplified Chinese: a separate entry (`@astro/meanings/zh`) so English pages never load them.
  * Same fields and paragraph counts as the English; a test checks both.
  */
-export const zhMeanings: readonly Meaning[] = [...majors1, ...majors2, ...majors3, ...majors4, ...wands1, ...wands2, ...cups1, ...cups2, ...swords1, ...swords2, ...pentacles1, ...pentacles2, ...extras];
+export const zhMeanings: readonly Meaning[] = [...majors1, ...majors2, ...majors3, ...majors4, ...wands1, ...wands2, ...cups1, ...cups2, ...swords1, ...swords2, ...pentacles1, ...pentacles2, ...extras].map((m) => ({ ...m, reflect: REFLECT_ZH[m.cardId] }));
 
 const byId = new Map(zhMeanings.map((m) => [m.cardId, m]));
 
@@ -31,3 +32,4 @@ export function meaningIn(cardId: string, locale: "en" | "zh"): Meaning {
   if (!m) throw new UnknownCardError(cardId);
   return m;
 }
+export { REFLECT_ZH } from "./reflect";

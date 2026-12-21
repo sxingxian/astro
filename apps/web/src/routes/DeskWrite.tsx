@@ -11,7 +11,8 @@ import { api } from "../api";
 import { Failed, Loading, useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
-import { oracleName, type GuidanceRole, type GuidanceSeal } from "@astro/cards";
+import { cardKeywords, oracleName, type GuidanceRole, type GuidanceSeal } from "@astro/cards";
+import { SpreadNotes } from "../reading/SpreadNotes";
 import { useOracle } from "../oracle";
 import { spreadOf, timeLeft } from "./Desk";
 
@@ -221,6 +222,23 @@ function Cards({ cards, t, firstName }: { cards: DrawnForPrompt[]; t: T; firstNa
   );
 }
 
+/**
+ * "Reading the spread" for the reader (professional reader plan, Part 1): the same notes as the free reading, marked as
+ * a starting point. Tarot only; Three pairs' Majors come first, in position order, so the Major arc reads right.
+ */
+function DeskSpread({ cards, t }: { cards: DrawnForPrompt[]; t: T }) {
+  if (cards.length < 3 || cards.some((c) => c.oracle)) return null;
+  const pairs = cards.some((c) => c.role === "major");
+  const ordered = pairs ? [...cards.filter((c) => c.role === "major"), ...cards.filter((c) => c.role !== "major")] : cards;
+  const kw = (pos: string) => {
+    const major = cards.find((c) => c.position === pos && c.role === "major");
+    const word = major ? cardKeywords(major.cardId, t.locale ?? "en")[0] : "";
+    return t.locale === "zh" ? word : word.toLowerCase();
+  };
+  const story = pairs ? t("app.spread.story_three", { past: kw("past"), present: kw("present"), future: kw("future") }) : null;
+  return <SpreadNotes cards={ordered.map((c) => ({ cardId: c.cardId, reversed: c.orientation === "reversed" }))} mixed={!pairs} story={story} t={t} hint />;
+}
+
 /** The checkers' notes on a reply they sent back, or that the checks weren't available. */
 function Notes({ view, t }: { view: DeskRequest; t: T }) {
   const n = view.checkNotes as { kind?: string; issues?: string[] } | null;
@@ -424,6 +442,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
       {/* The cards come first on a phone, so the reader sees them before writing. */}
       <div className="order-first flex flex-col gap-4 lg:sticky lg:top-6 lg:order-none">
         {view.cards.length ? <Cards cards={view.cards} t={t} firstName={view.firstName} /> : null}
+        <DeskSpread cards={view.cards} t={t} />
         {view.guidance ? <DeskGuidance view={view} role={role} onRole={(r) => (setRole(r), setProblem(null))} /> : null}
       </div>
     </div>
@@ -478,6 +497,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           </section>
         ) : null}
         {view.cards.length ? <Cards cards={view.cards} t={t} firstName={view.firstName} /> : null}
+        <DeskSpread cards={view.cards} t={t} />
         {view.guidance ? <DeskGuidance view={view} role={view.guidance.role} /> : null}
       </div>
     </div>

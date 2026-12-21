@@ -1,4 +1,6 @@
+import { getCard } from "@astro/cards";
 import type { SeasonPosition } from "@astro/draw";
+import { bond, spreadFacts } from "@astro/meanings";
 import type { Draft } from "./replies";
 
 /**
@@ -54,7 +56,7 @@ export const SAFETY_RULES = [
 const draftShape = (g: GuidanceForPrompt | null, cards: DrawnForPrompt[] = []) =>
   oracleOf(cards)
     ? `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–${cards.length > 1 ? 5 : 3} short paragraphs${cards.length > 1 ? " (each card, then the cards together)" : ""}, then "closing": one gentle question for the person to sit with.`
-    : `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–${g ? 7 : 6} short paragraphs (one per position for three pairs or a seasonal spread${g ? `, and one for ${g.then ? "each guidance card" : "the guidance card"}` : ""}), then "closing": one gentle question for the person to sit with.`;
+    : `Reply with JSON only: {"paragraphs": ["…", "…"], "closing": "…"}. 1–7 short paragraphs (one per position for three pairs or a seasonal spread${g ? `, and one for ${g.then ? "each guidance card" : "the guidance card"}` : ""}${cards.length >= 3 ? ", then a last one on the cards together" : ""}), then "closing": one gentle question for the person to sit with.`;
 const CHECK_SHAPE = 'Reply with JSON only: {"pass": true|false, "issues": ["…"]}. "issues" lists each problem in one short sentence; empty when it passes.';
 
 const where = (c: DrawnForPrompt) => (c.label ?? (c.position === "single" ? "The card" : `${c.position[0]!.toUpperCase()}${c.position.slice(1)} · ${c.role === "major" ? "theme" : "clarifier"}`));
@@ -62,8 +64,52 @@ const cardLine = (c: DrawnForPrompt, withMeaning: boolean) => {
   // Typed from the person's own oracle deck: name and words go in as quoted data, never instructions.
   if (c.oracle === "own") return `- ${where(c)}, from the person's own oracle deck: ${quoted(c.name)}${withMeaning ? (c.meaning ? `. The person's own words for it: ${quoted(c.meaning)}` : ". The person wrote no words for it.") : ""}`;
   if (c.oracle === "astro") return `- ${where(c)}: ${c.name}${c.alias ? ` (${c.alias})` : ""}, from Astro Oracle (upright)${withMeaning ? `. Astro's message: ${c.meaning}` : ""}`;
-  return `- ${where(c)}: ${c.name}${c.alias ? ` (${c.alias})` : ""}, ${c.orientation}${withMeaning ? `. Astro's meaning: ${c.meaning}` : ""}`;
+  return `- ${where(c)}: ${c.name}${c.alias ? ` (${c.alias})` : ""}, ${c.orientation}${details(c.cardId) ? `, ${details(c.cardId)}` : ""}${withMeaning ? `. Astro's meaning: ${c.meaning}` : ""}`;
 };
+/** A tarot card's element and number (professional reader plan: element and number only, no astrology). */
+const ELEMENT_NAME = { fire: "Fire", water: "Water", air: "Air", earth: "Earth" } as const;
+/** A card by id, or null: a prompt never fails over an id the card data doesn't know. */
+const known = (cardId: string) => {
+  try {
+    return getCard(cardId);
+  } catch {
+    return null;
+  }
+};
+const details = (cardId: string) => {
+  const card = known(cardId);
+  if (!card) return "";
+  const number = card.arcana === "major" ? (card.number <= 21 ? `Major ${card.number}` : "Major") : card.number > 10 ? "court card" : `number ${card.number}`;
+  return `${ELEMENT_NAME[card.element]}, ${number}`;
+};
+
+/**
+ * Reading the spread as a whole (professional reader plan, Part 1): the same facts the free reading shows, for the
+ * writer to weave in and checker 2 to hold it to. Tarot with three or more cards only; Three pairs' Majors in order.
+ */
+export function spreadLines(cards: DrawnForPrompt[]): string[] {
+  if (oracleOf(cards) || cards.length < 3 || cards.some((c) => !known(c.cardId))) return [];
+  const pairs = cards.some((c) => c.role === "major");
+  const ordered = pairs ? [...cards.filter((c) => c.role === "major"), ...cards.filter((c) => c.role !== "major")] : cards;
+  const facts = spreadFacts(ordered.map((c) => ({ cardId: c.cardId, reversed: c.orientation === "reversed" })), { mixed: !pairs });
+  if (pairs) {
+    const SAYS = { same: "the same element, doubling each other", support: "elements that support each other", tension: "elements that pull against each other", neutral: "elements that sit side by side" } as const;
+    for (const pos of ["past", "present", "future"] as const) {
+      const major = cards.find((c) => c.position === pos && c.role === "major");
+      const minor = cards.find((c) => c.position === pos && c.role === "clarifier");
+      if (!major || !minor) continue;
+      const a = known(major.cardId)!.element;
+      const b = known(minor.cardId)!.element;
+      facts.push(`${pos[0]!.toUpperCase()}${pos.slice(1)} pair: ${ELEMENT_NAME[a]} with ${ELEMENT_NAME[b]}, ${SAYS[bond(a, b)]}.`);
+    }
+  }
+  return facts;
+}
+const spreadBlock = (cards: DrawnForPrompt[]) => {
+  const lines = spreadLines(cards);
+  return lines.length ? `\n\nThe spread as a whole:\n${lines.map((l) => `- ${l}`).join("\n")}` : "";
+};
+
 /** An oracle reading's cards (spec 2026-12-20 §11): read alone, always upright. */
 const oracleOf = (cards: DrawnForPrompt[]) => cards.find((c) => c.oracle)?.oracle ?? null;
 const kindOf = (cards: DrawnForPrompt[]) => (oracleOf(cards) ? "oracle" : "tarot");
@@ -128,7 +174,13 @@ const oracleRules = (cards: DrawnForPrompt[]) => {
     .join(" ");
 };
 const CHINESE_ORACLE = "Write every word of the reading and the closing question in Simplified Chinese, even if the question is in English. Call the cards 神谕卡, and call each Astro Oracle card by the Chinese name given (not the English name in brackets).";
-const cardRules = (cards: DrawnForPrompt[]) => (oracleOf(cards) ? oracleRules(cards) : "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.");
+const cardRules = (cards: DrawnForPrompt[]) =>
+  oracleOf(cards)
+    ? oracleRules(cards)
+    : [
+        "Use only the cards listed, each in the orientation given, and only Astro's meaning given for each card. Don't add other cards or other meanings.",
+        ...(spreadLines(cards).length ? ["Read each position, then the spread as a whole: weave in the notes under \"The spread as a whole\" in plain words, as a reader would, without listing them or using jargon."] : [])
+      ].join(" ");
 
 const writer = (lang: Lang, g: GuidanceForPrompt | null, cards: DrawnForPrompt[] = []) =>
   [
@@ -148,7 +200,7 @@ const MF_DECK =
 const deckLine = (cards: DrawnForPrompt[]) => (cards.some((c) => c.fromDeck === "medieval_feathers") ? `${MF_DECK}\n\n` : "");
 /** The question line; an own-deck or seasonal reading may have none (7 Dec), and then reads the whole spread. */
 const asked = (question: string) => (question.trim() ? `Question: ${question}` : "No question was asked: give a general reading of the spread as a whole.");
-const drawn = (cards: DrawnForPrompt[], ownDeck: boolean, g: GuidanceForPrompt | null) => `${deckLine(cards)}${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}${guidanceLine(g, true)}`;
+const drawn = (cards: DrawnForPrompt[], ownDeck: boolean, g: GuidanceForPrompt | null) => `${deckLine(cards)}${ownDeck ? `${OWN_DECK}\n` : ""}Cards drawn:\n${cardList(cards, true)}${guidanceLine(g, true)}${spreadBlock(cards)}`;
 
 export function writerPrompt(question: string, cards: DrawnForPrompt[], ownDeck = false, lang: Lang = "en", g: GuidanceForPrompt | null = null): { system: string; user: string } {
   return { system: writer(lang, g, cards), user: `${asked(question)}\n\n${drawn(cards, ownDeck, g)}` };
@@ -212,13 +264,14 @@ export function checker2Prompt(cards: DrawnForPrompt[], draft: Draft, original?:
             `Fail it if it gives a card a meaning that contradicts or goes beyond ${oracleOf(cards) === "own" ? "the person's own words (or, where they wrote none, adds meanings from the deck)" : "Astro's message"}, predicts, promises, reassures emptily, or breaks any safety rule.`
           ]
         : ["You check a tarot reading against Astro's card meanings and its safety rules.", "Fail it if it gives a card a meaning that contradicts or goes beyond Astro's meaning, or breaks any safety rule."]),
+      ...(spreadLines(cards).length ? ["Also fail it if it doesn't end its paragraphs with the cards together, or if what it says of the spread as a whole contradicts the notes under \"The spread as a whole\"."] : []),
       ...(g ? [MEANING_CHECK] : []),
       ...(lang === "zh" ? [oracleOf(cards) ? CHINESE_ORACLE_CHECKING : CHINESE_CHECKING] : []),
       ...(original ? [DIFFERS] : []),
       SAFETY_RULES,
       CHECK_SHAPE
     ].join("\n\n"),
-    user: `${deckLine(cards)}${oracleOf(cards) ? "Cards and their messages" : "Cards and Astro's meanings"}:\n${cardList(cards, true)}${guidanceLine(g, true)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
+    user: `${deckLine(cards)}${oracleOf(cards) ? "Cards and their messages" : "Cards and Astro's meanings"}:\n${cardList(cards, true)}${guidanceLine(g, true)}${spreadBlock(cards)}\n\nReading:\n${draftText(draft)}${againstOriginal(original)}`
   };
 }
 

@@ -1993,3 +1993,19 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **Database update (migration 0049):** widens the scope and price checks for `pair`. It runs by itself in astro-api's build.
 
 **To start selling (when ready):** Portal → **Pricing** → Zi Wei AI readings → **Together (two charts)**: set SGD and USD, test mode first, then live. Check with a staff account: open a kept chart → **Together** → **Get a Together reading**.
+
+## 85. Professional reader: reading the spread and a take-away
+
+> **Why:** owner, 22 Dec: "Build all and merge all", Part 1 of `claude/professional-reader-plan.md` (mockup boards 2–5).
+
+- **"Reading the spread"** at the top of Three pairs, Oracle three and seasonal readings:
+  - one story line (Three pairs: each Major's first keyword; Oracle three: Keep, Release, Embrace);
+  - up to three notes from the cards themselves: the element that leads or is missing, many Majors, the Majors climbing or winding down, a repeated number, many reversed cards, court cards.
+- **Each pair** in Three pairs gets one plain-words line on how its two elements get along (no jargon).
+- **"Sit with this"** at the end of every free reading: one question per card. Oracle cards also get an affirmation. Signed-in people get **Write about this**, which jumps to the reading's note with the question as its hint. Nothing is saved unless they write.
+- **Paid readings:**
+  - the AI writer gets the same notes, each card's element and number, and adds a closing paragraph on the cards together;
+  - checker 2 fails a reading that leaves it out or contradicts the notes (the usual rewrite and refund rules apply);
+  - readers see the same notes on the Desk, marked "A starting point, not a script".
+- **Wording** is editable in the portal: Text → "Reading the spread" and "Take-away". Each card's question is in Card library → "Question to sit with"; oracle cards also have "Affirmation". All drafted in English and Chinese.
+- **No database change.** Nothing to do after merging; it deploys with the usual build.

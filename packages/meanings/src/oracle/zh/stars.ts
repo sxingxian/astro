@@ -1,7 +1,7 @@
-import { om, type OracleMeaning } from "../types";
+import { om, type OracleBase } from "../types";
 
 /** 星星组：希望、意义、方向。 */
-export const stars: OracleMeaning[] = [
+export const stars: OracleBase[] = [
   om(
     "Hope",
     ["可能", "光亮", "抬头"],
