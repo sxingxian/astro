@@ -1,6 +1,7 @@
 import { auxStarText, mainStarText, mutagenText, palaceText, togetherReading, ziweiLibrary, type CrossLine } from "@astro/meanings/ziwei";
 import { MAIN_STARS, type Palace, type Star, type ZiweiChart } from "@astro/ziwei";
 import { useMemo } from "react";
+import { useData } from "../data";
 import { useSession } from "../session";
 import { MutagenChip } from "./ChartGrid";
 import type { Relation } from "./KeptCharts";
@@ -15,8 +16,11 @@ const isMain = (s: Star) => (MAIN_STARS as readonly string[]).includes(s);
  * relationship against their Life palace, where each birth year's 化禄 and 化忌 land in the other chart, and the
  * palaces both charts light up. Never a score or a verdict on the relationship.
  */
-export function Together({ me, them, name, relation }: { me: ZiweiChart | null; them: ZiweiChart; name: string; relation: Relation }) {
+export function Together({ me, them, name, relation, personId }: { me: ZiweiChart | null; them: ZiweiChart; name: string; relation: Relation; personId: string }) {
   const { t } = useSession();
+  // The paid Together reading (Part 7, AI only): offered only while it's on sale.
+  const { data: ask } = useData<{ state: string; prices: Record<string, number | null> }>(me ? "/api/ziwei/ask" : null);
+  const selling = ask && (ask.state === "open" || ask.state === "limit") && ask.prices.pair != null;
   const lang = t.locale === "zh" ? "zh" : "en";
   const lib = ziweiLibrary(lang);
   const r = useMemo(() => (me ? togetherReading(lib, me, them, lang) : null), [lib, me, them, lang]);
@@ -73,6 +77,12 @@ export function Together({ me, them, name, relation }: { me: ZiweiChart | null; 
         {r.theirs.map(line)}
       </div>
       {r.shared.length ? <p className="m-0 text-[14px] leading-relaxed text-haze">{t("app.chart.together_shared", { palaces: r.shared.map(pName).join(lang === "zh" ? "、" : ", ") })}</p> : null}
+      {selling ? (
+        <div className="flex flex-col gap-2.5 rounded-[16px] border border-accent/35 bg-ink p-4">
+          <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t("app.chart.together_deeper")}</p>
+          <a href={`/chart/ask?scope=pair&person=${encodeURIComponent(personId)}`} className="btn-primary min-h-11 self-start px-5">{t("app.chart.together_deeper_btn")}</a>
+        </div>
+      ) : null}
     </section>
   );
 }

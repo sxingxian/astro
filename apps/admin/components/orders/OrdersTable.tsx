@@ -9,9 +9,9 @@ import { postJson } from "@/lib/client";
 import { money } from "@/lib/money";
 
 /** What was bought: a tarot spread, an Oracle reading (spec 2026-12-20 §10), or a Zi Wei reading and its scope. */
-const what = (o: { spread: "one" | "three" | null; service: "tarot" | "ziwei" | "oracle"; ziweiScope: "decade" | "year" | "question" | "chart" | null }) =>
+const what = (o: { spread: "one" | "three" | null; service: "tarot" | "ziwei" | "oracle"; ziweiScope: "decade" | "year" | "question" | "chart" | "pair" | null }) =>
   o.service === "ziwei"
-    ? `Zi Wei · ${o.ziweiScope === "decade" ? "decade" : o.ziweiScope === "year" ? "this year" : o.ziweiScope === "chart" ? "whole chart" : "a question"}`
+    ? `Zi Wei · ${o.ziweiScope === "decade" ? "decade" : o.ziweiScope === "year" ? "this year" : o.ziweiScope === "chart" ? "whole chart" : o.ziweiScope === "pair" ? "together (two charts)" : "a question"}`
     : o.service === "oracle"
       ? o.spread === "three" ? "Oracle · Oracle three" : "Oracle · One card"
       : o.spread === "three" ? "Three pairs" : "One card";
@@ -21,7 +21,7 @@ export interface OrderView {
   email: string;
   spread: "one" | "three" | null;
   service: "tarot" | "ziwei" | "oracle";
-  ziweiScope: "decade" | "year" | "question" | "chart" | null;
+  ziweiScope: "decade" | "year" | "question" | "chart" | "pair" | null;
   currency: string;
   amountMinor: number;
   stripeMode: "test" | "live";

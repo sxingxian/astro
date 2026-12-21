@@ -8,7 +8,7 @@ import { money } from "@/lib/money";
 
 export interface PriceView {
   product: "ai_reading" | "reader_reading" | "challenge" | "daily_pass" | "ziwei_ai" | "ziwei_reader";
-  spread: "one" | "three" | "d14" | "d30" | "decade" | "year" | "question" | "chart";
+  spread: "one" | "three" | "d14" | "d30" | "decade" | "year" | "question" | "chart" | "pair";
   currency: "sgd" | "usd";
   mode: Mode;
   amountMinor: number | null;
@@ -19,7 +19,7 @@ export interface PriceView {
 }
 
 type Mode = "test" | "live";
-const SPREAD = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart" } as const;
+const SPREAD = { one: "One card", three: "Three pairs", d14: "14 days", d30: "30 days", decade: "Decade", year: "This year", question: "A question", chart: "Whole chart", pair: "Together (two charts)" } as const;
 const MODE = { test: "Test", live: "Live" } as const;
 const CURRENCY = { sgd: "SGD · Singapore", usd: "USD · everywhere else" } as const;
 const key = (p: Pick<PriceView, "product" | "spread" | "currency" | "mode">) => `${p.mode}/${p.product}/${p.spread}/${p.currency}`;

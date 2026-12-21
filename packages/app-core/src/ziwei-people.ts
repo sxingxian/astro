@@ -127,3 +127,15 @@ export async function deletePerson(db: AnyDb, userId: string, id: string): Promi
   const done = await db.delete(t).where(and(eq(t.id, id), eq(t.userId, userId))).returning({ id: t.id });
   return done.length > 0;
 }
+
+/**
+ * One kept chart and its relationship, for a paid Together reading (Part 7): the chart only, under Astro's current
+ * rules. Never the name or the birth details. Null when it isn't this account's.
+ */
+export async function keptChartOf(db: AnyDb, keyHex: string, userId: string, id: string): Promise<{ chart: ZiweiChart; relation: Relation } | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  const [r] = await db.select({ sealed: t.sealed, relation: t.relation }).from(t).where(and(eq(t.id, id), eq(t.userId, userId)));
+  if (!r) return null;
+  const { chart } = JSON.parse(await open(keyHex, chartAad(userId, id), r.sealed)) as { chart: ZiweiChart };
+  return { chart: withReference(chart), relation: r.relation };
+}

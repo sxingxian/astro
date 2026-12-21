@@ -5,6 +5,7 @@ import { createCheckoutSession, decryptKey, encryptKey, getSettings, spendToday 
 import { AUX_STARS, BOSHI, BRANCHES, CHANGSHENG, JIANGQIAN, MAIN_STARS, MINOR_STARS, MOVING_STARS, MUTAGENS, STEMS, SUIQIAN, type Palace, type ZiweiChart } from "@astro/ziwei";
 import { z } from "zod";
 import { openProfile, readProfileRow } from "../ziwei";
+import { keptChartOf, type Relation } from "../ziwei-people";
 import { isStaff } from "./checkout";
 import { currencyFor, type Currency } from "./money";
 import type { Draft } from "./replies";
@@ -21,8 +22,11 @@ import type { StripeFor } from "./types";
  * checks), written and checked by the same queue steps. The writer sees the chart and timing only, never birth details.
  */
 
-/** What a reading covers. "chart" (Part 4): the whole birth chart read together, with its star groups and patterns. */
-export const ZIWEI_SCOPES = ["decade", "year", "question", "chart"] as const;
+/**
+ * What a reading covers. "chart" (Part 4): the whole birth chart read together, with its star groups and patterns.
+ * "pair" (Part 7, AI only): how the person's chart and a chart they keep for someone else meet (合盘).
+ */
+export const ZIWEI_SCOPES = ["decade", "year", "question", "chart", "pair"] as const;
 export type ZiweiScope = (typeof ZIWEI_SCOPES)[number];
 
 const STARS = [...MAIN_STARS, ...AUX_STARS] as const;
@@ -64,6 +68,8 @@ export interface ZiweiSnapshot {
   asOf: string;
   /** The detailed chart's extras (E6); missing on readings bought before it, or from an older app. */
   detail?: ZiweiDetail | null;
+  /** A Together reading's other chart (Part 7) and how they relate: the chart only, never a name or birth details. */
+  other?: { chart: ZiweiChart; relation: Relation } | null;
 }
 
 const aad = (readingId: string) => `paid_reading:${readingId}`;
@@ -151,10 +157,14 @@ const OPEN_MS = 30 * 60_000;
  */
 export async function startZiweiCheckout(
   deps: { db: AnyDb; stripeFor: StripeFor | null; appUrl: string; now: Date; ziweiKey: string },
-  input: { userId: string; email: string; scope: ZiweiScope; question: string; timing: ZiweiTiming; detail?: ZiweiDetail | null; country: string | null; tz: string; locale: "en" | "zh"; kind?: "ai" | "reader"; readerId?: string | null }
-): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "no_chart" | "reader_gone" }> {
+  input: { userId: string; email: string; scope: ZiweiScope; question: string; timing: ZiweiTiming; detail?: ZiweiDetail | null; country: string | null; tz: string; locale: "en" | "zh"; kind?: "ai" | "reader"; readerId?: string | null; personId?: string | null }
+): Promise<{ url: string } | { refused: "support" | "paused" | "limit" | "no_chart" | "reader_gone" | "person_gone" }> {
   const { db, now } = deps;
   const kind = input.kind ?? "ai";
+  // A Together reading is AI only for now (readers would need to see two charts), and needs one of the person's kept charts.
+  if (input.scope === "pair" && kind === "reader") return { refused: "paused" };
+  const other = input.scope === "pair" ? await keptChartOf(db, deps.ziweiKey, input.userId, input.personId ?? "") : null;
+  if (input.scope === "pair" && !other) return { refused: "person_gone" };
   const question = input.scope === "question" ? input.question.trim() : "";
   if (input.scope === "question" && (!question || screenQuestion(question) === "support")) return { refused: "support" };
   const all = await ziweiOptions(db, input.userId, input.country, input.tz, now, deps.stripeFor);
@@ -176,7 +186,7 @@ export async function startZiweiCheckout(
   const pr = schema.paidReading;
   const id = crypto.randomUUID();
   const day = localDay(now, input.tz);
-  const [sealed, sealedBirth] = await Promise.all([sealSnapshot(deps.ziweiKey, id, { chart, timing: input.timing, asOf: day, detail: input.detail ?? null }), kind === "reader" ? sealBirth(deps.ziweiKey, id, birth) : Promise.resolve(null)]);
+  const [sealed, sealedBirth] = await Promise.all([sealSnapshot(deps.ziweiKey, id, { chart, timing: input.timing, asOf: day, detail: input.detail ?? null, ...(other ? { other } : {}) }), kind === "reader" ? sealBirth(deps.ziweiKey, id, birth) : Promise.resolve(null)]);
   await db.insert(pr).values({ id, userId: input.userId, kind, chosenReaderId: chosen, service: "ziwei", ziweiScope: input.scope, ziweiSealed: sealed, ziweiBirth: sealedBirth, spread: null, question, currency: all.currency, amountMinor: amount, stripeMode: all.mode, timeZone: input.tz, localDay: day, locale: input.locale, held: true, createdAt: now, progressAt: now });
   const session = await createCheckoutSession(
     stripe,
@@ -254,7 +264,7 @@ export async function getZiweiReading(db: AnyDb, userId: string, id: string, key
     refundReason: r.refundReason,
     charged: !r.held || r.capturedAt !== null,
     problemReported: r.problem !== null,
-    palace: snap ? (snap.chart.palaces[BRANCHES.indexOf(r.ziweiScope === "chart" ? snap.chart.lifeBranch : (r.ziweiScope === "decade" ? snap.timing.decade : snap.timing.year).branch)]?.palace ?? null) : null,
+    palace: snap ? (snap.chart.palaces[BRANCHES.indexOf(r.ziweiScope === "chart" || r.ziweiScope === "pair" ? snap.chart.lifeBranch : (r.ziweiScope === "decade" ? snap.timing.decade : snap.timing.year).branch)]?.palace ?? null) : null,
     kind: r.kind,
     readerName: named?.name ?? null,
     offerUntil: isReader && r.offerUntil ? r.offerUntil.toISOString() : null,

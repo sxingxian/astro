@@ -153,6 +153,39 @@ describe("Zi Wei AI readings", () => {
     expect((await json(await get("/api/export?part=paid", p.cookie))).rows[0]).toMatchObject({ service: "ziwei", read: "chart" });
   });
 
+  it("sells a Together reading of the person's chart and one they keep: AI only, their own kept chart only, never its name", async () => {
+    await admin`insert into price (product, spread, currency, mode, amount_minor, stripe_price_id) values ('ziwei_ai', 'pair', 'sgd', 'live', 3400, 'price_zw_pair')`;
+    const p = await person();
+    expect((await send("PUT", "/api/ziwei/me", p.cookie, { birth, chart })).status).toBe(200);
+    expect((await json(await get("/api/ziwei/ask", p.cookie))).prices.pair).toBe(3400);
+    const kept = await json(await send("POST", "/api/ziwei/people", p.cookie, { label: "Mum Secretname", relation: "parent", consent: true, birth, chart }));
+    const other = await person();
+    expect((await send("PUT", "/api/ziwei/me", other.cookie, { birth, chart })).status).toBe(200);
+    const theirs = await json(await send("POST", "/api/ziwei/people", other.cookie, { label: "Someone", relation: "friend", consent: true, birth, chart }));
+    const buy = (body: Record<string, unknown>) => send("POST", "/api/ziwei/checkout", p.cookie, { scope: "pair", question: "", timing: sentTiming, ...body });
+    expect((await json(await buy({}))).error).toBe("person_gone");
+    expect((await json(await buy({ personId: theirs.id }))).error).toBe("person_gone");
+    expect((await json(await buy({ personId: "not-a-uuid" }))).error).toBe("person_gone");
+    expect((await buy({ personId: kept.id, kind: "reader" })).status).toBe(409);
+
+    expect((await buy({ personId: kept.id })).status).toBe(200);
+    const [r] = await admin<{ id: string; stripe_session_id: string; amount_minor: number }[]>`select id, stripe_session_id, amount_minor from paid_reading where user_id = ${p.uid}`;
+    expect(Buffer.from((await row(r!.id)).ziwei_sealed).toString("latin1")).not.toContain("Secretname");
+    const payload = JSON.stringify({ id: `evt_${r!.id}`, type: "checkout.session.completed", data: { object: { id: r!.stripe_session_id, payment_status: "paid", amount_total: r!.amount_minor, currency: "sgd", payment_intent: `pi_${r!.id}`, metadata: { reading_id: r!.id } } } });
+    await app().request("/api/stripe/webhook", { method: "POST", headers: { "stripe-signature": await stripeSignature(payload) }, body: payload }, env());
+    expect(await row(r!.id)).toMatchObject({ status: "writing", ziwei_scope: "pair" });
+
+    const ai = fakeAi({ writer: [{ text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] });
+    await drain(ai);
+    expect((await row(r!.id)).status).toBe("ready");
+    const prompts = ai.bodies.map((b) => b.body).join("\n");
+    expect(prompts).toContain("The other person's chart");
+    expect(prompts).toContain("Rules for a Together reading");
+    expect(prompts).toContain("The person's Parents palace");
+    for (const secret of ["Secretname", "Mum", "1992-08-16", "Singapore", "female", p.uid]) expect(prompts).not.toContain(secret);
+    expect(await json(await get(`/api/ziwei/reading/${r!.id}`, p.cookie))).toMatchObject({ status: "ready", scope: "pair", palace: "life" });
+  });
+
   it("writes from the detailed chart when the app sends it: minor stars, moving stars, 来因, 自化 and 飞星, still no birth details", async () => {
     const p = await bought("year", "", sentDetail);
     const ai = fakeAi({ writer: [{ text: DRAFT }], checker_1: [{ text: PASS }], checker_2: [{ text: PASS }] });

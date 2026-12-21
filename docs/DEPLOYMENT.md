@@ -1973,3 +1973,23 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **New wording:** `app.chart.together_title`, `together_intro`, `together_your_palace`, `together_their_life`, `together_mine`, `together_theirs`, `together_shared`, `together_no_chart`, `together_empty`.
 
 **Check afterwards:** **Chart** → open a kept chart → **Together**.
+
+## 84. Zi Wei: the paid "Together" reading (合盘解读)
+
+> **Why:** owner, 21 Dec: "Build all", Part 7 of `claude/zi-wei-comprehensive-plan.md` (board R6), second half. Merge after #177.
+
+- **A fifth Zi Wei AI reading, "Together":** how your chart and a chart you keep meet, written and checked like the other AI readings (card held, charged on delivery). **AI only for now**: readers would need the Desk to show two charts.
+- **Hidden until you set a price.** Then a kept chart's **Together** section shows **Get a Together reading**, which opens the reading form with Together as the only choice.
+- **What the AI gets:**
+  - both charts, the relationship (e.g. "parent"), and where each birth year's 化禄 and 化忌 land in the other chart;
+  - never the other person's name or birth details, and never yours.
+- **Extra rules** for the writer and the checker:
+  - no claims about what the other person thinks or feels;
+  - no scores or "compatibility";
+  - nothing on whether it will last;
+  - no advice to stay, leave, marry or separate.
+- **Checkout** only accepts one of your own kept charts.
+- **Length:** up to 6,000 characters, like the whole-chart reading.
+- **Database update (migration 0049):** widens the scope and price checks for `pair`. It runs by itself in astro-api's build.
+
+**To start selling (when ready):** Portal → **Pricing** → Zi Wei AI readings → **Together (two charts)**: set SGD and USD, test mode first, then live. Check with a staff account: open a kept chart → **Together** → **Get a Together reading**.

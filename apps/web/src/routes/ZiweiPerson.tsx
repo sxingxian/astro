@@ -147,7 +147,7 @@ export default function ZiweiPerson() {
         <h1 className="m-0 font-display text-4xl font-medium">{t("app.chart.people_chart_title", { name: person.label })}</h1>
       </div>
       <ChartGrid chart={person.chart} now={month?.timing ?? null} owner={{ firstName: null, sunTime: person.birth.time.kind === "clock" }} />
-      {me ? <Together me={me.profile?.chart ?? null} them={person.chart} name={person.label} relation={person.relation} /> : null}
+      {me ? <Together me={me.profile?.chart ?? null} them={person.chart} name={person.label} relation={person.relation} personId={person.id} /> : null}
       <a href={`/chart/year?person=${person.id}`} className="page-narrow flex items-center justify-between gap-3 rounded-[18px] border border-nebula bg-ink p-4 text-moon no-underline">
         <span className="text-[16px] font-semibold">{t("app.chart.people_year")}</span>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-accent"><path d="m9 6 6 6-6 6" /></svg>

@@ -142,7 +142,7 @@ export function ziweiRoutes(app: App) {
   app.post(
     "/ziwei/checkout",
     mutation(
-      z.object({ scope: z.enum(ZIWEI_SCOPES), question: z.string().trim().max(280).default(""), timing: timingSchema, detail: detailSchema.nullable().default(null), kind: z.enum(["ai", "reader"]).default("ai"), readerId: z.string().min(1).max(64).nullable().default(null) }),
+      z.object({ scope: z.enum(ZIWEI_SCOPES), question: z.string().trim().max(280).default(""), timing: timingSchema, detail: detailSchema.nullable().default(null), kind: z.enum(["ai", "reader"]).default("ai"), readerId: z.string().min(1).max(64).nullable().default(null), personId: z.string().max(64).nullable().default(null) }),
       async (c, { user, body }) => {
       if (!user.emailVerified) return fail(c, 403, "email_not_verified");
       const shut = await closed(c, true);
@@ -150,7 +150,7 @@ export function ziweiRoutes(app: App) {
       const env = c.get("env");
       const result = await startZiweiCheckout(
         { db: c.get("db")(), stripeFor: stripeOf(c, env), appUrl: env.APP_URL, now: new Date(c.get("now")()), ziweiKey: env.ziweiKey! },
-        { userId: user.uid, email: user.email, scope: body.scope, question: body.question, timing: body.timing, detail: body.detail, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId }
+        { userId: user.uid, email: user.email, scope: body.scope, question: body.question, timing: body.timing, detail: body.detail, country: countryOf(c), tz: user.tz, locale: user.locale, kind: body.kind, readerId: body.readerId, personId: body.personId }
       );
       return "url" in result ? c.json(result) : fail(c, 409, result.refused);
       }
