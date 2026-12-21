@@ -1,4 +1,4 @@
-import { BRANCHES, PALACES, pairOf, type Branch, type MainStar, type Mutagen, type Palace, type Star, type StarPair, type ZiweiChart, type ChartPalace } from "@astro/ziwei";
+import { BRANCHES, PALACES, pairOf, STEM_MUTAGENS, type Branch, type MainStar, type Mutagen, type Palace, type Star, type StarPair, type ZiweiChart, type ChartPalace } from "@astro/ziwei";
 import type { Timing, TimingLayer } from "@astro/ziwei/engine";
 import type { ZiweiLibrary } from "./types";
 
@@ -136,4 +136,33 @@ export function birthMutagens(chart: ZiweiChart): Record<Mutagen, { star: Star; 
   const out = {} as Record<Mutagen, { star: Star; palace: Palace }>;
   for (const p of chart.palaces) for (const s of [...p.main, ...p.aux]) if (s.mutagen) out[s.mutagen] = { star: s.star, palace: p.palace };
   return out;
+}
+
+/** One person's birth-year 化禄 or 化忌 landing in the other person's chart. */
+export interface CrossLine {
+  mutagen: "lu" | "ji";
+  star: Star;
+  /** The palace of the receiving chart the star sits in. */
+  palace: Palace;
+  text: string;
+}
+
+/**
+ * Together (合盘, Part 7): how two charts meet, from the library alone. `mine`: where my birth year's 化禄 and 化忌
+ * land in their chart; `theirs`: where theirs land in mine; `shared`: palaces where both charts have a bright (庙/旺)
+ * main star. It describes how two charts meet, never whether a relationship will last: no scores.
+ */
+export function togetherReading(lib: ZiweiLibrary, me: ZiweiChart, them: ZiweiChart, locale: "en" | "zh"): { mine: CrossLine[]; theirs: CrossLine[]; shared: Palace[] } {
+  const cross = (from: ZiweiChart, to: ZiweiChart, who: string): CrossLine[] =>
+    (["lu", "ji"] as const).flatMap((m) => {
+      const star = STEM_MUTAGENS[from.yearStem][m];
+      const p = to.palaces.find((x) => x.main.some((s) => s.star === star) || x.aux.some((s) => s.star === star));
+      return p ? [{ mutagen: m, star, palace: p.palace, text: lib.timing.together[m][p.palace].replaceAll("{who}", who) }] : [];
+    });
+  const bright = (c: ZiweiChart, palace: Palace) => c.palaces.find((x) => x.palace === palace)!.main.some((s) => s.brightness === "miao" || s.brightness === "wang");
+  return {
+    mine: cross(me, them, locale === "zh" ? "对方的" : "their"),
+    theirs: cross(them, me, locale === "zh" ? "你的" : "your"),
+    shared: PALACES.filter((p) => bright(me, p) && bright(them, p))
+  };
 }

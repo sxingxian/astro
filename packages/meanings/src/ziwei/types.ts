@@ -78,6 +78,11 @@ export interface TimingTexts {
   mutagenInPalace: Record<Mutagen, Record<Palace, string>>;
   /** Monthly reading, Focus: the month running through a palace. 12–40 words. */
   monthFocus: Record<Palace, string>;
+  /**
+   * Together (Part 7): one person's birth-year 化禄 or 化忌 landing in a palace of another person's chart. `{who}` is the
+   * receiver's possessive ("your"/"their", "你的"/"对方的"), so one line reads both ways. 15–40 words.
+   */
+  together: Record<"lu" | "ji", Record<Palace, string>>;
   /** Year ahead (Part 5): the year running through a palace (流年命宫). 15–45 words. */
   yearFocus: Record<Palace, string>;
   /** An empty palace borrows the opposite palace's stars. Placeholders: {stars}, {palace}. */
