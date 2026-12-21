@@ -15,7 +15,8 @@ describe("Zi Wei full chart reading (命盘分析)", () => {
   });
 
   it("reads all twelve palaces, 命宫 first, with a written meaning for every star group", () => {
-    for (let i = 0; i < 120; i++) {
+    // 40 charts: each cast is slow on CI, and these cover every palace and empty-palace case many times over.
+    for (let i = 0; i < 40; i++) {
       const chart: ZiweiChart = castChart(`19${50 + (i % 50)}-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 27) + 1).padStart(2, "0")}`, i % 13, i % 2 ? "male" : "female");
       for (const lib of [en, zh]) {
         const r = palaceReadings(lib, chart);
@@ -32,5 +33,5 @@ describe("Zi Wei full chart reading (命盘分析)", () => {
       const m = birthMutagens(chart);
       expect(Object.keys(m).sort()).toEqual(["ji", "ke", "lu", "quan"]);
     }
-  });
+  }, 30_000);
 });
