@@ -68,7 +68,8 @@ export async function computePatterns(db: AnyDb, userId: string, range: PatternR
       (select count(*) from s)::int as readings,
       (select count(*) from c)::int as cards,
       (select count(*) from c where split_part(card_id, '-of-', 2) not in ('wands', 'cups', 'swords', 'pentacles'))::int as majors,
-      (select count(*) from c where orientation = 'reversed')::int as reversed,
+      -- Read upright (professional reader plan, Part 5): no reversed cards to count.
+      (select count(*) from c where orientation = 'reversed' and (select read_reversed from "user" where id = ${userId}))::int as reversed,
       coalesce((select json_agg(r) from (
         select card_id as "cardId", count(*)::int as count from c group by card_id having count(*) >= 2
         order by count(*) desc, max(completed_at) desc limit 3) r), '[]'::json) as repeats,

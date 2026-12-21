@@ -1,7 +1,7 @@
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { Sheet } from "@/components/Sheet";
 import { useEffect, useState, type ReactNode } from "react";
-import { BirthdayForm, ChangePassword, CheckInsToggle, DeckChoice, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
+import { BirthdayForm, ChangePassword, CheckInsToggle, DeckChoice, ReversedToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
 import type { DrawDeckId } from "@astro/cards";
@@ -12,7 +12,7 @@ import { formatDate, MONTHS } from "@astro/copy/dates";
 import { AstroMark } from "@astro/ui";
 
 interface AccountData {
-  user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; twoFactorEnabled: boolean; birthday: string | null };
+  user: { id: string; sessionId: string; email: string; name: string; timeZone: string; timeZoneChangedAt: string | null; checkInsEnabled: boolean; readReversed?: boolean; twoFactorEnabled: boolean; birthday: string | null };
   sessions: { id: string; userAgent: string | null; createdAt: string }[];
   reader: boolean;
   /** The deck the person's own draws use (kept while it isn't offered), and whether the owner offers the choice. */
@@ -140,6 +140,10 @@ export default function AccountPage() {
         <div className={`${ROW} [&>div]:flex-1`}>
           <Icon name="repeat" />
           <CheckInsToggle enabled={user.checkInsEnabled} />
+        </div>
+        <div className={`${ROW} [&>div]:flex-1`}>
+          <Icon name="cards" />
+          <ReversedToggle enabled={user.readReversed ?? true} />
         </div>
       </Group>
 

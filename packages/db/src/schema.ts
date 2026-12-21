@@ -41,7 +41,12 @@ export const user = pgTable("user", {
   /** How they read cards on Today (three ways, 20 Dec): tarot only, oracle, or tarot with guidance cards. */
   readMode: text("read_mode", { enum: ["tarot", "oracle", "both"] }).notNull().default("tarot"),
   /** Ask's own remembered way to read (spec 2026-12-20 §4): Tarot or Oracle; a paid choice never changes Today's. */
-  paidReadMode: text("paid_read_mode", { enum: ["tarot", "oracle"] }).notNull().default("tarot")
+  paidReadMode: text("paid_read_mode", { enum: ["tarot", "oracle"] }).notNull().default("tarot"),
+  /**
+   * Read with reversed cards (professional reader plan, Part 5). Off: every card is shown and read upright. Draws are
+   * still sealed with their orientations, so Verify checks them as before.
+   */
+  readReversed: boolean("read_reversed").notNull().default(true)
 }, (t) => [check("user_read_mode_check", sql`${t.readMode} in ('tarot', 'oracle', 'both')`), check("user_paid_read_mode_check", sql`${t.paidReadMode} in ('tarot', 'oracle')`), check("user_deck_check", sql`${t.deck} in ('astro', 'astro_marseille')`), check("user_guidance_role_check", sql`${t.guidanceRole} in ('theme', 'advice', 'both', 'none')`), check("user_paid_guidance_check", sql`${t.paidGuidance} in ('theme', 'advice', 'both', 'none')`), check("user_oracle_deck_name_check", sql`${t.oracleDeckName} is null or char_length(${t.oracleDeckName}) between 1 and 60`), check("user_locale_check", sql`${t.locale} in ('en', 'zh')`), check("user_log_deck_check", sql`${t.logDeck} in ('astro', 'medieval_feathers')`), check("user_birthday_check", sql`${t.birthday} is null or ${t.birthday} ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'`)]);
 
 export const session = pgTable(
@@ -129,7 +134,7 @@ export const drawSession = pgTable(
      */
     partnerSubject: text("partner_subject"),
     /** Tarot: one, three, season. Oracle (three ways, 20 Dec): a card of the day, Oracle three, or a log of the person's own oracle deck. */
-    spread: text("spread", { enum: ["one", "three", "season", "oracle_one", "oracle_three", "oracle_own"] }).notNull(),
+    spread: text("spread", { enum: ["one", "three", "season", "oracle_one", "oracle_three", "oracle_own", "sao", "mbs", "paths"] }).notNull(),
     localDay: date("local_day", { mode: "string" }).notNull(),
     timeZone: text("time_zone").notNull(),
     status: text("status", { enum: ["picking", "complete", "deleted"] }).notNull().default("picking"),
@@ -155,7 +160,9 @@ export const drawSession = pgTable(
     deletedAt: ts("deleted_at")
   },
   (t) => [
-    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own')`),
+    check("draw_session_spread_check", sql`${t.spread} in ('one', 'three', 'season', 'oracle_one', 'oracle_three', 'oracle_own', 'sao', 'mbs', 'paths')`),
+    // Professional spreads (Part 5): members' daily draws from Astro's own decks.
+    check("draw_session_extra_check", sql`${t.spread} not in ('sao', 'mbs', 'paths') or (${t.userId} is not null and ${t.kind} = 'daily' and ${t.source} = 'sealed')`),
     check("draw_session_focus_check", sql`${t.focus} is null or (${t.focus} in ('self', 'love', 'work', 'growth') and ${t.userId} is not null)`),
     // Oracle readings: Astro Oracle draws are members' daily or paid readings; own oracle decks are logs. No guests or partners.
     check(

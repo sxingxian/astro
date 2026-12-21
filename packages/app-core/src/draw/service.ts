@@ -1,6 +1,6 @@
 import { drawPools, isDrawDeck, ORACLE_IDS, type CardDeck, type DrawDeckId } from "@astro/cards";
 import { and, desc, eq, getTableColumns, rowsOf, runInOrder, schema, sql, type AnyDb } from "@astro/db";
-import { SEASON_POSITIONS, createDeck, isTimeZone, localDay, nextLocalMidnight, seasonOf, type Orientation } from "@astro/draw";
+import { SEASON_POSITIONS, SPREAD_POSITIONS, createDeck, isExtraSpread, isTimeZone, localDay, nextLocalMidnight, seasonOf, type ExtraSpread, type Orientation } from "@astro/draw";
 import { getSettings } from "@astro/server";
 import { drawChoiceFor } from "../deck-choice";
 import { DrawError } from "./errors";
@@ -14,7 +14,8 @@ export type Actor =
 export type TarotSpread = "one" | "three";
 /** Oracle readings on their own (three ways, 20 Dec): a card of the day and Oracle three, from Astro Oracle's 52. */
 export type OracleSpread = "oracle_one" | "oracle_three";
-export type Spread = TarotSpread | OracleSpread;
+/** Professional spreads (professional reader plan, Part 5): free daily spreads for members, from the whole deck. */
+export type Spread = TarotSpread | OracleSpread | ExtraSpread;
 /**
  * A reading's spread: a daily or paid spread, a seasonal spread (Plan 5 Part 4b), whose cards come from one whole
  * deck, or a log of the person's own oracle deck (`oracle_own`, typed cards, no shuffle).
@@ -79,17 +80,21 @@ type Plan = { stage: Stage; cards: readonly string[]; count: number }[];
  * Each draw deck's stages, built once: one card from the whole deck (78 or 80); Three pairs from its trumps (22, or 24
  * with La Foundre and Le Consultant) then its 56 Minors.
  */
-function plansOf(deck: DrawDeckId): Record<TarotSpread, Plan> {
+function plansOf(deck: DrawDeckId): Record<TarotSpread | ExtraSpread, Plan> {
   const pool = drawPools(deck);
   return {
     one: [{ stage: "single", cards: pool.all, count: 1 }],
     three: [
       { stage: "majors", cards: pool.trumps, count: 3 },
       { stage: "minors", cards: pool.minors, count: 3 }
-    ]
+    ],
+    // Professional spreads: one card per position from the whole deck.
+    sao: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.sao.length }],
+    mbs: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.mbs.length }],
+    paths: [{ stage: "single", cards: pool.all, count: SPREAD_POSITIONS.paths.length }]
   };
 }
-const STAGES: Record<DrawDeckId, Record<TarotSpread, Plan>> = { astro: plansOf("astro"), astro_marseille: plansOf("astro_marseille") };
+const STAGES: Record<DrawDeckId, Record<TarotSpread | ExtraSpread, Plan>> = { astro: plansOf("astro"), astro_marseille: plansOf("astro_marseille") };
 /** Oracle readings: one stage of all 52 Astro Oracle cards, one or three picked in order. */
 const ORACLE_PLANS: Record<OracleSpread, Plan> = {
   oracle_one: [{ stage: "oracle", cards: ORACLE_IDS, count: 1 }],
@@ -148,7 +153,9 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
     .map((d) => ({ sessionId: d.session_id, stage: d.stage, order: d.order, orientations: d.orientations, salt: d.salt, fingerprint: d.fingerprint, picks: d.picks ?? [] }))
     .sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
 /** A draw_session row with its decks and guidance card, for `getReadingShape` (also used by the data download). */
-export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson, guidance: guidanceJsonSql };
+/** True when the reading's owner reads every card upright (professional reader plan, Part 5); null for guests and partners. */
+const uprightJson = sql<boolean | null>`(select not u.read_reversed from "user" u where u.id = ${schema.drawSession.userId})`;
+export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson, guidance: guidanceJsonSql, upright: uprightJson };
 
 function startResult(s: SessionRow, decks: DeckRow[], guidance: GuidanceJson | null = null): StartResult {
   return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView), guidance: guidanceView(guidance), focus: s.focus ?? null };
@@ -227,8 +234,8 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
   const oracle = isOracleSpread(spread);
   // Oracle readings are for members only (spec 2026-12-20 §3); partners draw tarot through startPartnerDraw.
   if (actor.kind === "partner") {
-    if (oracle) throw new DrawError("guest_spread");
-    return startPartnerDraw(db, actor, spread, "astro", now);
+    if (oracle || isExtraSpread(spread)) throw new DrawError("guest_spread");
+    return startPartnerDraw(db, actor, spread as TarotSpread, "astro", now);
   }
   if (actor.kind === "guest" && spread !== "one") throw new DrawError("guest_spread");
 
@@ -244,7 +251,7 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
   // keeps whatever it has. Oracle cards are always upright.
   const [decks, guidance] = await Promise.all([
     Promise.all(stagesFor(spread, choice.deck).map(async (s) => ({ stage: s.stage, deck: await createDeck(s.cards, oracle ? 0 : rate) }))),
-    actor.kind === "user" && choice.guidance && !oracle ? sealGuidance(choice.guidance) : Promise.resolve(null)
+    actor.kind === "user" && choice.guidance && !oracle && !isExtraSpread(spread) ? sealGuidance(choice.guidance) : Promise.resolve(null)
   ]);
   const finish = (session: SessionRow, rows: DeckRow[], g: GuidanceJson | null): StartResult => {
     // A deleted reading keeps the day used, and there's no reading left to send the person to.
@@ -395,12 +402,15 @@ export function getReadingQuery(db: AnyDb, actor: Actor, sessionId: string) {
 }
 
 /** The reading from `getReadingQuery`'s rows; `not_found` if it isn't there (or isn't theirs). */
-export function getReadingShape(rows: (SessionRow & { decks: DeckJson[]; guidance?: GuidanceJson | null })[]): Reading {
+export function getReadingShape(rows: (SessionRow & { decks: DeckJson[]; guidance?: GuidanceJson | null; upright?: boolean | null })[]): Reading {
   const s = rows[0];
   if (!s || s.status === "deleted") throw new DrawError("not_found");
   const decks = toDecks(s.decks);
+  const started = startResult(s, decks, s.guidance ?? null);
+  // Read upright: the cards show and read upright; `reveal` keeps the sealed orientations, so Verify still checks them.
+  const shown = s.upright ? { ...started, decks: started.decks.map((d) => ({ ...d, cards: d.cards.map((c) => ({ ...c, orientation: "upright" as const })) })) } : started;
   const base: Reading = {
-    ...startResult(s, decks, s.guidance ?? null),
+    ...shown,
     localDay: s.localDay,
     private: s.private,
     kind: s.kind,

@@ -40,6 +40,34 @@ interface TodayData {
   read?: { mode: ReadMode; oracleOffered: boolean };
   oracleOne?: StartResult | null;
   oracleThree?: StartResult | null;
+  /** Professional spreads (professional reader plan, Part 5): today's, members only. */
+  spreads?: Record<"sao" | "mbs" | "paths", StartResult | null>;
+}
+
+/** More spreads (professional reader plan, Part 5, board 8): one of each a day, for members, in Tarot. */
+function MoreSpreads({ t, today }: { t: T; today: Record<"sao" | "mbs" | "paths", StartResult | null> }) {
+  return (
+    <section aria-labelledby="spreads-h" data-testid="more-spreads" className="panel flex flex-col gap-1 p-5 lg:p-6">
+      <h2 id="spreads-h" className="m-0 text-lg font-semibold">{t("app.spreads.more_title")}</h2>
+      <p className="m-0 mb-2 text-sm text-haze">{t("app.spreads.more_sub")}</p>
+      {(["sao", "mbs", "paths"] as const).map((s) => {
+        const r = today[s];
+        const action =
+          r?.status === "complete" ? <a className="btn-ghost min-h-11 px-4 text-sm" href={`/reading/${r.sessionId}`}>{t("app.today.see_reading")}</a>
+          : r?.status === "deleted" ? null
+          : <a className="btn-ghost min-h-11 px-4 text-sm" href={`/draw/spread/${s}`} aria-label={`${t("app.spreads.draw")}: ${t(`app.spreads.${s}_title`)}`}>{r?.status === "picking" ? t("app.today.continue") : t("app.spreads.draw")}</a>;
+        return (
+          <div key={s} className="flex items-center justify-between gap-3 border-t border-accent/10 py-3 first-of-type:border-0">
+            <div className="flex min-w-0 flex-col">
+              <span className="font-semibold">{t(`app.spreads.${s}_title`)}</span>
+              <span className="text-sm text-muted">{t(`app.spreads.${s}_sub`)}</span>
+            </div>
+            {action}
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 /** A seasonal spread open today (mockup S1): above the daily draw until the season closes. */
@@ -228,6 +256,7 @@ export default function TodayPage() {
             </div>
             )}
             {modes.length > 1 ? <p className="m-0 text-sm leading-relaxed text-muted">{t(`app.read.allow_${mode}`)}</p> : null}
+            {user && data.spreads && mode !== "oracle" ? <MoreSpreads t={t} today={data.spreads} /> : null}
 
             {due[0] ? (
               <a href={`/check-in/${due[0].sessionId}`} className="panel flex min-h-14 items-center justify-between gap-3 px-5 py-3 text-moon no-underline lg:hidden">

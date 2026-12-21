@@ -17,7 +17,7 @@ export function sharePositions(reading: Pick<Reading, "spread" | "decks">, names
     return (reading.decks[0]?.cards ?? []).map((c, i) => ({ name: three ? (names[i] ?? null) : null, cards: [{ name: oracleName(c.cardId, locale), reversed: false, dark: true }] }));
   }
   const named = (c: { cardId: string; orientation: string }) => ({ name: cardName(c.cardId, locale), reversed: c.orientation === "reversed" });
-  if (reading.spread === "season") return (reading.decks[0]?.cards ?? []).map((c, i) => ({ name: names[i] ?? null, cards: [named(c)] }));
+  if (reading.spread === "season" || reading.spread === "sao" || reading.spread === "mbs" || reading.spread === "paths") return (reading.decks[0]?.cards ?? []).map((c, i) => ({ name: names[i] ?? null, cards: [named(c)] }));
   if (reading.spread === "one") {
     const c = reading.decks[0]?.cards[0];
     return c ? [{ name: null, cards: [named(c)] }] : [];

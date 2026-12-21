@@ -2045,3 +2045,19 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **Paid readings** already get each card's element and number from Part 1; astrology is left out to keep prompts short (owner, 21 Dec).
 - **Wording** in the portal: Text → "Card details" (labels, number words, court roles, planet and sign names).
 - **No database change.**
+
+## 89. Professional reader: more spreads and reading upright
+
+> **Why:** owner, 22 Dec: "Build all and merge all", Part 5 of `claude/professional-reader-plan.md` (mockup board 8), first half. Merge after Part 4.
+
+- **More spreads** on Today (signed in, in Tarot or Tarot + Oracle), one of each a day, drawn from the whole sealed deck:
+  - **Situation · Action · Outcome** (3 cards);
+  - **Mind · Body · Spirit** (3);
+  - **Two paths** (5: you now, then each path and where it leads).
+- Each reading shows its positions with a line for each, "Reading the spread", Card details, and a question to sit with. Verify, Journal, Share and today's focus work as for the other draws. No guidance card on these spreads.
+- **Read with reversed cards** (Account → Preferences), on by default. Off:
+  - every card shows and reads upright, in readings, Journal names and Patterns;
+  - paid readings and readers read the cards upright too;
+  - draws are still sealed with their orientations, so Verify checks them as before.
+- **Wording** in the portal: Text → "Spreads" and "Reading settings".
+- **Database update (migration 0051):** allows the three new spreads (members' daily draws only, by check) and adds `user.read_reversed` (default on). It runs by itself in astro-api's build.

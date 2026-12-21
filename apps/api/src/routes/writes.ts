@@ -95,6 +95,15 @@ export function writeRoutes(app: App) {
     })
   );
 
+  /** Read with reversed cards (professional reader plan, Part 5): off shows and reads every card upright. */
+  app.post(
+    "/account/reversed",
+    mutation(z.object({ on: z.boolean() }), async (c, { user, body }) => {
+      await c.get("db")().update(schema.user).set({ readReversed: body.on }).where(eq(schema.user.id, user.uid));
+      return c.json({ ok: true, on: body.on });
+    })
+  );
+
   /** Changes the timezone, at most once every 7 days, so a change can't buy an extra reading. */
   app.post(
     "/account/time-zone",

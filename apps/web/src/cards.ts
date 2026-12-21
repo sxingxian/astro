@@ -10,8 +10,9 @@ export function drawnNames(item: { cardNames: string[]; cards?: { id: string; re
 }
 
 /** A Journal item's spread name: one card, three pairs, an oracle reading, or a seasonal spread's own name. */
-export function spreadLabel(item: { spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own"; season?: { key: string } }, t: T): string {
+export function spreadLabel(item: { spread: "one" | "three" | "season" | "oracle_one" | "oracle_three" | "oracle_own" | "sao" | "mbs" | "paths"; season?: { key: string } }, t: T): string {
   if (item.spread === "season") return seasonName(kindOf(item.season?.key), t);
+  if (item.spread === "sao" || item.spread === "mbs" || item.spread === "paths") return t(`app.spreads.${item.spread}_title`);
   if (item.spread === "oracle_one" || item.spread === "oracle_three" || item.spread === "oracle_own") return t(`app.journal.${item.spread}`);
   return item.spread === "one" ? t("app.journal.one") : t("app.journal.three");
 }

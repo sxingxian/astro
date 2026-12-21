@@ -26,11 +26,12 @@ export async function drawnCards(db: AnyDb, sessionId: string, spread: "one" | "
     // Always the newest published meanings (one small read per step): a publish applies to the next step at once.
     liveSnapshot(db, "meanings", false, locale),
     // A seasonal spread is priced as Three pairs but its cards are one deck's, one per season position.
-    db.select({ season: schema.drawSession.season, deck: schema.drawSession.deck }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId))
+    db.select({ season: schema.drawSession.season, deck: schema.drawSession.deck, upright: sql<boolean | null>`(select not u.read_reversed from "user" u where u.id = ${schema.drawSession.userId})` }).from(schema.drawSession).where(eq(schema.drawSession.id, sessionId))
   ]);
   const picked = (stage: string) => {
     const d = decks.find((x) => x.stage === stage);
-    return (d?.picks ?? []).map((p) => ({ cardId: d!.order[p]!, reversed: d!.orientations[p] === "reversed" }));
+    // The person reads every card upright (professional reader plan, Part 5): the writer and readers do too.
+    return (d?.picks ?? []).map((p) => ({ cardId: d!.order[p]!, reversed: !session[0]?.upright && d!.orientations[p] === "reversed" }));
   };
   // An oracle reading (spec 2026-12-20 §11): Astro Oracle cards in their positions, or cards typed from the person's own oracle deck.
   if (session[0]?.deck === "astro_oracle") {

@@ -24,6 +24,7 @@ import { formatDate } from "@astro/copy/dates";
 import { GuidanceBlock, guidanceAt, shareGuidance } from "../guidance/GuidanceBlock";
 import { useOracle } from "../oracle";
 import { oracleName } from "@astro/cards";
+import { SPREAD_POSITIONS, isExtraSpread } from "@astro/draw";
 import { bondLine, SpreadNotes, TakeAway } from "../reading/SpreadNotes";
 import { CardDetails } from "../reading/CardDetails";
 
@@ -133,7 +134,7 @@ export default function ReadingPage() {
     return <Loading />;
   }
   if (reading.status !== "complete") {
-    go(reading.spread === "one" ? "/draw/one" : reading.spread === "oracle_one" ? "/draw/oracle-one" : reading.spread === "oracle_three" ? "/draw/oracle-three" : "/draw/three", { replace: true });
+    go(reading.spread === "one" ? "/draw/one" : reading.spread === "oracle_one" ? "/draw/oracle-one" : reading.spread === "oracle_three" ? "/draw/oracle-three" : isExtraSpread(reading.spread) ? `/draw/spread/${reading.spread}` : "/draw/three", { replace: true });
     return <Loading />;
   }
   if (marseilleDeck && !marseille) return <Loading />;
@@ -144,11 +145,14 @@ export default function ReadingPage() {
   // Astro Marseille's cards show its line art, Marseille numeral and French title over Astro's name (boards B3, B4).
   const face = (cardId: string) => deckFace(tr, reading.deck, cardId, marseille?.art);
 
-  const names: [string, string, string] = isOracle ? [tr("app.oracle.keep"), tr("app.oracle.release"), tr("app.oracle.embrace")] : [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
+  // Professional spreads (Part 5): their own positions, one card each.
+  const extra = isExtraSpread(reading.spread) ? reading.spread : null;
+  const extraNames = extra ? SPREAD_POSITIONS[extra].map((p) => tr(`app.spreads.${extra}_${p}` as "app.spreads.sao_situation")) : [];
+  const names: readonly string[] = extra ? extraNames : isOracle ? [tr("app.oracle.keep"), tr("app.oracle.release"), tr("app.oracle.embrace")] : [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
   const positions = sharePositions(reading, names, tr.locale);
   // Astro's meaning for each pair (or the one card), for the optional reading line on the image; an oracle card's
   // own message for the card of the day.
-  const shareLines = isOracle ? (reading.spread === "oracle_one" && oracle && reading.decks[0]?.cards[0] ? [oracle.meaning(reading.decks[0].cards[0].cardId).asAdvice] : []) : positions.map((p, i) => {
+  const shareLines = extra ? [] : isOracle ? (reading.spread === "oracle_one" && oracle && reading.decks[0]?.cards[0] ? [oracle.meaning(reading.decks[0].cards[0].cardId).asAdvice] : []) : positions.map((p, i) => {
     const [a, b] = p.cards.map((_, k) => {
       const c = reading.spread === "one" ? reading.decks[0]!.cards[0]! : reading.decks.find((d) => d.stage === (k ? "minors" : "majors"))!.cards[i]!;
       return describe(c.cardId, c.orientation, tr, meaningOf);
@@ -380,6 +384,65 @@ export default function ReadingPage() {
           </section>
           {guidanceBlock("advice")}
           <TakeAway question={t.meaning.reflect} lens={lens} signedIn={Boolean(user)} t={tr} />
+          {footer}
+        </article>
+        {phoneBar}
+        {shareSheet}
+      </>
+    );
+  }
+
+  if (extra) {
+    const positions = SPREAD_POSITIONS[extra];
+    const cards = (reading.decks[0]?.cards ?? []).map((c) => describe(c.cardId, c.orientation, tr, meaningOf));
+    if (cards.length !== positions.length) return <Failed error={new ApiError(404, "not_found")} />;
+    // The card whose question closes the reading: what helps, what feeds meaning, where you stand now.
+    const closing = cards[extra === "sao" ? 1 : extra === "mbs" ? 2 : 0]!;
+    return (
+      <>
+        <GlassBar back="/today" center={dayLabel(reading, tr)} end={<div className="glass glass-group"><a href={verifyHref} aria-label={tr("app.reading.verify_link")}>{Icon.shield}</a>{barShare}</div>} />
+        <SkipFlip label={tr("app.reading.skip")} />
+        <article data-page data-testid="spread-reading" className="flex flex-col gap-6 pb-28 lg:pb-0">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-2">
+              <p className="eyebrow">{tr("app.spreads.eyebrow", { name: tr(`app.spreads.${extra}_title`), date: dayLabel(reading, tr) })}</p>
+              <h1 className="m-0 font-display text-[28px] font-semibold leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr(`app.spreads.${extra}_title`)}</h1>
+              {sealLine}
+              {focusTag}
+            </div>
+            {deskRow}
+          </div>
+          <ol className={`reading-glow m-0 grid list-none gap-3 p-0 ${positions.length === 5 ? "grid-cols-5" : "grid-cols-3"} lg:max-w-[640px]`}>
+            {cards.map((c, i) => (
+              <li key={i} className="flex flex-col items-center gap-1.5 text-center">
+                <span className="eyebrow min-h-[2.5em] text-[10px] leading-tight">{names[i]}</span>
+                {/* Laid out at the small face's own size (92 × 150) so long names never wrap, then scaled to fit the row. */}
+                <span className={`relative block ${positions.length === 5 ? "h-[98px] w-[60px]" : "h-[124px] w-[76px]"}`}>
+                  <span className={`absolute left-0 top-0 origin-top-left ${positions.length === 5 ? "scale-[0.652]" : "scale-[0.826]"}`}>
+                    <FlipCard width={92} height={150} delay={i * 140}><CardFace locale={tr.locale} id={c.card.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <SpreadNotes cards={cards.map((c) => ({ cardId: c.card.id, reversed: c.reversed }))} mixed t={tr} />
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-5">
+            {cards.map((c, i) => {
+              const pos = positions[i]!;
+              return (
+                <section key={pos} aria-labelledby={`p-${pos}`} className="panel flex flex-col gap-2 p-5">
+                  <span className="eyebrow">{names[i]}</span>
+                  <h2 id={`p-${pos}`} className="m-0 font-display text-2xl font-medium leading-tight">{c.title}</h2>
+                  <p className="m-0 text-accent">{tr(`app.spreads.${extra}_${pos}_line` as "app.spreads.sao_situation_line")}</p>
+                  <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
+                  {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
+                  <CardDetails cardId={c.card.id} t={tr} marseille={marseilleDeck} />
+                </section>
+              );
+            })}
+          </div>
+          <TakeAway question={closing.meaning.reflect} lens={lens} signedIn={Boolean(user)} t={tr} />
+          <DeckTag deck={reading.deck} />
           {footer}
         </article>
         {phoneBar}
