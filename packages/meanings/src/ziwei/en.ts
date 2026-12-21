@@ -6,6 +6,7 @@ import { inPalaceEnA } from "./in-palace/en-a";
 import { pairsEn1 } from "./pairs/en-1";
 import { pairsEn2 } from "./pairs/en-2";
 import { pairsEn3 } from "./pairs/en-3";
+import { pairsEn4 } from "./pairs/en-4";
 import { timingEn } from "./timing-en";
 import type { ZiweiLibrary } from "./types";
 
@@ -226,7 +227,7 @@ export const ziweiEn: ZiweiLibrary = {
   ],
 
   inPalace: [...inPalaceEnA, ...inPalaceEnB, ...inPalaceEnC, ...inPalaceEnD],
-  pairs: [...pairsEn1, ...pairsEn2, ...pairsEn3],
+  pairs: [...pairsEn1, ...pairsEn2, ...pairsEn3, ...pairsEn4],
   timing: timingEn,
 
   labels: {

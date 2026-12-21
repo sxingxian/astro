@@ -70,6 +70,5 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.updated_moved": "我们已按照古典星曜表更新了你的命盘。依你的出生年份，天魁和天钺现在位于不同的宫位，部分星曜亮度也有调整。",
   "app.chart.updated_marks": "我们已按照古典星曜表更新了你的命盘，部分星曜亮度有所调整。",
   "app.chart.updated_ok": "知道了",
-  "app.chart.star_group": "你的星系",
-  "app.chart.star_group_borrowed": "{stars}（借对宫）"
+  "app.chart.star_group": "你的星系"
 };

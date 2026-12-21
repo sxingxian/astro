@@ -1829,7 +1829,7 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 - **An empty palace reads the stars it borrows from across the chart**, labelled as borrowed.
 - **Batch 1** covers 紫府, 紫相, 紫杀, 紫破, 紫贪 and 机阴 in all 12 palaces: 72 texts in English and 72 in 中文. The other 18 pairs follow in batches 2–4. Until then those palaces show each star's own meaning, as before.
 - **Editable** in Portal → Zi Wei library, keys `ziwei.pair.<pair>_<palace>.text`, with drafts, publish and history like the other meanings.
-- **New wording:** `app.chart.star_group`, `app.chart.star_group_borrowed`.
+- **New wording:** `app.chart.star_group` (`app.chart.star_group_borrowed` was dropped again in §77).
 
 **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. No migration, nothing to set.
 
@@ -1848,3 +1848,13 @@ Batch 2 adds 机巨, 机梁, 阳阴, 阳巨, 阳梁 and 武府 in all 12 palaces
 > **Why:** Part 2 of `claude/zi-wei-comprehensive-plan.md`, after §75. Merge after #168.
 
 Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces: 72 texts in English and 72 in 中文, editable in Portal → Zi Wei library. No migration, nothing to set.
+
+## 77. Zi Wei: star groups, batch 4 (all 24 pairs done)
+
+> **Why:** Part 2 of `claude/zi-wei-comprehensive-plan.md`, after §76. Merge after #169.
+
+- **Batch 4** adds 同梁, 廉府, 廉相, 廉杀, 廉破 and 廉贪 in all 12 palaces. **All 24 pairs are now written**: 288 texts in English and 288 in 中文, editable in Portal → Zi Wei library.
+- **An empty palace now shows only the star group's meaning.** The line naming the borrowed stars repeated the line above it, so it's gone, along with the wording key `app.chart.star_group_borrowed`.
+- No migration, nothing to set.
+
+**Check afterwards:** on **Chart**, tap an empty palace. "Your star group" shows the meaning of the stars it borrows.

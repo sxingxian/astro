@@ -24,8 +24,9 @@ describe("Zi Wei star groups (星系)", () => {
     expect(pairOf(["zi_wei", "tian_ji"])).toBeNull();
   });
 
-  it("covers each written pair in all 12 palaces, in key order, the same in both languages", () => {
-    expect(written).toEqual(STAR_PAIR_KEYS.slice(0, written.length));
+  it("covers all 24 pairs in all 12 palaces (288), in key order, the same in both languages", () => {
+    expect(written).toEqual(STAR_PAIR_KEYS);
+    expect(en.pairs).toHaveLength(288);
     const expected = written.flatMap((k) => PALACES.map((p) => `${k}/${p}`));
     expect(en.pairs.map((e) => `${e.pair}/${e.palace}`)).toEqual(expected);
     expect(zh.pairs.map((e) => `${e.pair}/${e.palace}`)).toEqual(expected);
@@ -76,5 +77,6 @@ describe("Zi Wei star groups (星系)", () => {
     expect(travel.pairText).toBe(starPairText(en, "zi_po", "travel")!.text);
     const health = starGroup(en, chart, "shen");
     expect([health.pair, health.borrowed]).toEqual(["tong_liang", true]);
+    expect(health.pairText).toBe(starPairText(en, "tong_liang", "health")!.text);
   });
 });

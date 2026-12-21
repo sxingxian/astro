@@ -1482,7 +1482,6 @@ export const app = {
   "app.chart.error_save": { group: "Zi Wei chart", label: "Couldn't save", where: "Birth details form", default: "Couldn't save your chart. Try again.", max: M },
   "app.chart.limit": { group: "Zi Wei chart", label: "Change limit", where: "Birth details form and chart ({date})", default: "You can change your birth details again on {date}.", max: M },
   "app.chart.star_group": { group: "Zi Wei chart", label: "Palace sheet: star group heading", where: "Chart, the picked palace", default: "Your star group · 星系", max: S },
-  "app.chart.star_group_borrowed": { group: "Zi Wei chart", label: "Palace sheet: borrowed star group", where: "Chart, an empty palace ({stars})", default: "{stars}, borrowed from across the chart", max: M },
   "app.chart.updated_moved": { group: "Zi Wei chart", label: "Chart updated note: stars moved", where: "Chart tab, once, for charts saved before 21 Dec 2026 where 天魁 and 天钺 moved", default: "We've updated your chart to match the classical star tables. For your birth year, 天魁 and 天钺 now sit in different palaces, and some brightness marks have changed.", max: L },
   "app.chart.updated_marks": { group: "Zi Wei chart", label: "Chart updated note: marks changed", where: "Chart tab, once, for charts saved before 21 Dec 2026 where a brightness mark changed", default: "We've updated your chart to match the classical star tables. Some brightness marks have changed.", max: L },
   "app.chart.updated_ok": { group: "Zi Wei chart", label: "Chart updated note: dismiss", where: "Chart tab", default: "Got it", max: S },
