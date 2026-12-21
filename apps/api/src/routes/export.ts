@@ -4,12 +4,13 @@ import { addCount } from "@astro/app-core/trust";
 import { listDays, listRecords, openProfile as openNumbers, readMarks, readProfileRow as readNumbersRow } from "@astro/app-core/numbers";
 import { localDay } from "@astro/draw";
 import { openProfile, readProfileRow } from "@astro/app-core/ziwei";
+import { listPeople } from "@astro/app-core/ziwei-people";
 import { entriesForExport } from "@astro/app-core/ziwei-journal";
 import { z } from "zod";
 import { who, type App } from "../context";
 import { fail, failure, mutation } from "../mutate";
 
-const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "ziwei_journal", "numbers", "passes"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
+const query = z.object({ part: z.enum(["account", "readings", "paid", "ziwei", "ziwei_journal", "ziwei_people", "numbers", "passes"]), cursor: z.string().max(200).optional(), private: z.literal("1").optional() });
 
 /** "Download my data" (Plan 5 Part 2): the app fetches pages and builds the file itself; nothing is stored here. */
 export function exportRoutes(app: App) {
@@ -25,6 +26,13 @@ export function exportRoutes(app: App) {
       if (q.data.part === "ziwei_journal") {
         c.header("cache-control", "no-store");
         return c.json({ rows: await entriesForExport(c.get("db")(), w.uid), next: null });
+      }
+      if (q.data.part === "ziwei_people") {
+        // Charts kept for other people (Part 6): name, relationship, birth details and chart, in plain JSON.
+        const key = c.get("env").ziweiKey;
+        const people = key ? await listPeople(c.get("db")(), key, w.uid, new Date(c.get("now")())) : [];
+        c.header("cache-control", "no-store");
+        return c.json({ rows: people.map((p) => ({ name: p.label, relation: p.relation, birth: p.birth, chart: p.chart, added: p.createdAt.slice(0, 10) })), next: null });
       }
       if (q.data.part === "ziwei") {
         // Zi Wei birth details and chart, in plain JSON: one row, or none.

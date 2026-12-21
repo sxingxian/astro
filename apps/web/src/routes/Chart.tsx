@@ -11,6 +11,7 @@ import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
 import { DailyInsight } from "../ziwei/DailyInsight";
 import { FullReading } from "../ziwei/FullReading";
+import { KeptCharts } from "../ziwei/KeptCharts";
 import { MonthReading } from "../ziwei/MonthReading";
 
 // Zi Wei Dou Shu, Part B (spec 2026-12-09 §5.1–5.2, boards Z1–Z4). This screen's chunk carries the engine; charts are
@@ -228,6 +229,7 @@ function AccountChart() {
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
       {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />
+      <KeptCharts />
       <Footer />
       <div className="flex page-narrow flex-col gap-3 border-t border-nebula pt-5">
         <div className="flex flex-wrap gap-2">

@@ -29,6 +29,7 @@ const NumbersDate = lazy(() => import("./routes/NumbersDate"));
 const NumbersHistory = lazy(() => import("./routes/NumbersHistory"));
 const ZiweiAsk = lazy(() => import("./routes/ZiweiAsk"));
 const ZiweiYear = lazy(() => import("./routes/ZiweiYear"));
+const ZiweiPerson = lazy(() => import("./routes/ZiweiPerson"));
 const ZiweiReading = lazy(() => import("./routes/ZiweiReading"));
 const ZiweiEntry = lazy(() => import("./routes/ZiweiEntry"));
 const Journal = lazy(() => import("./routes/Journal"));
@@ -209,6 +210,8 @@ export const router = createBrowserRouter([
           { path: "/numbers", element: <Numbers />, handle: { tab: "numbers" } satisfies Screen },
           { path: "/numbers/date", element: <NumbersDate />, handle: { tab: "numbers", back: () => "/numbers", title: "app.numbers.date_title" } satisfies Screen },
           { path: "/numbers/history", element: <NumbersHistory />, handle: { tab: "numbers", back: () => "/numbers", title: "app.numbers.history_title" } satisfies Screen },
+          { path: "/chart/people/new", element: <ZiweiPerson />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.people_new_title" } satisfies Screen },
+          { path: "/chart/people/:id", element: <ZiweiPerson />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.people_meta" } satisfies Screen },
           { path: "/chart/year", element: <ZiweiYear />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.year_meta" } satisfies Screen },
           { path: "/chart/ask", element: <ZiweiAsk />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.ask_meta" } satisfies Screen },
           { path: "/chart/reading/:id", element: <ZiweiReading />, handle: { tab: "chart", back: () => "/chart", title: "app.chart.reading_meta" } satisfies Screen },
