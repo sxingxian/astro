@@ -1,10 +1,10 @@
-import { AUX_STARS, BRANCHES, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace, type StarPair } from "@astro/ziwei";
+import { AUX_STARS, BRANCHES, BRIGHTNESS, BUREAUS, MAIN_STARS, MUTAGENS, PALACES, type AuxStar, type MainStar, type Mutagen, type Palace, type PatternKey, type StarPair } from "@astro/ziwei";
 import { ziweiEn } from "./en";
-import { POLARITIES, type AuxStarText, type Glosses, type MainStarText, type MutagenText, type PalaceText, type StarInPalaceText, type StarPairText, type ZiweiLibrary } from "./types";
+import { POLARITIES, type AuxStarText, type Glosses, type MainStarText, type MutagenText, type PalaceText, type PatternText, type StarInPalaceText, type StarPairText, type ZiweiLibrary } from "./types";
 import { ziweiZh } from "./zh";
 
 export { POLARITIES } from "./types";
-export type { AuxStarText, Glosses, Labels, Polarity, MainStarText, MutagenText, PalaceText, StarInPalaceText, StarPairText, TimingTexts, ZiweiLibrary } from "./types";
+export type { AuxStarText, Glosses, Labels, Polarity, MainStarText, MutagenText, PalaceText, PatternText, StarInPalaceText, StarPairText, TimingTexts, ZiweiLibrary } from "./types";
 export { dailyReading, monthlyReading, palaceStarsLine, starGroup, type ReadingLine, type StarGroup, type TimingReading } from "./compose";
 
 /**
@@ -50,6 +50,10 @@ export const ZIWEI_FIELDS: readonly ZiweiField[] = [
   ]),
   ...ziweiEn.inPalace.map((e) => ({ key: k("in", `${e.star}_${e.palace}`, "text"), label: `${e.star} in ${e.palace}`, max: 700 })),
   ...ziweiEn.pairs.map((e) => ({ key: k("pair", `${e.pair}_${e.palace}`, "text"), label: `star group ${e.pair} in ${e.palace}`, max: 700 })),
+  ...ziweiEn.patterns.flatMap((e) => [
+    { key: k("pattern", e.pattern, "name"), label: `pattern ${e.pattern}: name`, max: 80 },
+    { key: k("pattern", e.pattern, "text"), label: `pattern ${e.pattern}: meaning`, max: 700 }
+  ]),
   ...MUTAGENS.flatMap((m) => PALACES.map((p) => ({ key: k("mut", `${m}_${p}`, "text"), label: `${m} in ${p}`, max: 500 }))),
   ...PALACES.map((p) => ({ key: k("month", p, "text"), label: `month in ${p}: focus`, max: 400 })),
   ...PALACES.map((p) => ({ key: k("day", p, "text"), label: `day in ${p}: lean on`, max: 300 })),
@@ -90,6 +94,7 @@ export function ziweiWith(locale: "en" | "zh", overrides: Readonly<Record<string
     mutagens: lib.mutagens.map((m) => ({ ...m, name: o("mutagen", m.mutagen, "name") ?? m.name, about: o("mutagen", m.mutagen, "about") ?? m.about })),
     inPalace: lib.inPalace.map((e) => ({ ...e, text: o("in", `${e.star}_${e.palace}`, "text") ?? e.text })),
     pairs: lib.pairs.map((e) => ({ ...e, text: o("pair", `${e.pair}_${e.palace}`, "text") ?? e.text })),
+    patterns: lib.patterns.map((e) => ({ ...e, name: o("pattern", e.pattern, "name") ?? e.name, text: o("pattern", e.pattern, "text") ?? e.text })),
     timing: {
       mutagenInPalace: Object.fromEntries(
         MUTAGENS.map((m) => [m, Object.fromEntries(PALACES.map((p) => [p, o("mut", `${m}_${p}`, "text") ?? lib.timing.mutagenInPalace[m][p]]))])
@@ -115,5 +120,7 @@ export const auxStarText = (lib: ZiweiLibrary, s: AuxStar): AuxStarText => lib.a
 export const mutagenText = (lib: ZiweiLibrary, m: Mutagen): MutagenText => lib.mutagens.find((x) => x.mutagen === m)!;
 /** A star group's meaning in a palace, if written. */
 export const starPairText = (lib: ZiweiLibrary, pair: StarPair, p: Palace): StarPairText | undefined => lib.pairs.find((x) => x.pair === pair && x.palace === p);
+/** A pattern's name and meaning. */
+export const patternText = (lib: ZiweiLibrary, key: PatternKey): PatternText => lib.patterns.find((x) => x.pattern === key)!;
 /** A main star's meaning in a palace. */
 export const starInPalaceText = (lib: ZiweiLibrary, s: MainStar, p: Palace): StarInPalaceText | undefined => lib.inPalace.find((x) => x.star === s && x.palace === p);

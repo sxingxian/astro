@@ -10,3 +10,4 @@ export * from "./flying.ts";
 export * from "./bazi.ts";
 export * from "./brightness.ts";
 export * from "./reference.ts";
+export * from "./patterns.ts";

@@ -1828,33 +1828,48 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 - **A palace with two main stars is now read as one star group.** For example, 紫微 with 破军 in Travel gets its own meaning under "Your star group", in place of the two separate meanings.
 - **An empty palace reads the stars it borrows from across the chart**, labelled as borrowed.
 - **Batch 1** covers 紫府, 紫相, 紫杀, 紫破, 紫贪 and 机阴 in all 12 palaces: 72 texts in English and 72 in 中文. The other 18 pairs follow in batches 2–4. Until then those palaces show each star's own meaning, as before.
-- **Editable** in Portal → Zi Wei library, keys `ziwei.pair.<pair>_<palace>.text`, with drafts, publish and history like the other meanings.
+- **Editable later:** they're Zi Wei library keys `ziwei.pair.<pair>_<palace>.text`, which the portal can edit once its Zi Wei library page is built (with the admin rebuild, like the glosses in §64). Until then the wording ships in code.
 - **New wording:** `app.chart.star_group` (`app.chart.star_group_borrowed` was dropped again in §77).
 
 **After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. No migration, nothing to set.
 
 **Check afterwards:** open **Chart**, then tap a palace with two main stars (Detailed or Simple). "Your star group" shows the pair's meaning.
 
-**Owner review (when convenient):** read the new texts in Portal → Zi Wei library, and edit any wording.
+**Owner review (when convenient):** read the texts in the app (Chart → tap a palace with two main stars), and send Claude any wording to change.
 
 ## 75. Zi Wei: star groups, batch 2
 
 > **Why:** Part 2 of `claude/zi-wei-comprehensive-plan.md`, after §74. Merge after #167.
 
-Batch 2 adds 机巨, 机梁, 阳阴, 阳巨, 阳梁 and 武府 in all 12 palaces: 72 texts in English and 72 in 中文, editable in Portal → Zi Wei library. No migration, nothing to set. Wait for **astro-api: Success** after the merge.
+Batch 2 adds 机巨, 机梁, 阳阴, 阳巨, 阳梁 and 武府 in all 12 palaces: 72 texts in English and 72 in 中文. No migration, nothing to set. Wait for **astro-api: Success** after the merge.
 
 ## 76. Zi Wei: star groups, batch 3
 
 > **Why:** Part 2 of `claude/zi-wei-comprehensive-plan.md`, after §75. Merge after #168.
 
-Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces: 72 texts in English and 72 in 中文, editable in Portal → Zi Wei library. No migration, nothing to set.
+Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces: 72 texts in English and 72 in 中文. No migration, nothing to set.
 
 ## 77. Zi Wei: star groups, batch 4 (all 24 pairs done)
 
 > **Why:** Part 2 of `claude/zi-wei-comprehensive-plan.md`, after §76. Merge after #169.
 
-- **Batch 4** adds 同梁, 廉府, 廉相, 廉杀, 廉破 and 廉贪 in all 12 palaces. **All 24 pairs are now written**: 288 texts in English and 288 in 中文, editable in Portal → Zi Wei library.
+- **Batch 4** adds 同梁, 廉府, 廉相, 廉杀, 廉破 and 廉贪 in all 12 palaces. **All 24 pairs are now written**: 288 texts in English and 288 in 中文.
 - **An empty palace now shows only the star group's meaning.** The line naming the borrowed stars repeated the line above it, so it's gone, along with the wording key `app.chart.star_group_borrowed`.
 - No migration, nothing to set.
 
 **Check afterwards:** on **Chart**, tap an empty palace. "Your star group" shows the meaning of the stars it borrows.
+
+## 78. Zi Wei: patterns (格局)
+
+> **Why:** owner, 21 Dec: "Build all", Part 3 of `claude/zi-wei-comprehensive-plan.md` (board R2). Merge after #170.
+
+- **The Chart tab gains "Patterns in your chart · 格局"**, under the chart in both Simple and Detailed. It lists the classic patterns found in your chart, such as 紫府同宫, 府相朝垣, 机月同梁, 禄马交驰 or 命无正曜.
+- **40 patterns:** 30 favourable and 10 "worth knowing". The rules follow 《紫微斗数全书》 and the common 格局 catalogues, and they're written in `packages/ziwei/src/patterns.ts`, with a comment wherever schools differ.
+- **Strength:** a favourable pattern says "Holds in full", or "Softened by 火星 in 寅" when a harsh star (擎羊 陀罗 火星 铃星 地空 地劫) or 化忌 sits inside its palaces. "Worth knowing" patterns are written as what to watch and how to work with it, never as doom.
+- **Tapping a pattern lights its palaces** on the chart, with a green ring, and brings the chart into view on a phone.
+- **On average a chart has about 2 patterns; about 1 in 8 has none**, and then the section says that's common and nothing bad.
+- **The words** (40 names and meanings, English and 中文) are Zi Wei library keys `ziwei.pattern.<key>.name` / `.text`, editable once the portal's Zi Wei library page is built.
+- **New wording:** `app.chart.patterns_title`, `patterns_intro`, `patterns_none`, `pattern_favourable`, `pattern_worth`, `pattern_full`, `pattern_softened`, `pattern_how`.
+- Everything is worked out in the browser from the saved chart. Nothing new is stored or sent, no migration, nothing to set.
+
+**Check afterwards:** open **Chart** and scroll below the chart. Tap a pattern: its palaces get a green ring. Tap it again to clear.

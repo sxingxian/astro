@@ -70,5 +70,13 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.updated_moved": "我们已按照古典星曜表更新了你的命盘。依你的出生年份，天魁和天钺现在位于不同的宫位，部分星曜亮度也有调整。",
   "app.chart.updated_marks": "我们已按照古典星曜表更新了你的命盘，部分星曜亮度有所调整。",
   "app.chart.updated_ok": "知道了",
-  "app.chart.star_group": "你的星系"
+  "app.chart.star_group": "你的星系",
+  "app.chart.patterns_title": "你命盘中的格局",
+  "app.chart.patterns_intro": "在你命盘中找到的经典格局，以及每个格局的完整程度。点一下，就会在命盘上标出它的宫位。",
+  "app.chart.patterns_none": "这张命盘没有特别突出的经典格局。这很常见，也不代表不好：你的各宫与星系就是解读的重点。",
+  "app.chart.pattern_favourable": "吉格",
+  "app.chart.pattern_worth": "值得留意",
+  "app.chart.pattern_full": "格局完整：它的宫位中没有煞星。",
+  "app.chart.pattern_softened": "受{stars}影响而减弱：好处仍在，需要多花些力气。",
+  "app.chart.pattern_how": "每个格局都按古书的条件判断。吉格的宫位中若有擎羊、陀罗、火星、铃星、地空、地劫或化忌，格局就会减弱。格局说的是倾向，从来不是注定。"
 };
