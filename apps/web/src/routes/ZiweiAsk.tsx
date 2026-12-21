@@ -126,7 +126,7 @@ export default function ZiweiAsk() {
               on={byReader}
               disabled={options.reader.state === "paused"}
               onSelect={() => (setKind("reader"), setRefused(null), setFailed(null))}
-              title={t("app.ask.reader_title")}
+              title={t("app.chart.ask_reader_title")}
               aside={options.reader.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours: String(options.reader.deadlineHours) })}
             >
               {byReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ziwei_reader.ask_reader_text")}</span> : null}
