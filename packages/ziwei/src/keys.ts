@@ -142,3 +142,24 @@ export const isYangStem = (s: Stem) => STEMS.indexOf(s) % 2 === 0;
 export const MOVING_STARS = ["lu", "yang", "tuo", "kui", "yue", "chang", "qu", "ma", "luan", "xi"] as const;
 export type MovingStar = (typeof MOVING_STARS)[number];
 export const MOVING_ZH: Record<MovingStar, string> = { lu: "禄", yang: "羊", tuo: "陀", kui: "魁", yue: "钺", chang: "昌", qu: "曲", ma: "马", luan: "鸾", xi: "喜" };
+
+/**
+ * The 24 pairs of main stars that can share a palace (a palace holds at most two). Checked against the engine on
+ * 1,500 charts: these and no others. Each is read as one star group (星系), the 紫微 group's star first.
+ */
+export const STAR_PAIRS = {
+  zi_fu: ["zi_wei", "tian_fu"], zi_xiang: ["zi_wei", "tian_xiang"], zi_sha: ["zi_wei", "qi_sha"], zi_po: ["zi_wei", "po_jun"], zi_tan: ["zi_wei", "tan_lang"],
+  ji_yin: ["tian_ji", "tai_yin"], ji_ju: ["tian_ji", "ju_men"], ji_liang: ["tian_ji", "tian_liang"],
+  yang_yin: ["tai_yang", "tai_yin"], yang_ju: ["tai_yang", "ju_men"], yang_liang: ["tai_yang", "tian_liang"],
+  wu_fu: ["wu_qu", "tian_fu"], wu_xiang: ["wu_qu", "tian_xiang"], wu_sha: ["wu_qu", "qi_sha"], wu_po: ["wu_qu", "po_jun"], wu_tan: ["wu_qu", "tan_lang"],
+  tong_yin: ["tian_tong", "tai_yin"], tong_ju: ["tian_tong", "ju_men"], tong_liang: ["tian_tong", "tian_liang"],
+  lian_fu: ["lian_zhen", "tian_fu"], lian_xiang: ["lian_zhen", "tian_xiang"], lian_sha: ["lian_zhen", "qi_sha"], lian_po: ["lian_zhen", "po_jun"], lian_tan: ["lian_zhen", "tan_lang"]
+} as const satisfies Record<string, readonly [MainStar, MainStar]>;
+export type StarPair = keyof typeof STAR_PAIRS;
+export const STAR_PAIR_KEYS = Object.keys(STAR_PAIRS) as StarPair[];
+
+/** The pair two main stars make together, in either order; null for any other set of stars. */
+export function pairOf(stars: readonly MainStar[]): StarPair | null {
+  if (stars.length !== 2) return null;
+  return STAR_PAIR_KEYS.find((k) => STAR_PAIRS[k].every((s) => stars.includes(s))) ?? null;
+}

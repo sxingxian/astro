@@ -1820,3 +1820,19 @@ Nothing to switch on: Both appears wherever guidance cards are offered (**Portal
 **Check afterwards:**
 1. Open **Chart → Detailed**. 左辅, 右弼, 禄存 and the other helpful stars now show a small brightness mark.
 2. If you have a chart for someone born in a 辛 year, open it once: the note appears, then doesn't come back after **Got it** and a reload.
+
+## 74. Zi Wei: star groups (星系), batch 1
+
+> **Why:** owner, 21 Dec: "Build all", Part 2 of `claude/zi-wei-comprehensive-plan.md` (board R1).
+
+- **A palace with two main stars is now read as one star group.** For example, 紫微 with 破军 in Travel gets its own meaning under "Your star group", in place of the two separate meanings.
+- **An empty palace reads the stars it borrows from across the chart**, labelled as borrowed.
+- **Batch 1** covers 紫府, 紫相, 紫杀, 紫破, 紫贪 and 机阴 in all 12 palaces: 72 texts in English and 72 in 中文. The other 18 pairs follow in batches 2–4. Until then those palaces show each star's own meaning, as before.
+- **Editable** in Portal → Zi Wei library, keys `ziwei.pair.<pair>_<palace>.text`, with drafts, publish and history like the other meanings.
+- **New wording:** `app.chart.star_group`, `app.chart.star_group_borrowed`.
+
+**After the merge (about 5 minutes):** wait until **astro-api** shows **Success**. No migration, nothing to set.
+
+**Check afterwards:** open **Chart**, then tap a palace with two main stars (Detailed or Simple). "Your star group" shows the pair's meaning.
+
+**Owner review (when convenient):** read the new texts in Portal → Zi Wei library, and edit any wording.
