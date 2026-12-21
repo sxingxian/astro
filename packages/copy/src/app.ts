@@ -1753,6 +1753,7 @@ export const app = {
   "app.chart.ask_eyebrow": { group: "Zi Wei chart", label: "Zi Wei Ask: label", where: "Zi Wei reading form", default: "Ask · 紫微斗数", max: S },
   "app.chart.ask_title": { group: "Zi Wei chart", label: "Zi Wei Ask: title", where: "Zi Wei reading form", default: "A Zi Wei reading", max: S },
   "app.chart.ask_what": { group: "Zi Wei chart", label: "What should it read?", where: "Zi Wei reading form", default: "What should it read?", max: S },
+  "app.chart.ask_reader_title": { group: "Zi Wei chart", label: "Real reader: title", where: "Zi Wei reading form, second option", default: "A Zi Wei reader", max: S },
   "app.chart.scope_decade": { group: "Zi Wei chart", label: "Scope: decade", where: "Zi Wei reading form", default: "Decade", max: 20 },
   "app.chart.scope_year": { group: "Zi Wei chart", label: "Scope: this year", where: "Zi Wei reading form", default: "This year", max: 20 },
   "app.chart.scope_question": { group: "Zi Wei chart", label: "Scope: a question", where: "Zi Wei reading form", default: "A question", max: 20 },
