@@ -1,6 +1,6 @@
 "use client";
 
-import { DATE_LAYERS, PATTERN_METHODS, PERSONAL_LAYERS, POINT_MAX, POINT_MIN, SOUND_DIGITS, dateNumbers, parseYmd, patternNumbers, personalNumbers, personalWeights, type CalculateAs, type DatePoints, type PatternMethod, type PersonalPoints, type PersonalResult } from "@astro/numbers";
+import { DATE_LAYERS, PATTERN_METHODS, PATTERN_POINTS, PATTERN_STARTS, PERSONAL_LAYERS, POINT_MAX, POINT_MIN, SOUND_DIGITS, dateNumbers, parseYmd, patternNumbers, personalNumbers, personalWeights, type CalculateAs, type DatePoints, type PatternMethod, type PatternStart, type PersonalPoints, type PersonalResult } from "@astro/numbers";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FormError } from "../FormError";
@@ -24,15 +24,16 @@ const PERSONAL_LABEL: Record<(typeof PERSONAL_LAYERS)[number], string> = {
   dayClashesKua: "Day element clashes with it",
   loShuMissing: "Lo Shu missing",
   taste: "Your taste: most points a person's marks give a digit (0–5; 0 = off)",
-  patternHeart: "Today's heart (12-digit triangle, 0–5)",
-  patternMirror: "Mirror of the heart (+5, 0–5)",
-  patternOpposite: "Opposite of the heart (9 −, 0–5)",
+  patternTriangle12: "12-digit triangle (0–5)",
+  patternMirror: "+5 mirror of today (0–5)",
+  patternComplement: "9-complement of today (0–5)",
+  patternTriangleHeart: "Triangle heart of today (0–5)",
   patternLearn: "Learning: most a person's marks move a method (0–5; 0 = off)"
 };
 /** Points that can't go below 0. */
-const ZERO_UP = new Set(["taste", "patternHeart", "patternMirror", "patternOpposite", "patternLearn"]);
-const METHOD_LABEL: Record<PatternMethod, string> = { heart: "Heart", mirror: "Mirror", opposite: "Opposite" };
-const METHOD_KEY = { heart: "patternHeart", mirror: "patternMirror", opposite: "patternOpposite" } as const;
+const ZERO_UP = new Set(["taste", ...Object.values(PATTERN_POINTS), "patternLearn"]);
+const METHOD_LABEL: Record<PatternMethod, string> = { triangle12: "12-digit triangle", mirror: "+5 mirror", complement: "9-complement", triangleHeart: "Triangle heart" };
+const START_LABEL: Record<PatternStart, string> = { birthDayMonth: "Birth day and month", birthYear: "Birth year", today: "Today's day and month" };
 const DATE_LABEL: Record<(typeof DATE_LAYERS)[number], string> = {
   universalDay: "Universal Day",
   weekdayPlanet: "Weekday planet",
@@ -101,8 +102,7 @@ function PointsTable({ set, live, draft, onChange }: { set: Set; live: VersionVi
   );
 }
 
-/** Live and draft side by side for one test profile and date. Worked out in this browser; nothing is saved. */
-/** How the test profile's pattern numbers are worked out. People never see this; their reasons say "Today's pattern". */
+/** How the test profile's pattern numbers are worked out, as on the owner's methods sheet. People never see this. */
 function Workings({ birth, day, live, draft }: { birth: string; day: string; live?: PersonalResult; draft?: PersonalResult | null }) {
   const b = parseYmd(birth);
   const d = parseYmd(day);
@@ -113,31 +113,60 @@ function Workings({ birth, day, live, draft }: { birth: string; day: string; liv
     return i >= 0 ? i + 1 : null;
   };
   const where = (v: string) => [rank(live, v) && `#${rank(live, v)} live`, rank(draft, v) && `#${rank(draft, v)} in draft`].filter(Boolean).join(" · ");
+  const num = (v: string, bonus: boolean) => (
+    <>
+      <span className={bonus ? "" : "text-muted"}>{v}</span>
+      {bonus && where(v) ? <span className="ml-2 font-sans text-xs text-accent">{where(v)}</span> : null}
+    </>
+  );
+  const tri = (rows: number[][], label: string) => (
+    <pre aria-label={label} className="m-0 inline-block text-center font-mono text-xs leading-relaxed text-haze">
+      {rows.map((r) => r.join(" ")).join("\n")}
+    </pre>
+  );
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-[rgba(140,178,255,0.16)] p-3">
       <h3 className="m-0 text-sm font-semibold">Pattern workings · {birth} · {day}</h3>
-      <pre aria-label="The 12 digits folded to 4: each row adds neighbouring digits and keeps the last digit" className="m-0 overflow-x-auto text-center font-mono text-xs leading-relaxed text-haze">
-        {p.rows.map((r) => r.join(" ")).join("\n")}
-      </pre>
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-        {(
-          [
-            ["Today's heart (birth date + today, folded)", p.heart],
-            ["Mirror (+5 to each digit)", p.mirror],
-            ["Opposite (each digit from 9)", p.opposite],
-            ["Birth number (birth date folded; no bonus)", p.birth]
-          ] as const
-        ).map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-haze">{k}</dt>
-            <dd className="m-0 font-mono">
-              <span>{v}</span>
-              {where(v) ? <span className="ml-2 font-sans text-xs text-accent">{where(v)}</span> : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="m-0 text-xs text-muted">People never see these workings. When one of these numbers reaches their top 5, its reasons say only &ldquo;One of today&apos;s pattern numbers&rdquo;.</p>
+      <p className="m-0 text-xs text-muted">The methods sheet starts from a draw&apos;s 1st, 2nd and 3rd prizes. Astro starts from the person&apos;s own dates instead. Only today&apos;s numbers and the 12-digit triangle get points; the birth ones never change, so they get none.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-2 font-normal">Starts from</th>
+              <th className="py-2 font-normal">Triangle</th>
+              <th className="py-2 font-normal">{METHOD_LABEL.mirror}</th>
+              <th className="py-2 font-normal">{METHOD_LABEL.complement}</th>
+              <th className="py-2 font-normal">{METHOD_LABEL.triangleHeart}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PATTERN_STARTS.map((k) => {
+              const s = p.starts[k];
+              const bonus = k === "today";
+              return (
+                <tr key={k} className="border-t border-[rgba(140,178,255,0.12)] align-top">
+                  <td className="py-2">
+                    <span className="block">{START_LABEL[k]}</span>
+                    <span className="font-mono">{s.value}</span>
+                    <span className="block text-xs text-muted">{bonus ? "Gets points" : "Same for life · no points"}</span>
+                  </td>
+                  <td className="py-2">{tri(s.rows, `${START_LABEL[k]} ${s.value} as a triangle: each row adds neighbouring digits and keeps the last digit`)}</td>
+                  <td className="py-2 font-mono">{num(s.mirror, bonus)}</td>
+                  <td className="py-2 font-mono">{num(s.complement, bonus)}</td>
+                  <td className="py-2 font-mono">{num(s.triangleHeart, bonus)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-col gap-1">
+        <p className="m-0 text-sm">
+          {METHOD_LABEL.triangle12}: the three in a row, folded to 4 · <span className="font-mono">{num(p.triangle12, true)}</span>
+        </p>
+        {tri(p.rows, "The 12 digits folded to 4: each row adds neighbouring digits and keeps the last digit")}
+      </div>
+      <p className="m-0 text-xs text-muted">The heart is the middle digit of a triangle&apos;s second row, both digits of its third row, then its tip. People never see these workings. When one of these numbers reaches their top 5, its reasons say only &ldquo;One of today&apos;s pattern numbers&rdquo;.</p>
     </div>
   );
 }
@@ -150,7 +179,7 @@ function suggest(weeks: MethodWeek[], live: PersonalPoints): Record<PatternMetho
       const rows = weeks.filter((w) => w.method === m && w.week >= from);
       const sum = (k: "shown" | "yes" | "no") => rows.reduce((a, r) => a + r[k], 0);
       const [shown, yes, no] = [sum("shown"), sum("yes"), sum("no")];
-      const now = live[METHOD_KEY[m]];
+      const now = live[PATTERN_POINTS[m]];
       // shortcut: fixed thresholds (30 showings, 20 marks, a 0.3 lean); tune once real counts come in.
       const lean = yes + no >= 20 ? (yes - no) / (yes + no) : 0;
       const next = shown < 30 || yes + no < 20 ? null : Math.max(0, Math.min(POINT_MAX, now + (lean >= 0.3 ? 1 : lean <= -0.3 ? -1 : 0)));
@@ -200,6 +229,7 @@ function MethodWeeks({ weeks, live, onCopy, busy }: { weeks: MethodWeek[]; live:
   );
 }
 
+/** Live and draft side by side for one test profile and date. Worked out in this browser; nothing is saved. */
 function Preview({ live, draft }: { live: VersionView; draft: { personal: PersonalPoints; date: DatePoints } | null }) {
   const [birth, setBirth] = useState("1990-05-14");
   const [calculateAs, setCalculateAs] = useState<CalculateAs>("male");
@@ -324,7 +354,7 @@ export function NumbersClient({ initial, on, weeks }: { initial: WeightsState; o
 
       <Preview live={state.live} draft={points} />
 
-      <MethodWeeks weeks={weeks} live={state.live.personal} busy={busy} onCopy={(next) => setDraft((d) => ({ ...d, personal: { ...d.personal, ...Object.fromEntries(Object.entries(next).map(([m, v]) => [METHOD_KEY[m as PatternMethod], String(v)])) } }))} />
+      <MethodWeeks weeks={weeks} live={state.live.personal} busy={busy} onCopy={(next) => setDraft((d) => ({ ...d, personal: { ...d.personal, ...Object.fromEntries(Object.entries(next).map(([m, v]) => [PATTERN_POINTS[m as PatternMethod], String(v)])) } }))} />
 
       <section className="panel flex flex-col gap-3 p-5" aria-labelledby="hist-h">
         <h2 id="hist-h" className="m-0 text-base font-semibold">History</h2>

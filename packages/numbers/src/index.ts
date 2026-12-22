@@ -30,7 +30,7 @@ import {
 } from "./scores.ts";
 
 export { expressionNumber } from "./numerology.ts";
-export { fold, patternNumbers, PATTERN_METHODS, type PatternMethod, type Patterns } from "./patterns.ts";
+export { fold, LEGACY_METHODS, patternNumbers, patternsFrom, PATTERN_METHODS, PATTERN_STARTS, startNumbers, type PatternMethod, type Patterns, type PatternStart, type PatternStartNumbers } from "./patterns.ts";
 export { kuaNumber, type CalculateAs, type Element } from "./fengshui.ts";
 export { parseYmd, formatYmd, lunarYear, MIN_YEAR, MAX_YEAR, type Ymd } from "./calendar.ts";
 export {
@@ -136,7 +136,7 @@ function checkTaste(t: readonly number[] | undefined): readonly number[] | undef
   return t;
 }
 
-const LEARN_KEY: Record<PatternMethod, "patternHeart" | "patternMirror" | "patternOpposite"> = { heart: "patternHeart", mirror: "patternMirror", opposite: "patternOpposite" };
+export const PATTERN_POINTS = { triangle12: "patternTriangle12", mirror: "patternMirror", complement: "patternComplement", triangleHeart: "patternTriangleHeart" } as const satisfies Record<PatternMethod, keyof PersonalWeights>;
 
 /** value → bonus for today's pattern numbers (when two methods give the same number, the bigger bonus). */
 function patternBonus(birth: Ymd, day: Ymd, w: PersonalWeights, learn?: Partial<Record<PatternMethod, number>>): Map<number, number> {
@@ -145,7 +145,7 @@ function patternBonus(birth: Ymd, day: Ymd, w: PersonalWeights, learn?: Partial<
   for (const m of PATTERN_METHODS) {
     const l = learn?.[m] ?? 0;
     if (!Number.isInteger(l) || Math.abs(l) > 100) throw new RangeError("learn must be whole numbers");
-    const pts = Math.max(0, w[LEARN_KEY[m]] + Math.max(-w.patternLearn, Math.min(w.patternLearn, l)));
+    const pts = Math.max(0, w[PATTERN_POINTS[m]] + Math.max(-w.patternLearn, Math.min(w.patternLearn, l)));
     const n = Number(p[m]);
     if (pts > (out.get(n) ?? 0)) out.set(n, pts);
   }

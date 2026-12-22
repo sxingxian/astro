@@ -135,7 +135,9 @@ export function numbersRoutes(app: App) {
       if (mask === null) return fail(c, 409, "no_day");
       // A mark on one of today's pattern numbers also teaches that method, for this person and in the weekly counts.
       const profile = await openProfile(env.numbersKey!, user.uid, row.sealed);
-      const methods = body.format === "four" ? methodsOf(patternNumbers(parseYmd(profile.birth)!, parseYmd(today)!), day!.fourDigit[body.rank - 1]!.value) : 0;
+      // Only a pick that got a pattern bonus counts (a day kept before the methods changed may hold another method's number).
+      const pick = body.format === "four" ? day!.fourDigit[body.rank - 1]! : null;
+      const methods = pick?.pattern ? methodsOf(patternNumbers(parseYmd(profile.birth)!, parseYmd(today)!), pick.value) : 0;
       const { marks, before } = await writeMark(db, env.numbersKey!, user.uid, today, body.format, body.rank, body.vote, mask, methods);
       await recordMark(db, env.numbersKey!, user.uid, today, methods, body.vote, before);
       const on = marksOn(marks, today);

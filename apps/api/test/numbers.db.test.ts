@@ -264,7 +264,7 @@ describe("Feels right / Not for me", () => {
 });
 
 describe("pattern numbers: daily record, learning and weekly counts", () => {
-  // On 2 Jan 2027 this birth date's heart, 9686, ranks first (a whole-number bonus of 2 by default).
+  // On 2 Jan 2027 this birth date's 12-digit triangle, 9686, ranks first (a whole-number bonus of 2 by default).
   const JAN2 = Date.parse("2027-01-02T04:00:00Z");
   const weeks = () => admin`select week_start::text as week, method, shown, yes, no from numbers_method_week order by method`;
 
@@ -280,25 +280,25 @@ describe("pattern numbers: daily record, learning and weekly counts", () => {
       const [row] = await admin`select sealed from numbers_record where user_id = ${p.uid} and local_date = '2027-01-02'`;
       expect(row).toBeDefined();
       expect(Buffer.from(row!.sealed as Uint8Array).toString("latin1")).not.toContain("9686");
-      expect(await weeks()).toEqual([{ week: "2026-12-28", method: "heart", shown: 1, yes: 0, no: 0 }]);
+      expect(await weeks()).toEqual([{ week: "2026-12-28", method: "triangle12", shown: 1, yes: 0, no: 0 }]);
 
-      // The pass holder marks the heart (rank 1): the record, the counts and their learning follow; taking it back undoes it.
+      // The pass holder marks the 12-digit triangle (rank 1): the record, the counts and their learning follow; taking it back undoes it.
       await admin`insert into daily_pass (user_id, days, status, currency, amount_minor, stripe_mode, time_zone, starts_on, ends_on, paid_at) values (${p.uid}, 30, 'paid', 'sgd', 900, 'live', 'Asia/Singapore', '2026-12-20', '2027-01-18', now())`;
       const day = await json(await call("GET", "/api/numbers/today/full", p.cookie));
       const rank = day.fourDigit.findIndex((x: { value: string }) => x.value === "9686") + 1;
       expect(rank).toBeGreaterThan(0);
       expect(day.fourDigit[rank - 1].pattern).toBe(2);
-      expect(JSON.stringify(day)).not.toMatch(/heart|mirror|opposite/); // no workings in what the app gets
+      expect(JSON.stringify(day)).not.toMatch(/triangle|heart|mirror|complement/); // no workings in what the app gets
       await call("POST", "/api/numbers/mark", p.cookie, { format: "four", rank, vote: -1 });
       await call("POST", "/api/numbers/mark", p.cookie, { format: "four", rank, vote: 1 });
-      expect(await weeks()).toEqual([{ week: "2026-12-28", method: "heart", shown: 1, yes: 1, no: 0 }]);
+      expect(await weeks()).toEqual([{ week: "2026-12-28", method: "triangle12", shown: 1, yes: 1, no: 0 }]);
       const records = (await json(await call("GET", "/api/export?part=numbers", p.cookie))).rows[0].records;
-      expect(records).toEqual([{ date: "2027-01-02", birth: "8719", heart: "9686", mirror: "4131", opposite: "0313", top: { heart: rank }, marks: { heart: 1 } }]);
+      expect(records).toEqual([{ date: "2027-01-02", triangle12: "9686", mirror: "5756", complement: "9798", triangleHeart: "2437", top: { triangle12: rank }, marks: { triangle12: 1 } }]);
 
-      // Next day: the mark counts for its digits (taste) and the heart method has learnt +1 for this person.
+      // Next day: the mark counts for its digits (taste) and the 12-digit triangle has learnt +1 for this person.
       clock = JAN2 + 86_400_000;
       const next = await json(await call("GET", "/api/numbers/today/full", p.cookie));
-      const want = await personalNumbers({ userId: p.uid, profile: details as never, today: "2027-01-03", key: SEED, taste: tasteOf("9686"), learn: { heart: 1 } });
+      const want = await personalNumbers({ userId: p.uid, profile: details as never, today: "2027-01-03", key: SEED, taste: tasteOf("9686"), learn: { triangle12: 1 } });
       expect(next.fourDigit).toEqual(want.fourDigit);
     } finally {
       clock = Date.parse("2026-12-09T08:00:00Z");

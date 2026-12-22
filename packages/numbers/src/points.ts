@@ -9,7 +9,7 @@ import { DEFAULT_DATE_WEIGHTS, DEFAULT_PERSONAL_WEIGHTS, type DateWeights, type 
 export const POINT_MIN = -5;
 export const POINT_MAX = 5;
 export const SOUND_DIGITS = ["8", "9", "6", "4"] as const;
-export const PERSONAL_LAYERS = ["lifePath", "personalDay", "expression", "personalYear", "personalMonth", "birthDay", "kuaOwn", "kuaFeeder", "kuaDrain", "dayFeedsKua", "dayClashesKua", "loShuMissing", "taste", "patternHeart", "patternMirror", "patternOpposite", "patternLearn"] as const;
+export const PERSONAL_LAYERS = ["lifePath", "personalDay", "expression", "personalYear", "personalMonth", "birthDay", "kuaOwn", "kuaFeeder", "kuaDrain", "dayFeedsKua", "dayClashesKua", "loShuMissing", "taste", "patternTriangle12", "patternMirror", "patternComplement", "patternTriangleHeart", "patternLearn"] as const;
 export const DATE_LAYERS = ["universalDay", "weekdayPlanet", "universalMonth", "universalYear", "dayOfMonth", "stemElement", "branchElement", "feedsStem"] as const;
 
 type Sounds = Record<(typeof SOUND_DIGITS)[number], number>;
@@ -33,11 +33,14 @@ function read<K extends string>(raw: unknown, layers: readonly K[]): Record<K, n
 }
 
 /** Layers added after the first published versions: older versions keep their defaults; none can be below 0. */
-const LATER_LAYERS = ["taste", "patternHeart", "patternMirror", "patternOpposite", "patternLearn"] as const;
+const LATER_LAYERS = ["taste", "patternTriangle12", "patternMirror", "patternComplement", "patternTriangleHeart", "patternLearn"] as const;
+/** Points saved before 22 Dec under the methods' old names (the "heart" then was the 12-digit triangle). */
+const RENAMED: Readonly<Record<string, string>> = { patternHeart: "patternTriangle12", patternOpposite: "patternComplement" };
 
 /** Throws a RangeError naming the first bad or unknown point. */
 export function readPersonalPoints(raw: unknown): PersonalPoints {
-  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...Object.fromEntries(LATER_LAYERS.map((k) => [k, DEFAULT_PERSONAL_WEIGHTS[k]])), ...raw } : raw;
+  const named = raw && typeof raw === "object" && !Array.isArray(raw) ? Object.fromEntries(Object.entries(raw).map(([k, v]) => [RENAMED[k] ?? k, v])) : raw;
+  const o = named && typeof named === "object" ? { ...Object.fromEntries(LATER_LAYERS.map((k) => [k, DEFAULT_PERSONAL_WEIGHTS[k]])), ...named } : named;
   const p = read(o, PERSONAL_LAYERS);
   for (const k of LATER_LAYERS) if (p[k] < 0) throw new RangeError(`${k} must be a whole number from 0 to 5`);
   return p;
