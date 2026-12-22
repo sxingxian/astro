@@ -1190,7 +1190,7 @@ export const numbersMethodWeek = pgTable(
     yes: integer("yes").notNull().default(0),
     no: integer("no").notNull().default(0)
   },
-  (t) => [primaryKey({ columns: [t.weekStart, t.method] }), check("numbers_method_week_method_check", sql`${t.method} in ('heart', 'mirror', 'opposite')`)]
+  (t) => [primaryKey({ columns: [t.weekStart, t.method] }), check("numbers_method_week_method_check", sql`${t.method} in ('triangle12', 'mirror', 'complement', 'triangleHeart')`)]
 );
 
 /**

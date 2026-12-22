@@ -25,15 +25,14 @@ test("the owner drafts, previews and publishes Numbers points with a code; admin
   await expect(preview).toContainText("Number of the day");
   // The pattern workings for the test birth date and day: only here, never in the app.
   await preview.getByLabel("Date of birth").fill("1990-05-14");
-  await preview.getByLabel("Day").fill("2026-12-20");
+  await preview.getByLabel("Day", { exact: true }).fill("2026-12-20");
   await expect(preview.getByRole("heading", { name: "Pattern workings · 1990-05-14 · 2026-12-20" })).toBeVisible();
   await expect(preview.getByLabel(/The 12 digits folded to 4/)).toContainText("1 4 0 5 1 9 9 0 2 0 1 2");
-  await expect(preview.getByText("1091", { exact: true })).toBeVisible();
-  await expect(preview.getByText("6546", { exact: true })).toBeVisible();
-  await expect(preview.getByText("8908", { exact: true })).toBeVisible();
-  await expect(preview.getByText("8719", { exact: true })).toBeVisible();
+  await expect(preview.getByLabel(/Birth day and month 1405 as a triangle/)).toContainText("5 4 5");
+  // Each starting number's +5 mirror, 9-complement and triangle heart, then the 12-digit triangle.
+  for (const n of ["6950", "8594", "4998", "6445", "8009", "8875", "7567", "7987", "1347", "1091"]) await expect(preview.getByText(n, { exact: true })).toBeVisible();
   const methods = page.getByRole("region", { name: "Pattern methods · last 4 weeks" });
-  await expect(methods.getByRole("row")).toHaveCount(4);
+  await expect(methods.getByRole("row")).toHaveCount(5);
   await expect(methods.getByRole("button", { name: "Copy suggestions to the draft" })).toBeVisible();
   const next = Number(await lifePath.inputValue()) === 5 ? "4" : "5";
   await lifePath.fill(next);

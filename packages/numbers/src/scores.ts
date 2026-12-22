@@ -48,10 +48,11 @@ export interface PersonalWeights {
   sounds: Sounds;
   /** Most points the person's own "Feels right" / "Not for me" marks can add to or take from one digit (0 turns them off). */
   taste: number;
-  /** Whole-number bonus for today's pattern numbers (20 Dec): the heart, its mirror and its opposite (0 = none). */
-  patternHeart: number;
+  /** Whole-number bonus for today's pattern numbers (see patterns.ts; 0 = none): the 12-digit triangle, and the mirror, complement and triangle heart of today's day and month. */
+  patternTriangle12: number;
   patternMirror: number;
-  patternOpposite: number;
+  patternComplement: number;
+  patternTriangleHeart: number;
   /** Most points a person's marks on pattern numbers can add to or take from one method's bonus (0 turns learning off). */
   patternLearn: number;
   /** Largest random nudge added to a candidate's score so ties break and lists vary by person and day. */
@@ -89,9 +90,10 @@ export const DEFAULT_PERSONAL_WEIGHTS: PersonalWeights = {
   loShuMissing: 1,
   sounds: DEFAULT_SOUNDS,
   taste: 3,
-  patternHeart: 2,
+  patternTriangle12: 2,
   patternMirror: 2,
-  patternOpposite: 2,
+  patternComplement: 2,
+  patternTriangleHeart: 2,
   patternLearn: 2,
   jitter: 0.75,
 };

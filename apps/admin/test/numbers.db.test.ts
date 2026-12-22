@@ -88,11 +88,11 @@ describe("Daily passes in Orders", () => {
 
 describe("Pattern method counts", () => {
   it("lists the last 8 weeks newest first, owner only, and the portal can't write them or read anyone's record", async () => {
-    await root.$client`insert into numbers_method_week (week_start, method, shown, yes, no) values ('2026-12-14', 'heart', 40, 9, 2), ('2026-12-14', 'mirror', 30, 1, 4), ('2026-10-05', 'heart', 5, 1, 0)`;
+    await root.$client`insert into numbers_method_week (week_start, method, shown, yes, no) values ('2026-12-14', 'triangle12', 40, 9, 2), ('2026-12-14', 'mirror', 30, 1, 4), ('2026-10-05', 'triangle12', 5, 1, 0)`;
     const weeks = await methodWeeks(db, owner, new Date("2026-12-20T00:00:00Z"));
     expect(weeks).toEqual([
-      { week: "2026-12-14", method: "heart", shown: 40, yes: 9, no: 2 },
-      { week: "2026-12-14", method: "mirror", shown: 30, yes: 1, no: 4 }
+      { week: "2026-12-14", method: "mirror", shown: 30, yes: 1, no: 4 },
+      { week: "2026-12-14", method: "triangle12", shown: 40, yes: 9, no: 2 }
     ]);
     await expect(methodWeeks(db, admin)).rejects.toThrow();
     await expect(db.$client`update numbers_method_week set yes = 100`).rejects.toThrow(/permission denied/);

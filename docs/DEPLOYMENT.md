@@ -2064,3 +2064,18 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **Database update (migration 0051):** allows the three new spreads (members' daily draws only) and the Celtic Cross (paid AI tarot readings only), each by check; adds the Celtic Cross price option; adds `user.read_reversed` (default on). It runs by itself in astro-api's build.
 
 **To sell the Celtic Cross (when ready):** Portal → **Pricing** → Astro AI reading → **Celtic Cross (AI only)**: set SGD and USD, test mode first, then live. Going live doesn't need it. Check with a staff account: Ask → Tarot → AI → **Celtic Cross**.
+
+## 90. Numbers: the pattern methods, as on the owner's methods sheet
+
+> **Why:** owner (22 Dec): "ensure the calculated values are accurate", then "build based on how professionals do". The arithmetic in §67 was right, but three methods didn't follow the owner's methods sheet. There's no one standard way to do these methods, so the sheet is the definition. Astro still starts from the person's own dates, never from draw results.
+
+**What changed**
+
+- **Three starting numbers**, in the order the sheet uses a draw's 1st, 2nd and 3rd prizes: the birth day and month (DDMM), the birth year (YYYY) and today's day and month (DDMM). Each gets a **+5 mirror** (each digit + 5, last digit kept), a **9-complement** (each digit from 9) and a **triangle heart**: the 4 digits folded to a triangle (6172 → 789 → 57 → 2), and the heart is the middle digit of row 2, both digits of row 3 and the tip (8572). The **12-digit triangle** folds the three in a row down to 4 digits (as before).
+- **What was wrong before:** there was no triangle heart; the mirror and the "opposite" were taken from the 12-digit result, which the sheet never does; and the 12-digit result was called "today's heart". The old "birth number" is gone (it isn't on the sheet).
+- **Points:** only numbers that change each day get them: the 12-digit triangle, and the mirror, complement and triangle heart of today's day and month (default 2 each). A pattern number now reaches someone's top 5 about 1 day in 9 (was 1 in 12). The birth ones are the same for life, so they're shown only in the portal. Today's three are the same for everyone on a date, as a draw's prizes are; the 12-digit triangle is the personal one.
+- **Names, with nothing lost:** points saved or published as "Today's heart" are read as **12-digit triangle**, "Opposite" as **9-complement**; Mirror keeps its name; **Triangle heart** is new and reads as 2. A person's learning and the weekly counts carry over the same way (migration `0052_numbers_pattern_methods` renames the counts). Days already opened keep their numbers; a mark on such a day teaches a method only if that pick had a pattern bonus.
+- **Portal → Numbers:** five points rows (12-digit triangle, +5 mirror of today, 9-complement of today, Triangle heart of today, Learning). **Preview** shows each starting number's triangle with its three numbers, then the 12-digit triangle, and where the numbers with points land in the live and draft top 5. **Pattern methods · last 4 weeks** has four rows.
+- **What people see:** unchanged: "One of today's pattern numbers · +2" in that pick's reasons.
+
+**Nothing to set.** Migration 0052 runs with astro-api.

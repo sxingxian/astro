@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, isNotNull, lt, schema, sql, type AnyDb } from "@astro/db";
 import { localDay } from "@astro/draw";
-import { PATTERN_METHODS, type PatternMethod, type Patterns } from "@astro/numbers";
+import { LEGACY_METHODS, PATTERN_METHODS, type PatternMethod, type Patterns } from "@astro/numbers";
 import { ALGO_VERSION, DEFAULT_DATE_POINTS, DEFAULT_PERSONAL_POINTS, type DateWeights, dateWeights, type NumbersProfile, type PersonalResult, type PersonalWeights, parseYmd, personalWeights, readDatePoints, readPersonalPoints } from "@astro/numbers";
 import { decryptKey, encryptKey } from "@astro/server";
 import { z } from "zod";
@@ -161,7 +161,7 @@ export async function weightsFor(db: AnyDb, today: string, tz: string): Promise<
 export type PickFormat = "four" | "sets";
 /**
  * One mark: the person's local date, which list, the rank (1–5), +1 or −1, the digits in that pick as a 10-bit mask,
- * and which pattern methods gave that number (bit 0 heart, 1 mirror, 2 opposite; 0 for none).
+ * and which pattern methods gave that number (bit i is PATTERN_METHODS[i]; 0 for none).
  */
 export type Mark = [date: string, format: PickFormat, rank: number, vote: 1 | -1, mask: number, methods?: number];
 /** What marks have taught each method: a value that halves every LEARN_HALF_LIFE days, and the date it was last set. */
@@ -199,7 +199,11 @@ export function methodsOf(p: Patterns, value: string): number {
 
 async function readTaste(db: AnyDb, keyHex: string, userId: string): Promise<Taste> {
   const [row] = await db.select({ sealed: tt.sealed }).from(tt).where(eq(tt.userId, userId));
-  return row ? open<Taste>(keyHex, tasteAad(userId), row.sealed) : { marks: [] };
+  if (!row) return { marks: [] };
+  const t = await open<Taste>(keyHex, tasteAad(userId), row.sealed);
+  // Learning saved before 22 Dec uses the methods' old names (the bits kept their places).
+  if (t.methods) t.methods = Object.fromEntries(Object.entries(t.methods).map(([m, v]) => [LEGACY_METHODS[m] ?? m, v])) as Learned;
+  return t;
 }
 
 export const readMarks = async (db: AnyDb, keyHex: string, userId: string): Promise<Mark[]> => (await readTaste(db, keyHex, userId)).marks;
@@ -280,11 +284,8 @@ export const RECORD_DAYS = 730;
 const nr = schema.numbersRecord;
 const recordAad = (userId: string, date: string) => `numbers_record:${userId}:${date}`;
 
-export interface NumbersRecord {
-  birth: string;
-  heart: string;
-  mirror: string;
-  opposite: string;
+/** Records kept before 22 Dec hold { birth, heart, mirror, opposite } instead of the four methods' numbers. */
+export interface NumbersRecord extends Partial<Record<PatternMethod, string>> {
   /** Rank in the top 5 of each method's number, when it got there. */
   top: Partial<Record<PatternMethod, number>>;
   /** The person's marks on those numbers. */
@@ -315,7 +316,7 @@ export async function saveRecord(db: AnyDb, keyHex: string, userId: string, r: P
     shown |= bits;
     for (const m of bitsOf(bits)) top[m] = i + 1;
   });
-  const rec: NumbersRecord = { birth: p.birth, heart: p.heart, mirror: p.mirror, opposite: p.opposite, top, marks: {} };
+  const rec: NumbersRecord = { ...Object.fromEntries(PATTERN_METHODS.map((m) => [m, p[m]])), top, marks: {} };
   const [kept] = await db
     .insert(nr)
     .values({ userId, localDate: r.date, sealed: await seal(keyHex, recordAad(userId, r.date), rec) })

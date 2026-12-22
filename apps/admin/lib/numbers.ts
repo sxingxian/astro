@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, isNotNull, isNull, schema, sql, type Db } from "@astro/db";
-import { DATE_LAYERS, DEFAULT_DATE_POINTS, DEFAULT_PERSONAL_POINTS, PERSONAL_LAYERS, SOUND_DIGITS, readDatePoints, readPersonalPoints, type DatePoints, type PersonalPoints } from "@astro/numbers";
+import { DATE_LAYERS, DEFAULT_DATE_POINTS, DEFAULT_PERSONAL_POINTS, PERSONAL_LAYERS, SOUND_DIGITS, readDatePoints, readPersonalPoints, type DatePoints, type PatternMethod, type PersonalPoints } from "@astro/numbers";
 import { can, HttpError, type AuditEntry, type Role } from "@astro/server";
 
 /**
@@ -59,7 +59,7 @@ export async function weightsState(db: Db, staff: Staff): Promise<WeightsState> 
 /** One week of how the pattern methods landed, across everyone: counts only (no people, no numbers). */
 export interface MethodWeek {
   week: string;
-  method: "heart" | "mirror" | "opposite";
+  method: PatternMethod;
   shown: number;
   yes: number;
   no: number;
