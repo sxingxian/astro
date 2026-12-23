@@ -221,10 +221,10 @@ export const ziweiEn: ZiweiLibrary = {
   ],
 
   mutagens: [
-    { mutagen: "lu", name: "Abundance", about: "化禄 marks where things flow: opportunity, ease, support and often money. The palace holding it is where life tends to give, and where effort pays back most readily." },
-    { mutagen: "quan", name: "Power", about: "化权 marks where you take charge: control, skill and the will to make things happen. The palace holding it is where you lead, decide and build influence." },
-    { mutagen: "ke", name: "Recognition", about: "化科 marks where your name and good conduct help you: reputation, learning and timely help. The palace holding it is where you're seen at your best." },
-    { mutagen: "ji", name: "Friction", about: "化忌 marks where effort concentrates: concern, attachment and the lessons that take time. It isn't bad luck. The palace holding it is where care and patience matter most." }
+    { mutagen: "lu", name: "Abundance", about: "Abundance (Hua Lu) marks where things flow: opportunity, ease, support and often money. The palace holding it is where life tends to give, and where effort pays back most readily." },
+    { mutagen: "quan", name: "Power", about: "Power (Hua Quan) marks where you take charge: control, skill and the will to make things happen. The palace holding it is where you lead, decide and build influence." },
+    { mutagen: "ke", name: "Recognition", about: "Recognition (Hua Ke) marks where your name and good conduct help you: reputation, learning and timely help. The palace holding it is where you're seen at your best." },
+    { mutagen: "ji", name: "Friction", about: "Friction (Hua Ji) marks where effort concentrates: concern, attachment and the lessons that take time. It isn't bad luck. The palace holding it is where care and patience matter most." }
   ],
 
   inPalace: [...inPalaceEnA, ...inPalaceEnB, ...inPalaceEnC, ...inPalaceEnD],

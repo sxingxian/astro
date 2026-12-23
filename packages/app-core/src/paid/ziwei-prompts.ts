@@ -41,7 +41,7 @@ const draftText = (d: Draft) => `${d.paragraphs.join("\n\n")}\n\nClosing questio
 const isMain = (s: Star): s is (typeof MAIN_STARS)[number] => (MAIN_STARS as readonly string[]).includes(s);
 const starName = (lib: ZiweiLibrary, s: Star, lang: Lang) => {
   const t = isMain(s) ? mainStarText(lib, s) : auxStarText(lib, s);
-  return lang === "zh" ? t.pinyin : `${t.pinyin} (${t.name})`;
+  return lang === "zh" ? t.pinyin : `${t.name} (${t.pinyin})`;
 };
 
 /** The star each moving star (运/流) is a copy of: 禄 is 禄存, 鸾 and 喜 are the minor stars 红鸾 and 天喜. */
@@ -188,7 +188,9 @@ function context(snap: ZiweiSnapshot, scope: ZiweiScope, question: string, lang:
 const writer = (lang: Lang, scope: ZiweiScope) =>
   [
     `You write a short Zi Wei Dou Shu (紫微斗数) reading for one person, ${IN_LANG[lang]}, warm and plain.`,
-    ...(lang === "zh" ? ["Write every word in Simplified Chinese, even if the question is in English, and use the Chinese names given for palaces, stars and transformations."] : []),
+    ...(lang === "zh"
+      ? ["Write every word in Simplified Chinese, even if the question is in English, and use the Chinese names given for palaces, stars and transformations."]
+      : ["Write every word in English, with no Chinese characters (owner, 23 Dec 2026). Name a star by its English name with its pinyin in brackets the first time (\"the Emperor (Zi Wei)\"), and the transformations as Abundance, Power, Recognition and Friction. Where the chart lines give a Chinese term, use its English meaning instead."]),
     "Read only from the chart and timing given, with Astro's names and Astro's lines for them. Don't add palaces, stars or transformations that aren't listed, move a star to another palace, or give a star a meaning Astro's lines don't support.",
     scope === "pair"
       ? "Read how the two charts meet, for the person: lead with their palace for this relationship and the other person's Life palace, then where each birth year's Abundance and Friction land, then the palaces both charts share. Use only the lines given for both charts."
@@ -206,7 +208,7 @@ export function ziweiPrompt(step: "write" | "revise" | "check_1" | "check_2", sn
   const ctx = context(snap, scope, question, lang);
   if (step === "write") return { system: writer(lang, scope), user: ctx };
   if (step === "revise") return { system: writer(lang, scope), user: `${ctx}\n\nYour earlier draft:\n${draftText(draft!)}\n\nTwo checkers found these problems. Write the reading again, fixing every one:\n${issues.map((i) => `- ${i}`).join("\n")}` };
-  const chinese = lang === "zh" ? ["The reading is in Simplified Chinese, with the Chinese names given. Also fail it if any part of it isn't in Simplified Chinese."] : [];
+  const chinese = lang === "zh" ? ["The reading is in Simplified Chinese, with the Chinese names given. Also fail it if any part of it isn't in Simplified Chinese."] : ["The reading is in English. Also fail it if it contains any Chinese characters."];
   if (step === "check_1")
     return {
       system: [

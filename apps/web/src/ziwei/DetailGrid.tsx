@@ -1,18 +1,18 @@
-import { auxStarText, palaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
+import { auxStarText, palaceText, ziweiLibrary, zwNames, type ZiweiLibrary, type ZiweiNames } from "@astro/meanings/ziwei";
 import {
-  BOSHI_ZH, BRANCH_ZH, tenGod, TEN_GOD_ZH, BRANCHES, BRIGHTNESS_ZH, flyFrom, laiyin, selfMutagens, starBranch, STEM_MUTAGENS, BUREAU_ZH, CHANGSHENG_ZH, isYangStem, JIANGQIAN_ZH, MINOR_ZH, MOVING_ZH, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, PALACES, STAR_ZH, STEM_ZH, STEMS, SUIQIAN_ZH,
-  type AuxStar, type Branch, type ChartPalace, type MainStar, type Mutagen, type Palace, type Star, type StarPlacement, type ZiweiChart
+  tenGod, BRANCHES, flyFrom, laiyin, selfMutagens, starBranch, STEM_MUTAGENS, isYangStem, MUTAGENS, PALACES, STEMS,
+  type AuxStar, type Branch, type ChartPalace, type Mutagen, type Palace, type Star, type StarPlacement, type ZiweiChart
 } from "@astro/ziwei";
 import { chartDetail, chartLayers, luckPeriods, type ChartDetail, type ChartLayer, type LuckPeriods, type PalaceDetail } from "@astro/ziwei/engine";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useSession } from "../session";
 import { MutagenChip, MutagenLegend, SPOT, type ChartNow, type ChartOwner, type Lang } from "./ChartGrid";
-import { hourName } from "./compute";
 
 /**
  * E1: the detailed chart (plan claude/zi-wei-detailed-chart-plan.md, board E1/E5). The engine recasts the saved chart
- * on this device for the minor stars, spirits, ages, lords and pillars; nothing here is sent or stored. Star names are
- * in Chinese on the grid, as on every classic chart; the palace in words carries the English.
+ * on this device for the minor stars, spirits, ages, lords and pillars; nothing here is sent or stored. In 中文 the grid
+ * reads as a classic chart (names written top to bottom); in English every name is English (owner, 23 Dec), one star a
+ * line, and the palace in words adds the pinyin.
  */
 
 const KIND_TEXT = { helpful: "text-accent", difficult: "text-[#F2A37B]", other: "text-moon" } as const;
@@ -45,7 +45,7 @@ const anchor = (b: Branch, w: number, h: number): [number, number] => {
 
 /** E3: how the picked palace is read: its trines (三合), the birth year's transformations (四化) or its own stem's (飞星). */
 type Lens = "trines" | "four" | "flying";
-const LENSES = [["trines", "三合"], ["four", "四化"], ["flying", "飞星"]] as const;
+const LENSES = ["trines", "four", "flying"] as const;
 const ARROW: Record<Mutagen, string> = { lu: "#8CB2FF", quan: "#E6ECF5", ke: "#A9B4C8", ji: "#E9B44C" };
 
 /** The grid's size, so lines and arrowheads are drawn in real pixels and never stretch. */
@@ -62,19 +62,34 @@ function useSize() {
   return { ref, size };
 }
 
-function StarColumn({ s, main, lib, layers, fly }: { s: StarPlacement<string>; main: boolean; lib: ZiweiLibrary; layers: Layers; fly?: Mutagen }) {
+function StarColumn({ s, main, lib, N, layers, fly }: { s: StarPlacement<string>; main: boolean; lib: ZiweiLibrary; N: ZiweiNames; layers: Layers; fly?: Mutagen }) {
   const colour = main ? "font-semibold text-moon" : KIND_TEXT[auxStarText(lib, s.star as AuxStar).kind];
   const dm = layerMutagen(layers.decade, s.star as Star);
   const ym = layerMutagen(layers.year, s.star as Star);
   const chip = "whitespace-nowrap rounded-[3px] px-[2px] py-px text-[8.5px] leading-none lg:text-[10px]";
+  const chips = (
+    <>
+      {s.mutagen ? <MutagenChip m={s.mutagen} lang={N.lang} /> : null}
+      {dm ? <span className={chip} style={layerChip(TEAL, dm)}>{N.tags.decade}{N.mutagenMark(dm)}</span> : null}
+      {ym ? <span className={chip} style={layerChip(ROSE, ym)}>{N.tags.year}{N.mutagenMark(ym)}</span> : null}
+      {fly ? <span className={`${chip} text-night`} style={{ background: ARROW[fly] }}>{N.tags.fly}{N.mutagenMark(fly)}</span> : null}
+    </>
+  );
+  // English: one star a line (name, brightness, chips). 中文: written top to bottom, as on a classic chart.
+  if (N.lang === "en") {
+    return (
+      <span className="flex flex-wrap items-baseline gap-x-0.5 gap-y-px">
+        <span className={`leading-tight ${main ? "text-[10.5px] lg:text-[13px]" : "text-[9.5px] lg:text-[11.5px]"} ${colour}`}>{N.star(s.star as Star)}</span>
+        {s.brightness ? <span className="text-[8px] leading-none text-muted lg:text-[9.5px]">{N.brightness(s.brightness)}</span> : null}
+        {chips}
+      </span>
+    );
+  }
   return (
     <span className="flex flex-col items-center gap-px">
-      <span lang="zh" className={`leading-[1.04] [text-orientation:upright] [writing-mode:vertical-rl] ${main ? "text-[13px] lg:text-[16px]" : "text-[11px] lg:text-[13px]"} ${colour}`}>{STAR_ZH[s.star as MainStar]}</span>
-      <span className="min-h-[8.5px] text-[8.5px] leading-none text-muted lg:min-h-[10px] lg:text-[10px]">{s.brightness ? BRIGHTNESS_ZH[s.brightness] : ""}</span>
-      {s.mutagen ? <MutagenChip m={s.mutagen} /> : null}
-      {dm ? <span lang="zh" className={chip} style={layerChip(TEAL, dm)}>大{MUTAGEN_ZH[dm]}</span> : null}
-      {ym ? <span lang="zh" className={chip} style={layerChip(ROSE, ym)}>流{MUTAGEN_ZH[ym]}</span> : null}
-      {fly ? <span lang="zh" className={`${chip} text-night`} style={{ background: ARROW[fly] }}>飞{MUTAGEN_ZH[fly]}</span> : null}
+      <span lang="zh" className={`leading-[1.04] [text-orientation:upright] [writing-mode:vertical-rl] ${main ? "text-[13px] lg:text-[16px]" : "text-[11px] lg:text-[13px]"} ${colour}`}>{N.star(s.star as Star)}</span>
+      <span className="min-h-[8.5px] text-[8.5px] leading-none text-muted lg:min-h-[10px] lg:text-[10px]">{s.brightness ? N.brightness(s.brightness) : ""}</span>
+      {chips}
     </span>
   );
 }
@@ -85,7 +100,7 @@ interface LensMarks {
   fly: Partial<Record<Star, Mutagen>>;
 }
 
-function DetailCell({ chart, p, d, lib, layers, lens, selected, related, lit, marks, onPick }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; layers: Layers; lens: LensMarks; selected: boolean; related: boolean; lit: boolean; marks: string[]; onPick: () => void }) {
+function DetailCell({ chart, p, d, lib, N, layers, lens, selected, related, lit, marks, onPick }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; N: ZiweiNames; layers: Layers; lens: LensMarks; selected: boolean; related: boolean; lit: boolean; marks: string[]; onPick: () => void }) {
   const n = BRANCHES.indexOf(p.branch);
   const { t } = useSession();
   const [r, c] = SPOT[p.branch];
@@ -102,62 +117,70 @@ function DetailCell({ chart, p, d, lib, layers, lens, selected, related, lit, ma
       style={{ gridRow: r, gridColumn: c }}
       className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[9px] p-1 text-left text-moon lg:p-1.5 ${frame}${glow}`}
     >
-      <span className="flex min-h-0 flex-1 items-start gap-px overflow-hidden lg:gap-1">
-        {p.main.map((s) => <StarColumn key={s.star} s={s} main lib={lib} layers={layers} fly={lens.fly[s.star]} />)}
-        {p.aux.map((s) => <StarColumn key={s.star} s={s} main={false} lib={lib} layers={layers} fly={lens.fly[s.star]} />)}
+      <span className={`flex min-h-0 flex-1 overflow-hidden ${N.lang === "en" ? "flex-col gap-px" : "items-start gap-px lg:gap-1"}`}>
+        {p.main.map((s) => <StarColumn key={s.star} s={s} main lib={lib} N={N} layers={layers} fly={lens.fly[s.star]} />)}
+        {p.aux.map((s) => <StarColumn key={s.star} s={s} main={false} lib={lib} N={N} layers={layers} fly={lens.fly[s.star]} />)}
       </span>
-      <span lang="zh" className="flex max-h-[2.6em] flex-wrap gap-x-1 overflow-hidden text-[9px] leading-[1.3] text-haze lg:text-[11px]">
-        {layers.decade?.moving[n]!.map((m) => <span key={`d${m}`} style={{ color: TEAL }}>运{MOVING_ZH[m]}</span>)}
-        {layers.year?.moving[n]!.map((m) => <span key={`y${m}`} style={{ color: ROSE }}>流{MOVING_ZH[m]}</span>)}
-        {d.minor.map((m) => <span key={m}>{MINOR_ZH[m]}</span>)}
+      <span lang={N.lang} className={`flex flex-wrap gap-x-1 overflow-hidden text-haze ${N.lang === "en" ? "max-h-[2.5em] text-[8px] leading-[1.25] lg:text-[10px]" : "max-h-[2.6em] text-[9px] leading-[1.3] lg:text-[11px]"}`}>
+        {layers.decade?.moving[n]!.map((m) => <span key={`d${m}`} style={{ color: TEAL }}>{N.tags.movingDecade}{N.moving(m)}</span>)}
+        {layers.year?.moving[n]!.map((m) => <span key={`y${m}`} style={{ color: ROSE }}>{N.tags.movingYear}{N.moving(m)}</span>)}
+        {d.minor.map((m) => <span key={m}>{N.star(m)}</span>)}
       </span>
-      <span lang="zh" className="flex justify-between gap-0.5 whitespace-nowrap text-[8.5px] text-haze lg:text-[10px]">
-        <span>{CHANGSHENG_ZH[d.spirits.changsheng]} {BOSHI_ZH[d.spirits.boshi]}</span>
+      <span lang={N.lang} className="flex justify-between gap-0.5 whitespace-nowrap text-[8.5px] text-haze lg:text-[10px]">
+        <span className="truncate">{N.changsheng(d.spirits.changsheng)} {N.boshi(d.spirits.boshi)}</span>
         <span>{p.decade[0]}–{p.decade[1]}</span>
       </span>
-      <span lang="zh" className="hidden justify-between gap-0.5 whitespace-nowrap text-[10px] text-haze lg:flex">
-        <span>{JIANGQIAN_ZH[d.spirits.jiangqian]} {SUIQIAN_ZH[d.spirits.suiqian]}</span>
-        <span>小限 {d.smallLimit.slice(0, 4).join(" ")}</span>
+      <span lang={N.lang} className="hidden justify-between gap-0.5 whitespace-nowrap text-[10px] text-haze lg:flex">
+        <span className="truncate">{N.jiangqian(d.spirits.jiangqian)} {N.suiqian(d.spirits.suiqian)}</span>
+        <span>{N.tags.limit} {d.smallLimit.slice(0, 4).join(" ")}</span>
       </span>
-      <span lang="zh" className="hidden justify-end whitespace-nowrap text-[10px] text-haze lg:flex">流年 {yearAges(chart, p.branch, 4).join(" ")}</span>
+      <span lang={N.lang} className="hidden justify-end whitespace-nowrap text-[10px] text-haze lg:flex">{N.tags.years} {yearAges(chart, p.branch, 4).join(" ")}</span>
       <span className="flex min-h-3 flex-wrap gap-0.5 lg:min-h-4">
-        {p.body ? <span lang="zh" className={`${tag} border border-gold text-gold`}>身</span> : null}
-        {lens.tags.map((x) => <span key={x.text} lang="zh" className={tag} style={x.style}>{x.text}</span>)}
-        {layers.decade ? <span lang="zh" className={`${tag} text-night`} style={{ background: TEAL }}>大{SHORT[layerPalace(layers.decade, p.branch)]}</span> : null}
-        {layers.year ? <span lang="zh" className={`${tag} text-night`} style={{ background: ROSE }}>流{SHORT[layerPalace(layers.year, p.branch)]}</span> : null}
+        {p.body ? <span lang={N.lang} className={`${tag} border border-gold text-gold`}>{N.tags.body}</span> : null}
+        {lens.tags.map((x) => <span key={x.text} lang={N.lang} className={tag} style={x.style}>{x.text}</span>)}
+        {layers.decade ? <span lang={N.lang} className={`${tag} text-night`} style={{ background: TEAL }}>{N.tags.decade}{N.lang === "zh" ? SHORT[layerPalace(layers.decade, p.branch)] : ` ${N.palace(layerPalace(layers.decade, p.branch))}`}</span> : null}
+        {layers.year ? <span lang={N.lang} className={`${tag} text-night`} style={{ background: ROSE }}>{N.tags.year}{N.lang === "zh" ? SHORT[layerPalace(layers.year, p.branch)] : ` ${N.palace(layerPalace(layers.year, p.branch))}`}</span> : null}
         {marks.map((m) => <span key={m} className={`${tag} bg-accent font-mono uppercase text-night`}>{m}</span>)}
       </span>
       <span className="flex items-baseline justify-between gap-0.5 whitespace-nowrap">
-        <span lang="zh" className={`text-[11.5px] lg:text-[13px] ${life ? "text-gold" : "text-moon"}`}>
-          {PALACE_ZH[p.palace]}
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.06em] text-haze lg:inline"> {palaceText(ziweiLibrary("en"), p.palace).name}</span>
+        <span lang={N.lang} className={`text-[11.5px] lg:text-[13px] ${life ? "text-gold" : "text-moon"} ${N.lang === "en" ? "flex-none" : "truncate"}`}>
+          {N.palace(p.palace)}
+          {N.lang === "zh" ? <span className="hidden font-mono text-[9px] uppercase tracking-[0.06em] text-haze lg:inline"> {palaceText(ziweiLibrary("en"), p.palace).name}</span> : null}
         </span>
-        <span lang="zh" className="text-[11px] lg:text-[13px]">{STEM_ZH[p.stem]}{BRANCH_ZH[p.branch]}</span>
+        {N.lang === "zh" ? (
+          <span lang="zh" className="text-[11px] lg:text-[13px]">{N.stemBranch(p.stem, p.branch)}</span>
+        ) : (
+          // English on a phone: the animal alone, so the palace name stays whole; "Earth Snake" from desktop up.
+          <span className="min-w-0 truncate text-[8.5px] text-haze lg:text-[10.5px]">
+            <span className="lg:hidden">{N.branch(p.branch)}</span>
+            <span className="hidden lg:inline">{N.stemBranch(p.stem, p.branch)}</span>
+          </span>
+        )}
       </span>
     </button>
   );
 }
 
-function Centre({ chart, d, lib, lang, now, owner }: { chart: ZiweiChart; d: ChartDetail; lib: ZiweiLibrary; lang: Lang; now: ChartNow | null; owner: ChartOwner | null }) {
+function Centre({ chart, d, lib, N, now, owner }: { chart: ZiweiChart; d: ChartDetail; lib: ZiweiLibrary; N: ZiweiNames; now: ChartNow | null; owner: ChartOwner | null }) {
   const { t } = useSession();
   const life = chart.palaces[BRANCHES.indexOf(chart.lifeBranch)]!;
   const polarity = `${isYangStem(chart.yearStem) ? "yang" : "yin"}_${chart.calcAs}` as const;
-  const hour = hourName(chart.hour).split(" ")[0]!;
+  const hour = N.branch(BRANCHES[chart.hour % 12]!);
   const lunar = t(chart.lunar.leap ? "app.chart.lunar_date_leap" : "app.chart.lunar_date", { month: String(chart.lunar.month), day: String(chart.lunar.day), hour });
   const age = now?.lunar ? now.lunar.year - chart.lunar.year + 1 : null;
   const pillarNames = ["app.chart.pillar_year", "app.chart.pillar_month", "app.chart.pillar_day", "app.chart.pillar_hour"] as const;
   return (
     <div className="col-[2/4] row-[2/4] flex flex-col items-center justify-center gap-1 rounded-xl border border-gold/45 bg-[#0B1020] p-2 text-center lg:gap-1.5 lg:p-4">
       {owner ? <span className="text-[11px] text-moon lg:text-[13px]">{[owner.firstName, lib.labels.polarity[polarity]].filter(Boolean).join(" · ")}</span> : null}
-      <span lang="zh" className="text-lg tracking-[0.08em] text-gold lg:text-2xl">命 · {life.main.map((s) => STAR_ZH[s.star]).join(" ") || "—"}</span>
-      <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-haze lg:text-[10.5px]">{lib.labels.bureau[chart.bureau]}{lang === "en" ? ` · ${BUREAU_ZH[chart.bureau]}` : ""}</span>
-      <span className="text-[11.5px] lg:text-sm">{t("app.chart.lords", { life: STAR_ZH[d.lifeLord], body: STAR_ZH[d.bodyLord] })}</span>
+      <span lang={N.lang} className={`text-gold ${N.lang === "zh" ? "text-lg tracking-[0.08em] lg:text-2xl" : "text-[14px] leading-snug lg:text-xl"}`}>{N.lang === "zh" ? "命" : N.palace("life")} · {life.main.map((s) => N.star(s.star)).join(N.lang === "zh" ? " " : " · ") || "—"}</span>
+      <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-haze lg:text-[10.5px]">{N.bureau(chart.bureau)}</span>
+      <span className="text-[11.5px] lg:text-sm">{t("app.chart.lords", { life: N.star(d.lifeLord), body: N.star(d.bodyLord) })}</span>
       <dl aria-label={t("app.chart.pillars")} className="m-0 grid grid-cols-4 gap-2.5 lg:gap-4">
         {d.pillars.map((x, i) => (
           <div key={pillarNames[i]} className="flex flex-col-reverse items-center gap-0.5">
-            <dd lang="zh" className="m-0 text-sm leading-tight lg:text-lg">
-              <span className="block text-[9px] text-haze lg:text-[10.5px]">{i === 2 ? t("app.chart.day_master") : TEN_GOD_ZH[tenGod(d.pillars[2]!.stem, x.stem)]}</span>
-              {STEM_ZH[x.stem]}<br />{BRANCH_ZH[x.branch]}
+            <dd lang={N.lang} className={`m-0 leading-tight ${N.lang === "zh" ? "text-sm lg:text-lg" : "text-[10.5px] lg:text-[14px]"}`}>
+              <span className="block text-[9px] text-haze lg:text-[10.5px]">{i === 2 ? t("app.chart.day_master") : N.tenGod(tenGod(d.pillars[2]!.stem, x.stem))}</span>
+              {N.stemShort(x.stem)}<br />{N.branch(x.branch)}
             </dd>
             <dt className="text-[9.5px] text-muted lg:text-[11px]">{t(pillarNames[i]!)}</dt>
           </div>
@@ -235,7 +258,7 @@ function Compass({ lib }: { lib: ZiweiLibrary }) {
 }
 
 /** E2: ten-year periods, then the years of the chosen one. Tapping one lays it over the chart and picks its Life palace. */
-function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartNow | null; when: When; onWhen: (w: When, pick: Branch | null) => void }) {
+function Timeline({ chart, now, when, onWhen, N }: { chart: ZiweiChart; now: ChartNow | null; when: When; onWhen: (w: When, pick: Branch | null) => void; N: ZiweiNames }) {
   const { t } = useSession();
   const decades = [...chart.palaces].sort((a, b) => a.decade[0] - b.decade[0]);
   const chosen = when.decade ? chart.palaces[BRANCHES.indexOf(when.decade)]! : null;
@@ -256,7 +279,7 @@ function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartN
             <span className="whitespace-nowrap text-[13px] font-semibold">
               {p.decade[0]}–{p.decade[1]} {now?.decade.branch === p.branch ? <span className="text-[9.5px] font-normal" style={{ color: TEAL }}>{t("app.chart.tl_now")}</span> : null}
             </span>
-            <span lang="zh" className={sub}>{STEM_ZH[p.stem]}{BRANCH_ZH[p.branch]} · {startOf(p.decade[0])}</span>
+            <span className={sub}>{N.stemBranch(p.stem, p.branch)} · {startOf(p.decade[0])}</span>
           </button>
         ))}
       </div>
@@ -272,7 +295,7 @@ function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartN
                   <span className="whitespace-nowrap text-[13px] font-semibold">
                     {y} {now?.lunar?.year === y ? <span className="text-[9.5px] font-normal" style={{ color: ROSE }}>{t("app.chart.tl_now")}</span> : null}
                   </span>
-                  <span className={sub}><span lang="zh">{STEM_ZH[STEMS[(y - 4) % 10]!]}{BRANCH_ZH[branch]}</span> · {t("app.chart.tl_age", { age: String(y - chart.lunar.year + 1) })}</span>
+                  <span className={sub}>{N.stemBranch(STEMS[(y - 4) % 10]!, branch)} · {t("app.chart.tl_age", { age: String(y - chart.lunar.year + 1) })}</span>
                 </button>
               );
             })}
@@ -284,7 +307,7 @@ function Timeline({ chart, now, when, onWhen }: { chart: ZiweiChart; now: ChartN
 }
 
 /** E4: 八字 大运, the eight ten-year luck pillars with their 十神 (against the day stem), the current one outlined. */
-function Luck({ luck, day, nowYear, lib }: { luck: LuckPeriods; day: ChartDetail["pillars"][number]; nowYear: number | null; lib: ZiweiLibrary }) {
+function Luck({ luck, day, nowYear, lib, N }: { luck: LuckPeriods; day: ChartDetail["pillars"][number]; nowYear: number | null; lib: ZiweiLibrary; N: ZiweiNames }) {
   const { t } = useSession();
   const current = luck.pillars.find((p) => nowYear !== null && nowYear >= p.year && nowYear < p.year + 10);
   const currentGod = current ? tenGod(day.stem, current.stem) : null;
@@ -296,8 +319,8 @@ function Luck({ luck, day, nowYear, lib }: { luck: LuckPeriods; day: ChartDetail
           const on = nowYear !== null && nowYear >= p.year && nowYear < p.year + 10;
           return (
             <li key={p.year} aria-current={on ? "true" : undefined} className={`flex flex-col items-center gap-px rounded-[10px] py-1.5 ${on ? "border-[1.5px] border-accent bg-[#111A2E]" : "border border-nebula"}`}>
-              <span lang="zh" className="text-[9px] text-haze lg:text-[10.5px]">{TEN_GOD_ZH[tenGod(day.stem, p.stem)]}</span>
-              <span lang="zh" className="text-[15px] leading-tight lg:text-lg">{STEM_ZH[p.stem]}<br />{BRANCH_ZH[p.branch]}</span>
+              <span lang={N.lang} className="text-[9px] text-haze lg:text-[10.5px]">{N.tenGod(tenGod(day.stem, p.stem))}</span>
+              <span lang={N.lang} className={`leading-tight ${N.lang === "zh" ? "text-[15px] lg:text-lg" : "text-[10px] lg:text-[13px]"}`}>{N.stemShort(p.stem)}<br />{N.branch(p.branch)}</span>
               <span className="text-[9.5px] text-haze lg:text-[11px]">{t("app.chart.tl_age", { age: String(p.age) })}</span>
               <span className="text-[9.5px] text-muted lg:text-[11px]">{p.year}</span>
             </li>
@@ -306,40 +329,40 @@ function Luck({ luck, day, nowYear, lib }: { luck: LuckPeriods; day: ChartDetail
       </ol>
       <p className="m-0 text-[12px] leading-relaxed text-haze">
         {t("app.chart.luck_start", { years: String(luck.after.years), months: String(luck.after.months), year: String(luck.pillars[0]!.year), direction: t(luck.forward ? "app.chart.luck_forward" : "app.chart.luck_backward") })}{" "}
-        {t("app.chart.luck_note", { day: STEM_ZH[day.stem] })}
+        {t("app.chart.luck_note", { day: N.stem(day.stem) })}
       </p>
       {currentGod ? (
         <p className="m-0 text-[13px] leading-relaxed text-moon">
-          {t("app.chart.luck_now", { pillar: `${STEM_ZH[current!.stem]}${BRANCH_ZH[current!.branch]}`, gloss: lib.glosses.tenGod[currentGod].includes("：") ? lib.glosses.tenGod[currentGod] : `${TEN_GOD_ZH[currentGod]} · ${lib.glosses.tenGod[currentGod]}` })}
+          {t("app.chart.luck_now", { pillar: N.stemBranch(current!.stem, current!.branch), gloss: lib.glosses.tenGod[currentGod] })}
         </p>
       ) : null}
     </div>
   );
 }
 
-function LayerKey({ layers }: { layers: Layers }) {
+function LayerKey({ layers, N }: { layers: Layers; N: ZiweiNames }) {
   const { t } = useSession();
   if (!layers.decade && !layers.year) return null;
   const tag = "mr-1 rounded-[3px] px-[3px] py-px text-[10px]";
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-haze">
-      {layers.decade ? <span><span lang="zh" className={tag} style={layerChip(TEAL, "lu")}>大</span>{t("app.chart.key_decade")}</span> : null}
-      {layers.year ? <span><span lang="zh" className={tag} style={layerChip(ROSE, "lu")}>流</span>{t("app.chart.key_year")}</span> : null}
+      {layers.decade ? <span><span lang={N.lang} className={tag} style={layerChip(TEAL, "lu")}>{N.tags.decade}</span>{t("app.chart.key_decade")}</span> : null}
+      {layers.year ? <span><span lang={N.lang} className={tag} style={layerChip(ROSE, "lu")}>{N.tags.year}</span>{t("app.chart.key_year")}</span> : null}
     </div>
   );
 }
 
-/** A spirit's gloss is "Name: meaning" (English) or "名：释义" (中文); the name is already shown, so keep the meaning in 中文. */
-const spiritGloss = (g: string) => (g.includes("：") ? g.slice(g.indexOf("：") + 1) : g);
+/** A spirit's gloss is "Name: meaning" (English) or "名：释义" (中文); the name is already shown, so keep the meaning. */
+const spiritGloss = (g: string) => (g.includes("：") ? g.slice(g.indexOf("：") + 1) : g.includes(": ") ? g.slice(g.indexOf(": ") + 2) : g);
 
-const giving = (l: ChartLayer) => MUTAGENS.map((m) => `${MUTAGEN_ZH[m]} ${STAR_ZH[l.mutagens[m]]}`).join(" · ");
+const giving = (l: ChartLayer, N: ZiweiNames) => MUTAGENS.map((m) => `${N.lang === "zh" ? N.mutagenMark(m) : `${N.mutagen(m)}:`} ${N.star(l.mutagens[m])}`).join(" · ");
 
-function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; layers: Layers; when: When; lens: Lens }) {
+function DetailWords({ chart, p, d, lib, N, layers, when, lens }: { chart: ZiweiChart; p: ChartPalace; d: PalaceDetail; lib: ZiweiLibrary; N: ZiweiNames; layers: Layers; when: When; lens: Lens }) {
   const { t } = useSession();
   const i = BRANCHES.indexOf(p.branch);
-  const moving = [...(layers.decade?.moving[i]!.map((m) => `运${MOVING_ZH[m]}`) ?? []), ...(layers.year?.moving[i]!.map((m) => `流${MOVING_ZH[m]}`) ?? [])];
+  const moving = [...(layers.decade?.moving[i]!.map((m) => `${N.tags.movingDecade}${N.moving(m)}`) ?? []), ...(layers.year?.moving[i]!.map((m) => `${N.tags.movingYear}${N.moving(m)}`) ?? [])];
   const dp = layers.decade ? chart.palaces[BRANCHES.indexOf(layers.decade.branch)]!.decade : null;
-  const sends = (m: Mutagen, star: Star) => `${MUTAGEN_ZH[m]} → ${STAR_ZH[star]} (${name(starBranch(chart, star))})`;
+  const sends = (m: Mutagen, star: Star) => `${N.lang === "zh" ? N.mutagenMark(m) : N.mutagen(m)} → ${N.star(star)} (${name(starBranch(chart, star))})`;
   const name = (b: Branch) => palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name;
   const h3 = H3;
   return (
@@ -349,8 +372,8 @@ function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiCha
           <h3 className={h3}>{t("app.chart.d_aux")}</h3>
           {p.aux.map((s) => (
             <p key={s.star} className="m-0 text-[13px] leading-relaxed text-haze">
-              <span lang="zh" className={KIND_TEXT[auxStarText(lib, s.star).kind]}>{STAR_ZH[s.star]}</span>
-              {s.brightness ? ` (${lib.labels.brightness[s.brightness]})` : ""} {auxStarText(lib, s.star).name}
+              <span lang={N.lang} className={KIND_TEXT[auxStarText(lib, s.star).kind]}>{N.starFull(s.star)}</span>
+              {s.brightness ? ` (${lib.labels.brightness[s.brightness]})` : ""}{N.lang === "zh" ? ` ${auxStarText(lib, s.star).name}` : ""}
             </p>
           ))}
         </div>
@@ -360,7 +383,7 @@ function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiCha
           <h3 className={h3}>{t("app.chart.d_minor")}</h3>
           <p className="m-0 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] leading-relaxed text-haze">
             {d.minor.map((m) => (
-              <span key={m}><span lang="zh" className="text-moon">{MINOR_ZH[m]}</span> {lib.glosses.minor[m]}</span>
+              <span key={m}><span lang={N.lang} className="text-moon">{N.starFull(m)}</span> {lib.glosses.minor[m]}</span>
             ))}
           </p>
         </div>
@@ -370,14 +393,14 @@ function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiCha
         <p className="m-0 flex flex-col gap-0.5 text-[13px] leading-relaxed text-haze">
           {(
             [
-              ["长生", CHANGSHENG_ZH[d.spirits.changsheng], lib.glosses.changsheng[d.spirits.changsheng]],
-              ["博士", BOSHI_ZH[d.spirits.boshi], lib.glosses.boshi[d.spirits.boshi]],
-              ["将前", JIANGQIAN_ZH[d.spirits.jiangqian], lib.glosses.jiangqian[d.spirits.jiangqian]],
-              ["岁前", SUIQIAN_ZH[d.spirits.suiqian], lib.glosses.suiqian[d.spirits.suiqian]]
+              [N.tags.rings[0], N.changsheng(d.spirits.changsheng), lib.glosses.changsheng[d.spirits.changsheng]],
+              [N.tags.rings[1], N.boshi(d.spirits.boshi), lib.glosses.boshi[d.spirits.boshi]],
+              [N.tags.rings[2], N.jiangqian(d.spirits.jiangqian), lib.glosses.jiangqian[d.spirits.jiangqian]],
+              [N.tags.rings[3], N.suiqian(d.spirits.suiqian), lib.glosses.suiqian[d.spirits.suiqian]]
             ] as const
           ).map(([ring, name, gloss]) => (
             <span key={ring}>
-              <span lang="zh" className="text-muted">{ring}</span> <span lang="zh" className="text-moon">{name}</span> {spiritGloss(gloss)}
+              <span lang={N.lang} className="text-muted">{ring}</span> <span lang={N.lang} className="text-moon">{name}</span>{N.lang === "en" ? ":" : ""} {spiritGloss(gloss)}
             </span>
           ))}
         </p>
@@ -394,16 +417,16 @@ function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiCha
       {layers.decade && dp ? (
         <p className="m-0 border-t border-nebula pt-2.5 text-[13px] leading-relaxed text-moon">
           <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full" style={{ background: TEAL }} />
-          {t("app.chart.d_layer_decade", { from: String(dp[0]), to: String(dp[1]), palace: palaceText(lib, layerPalace(layers.decade, p.branch)).name, stem: STEM_ZH[layers.decade.stem], list: giving(layers.decade) })}
+          {t("app.chart.d_layer_decade", { from: String(dp[0]), to: String(dp[1]), palace: palaceText(lib, layerPalace(layers.decade, p.branch)).name, stem: N.stem(layers.decade.stem), list: giving(layers.decade, N) })}
         </p>
       ) : null}
       {layers.year && when.year ? (
         <p className="m-0 text-[13px] leading-relaxed text-moon">
           <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full" style={{ background: ROSE }} />
-          {t("app.chart.d_layer_year", { year: String(when.year), palace: palaceText(lib, layerPalace(layers.year, p.branch)).name, stem: STEM_ZH[layers.year.stem], list: giving(layers.year) })}
+          {t("app.chart.d_layer_year", { year: String(when.year), palace: palaceText(lib, layerPalace(layers.year, p.branch)).name, stem: N.stem(layers.year.stem), list: giving(layers.year, N) })}
         </p>
       ) : null}
-      {moving.length ? <p lang="zh" className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.d_moving", { stars: moving.join("、") })}</p> : null}
+      {moving.length ? <p lang={N.lang} className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.d_moving", { stars: moving.join(N.lang === "zh" ? "、" : ", ") })}</p> : null}
       {lens === "trines" ? (
         <p className="m-0 text-[13px] leading-relaxed text-moon">
           {t("app.chart.d_trines", { a: name(BRANCHES[(i + 4) % 12]!), b: name(BRANCHES[(i + 8) % 12]!), c: name(BRANCHES[(i + 6) % 12]!) })}
@@ -411,17 +434,17 @@ function DetailWords({ chart, p, d, lib, layers, when, lens }: { chart: ZiweiCha
       ) : null}
       {lens === "four" ? (
         <p className="m-0 text-[13px] leading-relaxed text-moon">
-          {t("app.chart.d_laiyin", { stem: STEM_ZH[chart.yearStem], palace: name(laiyin(chart)), list: MUTAGENS.map((m) => sends(m, STEM_MUTAGENS[chart.yearStem][m])).join(" · ") })}
+          {t("app.chart.d_laiyin", { stem: N.stem(chart.yearStem), palace: name(laiyin(chart)), list: MUTAGENS.map((m) => sends(m, STEM_MUTAGENS[chart.yearStem][m])).join(" · ") })}
         </p>
       ) : null}
       {lens === "flying" ? (
         <p className="m-0 text-[13px] leading-relaxed text-moon">
-          {t("app.chart.d_flying", { stem: STEM_ZH[p.stem], list: flyFrom(chart, p.branch).map((f) => sends(f.mutagen, f.star)).join(" · ") })}
+          {t("app.chart.d_flying", { stem: N.stem(p.stem), list: flyFrom(chart, p.branch).map((f) => sends(f.mutagen, f.star)).join(" · ") })}
         </p>
       ) : null}
       {lens !== "trines" && selfMutagens(chart, p.branch).length ? (
         <p className="m-0 text-[13px] leading-relaxed text-moon">
-          {t("app.chart.d_self", { stem: STEM_ZH[p.stem], list: selfMutagens(chart, p.branch).map((m) => `${MUTAGEN_ZH[m]} ${STAR_ZH[STEM_MUTAGENS[p.stem][m]]}`).join(" · ") })}
+          {t("app.chart.d_self", { stem: N.stem(p.stem), list: selfMutagens(chart, p.branch).map((m) => `${N.lang === "zh" ? N.mutagenMark(m) : `${N.mutagen(m)}:`} ${N.star(STEM_MUTAGENS[p.stem][m])}`).join(" · ") })}
         </p>
       ) : null}
     </div>
@@ -467,6 +490,7 @@ export default function DetailView(props: {
   const { ref, size } = useSize();
   if (!d) return <>{simple(<p role="status" className="m-0 rounded-xl bg-accent/8 px-3 py-2 text-[13px] text-moon">{t("app.chart.detail_off")}</p>)}</>;
   const lib = ziweiLibrary(lang);
+  const N = zwNames(lib, lang);
   const i = BRANCHES.indexOf(pick);
   const related = new Set(lens === "trines" ? [i + 4, i + 6, i + 8].map((n) => BRANCHES[n % 12]!) : []);
   const sel = chart.palaces[i]!;
@@ -474,10 +498,10 @@ export default function DetailView(props: {
   const from = lens === "four" ? laiyin(chart) : pick;
   const arrows = lens === "trines" ? [] : (lens === "four" ? MUTAGENS.map((m) => ({ mutagen: m, to: starBranch(chart, STEM_MUTAGENS[chart.yearStem][m]) })) : flyFrom(chart, pick)).filter((f) => f.to !== from).map((f) => ({ from, to: f.to, m: f.mutagen }));
   const flown = lens === "flying" ? Object.fromEntries(flyFrom(chart, pick).map((f) => [f.star, f.mutagen])) : {};
-  const selfTag = (m: Mutagen) => ({ text: `自${MUTAGEN_ZH[m]}`, style: { border: `1px dotted ${ARROW[m]}`, color: ARROW[m] } });
+  const selfTag = (m: Mutagen) => ({ text: `${N.tags.self}${N.mutagenMark(m)}`, style: { border: `1px dotted ${ARROW[m]}`, color: ARROW[m] } });
   const lensMarks = (b: Branch): LensMarks => ({
     tags: [
-      ...(lens === "four" && b === from ? [{ text: "来因", style: { border: "1px solid #E9B44C", color: "#E9B44C" } }] : []),
+      ...(lens === "four" && b === from ? [{ text: N.tags.origin, style: { border: "1px solid #E9B44C", color: "#E9B44C" } }] : []),
       ...(lens === "four" || (lens === "flying" && b === pick) ? selfMutagens(chart, b).map(selfTag) : [])
     ],
     fly: flown
@@ -487,10 +511,9 @@ export default function DetailView(props: {
       <div className="flex max-w-[792px] flex-col gap-3">
         {controls}
         <div role="group" aria-label={t("app.chart.lens_label")} className="grid grid-cols-3 gap-0.5 rounded-full border border-nebula bg-ink p-[3px]">
-          {LENSES.map(([l, zh]) => (
+          {LENSES.map((l) => (
             <button key={l} type="button" aria-pressed={lens === l} onClick={() => setLens(l)} className={`min-h-10 rounded-full text-[13.5px] font-medium ${lens === l ? "bg-moon text-night" : "text-moon"}`}>
               {t(`app.chart.lens_${l}`)}
-              {t.locale === "zh" ? null : <span lang="zh" className="ml-1 text-[12.5px] opacity-80">{zh}</span>}
             </button>
           ))}
         </div>
@@ -498,22 +521,22 @@ export default function DetailView(props: {
           <Compass lib={lib} />
           <div className="grid grid-cols-4 grid-rows-[repeat(4,168px)] gap-[3px] lg:grid-rows-[repeat(4,228px)] lg:gap-[5px]">
             {chart.palaces.map((p, n) => (
-              <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} layers={layers} lens={lensMarks(p.branch)} selected={p.branch === pick} related={related.has(p.branch)} lit={lit.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
+              <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} N={N} layers={layers} lens={lensMarks(p.branch)} selected={p.branch === pick} related={related.has(p.branch)} lit={lit.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
             ))}
-            <Centre chart={chart} d={d} lib={lib} lang={lang} now={now} owner={owner} />
+            <Centre chart={chart} d={d} lib={lib} N={N} now={now} owner={owner} />
           </div>
           <Overlay pick={pick} lens={lens} arrows={arrows} size={size} />
         </div>
-        <MutagenLegend lib={lib} />
+        <MutagenLegend lib={lib} lang={lang} />
         {lens === "trines" ? null : <p className="m-0 text-[12px] leading-relaxed text-haze">{t(lens === "four" ? "app.chart.lens_key_four" : "app.chart.lens_key_flying")}</p>}
-        <LayerKey layers={layers} />
-        <Timeline chart={chart} now={now} when={when} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
-        {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} lib={lib} /> : null}
+        <LayerKey layers={layers} N={N} />
+        <Timeline chart={chart} now={now} when={when} N={N} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
+        {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} lib={lib} N={N} /> : null}
         {patterns}
       </div>
       <section aria-live="polite" className="flex max-w-[792px] flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5 xl:sticky xl:top-10">
         {words}
-        <DetailWords chart={chart} p={sel} d={d.palaces[i]!} lib={lib} layers={layers} when={when} lens={lens} />
+        <DetailWords chart={chart} p={sel} d={d.palaces[i]!} lib={lib} N={N} layers={layers} when={when} lens={lens} />
       </section>
     </div>
   );

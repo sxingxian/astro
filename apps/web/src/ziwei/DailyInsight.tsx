@@ -1,7 +1,7 @@
 import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { formatMoney } from "@astro/app-core/paid/money";
-import { auxStarText, dailyReading, mainStarText, palaceText, ziweiLibrary, type ReadingLine } from "@astro/meanings/ziwei";
-import { BRANCHES, MAIN_STARS, type Palace, type ZiweiChart } from "@astro/ziwei";
+import { dailyReading, palaceText, ziweiLibrary, type ReadingLine, zwNames } from "@astro/meanings/ziwei";
+import { BRANCHES, type Palace, type ZiweiChart } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
 import { useMemo, useState } from "react";
 import { postJson } from "@/lib/client";
@@ -63,7 +63,7 @@ export function DailyInsight({ chart, today, now, tg }: { chart: ZiweiChart; tod
   const offer = pass && pass.state === "open" ? { currency: pass.currency, prices: { d14: pass.prices[14], d30: pass.prices[30] } } : null;
   if (!pass || (!pass.active && !offer && !back)) return null;
   const palaceOf = (b: (typeof BRANCHES)[number]) => palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name;
-  const starName = (s: ReadingLine["star"]) => ((MAIN_STARS as readonly string[]).includes(s) ? mainStarText(lib, s as never) : auxStarText(lib, s as never)).pinyin;
+  const starName = (s: ReadingLine["star"]) => zwNames(lib, locale).star(s);
   // The 30-day pass is chosen first; if only one length has a price, that one.
   const chosen: Length = offer?.prices[length] != null ? length : length === "d30" ? "d14" : "d30";
   const price = offer?.prices[chosen] ?? null;

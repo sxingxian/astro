@@ -1,9 +1,8 @@
-import { auxStarText, mainStarText, mutagenText, palaceStarsLine, palaceText, starGroup, starInPalaceText, ziweiLibrary, type ZiweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, BRIGHTNESS_ZH, BUREAU_ZH, findPatterns, MUTAGEN_ZH, MUTAGENS, PALACE_ZH, STEM_ZH, type Branch, type ChartPalace, type Mutagen, type PatternKey, type StarPlacement, type ZiweiChart, withReference } from "@astro/ziwei";
+import { auxStarText, mainStarText, mutagenText, palaceStarsLine, palaceText, starGroup, starInPalaceText, ziweiLibrary, zwNames, type ZiweiLibrary, type ZiweiNames } from "@astro/meanings/ziwei";
+import { BRANCHES, findPatterns, MUTAGEN_ZH, MUTAGENS, type Branch, type ChartPalace, type Mutagen, type PatternKey, type ZiweiChart, withReference } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "../session";
-import { hourName } from "./compute";
 import { FullReading } from "./FullReading";
 import { Patterns } from "./Patterns";
 
@@ -23,17 +22,19 @@ export const MUTAGEN_CHIP: Record<Mutagen, string> = {
   ji: "border border-dashed border-gold text-gold"
 };
 
-export function MutagenChip({ m, className = "" }: { m: Mutagen; className?: string }) {
-  return <span aria-hidden="true" className={`inline-block rounded px-[3px] py-[2px] text-[10px] leading-none ${MUTAGEN_CHIP[m]} ${className}`}>{MUTAGEN_ZH[m]}</span>;
+/** Mutagen letters in English (A, P, R, F) and characters in 中文; `lang` defaults to the app's language. */
+const MUTAGEN_LETTER: Record<Mutagen, string> = { lu: "A", quan: "P", ke: "R", ji: "F" };
+export function MutagenChip({ m, className = "", lang }: { m: Mutagen; className?: string; lang?: Lang }) {
+  const { t } = useSession();
+  const zh = (lang ?? (t.locale === "zh" ? "zh" : "en")) === "zh";
+  return <span aria-hidden="true" className={`inline-block rounded px-[3px] py-[2px] text-[10px] leading-none ${MUTAGEN_CHIP[m]} ${className}`}>{zh ? MUTAGEN_ZH[m] : MUTAGEN_LETTER[m]}</span>;
 }
 
-// The library's "pinyin" field is the star's own name: "Zi Wei" in English, "紫微" in 中文.
-const starLabel = (lib: ZiweiLibrary, s: StarPlacement<string>, main: boolean) => (main ? mainStarText(lib, s.star as never) : auxStarText(lib, s.star as never)).pinyin;
-
-function Cell({ p, lib, lang, selected, life, lit, mark, onPick }: { p: ChartPalace; lib: ZiweiLibrary; lang: Lang; selected: boolean; life: boolean; lit: boolean; mark: string | null; onPick: () => void }) {
+function Cell({ p, lib, N, selected, life, lit, mark, onPick }: { p: ChartPalace; lib: ZiweiLibrary; N: ZiweiNames; selected: boolean; life: boolean; lit: boolean; mark: string | null; onPick: () => void }) {
   const { t } = useSession();
   const name = palaceText(lib, p.palace).name;
-  const other = lang === "zh" ? palaceText(ziweiLibrary("en"), p.palace).name : PALACE_ZH[p.palace];
+  // 中文 shows the English palace name beside the Chinese; English shows English only.
+  const other = N.lang === "zh" ? palaceText(ziweiLibrary("en"), p.palace).name : null;
   const shown = [...p.main.map((s) => ({ s, main: true })), ...p.aux.filter((s) => s.mutagen).map((s) => ({ s, main: false }))];
   const [r, c] = SPOT[p.branch];
   return (
@@ -47,20 +48,23 @@ function Cell({ p, lib, lang, selected, life, lit, mark, onPick }: { p: ChartPal
     >
       <span className="flex items-baseline justify-between gap-0.5">
         <span className="truncate font-mono text-[8.5px] uppercase text-haze lg:text-[11px] lg:tracking-[0.06em]">{name}</span>
-        <span className="flex-none text-[10px] text-muted lg:text-[11px]">{other}</span>
+        {other ? <span className="flex-none text-[10px] text-muted lg:text-[11px]">{other}</span> : null}
       </span>
       <span className="flex flex-1 flex-col gap-px">
         {shown.map(({ s, main }) => (
           <span key={s.star} className={`flex flex-wrap items-baseline leading-[1.35] ${main ? "text-[13px] lg:text-[15px]" : "text-[11px] text-haze lg:text-[13px]"}`}>
-            <span className="whitespace-nowrap">{starLabel(lib, s, main)}</span>
-            {s.brightness ? <span className="ml-px text-[9px] text-muted lg:text-[10px]">{BRIGHTNESS_ZH[s.brightness]}</span> : null}
-            {s.mutagen ? <MutagenChip m={s.mutagen} className="ml-0.5" /> : null}
+            <span className="whitespace-nowrap">{N.star(s.star)}</span>
+            {s.brightness ? <span className="ml-px text-[9px] text-muted lg:text-[10px]">{N.brightness(s.brightness)}</span> : null}
+            {s.mutagen ? <MutagenChip m={s.mutagen} lang={N.lang} className="ml-0.5" /> : null}
           </span>
         ))}
         {p.main.length === 0 ? <span className="text-[10.5px] leading-tight text-muted">{t("app.chart.empty")}</span> : null}
       </span>
       <span className="flex items-center justify-between gap-0.5">
-        <span className="text-[10px] text-muted lg:text-[11px]">{STEM_ZH[p.stem]}{BRANCH_ZH[p.branch]}{p.body ? " 身" : ""}</span>
+        <span className="flex min-w-0 items-baseline gap-1 text-[10px] text-muted lg:text-[11px]">
+          <span className="min-w-0 truncate">{N.lang === "zh" ? N.stemBranch(p.stem, p.branch) : <><span className="lg:hidden">{N.branch(p.branch)}</span><span className="hidden lg:inline">{N.stemBranch(p.stem, p.branch)}</span></>}</span>
+          {p.body ? <span className="flex-none text-gold">{N.lang === "zh" ? "身" : t("app.chart.body_mark")}</span> : null}
+        </span>
         {mark ? <span className="rounded bg-accent px-[3px] py-px font-mono text-[8.5px] uppercase text-night lg:text-[10px]">{mark}</span> : null}
       </span>
     </button>
@@ -102,6 +106,7 @@ const pill = (on: boolean) => `min-h-8 rounded-full px-2.5 ${on ? "border border
 /** The selected palace in words: its name, stars and meanings, and the timing that runs through it. */
 export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p: ChartPalace; lib: ZiweiLibrary; lang: Lang; now: ChartNow | null }) {
   const { t } = useSession();
+  const N = zwNames(lib, lang);
   const sel = p;
   const selName = palaceText(lib, sel.palace).name;
   // The star group (星系) this palace is read by. A pair is read as one; an empty palace reads the stars across.
@@ -110,8 +115,8 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
   return (
     <>
       <div className="flex items-baseline justify-between gap-2.5">
-        <h2 className="m-0 text-[19px] font-semibold">{selName} <span className="text-base font-normal text-haze">{lang === "zh" ? palaceText(ziweiLibrary("en"), sel.palace).name : PALACE_ZH[sel.palace]}</span></h2>
-        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-haze">{STEM_ZH[sel.stem]}{BRANCH_ZH[sel.branch]}</span>
+        <h2 className="m-0 text-[19px] font-semibold">{selName}{lang === "zh" ? <span className="text-base font-normal text-haze"> {palaceText(ziweiLibrary("en"), sel.palace).name}</span> : null}</h2>
+        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-haze">{N.stemBranch(sel.stem, sel.branch)}</span>
       </div>
       <p className="m-0 text-[13px] text-accent">{palaceStarsLine(lib, chart, sel.branch, lang)}</p>
       <p className="m-0 text-sm leading-relaxed text-haze">{palaceText(lib, sel.palace).short}</p>
@@ -128,7 +133,7 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
         return (
           <div key={s.star} className="flex flex-col gap-1">
             <h3 className="m-0 text-sm font-semibold">
-              {lang === "zh" ? star.pinyin : `${star.pinyin} · ${star.name}`}
+              {N.starFull(s.star)}
               {s.brightness ? <span className="font-normal text-haze"> ({lib.labels.brightness[s.brightness]})</span> : null}
               {s.mutagen ? <span className="font-normal text-haze"> · {mutagenText(lib, s.mutagen).name}</span> : null}
             </h3>
@@ -140,8 +145,8 @@ export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p
       {sel.main.length === 0 && !groupText ? <p className="m-0 text-[14.5px] leading-relaxed">{palaceText(lib, sel.palace).about}</p> : null}
       {sel.aux.filter((s) => s.mutagen).map((s) => (
         <p key={s.star} className="m-0 text-[13px] leading-relaxed text-haze">
-          <MutagenChip m={s.mutagen!} className="mr-1" />
-          {auxStarText(lib, s.star).pinyin}{lang === "en" ? ` · ${auxStarText(lib, s.star).name}` : ""}: {auxStarText(lib, s.star).about}
+          <MutagenChip m={s.mutagen!} lang={lang} className="mr-1" />
+          {N.starFull(s.star)}: {auxStarText(lib, s.star).about}
         </p>
       ))}
       {now && sel.branch === now.decade.branch ? <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.decade_line", { from: String(now.decade.range[0]), to: String(now.decade.range[1]) })}</p> : null}
@@ -163,11 +168,11 @@ export function useMarks(now: ChartNow | null): Partial<Record<Branch, string[]>
   return marks;
 }
 
-export const MutagenLegend = ({ lib }: { lib: ZiweiLibrary }) => (
+export const MutagenLegend = ({ lib, lang }: { lib: ZiweiLibrary; lang?: Lang }) => (
   <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-haze">
     {MUTAGENS.map((m) => (
       <span key={m}>
-        <MutagenChip m={m} className="mr-1" />
+        <MutagenChip m={m} lang={lang} className="mr-1" />
         {mutagenText(lib, m).name}
       </span>
     ))}
@@ -185,12 +190,13 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
   const [lang, setLang] = useState<Lang>(t.locale === "zh" ? "zh" : "en");
   const [view, setView] = useState<View>(readView);
   const lib = ziweiLibrary(lang);
+  const N = zwNames(lib, lang);
   const [pick, setPick] = useState<Branch>(chart.lifeBranch);
   const at = (b: Branch) => chart.palaces[BRANCHES.indexOf(b)]!;
   const marks = useMarks(now);
   const sel = at(pick);
   const life = at(chart.lifeBranch);
-  const lifeStars = life.main.map((s) => mainStarText(ziweiLibrary("zh"), s.star).pinyin).join(" ");
+  const lifeStars = life.main.map((s) => N.star(s.star)).join(lang === "zh" ? " " : " · ");
   const found = useMemo(() => findPatterns(chart), [chart]);
   const [lit, setLit] = useState<PatternKey | null>(null);
   const litSet = new Set(found.find((x) => x.key === lit)?.palaces ?? []);
@@ -233,20 +239,20 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
         {note}
         <div data-zw-grid className="grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
           {chart.palaces.map((p) => (
-            <Cell key={p.branch} p={p} lib={lib} lang={lang} selected={p.branch === pick} life={p.branch === chart.lifeBranch} lit={litSet.has(p.branch)} mark={marks[p.branch] ? `${marks[p.branch]![0]}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
+            <Cell key={p.branch} p={p} lib={lib} N={N} selected={p.branch === pick} life={p.branch === chart.lifeBranch} lit={litSet.has(p.branch)} mark={marks[p.branch] ? `${marks[p.branch]![0]}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
           ))}
           <div className="col-[2/4] row-[2/4] flex flex-col justify-center gap-1.5 rounded-xl border border-gold/45 bg-[#0B1020] p-2.5 text-center">
-            <span className="text-xl tracking-[0.08em] text-gold">命 · {lifeStars || "—"}</span>
+            <span className={`text-gold ${lang === "zh" ? "text-xl tracking-[0.08em]" : "text-[15px] leading-snug lg:text-lg"}`}>{lang === "zh" ? "命" : N.palace("life")} · {lifeStars || "—"}</span>
             <span className="text-xs leading-snug text-haze">
-              {t("app.chart.life_in", { branch: BRANCH_ZH[chart.lifeBranch] })}
+              {t("app.chart.life_in", { branch: N.branch(chart.lifeBranch) })}
               <br />
-              {t("app.chart.body_in", { branch: BRANCH_ZH[chart.bodyBranch] })}
+              {t("app.chart.body_in", { branch: N.branch(chart.bodyBranch) })}
             </span>
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-haze">{lib.labels.bureau[chart.bureau]}{lang === "en" ? ` · ${BUREAU_ZH[chart.bureau]}` : ""}</span>
-            <span className="text-[11.5px] leading-snug text-moon">{t("app.chart.year_hour", { year: `${STEM_ZH[chart.yearStem]}${BRANCH_ZH[chart.yearBranch]}`, hour: hourName(chart.hour).split(" ")[0]! })}</span>
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-haze">{N.bureau(chart.bureau)}</span>
+            <span className="text-[11.5px] leading-snug text-moon">{t("app.chart.year_hour", { year: N.stemBranch(chart.yearStem, chart.yearBranch), hour: N.branch(BRANCHES[chart.hour % 12]!) })}</span>
           </div>
         </div>
-        <MutagenLegend lib={lib} />
+        <MutagenLegend lib={lib} lang={lang} />
         {patterns}
       </div>
 

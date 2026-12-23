@@ -144,6 +144,7 @@ export const zhApp14: Partial<Record<keyof typeof app, string>> = {
   "app.chart.scope_pair": "合盘",
   "app.chart.together_deeper": "为你们两张命盘如何相遇写一份解读。只会发送两张命盘，不会发送名字或出生资料。",
   "app.chart.together_deeper_btn": "预约合盘解读",
+  "app.chart.body_mark": "身",
   "app.chart.patterns_title": "你命盘中的格局",
   "app.chart.patterns_intro": "在你命盘中找到的经典格局，以及每个格局的完整程度。点一下，就会在命盘上标出它的宫位。",
   "app.chart.patterns_none": "这张命盘没有特别突出的经典格局。这很常见，也不代表不好：你的各宫与星系就是解读的重点。",

@@ -107,7 +107,10 @@ describe("Zi Wei AI readings", () => {
     expect((await row(p.id)).status).toBe("ready");
     const prompts = ai.bodies.map((b) => b.body).join("\n");
     // The chart and timing, in Astro's words; never birth details or the city.
-    expect(prompts).toContain("Tian Xiang (Minister)");
+    expect(prompts).toContain("Minister (Tian Xiang)");
+    // English readings: English names, and the checker fails any Chinese characters (owner, 23 Dec 2026).
+    expect(prompts).toContain("with no Chinese characters");
+    expect(prompts).toContain("fail it if it contains any Chinese characters");
     expect(prompts).toContain("Current ten-year period (ages");
     expect(prompts).toContain("never what will happen");
     for (const secret of ["1992-08-16", "Singapore", "870", "14:30", "female", p.uid]) expect(prompts).not.toContain(secret);

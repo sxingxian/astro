@@ -1,6 +1,6 @@
 import { formatDate } from "@astro/copy/dates";
-import { auxStarText, mainStarText, monthlyReading, mutagenText, palaceText, ziweiLibrary, type ReadingLine } from "@astro/meanings/ziwei";
-import { BRANCHES, BRANCH_ZH, MAIN_STARS, PALACE_ZH, STEM_ZH, type Mutagen, type ZiweiChart } from "@astro/ziwei";
+import { monthlyReading, mutagenText, palaceText, ziweiLibrary, zwNames, type ReadingLine } from "@astro/meanings/ziwei";
+import { BRANCHES, BRANCH_ZH, PALACE_ZH, STEM_ZH, type Mutagen, type ZiweiChart } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
 import { useEffect, useRef } from "react";
 import { ShareButton } from "@/components/share/ShareButton";
@@ -30,10 +30,11 @@ export function MonthReading({ chart, month, save = false, share: canShare = tru
     const land = (l: ReadingLine | null) => (l ? { star: l.star, palace: l.palace } : null);
     void postJson("/api/ziwei/journal", { kind: "month", period, localDay: month.from, data: { palace: r.palace, branch: r.branch, help: land(r.help), watch: land(r.watch), lunar: { month: lunar.month, leap: lunar.leap } } });
   }, [save, period, month.from, r.palace, r.branch, r.help, r.watch, lunar.month, lunar.leap]);
-  const starName = (s: ReadingLine["star"]) => ((MAIN_STARS as readonly string[]).includes(s) ? mainStarText(lib, s as never) : auxStarText(lib, s as never)).pinyin;
+  const N = zwNames(lib, locale);
+  const starName = (s: ReadingLine["star"]) => N.star(s);
 
   // The share image: this month's palace on a plain square, its stars and where 禄 and 忌 land. Nothing about the birth.
-  const starsOf = (branch: typeof p.branch) => chart.palaces.find((x) => x.branch === branch)!.main.map((s) => mainStarText(lib, s.star).pinyin).join(" · ");
+  const starsOf = (branch: typeof p.branch) => chart.palaces.find((x) => x.branch === branch)!.main.map((s) => N.star(s.star)).join(" · ");
   const opposite = BRANCHES[(BRANCHES.indexOf(p.branch) + 6) % 12]!;
   const landing = (m: Mutagen, l: ReadingLine | null) => (l ? [{ mark: m as "lu" | "ji", text: `${mutagenText(lib, m).name} → ${palaceText(lib, l.palace).name}` }] : []);
   const dates = t(lunar.leap ? "app.chart.month_dates_leap" : "app.chart.month_dates", { month: String(lunar.month), from: formatDate(month.from, "UTC", locale), to: formatDate(month.to, "UTC", locale) });
@@ -96,8 +97,8 @@ export function MonthReading({ chart, month, save = false, share: canShare = tru
       <div className="flex items-center gap-3.5 rounded-[18px] border border-gold/45 bg-[#0B1020] p-3.5">
         <div aria-hidden="true" className="flex h-[104px] w-[84px] flex-none flex-col justify-between rounded-[10px] border-[1.5px] border-accent bg-[#111A2E] p-1.5">
           <span className="truncate font-mono text-[9px] uppercase tracking-[0.06em] text-haze">{palace}</span>
-          <span className="text-[11px] leading-tight text-moon">{p.main.map((s) => mainStarText(lib, s.star).pinyin).join(" ") || t("app.chart.empty")}</span>
-          <span className="text-[10px] text-muted">{STEM_ZH[p.stem]}{BRANCH_ZH[p.branch]}</span>
+          <span className="text-[11px] leading-tight text-moon">{p.main.map((s) => N.star(s.star)).join(locale === "zh" ? " " : " · ") || t("app.chart.empty")}</span>
+          <span className="text-[10px] text-muted">{N.stemBranch(p.stem, p.branch)}</span>
         </div>
         <p className="m-0 text-sm leading-relaxed">{r.stars}</p>
       </div>

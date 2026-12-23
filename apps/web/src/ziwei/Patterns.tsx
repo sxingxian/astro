@@ -1,17 +1,17 @@
-import { palaceText, patternText, type ZiweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, STAR_ZH, type Branch, type FoundPattern, type PatternKey, type Softener, type ZiweiChart, PATTERN_ZH } from "@astro/ziwei";
+import { palaceText, patternText, zwNames, type ZiweiLibrary, type ZiweiNames } from "@astro/meanings/ziwei";
+import { BRANCHES, type Branch, type FoundPattern, type PatternKey, type Softener, type ZiweiChart, PATTERN_ZH } from "@astro/ziwei";
 import { useSession } from "../session";
 import type { Lang } from "./ChartGrid";
 
-/** Where each softener sits inside the pattern: "火星 in 寅" / "寅宫火星", and "文曲化忌 in 辰" / "辰宫文曲化忌". */
-function softenerLabels(chart: ZiweiChart, p: FoundPattern, lang: Lang): string[] {
+/** Where each softener sits inside the pattern: "Fire in the Tiger" / "寅宫火星", and "Friction on Artist in the Dragon" / "辰宫文曲化忌". */
+function softenerLabels(chart: ZiweiChart, p: FoundPattern, N: ZiweiNames): string[] {
   const at = (b: Branch) => chart.palaces[BRANCHES.indexOf(b)]!;
-  const say = (name: string, b: Branch) => (lang === "zh" ? `${BRANCH_ZH[b]}宫${name}` : `${name} in ${BRANCH_ZH[b]}`);
+  const say = (name: string, b: Branch) => (N.lang === "zh" ? `${N.branch(b)}宫${name}` : `${name} in the ${N.branch(b)}`);
   return p.softenedBy.flatMap((s: Softener) =>
     p.palaces.flatMap((b) => {
       const all = [...at(b).main, ...at(b).aux];
-      if (s === "hua_ji") return all.filter((x) => x.mutagen === "ji").map((x) => say(`${STAR_ZH[x.star]}化忌`, b));
-      return all.some((x) => x.star === s) ? [say(STAR_ZH[s], b)] : [];
+      if (s === "hua_ji") return all.filter((x) => x.mutagen === "ji").map((x) => say(N.lang === "zh" ? `${N.star(x.star)}化忌` : `${N.mutagen("ji")} on ${N.star(x.star)}`, b));
+      return all.some((x) => x.star === s) ? [say(N.star(s), b)] : [];
     })
   );
 }
@@ -29,6 +29,7 @@ function showChart() {
 /** R2: the classic patterns (格局) in the chart. Tapping one lights its palaces on the chart above. */
 export function Patterns({ chart, found, lib, lang, lit, onLight }: { chart: ZiweiChart; found: FoundPattern[]; lib: ZiweiLibrary; lang: Lang; lit: PatternKey | null; onLight: (k: PatternKey | null) => void }) {
   const { t } = useSession();
+  const N = zwNames(lib, lang);
   return (
     <section aria-labelledby="zw-patterns" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -38,8 +39,8 @@ export function Patterns({ chart, found, lib, lang, lit, onLight }: { chart: Ziw
       {found.map((p) => {
         const words = patternText(lib, p.key);
         const on = lit === p.key;
-        const where = p.palaces.map((b) => `${palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name} ${BRANCH_ZH[b]}`).join(" · ");
-        const soft = softenerLabels(chart, p, lang);
+        const where = p.palaces.map((b) => lang === "zh" ? `${palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name} ${N.branch(b)}` : `${palaceText(lib, chart.palaces[BRANCHES.indexOf(b)]!.palace).name} (${N.branch(b)})`).join(" · ");
+        const soft = softenerLabels(chart, p, N);
         return (
           <button
             key={p.key}
@@ -54,8 +55,8 @@ export function Patterns({ chart, found, lib, lang, lit, onLight }: { chart: Ziw
             <span className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-[16.5px] font-medium leading-snug">
-                  <span lang="zh">{PATTERN_ZH[p.key]}</span>
-                  {lang === "en" ? <span className="ml-2 text-[14.5px] font-normal text-haze">{words.name}</span> : null}
+                  {/* English: the English name only (owner, 23 Dec); 中文: the classic name. */}
+                  {lang === "zh" ? <span lang="zh">{PATTERN_ZH[p.key]}</span> : words.name}
                 </span>
                 <span className="text-[12px] text-muted">{where}</span>
               </span>

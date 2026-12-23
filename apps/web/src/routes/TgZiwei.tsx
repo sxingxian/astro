@@ -1,5 +1,5 @@
-import { palaceText, ziweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, STEM_ZH, type Palace, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
+import { palaceText, ziweiLibrary, zwNames } from "@astro/meanings/ziwei";
+import { BRANCHES, type Palace, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
 import type { Timing } from "@astro/ziwei/engine";
 import { useEffect, useMemo, useState } from "react";
 import { localTimeZone } from "@/lib/client";
@@ -52,7 +52,7 @@ function AskAi({ token, chart, timing, readings, onExpired }: { token: string; c
     scope === "decade"
       ? t("app.chart.scope_decade_note", { from: String(timing.decade.range[0]), to: String(timing.decade.range[1]), palace: palaceOf(timing.decade.branch) })
       : scope === "year"
-        ? t("app.chart.scope_year_note", { year: `${STEM_ZH[timing.year.stem]}${BRANCH_ZH[timing.year.yearBranch]}`, palace: palaceOf(timing.year.branch) })
+        ? t("app.chart.scope_year_note", { year: zwNames(lib, t.locale === "zh" ? "zh" : "en").stemBranch(timing.year.stem, timing.year.yearBranch), palace: palaceOf(timing.year.branch) })
         : t("app.chart.scope_question_note");
   const pay = async () => {
     if (busy || price === null || (scope === "question" && !question.trim())) return;

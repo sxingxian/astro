@@ -1,6 +1,6 @@
 import { formatDate } from "@astro/copy/dates";
-import { auxStarText, mainStarText, palaceText, ziweiLibrary } from "@astro/meanings/ziwei";
-import { MAIN_STARS, type Mutagen, type Palace, type Star } from "@astro/ziwei";
+import { palaceText, ziweiLibrary, zwNames } from "@astro/meanings/ziwei";
+import { type Mutagen, type Palace, type Star } from "@astro/ziwei";
 import { useParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
@@ -25,7 +25,7 @@ export default function ZiweiEntry() {
   const locale = t.locale === "zh" ? "zh" : "en";
   const lib = ziweiLibrary(locale);
   const name = (p: Palace) => palaceText(lib, p).name;
-  const star = (s: Star) => ((MAIN_STARS as readonly string[]).includes(s) ? mainStarText(lib, s as never) : auxStarText(lib, s as never)).pinyin;
+  const star = (s: Star) => zwNames(lib, locale).star(s);
   const month = e.kind === "month";
   const part = (title: string, body: string, line?: { star: Star; palace: Palace } | null, m?: Mutagen) => (
     <div className="flex flex-col gap-1">
