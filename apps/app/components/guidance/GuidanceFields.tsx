@@ -29,7 +29,7 @@ export function RoleSwitch({ value, onChange, id }: { value: GuidanceRole; onCha
   return (
     <div role="radiogroup" aria-label={t("app.guidance.role_label")} id={id} className="flex gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-sm">
       {(["theme", "advice"] as const).map((r) => (
-        <button key={r} type="button" role="radio" aria-checked={value === r} onClick={() => onChange(r)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${value === r ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+        <button key={r} type="button" role="radio" aria-checked={value === r} onClick={() => onChange(r)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${value === r ? "bg-nebula text-moon" : "text-haze"}`}>
           {t(`app.guidance.${r}`)}
         </button>
       ))}

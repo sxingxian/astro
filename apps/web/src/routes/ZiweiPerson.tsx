@@ -115,7 +115,7 @@ export default function ZiweiPerson() {
   if (adding) {
     return (
       <div data-page className="flex page-narrow flex-col gap-5">
-        <h1 className="m-0 font-display text-3xl font-medium">{t("app.chart.people_new_title")}</h1>
+        <h1 className="m-0 font-display text-3xl font-light">{t("app.chart.people_new_title")}</h1>
         <PersonForm adding onDone={(id) => window.location.assign(`/chart/people/${id}`)} onCancel={() => window.location.assign("/chart")} />
       </div>
     );
@@ -135,7 +135,7 @@ export default function ZiweiPerson() {
   if (editing) {
     return (
       <div data-page className="flex page-narrow flex-col gap-5">
-        <h1 className="m-0 font-display text-3xl font-medium">{t("app.chart.people_chart_title", { name: person.label })}</h1>
+        <h1 className="m-0 font-display text-3xl font-light">{t("app.chart.people_chart_title", { name: person.label })}</h1>
         <PersonForm initial={person} adding={false} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
       </div>
     );
@@ -145,7 +145,7 @@ export default function ZiweiPerson() {
     <div data-page className="flex flex-col gap-6">
       <div className="flex page-narrow flex-col gap-1.5">
         <p className="eyebrow text-accent">{t(`app.chart.rel_${person.relation}`)}</p>
-        <h1 className="m-0 font-display text-4xl font-medium">{t("app.chart.people_chart_title", { name: person.label })}</h1>
+        <h1 className="m-0 font-display text-4xl font-light">{t("app.chart.people_chart_title", { name: person.label })}</h1>
       </div>
       <ChartGrid chart={person.chart} now={month?.timing ?? null} owner={{ firstName: null, sunTime: person.birth.time.kind === "clock" }} />
       {me ? <Together me={me.profile?.chart ?? null} them={person.chart} name={person.label} relation={person.relation} personId={person.id} /> : null}

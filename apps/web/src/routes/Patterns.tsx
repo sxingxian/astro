@@ -19,7 +19,7 @@ function Panel({ eyebrow, title, children }: { eyebrow: string; title?: string; 
   return (
     <section className="panel flex flex-col gap-3.5 p-5">
       <p className="eyebrow">{eyebrow}</p>
-      {title ? <h2 className="m-0 font-display text-2xl font-medium leading-tight">{title}</h2> : null}
+      {title ? <h2 className="m-0 font-display text-2xl font-light leading-tight">{title}</h2> : null}
       {children}
     </section>
   );
@@ -45,7 +45,7 @@ export default function PatternsPage() {
   return (
     <div data-page className="flex flex-col gap-5">
       <div className="flex items-baseline justify-between">
-        <h1 className="m-0 font-display text-4xl font-medium">{t("app.journal.title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light">{t("app.journal.title")}</h1>
         <span className="text-sm text-muted">{t(p.readings === 1 ? "app.patterns.count_one" : "app.patterns.count_many", { n: String(p.readings) })}</span>
       </div>
       <JournalSwitch current="patterns" />
@@ -126,7 +126,7 @@ export default function PatternsPage() {
         <section aria-labelledby="gp-h" data-testid="patterns-guidance" className="panel flex flex-col gap-3 p-5">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="gp-h" className="m-0 text-base font-semibold">{t("app.guidance.patterns_title")}</h2>
-            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{p.guidance.readings === 1 ? t("app.guidance.patterns_one") : t("app.guidance.patterns_count", { count: String(p.guidance.readings) })}</span>
+            <span className="text-sm text-muted">{p.guidance.readings === 1 ? t("app.guidance.patterns_one") : t("app.guidance.patterns_count", { count: String(p.guidance.readings) })}</span>
           </div>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {p.guidance.top.map((g) => (

@@ -4,14 +4,15 @@
 @source "../../../packages/ui/src";
 
 @theme {
-  --color-night: #06080F;
-  --color-ink: #0E1424;
-  --color-nebula: #16203A;
-  --color-accent: #8CB2FF;
+  /* Horizon (owner, 24 Dec 2026): near-black space, white for the main action, a pale ice for links and marks. */
+  --color-night: #030305;
+  --color-ink: #0C0E18;
+  --color-nebula: #20263A;
+  --color-accent: #C3D7FF;
   --color-gold: #E9B44C; /* cards only: trim, the picked card, reversed labels */
-  --color-moon: #E6ECF5;
-  --color-muted: #7E8BA3;
-  --color-haze: #A9B4C8;
+  --color-moon: #F4F7FF;
+  --color-muted: #929CB2;
+  --color-haze: #B6BFD2;
   --color-error: #E26D6D;
   --color-ok: #7FC8A0; /* same success green as the portal */
   --font-display: var(--font-ui), "Geist", system-ui, sans-serif;
@@ -19,56 +20,139 @@
   --font-mono: var(--font-mono), "Geist Mono", ui-monospace, monospace;
 }
 
+/* The shared colour variables follow the same look in the app. Cards, and the middle of the Zi Wei chart, keep the colours
+   and lettering they've always had (owner, 24 Dec), so they set their own back below. */
+:root:root {
+  --astro-night: #030305; --astro-ink: #0C0E18; --astro-nebula: #20263A; --astro-accent: #C3D7FF;
+  --astro-moon: #F4F7FF; --astro-haze: #B6BFD2; --astro-muted: #929CB2;
+}
+.card-face, .card-back, .oracle-face, .oracle-back, .card-figure, .as-before {
+  --astro-night: #06080F; --astro-ink: #0E1424; --astro-nebula: #16203A; --astro-accent: #8CB2FF; --astro-moon: #E6ECF5; --astro-haze: #A9B4C8; --astro-muted: #7E8BA3;
+  --color-night: #06080F; --color-moon: #E6ECF5; --color-haze: #A9B4C8; --color-muted: #7E8BA3; --color-accent: #8CB2FF;
+}
+/* The chart's small boxes are sized for the narrower lettering too. */
+.card-face, .card-back, .oracle-face, .oracle-back, .card-figure, .as-before, .chart-type {
+  --font-display: "Geist", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--font-display);
+}
+
 @layer base {
   html { background: var(--astro-night); color: var(--astro-moon); color-scheme: dark; }
   body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  /* Space behind every screen: a faint blue glow and a few still stars. Drawn once, never animated. */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' fill='%23DCE6FF'%3E%3Ccircle cx='38' cy='61' r='.9' opacity='.5'/%3E%3Ccircle cx='120' cy='22' r='.6' opacity='.4'/%3E%3Ccircle cx='207' cy='96' r='1' opacity='.32'/%3E%3Ccircle cx='331' cy='44' r='.7' opacity='.55'/%3E%3Ccircle cx='389' cy='143' r='.9' opacity='.3'/%3E%3Ccircle cx='74' cy='188' r='.7' opacity='.38'/%3E%3Ccircle cx='276' cy='205' r='.8' opacity='.5'/%3E%3Ccircle cx='161' cy='251' r='.6' opacity='.3'/%3E%3Ccircle cx='352' cy='287' r='1' opacity='.36'/%3E%3Ccircle cx='29' cy='318' r='.8' opacity='.42'/%3E%3Ccircle cx='228' cy='342' r='.7' opacity='.55'/%3E%3Ccircle cx='113' cy='388' r='.9' opacity='.3'/%3E%3Ccircle cx='303' cy='401' r='.6' opacity='.4'/%3E%3C/svg%3E"),
+      radial-gradient(90% 60% at 50% 34%, #0A1026, var(--astro-night) 78%);
+  }
   a { color: var(--astro-accent); }
   :focus-visible { outline: 2px solid var(--astro-accent); outline-offset: 3px; border-radius: 4px; }
-  .font-display { letter-spacing: -0.03em; }
+  .font-display { letter-spacing: -0.028em; }
   :is(h1, h2, h3).font-display em { font-style: normal; color: var(--astro-gold); }
 }
 
 /* A utility (not a component class) so layouts can switch it on per screen size, e.g. lg:panel. */
-@utility panel { background: var(--astro-ink); border: 1px solid rgba(140, 178, 255, 0.16); border-radius: 20px; }
+/* Dark glass: the edge catches the light top-left, as on Superior Niko. */
+@utility panel {
+  background: linear-gradient(rgb(12 14 24 / 0.94), rgb(12 14 24 / 0.94)) padding-box, linear-gradient(150deg, rgb(255 255 255 / 0.42), rgb(155 190 255 / 0.2) 24%, rgb(206 222 255 / 0.1) 52%, rgb(155 190 255 / 0.24)) border-box;
+  border: 1px solid transparent; border-radius: 22px;
+}
 /* The one narrow page width (forms, settings, single-column pages); wide pages take the shell's full width. */
 @utility page-narrow { max-width: 640px; }
 
 @layer components {
   .skip-link { position: absolute; left: 16px; top: -100px; z-index: 50; padding: 12px 18px; border-radius: 12px; background: var(--astro-accent); color: var(--astro-night); font-weight: 600; text-decoration: none; }
   .skip-link:focus { top: 16px; }
-  .eyebrow { margin: 0; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--astro-muted); font-weight: 500; }
+  .eyebrow { margin: 0; font-size: 15px; line-height: 1.35; color: var(--astro-haze); font-weight: 400; }
   .btn-primary, .btn-ghost {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 24px;
-    border-radius: 12px; font-weight: 600; font-size: 16px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit;
+    border-radius: 999px; font-weight: 500; font-size: 16px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit;
     transition: transform var(--duration-press) var(--ease-out), background-color var(--duration-hover) ease, border-color var(--duration-hover) ease;
   }
-  .btn-primary { background: var(--astro-accent); color: var(--astro-night); }
-  .btn-ghost { background: transparent; border: 1px solid rgba(140, 178, 255, 0.45); color: var(--astro-moon); font-weight: 500; }
+  .btn-primary { background: var(--astro-moon); color: #07080D; box-shadow: 0 0 34px rgb(130 175 255 / 0.3); }
+  .btn-ghost { background: transparent; border: 1px solid rgb(206 222 255 / 0.32); color: var(--astro-moon); }
   .btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
   .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
   .field { display: flex; flex-direction: column; gap: 8px; }
   .field label { font-size: 14px; color: var(--astro-haze); }
   .input {
-    box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(140, 178, 255, 0.25);
+    box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 16px; border: 1px solid rgb(206 222 255 / 0.26);
     background: var(--astro-ink); color: var(--astro-moon); font: 16px/1.4 var(--font-sans);
   }
   .input:focus-visible { border-color: var(--astro-accent); }
   .error-text { color: #E26D6D; font-size: 14px; }
   @media (hover: hover) and (pointer: fine) {
-    .btn-primary:hover { background: #A9C6FF; }
-    .btn-ghost:hover { border-color: var(--astro-accent); }
+    .btn-primary:hover { background: #FFFFFF; }
+    .btn-ghost:hover { border-color: rgb(206 222 255 / 0.7); }
   }
+}
+
+/* ---------- The glass world and the frame around it (Horizon, 24 Dec 2026) ---------- */
+@layer components {
+  :root { --safe-bottom: env(safe-area-inset-bottom, 0px); }
+  /* Without WebGL: a still world with the same edge, placed by the same sums. */
+  .world-plain {
+    position: absolute; left: 0; top: 0; border-radius: 50%; transition: opacity 500ms ease;
+    background: linear-gradient(#3A2C36, #15111A 44px, #06060B 110px);
+    box-shadow: inset 0 1.5px 0 rgb(255 232 226 / 0.85), inset 0 10px 24px -6px rgb(226 170 190 / 0.4), 0 0 70px rgb(160 180 255 / 0.18);
+  }
+  /* The menu is plain words; a gold dot marks where you are. */
+  /* The top bar: solid behind its words, so a scrolled page never shows through them, then fading out below. */
+  .top-fade { background: linear-gradient(var(--astro-night) 72%, transparent); }
+  .menu-fade { background: linear-gradient(transparent, rgb(3 3 5 / 0.62) 45%); }
+  .menu-fade .menu-link:not([aria-current="page"]) { color: #D3DAE8; }
+  .menu-link { display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--astro-haze); text-decoration: none; white-space: nowrap; }
+  .menu-link[aria-current="page"] { color: var(--astro-moon); font-weight: 500; }
+  .menu-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; transition: background-color var(--duration-ui) ease; }
+  [aria-current="page"] > .menu-dot { background: var(--astro-gold); }
+  .menu-link:focus-visible { border-radius: 999px; }
+  @media (hover: hover) and (pointer: fine) { .menu-link:hover { color: var(--astro-moon); } }
+  /* A choice between a few words: the chosen one is underlined. */
+  .word-tab { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--astro-haze); font: 400 16px/1.2 var(--font-sans); white-space: nowrap; cursor: pointer; text-underline-offset: 8px; text-decoration-thickness: 1.5px; }
+  .word-tab:is([aria-checked="true"], [aria-pressed="true"], [aria-current="page"]) { color: var(--astro-moon); font-weight: 500; text-decoration-line: underline; }
+  .wordmark { font-weight: 500; letter-spacing: 0.26em; text-transform: uppercase; color: var(--astro-moon); text-decoration: none; }
+}
+
+/* ---------- Today's opening: the deck stands along the world's edge and today's card rises above it ----------
+   Sizes come from TodayHero.tsx as variables. The world (z 20) covers the deck's feet; the card, words and buttons are above it. */
+@layer components {
+  .hero { position: relative; width: 100vw; margin: -20px calc(50% - 50vw) 0; height: calc(100svh - 56px); min-height: 440px; overflow: clip; }
+  .hero-words { position: absolute; z-index: 21; inset: 14px 22px auto; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+  .hero-edge { position: absolute; top: var(--edge); left: 50%; width: 0; height: 0; }
+  .hero-sky { position: absolute; inset: 0; overflow: clip; -webkit-mask-image: linear-gradient(#000 calc(100% - 90px), transparent); mask-image: linear-gradient(#000 calc(100% - 90px), transparent); }
+  .hero-deck { position: absolute; left: 50%; top: calc(var(--edge) + var(--radius)); width: 0; height: 0; animation: hero-deck var(--turn) linear infinite; }
+  .hero-deck > span { position: absolute; width: var(--deck-w); height: calc(var(--deck-w) * 1.6875); margin: calc(var(--deck-w) * -0.84375) 0 0 calc(var(--deck-w) * -0.5); transform: rotate(var(--a)) translateY(calc(var(--radius) * -1 - var(--deck-w) * 0.25)); }
+  .hero-deck .card-back, .hero-deck .oracle-back { display: block; width: 100%; height: 100%; border-radius: 9px; }
+  @keyframes hero-deck { to { rotate: calc(var(--step) * -1); } }
+  .hero-card { position: absolute; z-index: 21; left: 50%; top: var(--card-top); width: 128px; height: 216px; margin-left: -64px; transform-origin: 50% 0; scale: var(--card-scale); display: block; text-decoration: none; }
+  .hero-card > span { display: block; width: 100%; height: 100%; animation: hero-card 11s ease-in-out infinite alternate; }
+  .hero-card :is(.card-back, .oracle-back) { display: block; width: 100%; height: 100%; }
+  @keyframes hero-card { from { transform: perspective(900px) rotateY(-9deg) rotateX(3deg) translateY(2px); } to { transform: perspective(900px) rotateY(9deg) rotateX(-3deg) translateY(-3px); } }
+  .hero-actions { position: absolute; z-index: 21; inset: auto 16px calc(74px + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 480px; margin: 0 auto; }
+  .hero-actions > .hero-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+  .hero-actions .btn-primary { flex: 1 1 auto; } .hero-actions :is(.btn-primary, .btn-ghost) { min-height: 52px; padding: 0 12px; font-size: 15px; align-self: auto; }
+  .hero-actions .btn-ghost { background: rgb(3 3 8 / 0.72); }
+  @media (min-width: 1024px) {
+    .hero { height: calc(100svh - 76px); min-height: 660px; margin-top: -24px; }
+    .hero-words { top: 18px; }
+    .hero-actions { bottom: 26px; }
+    .hero-actions .btn-primary { flex: none; } .hero-actions :is(.btn-primary, .btn-ghost) { min-height: 56px; padding: 0 30px; font-size: 16px; }
+  }
+  /* Short screens: the note moves below the opening, so the card keeps its room. */
+  .hero-note-below { display: none; }
+  @media (max-height: 700px) and (max-width: 1023px) { .hero-note { display: none; } .hero-note-below { display: block; } .hero-actions { gap: 4px; } .hero-actions :is(.btn-primary, .btn-ghost) { min-height: 48px; } }
+  @media (prefers-reduced-motion: reduce) { .hero-deck, .hero-card > span { animation: none; } }
 }
 
 /* ---------- Draw: the fan of face-down cards ---------- */
 @layer components {
   .fan-wrap { display: flex; flex-direction: column; gap: 4px; }
   /* Picker: slots that fill as cards are picked (prototype; 76×124 on desktop as in mockup D2). */
-  .picker-slot { display: block; width: 40px; height: 64px; border-radius: 8px; border: 1px dashed rgba(140, 178, 255, 0.4); box-sizing: border-box; overflow: hidden; }
+  .picker-slot { display: block; width: 40px; height: 64px; border-radius: 8px; border: 1px dashed rgb(206 222 255 / 0.5); box-sizing: border-box; overflow: hidden; }
   .picker-slot[data-filled] { border: 0; box-shadow: 0 8px 22px rgba(233, 180, 76, 0.25); }
   .picker-slot .card-back { width: 100%; height: 100%; border-radius: 8px; }
   @media (min-width: 1024px) {
-    .picker { background: var(--astro-ink); } /* plain panel; the only light is the A5 glow behind the fan (owner, 6 Dec) */
+    .picker { background: rgb(12 14 24 / 0.8); } /* plain panel; the only light is the A5 glow behind the fan (owner, 6 Dec) */
     .picker-slot { width: 76px; height: 124px; border-radius: 9px; }
   }
   .fan-stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; border-radius: 16px; }
@@ -87,8 +171,8 @@
     pointer-events: none; opacity: 0; transition: opacity 200ms ease, background-color 150ms ease;
   }
   .fan-edge[data-on] { opacity: 1; }
-  .fan-edge-left { left: 0; padding-left: 8px; background: linear-gradient(90deg, rgba(8, 11, 20, 0.7), transparent); }
-  .fan-edge-right { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(270deg, rgba(8, 11, 20, 0.7), transparent); }
+  .fan-edge-left { left: 0; padding-left: 8px; background: linear-gradient(90deg, rgb(3 3 5 / 0.75), transparent); }
+  .fan-edge-right { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(270deg, rgb(3 3 5 / 0.75), transparent); }
   .fan-edge-left[data-sliding] { background: linear-gradient(90deg, rgba(140, 178, 255, 0.22), transparent); }
   .fan-edge-right[data-sliding] { background: linear-gradient(270deg, rgba(140, 178, 255, 0.22), transparent); }
   @media (prefers-reduced-motion: reduce) { .fan-edge { transition: none; } }
@@ -123,7 +207,7 @@
 /* ---------- Liquid glass (6 Dec 2026), after Apple's Liquid Glass ----------
    Glass is for controls only (back, Skip, Share, the position switcher, the side menu); reading text and cards stay on
    the plain night background. Clear rather than frosted: a light blur, a bright rim top-left and a softer one
-   bottom-right. One main action per screen gets the tinted (Orbit blue) glass. Design note:
+   bottom-right. One main action per screen is white (Horizon, 24 Dec). Design note:
    docs/spec/2026-12-06-liquid-glass-reading-design.md. */
 @layer components {
   .glass, .glass-tint {
@@ -137,21 +221,19 @@
     box-shadow: inset 1.2px 1.2px 0 rgb(255 255 255 / 0.55), inset -1px -1px 0 rgb(255 255 255 / 0.14), inset 0 0 16px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.5);
   }
   .glass-tint {
-    color: var(--astro-night);
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 42%), rgb(140 178 255 / 0.85);
-    box-shadow: inset 1.2px 1.2px 0 rgb(255 255 255 / 0.7), inset -1px -1px 0 rgb(255 255 255 / 0.25), inset 0 0 14px rgb(255 255 255 / 0.18), 0 10px 30px rgb(60 90 170 / 0.45);
+    color: #07080D; background: var(--astro-moon); box-shadow: 0 0 34px rgb(130 175 255 / 0.34);
   }
   /* Shapes: capsules and circles. 52 px at the bottom of a phone, 48 px elsewhere, 44 px round buttons. */
   .glass-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 24px;
-    border: 0; border-radius: 999px; font: 600 15px/1.2 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer;
+    border: 0; border-radius: 999px; font: 500 16px/1.2 var(--font-sans); white-space: nowrap; text-decoration: none; cursor: pointer;
   }
   .glass-circle {
     display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
     border: 0; border-radius: 999px; text-decoration: none; cursor: pointer;
   }
   .glass-btn:active:not(:disabled), .glass-circle:active { transform: scale(1.05); }
-  .glass-tint:active:not(:disabled) { box-shadow: inset 1.4px 1.4px 0 rgb(255 255 255 / 0.9), inset 0 0 22px rgb(255 255 255 / 0.35), 0 14px 36px rgb(60 90 170 / 0.6); }
+  .glass-tint:active:not(:disabled) { box-shadow: 0 0 44px rgb(130 175 255 / 0.5); }
   .glass-tint:disabled { opacity: 0.55; cursor: not-allowed; }
   :is(.glass-btn, .glass-circle):focus-visible { outline: 2px solid var(--astro-accent); outline-offset: 3px; border-radius: 999px; }
   .glass-circle:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -175,7 +257,7 @@
     box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.55), inset -1px -1px 0 rgb(255 255 255 / 0.16), 0 2px 8px rgb(0 0 0 / 0.35);
   }
   @media (hover: hover) and (pointer: fine) {
-    .glass-tint:hover:not(:disabled) { background-color: rgb(169 198 255 / 0.9); }
+    .glass-tint:hover:not(:disabled) { background: #FFFFFF; }
   }
 
   /* Reading screens: plain night, no grid lines (owner, 6 Dec). */
@@ -184,7 +266,7 @@
   .glass-bar {
     position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px;
     margin: -20px -20px 0; padding: 10px 12px; min-height: 64px; box-sizing: border-box;
-    background: linear-gradient(rgb(6 8 15 / 0.92), rgb(6 8 15 / 0.6) 70%, rgb(6 8 15 / 0));
+    background: linear-gradient(rgb(3 3 5 / 0.92), rgb(3 3 5 / 0.6) 70%, rgb(3 3 5 / 0));
   }
   @media (min-width: 1024px) { .glass-bar { display: none; } }
   .glass-group { display: inline-flex; align-items: center; border-radius: 999px; padding: 0 2px; }
@@ -218,12 +300,12 @@
 
   /* Solid glass where the browser can't blur, or the person has asked for less transparency. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass { background: #1B2336; }
-    .glass-tint { background: var(--astro-accent); }
+    .glass { background: #1A1D2B; }
+    .glass-tint { background: var(--astro-moon); }
   }
   @media (prefers-reduced-transparency: reduce) {
-    .glass { background: #1B2336; -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .glass-tint { background: var(--astro-accent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .glass { background: #1A1D2B; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .glass-tint { background: var(--astro-moon); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .glass, .glass-tint { transition: none; }

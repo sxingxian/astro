@@ -81,7 +81,7 @@ export default function NumbersDatePage() {
                   [t("app.numbers.day_pillar"), `${data.stem}${data.branch} ${t(EL_KEYS[data.stemElement])}`]
                 ].map(([k, v]) => (
                   <div key={k} className="flex flex-col gap-1 rounded-xl border border-nebula bg-ink p-3">
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-haze">{k}</dt>
+                    <dt className="text-sm text-haze">{k}</dt>
                     <dd className="m-0 text-base">{v}</dd>
                   </div>
                 ))}

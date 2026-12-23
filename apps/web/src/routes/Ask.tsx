@@ -93,15 +93,15 @@ function AskGuest() {
   const { t } = useSession();
   const option = (title: string, text: string) => (
     <div className="panel flex flex-col gap-2 p-5">
-      <h2 className="m-0 font-display text-2xl font-medium">{title}</h2>
+      <h2 className="m-0 font-display text-2xl font-light">{title}</h2>
       <p className="m-0 text-sm leading-relaxed text-haze">{text}</p>
     </div>
   );
   return (
     <div data-page className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4 rounded-3xl border border-accent bg-[radial-gradient(90%_140%_at_100%_0%,#1E2C52_0%,#0B1020_45%,#0E1424_100%)] p-6 lg:p-8">
+      <section className="flex flex-col gap-4 rounded-3xl border border-accent bg-ink p-6 lg:p-8">
         <span className="eyebrow">{t("app.ask.eyebrow")}</span>
-        <h1 className="m-0 font-display text-4xl font-medium leading-tight lg:text-5xl">{t("app.ask.title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light leading-tight lg:text-5xl">{t("app.ask.title")}</h1>
         <p className="m-0 leading-relaxed text-haze">{t("app.ask.lede")}</p>
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -247,7 +247,7 @@ function AskForm() {
     <div data-page className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <span className="eyebrow">{t("app.ask.eyebrow")}</span>
-        <h1 className="m-0 font-display text-4xl font-medium leading-tight lg:text-5xl">{t("app.ask.form_title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light leading-tight lg:text-5xl">{t("app.ask.form_title")}</h1>
       </div>
       {cancelled && !refused ? (
         <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm leading-relaxed">
@@ -373,8 +373,8 @@ function AskForm() {
           ) : null}
           <div className="lg:hidden">{payArea}</div>
         </section>
-        <aside aria-labelledby="ask-sum" className="panel flex flex-col gap-4 border-accent/40 bg-[linear-gradient(160deg,#18213B,#0E1424)] p-5 lg:p-6">
-          <h2 id="ask-sum" className="m-0 hidden font-display text-[28px] font-medium lg:block">
+        <aside aria-labelledby="ask-sum" className="panel flex flex-col gap-4 border-accent/40 p-5 lg:p-6">
+          <h2 id="ask-sum" className="m-0 hidden font-display text-[28px] font-light lg:block">
             {t("app.ask.summary_title")}
           </h2>
           <dl className="m-0 hidden lg:block">
@@ -404,7 +404,7 @@ function AskForm() {
 /** One option of a radio group, drawn as a card (mockup R1). The input stays in the page for keyboards and readers. */
 export function Choice({ name, on, onSelect, title, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
   return (
-    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
+    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-accent shadow-[inset_0_0_0_1px_#C3D7FF]" : "border-accent/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
       <input type="radio" name={name} checked={on} disabled={disabled} onChange={onSelect} className="sr-only" />
       <span className="flex items-baseline justify-between gap-3">
         <span className={compact ? "text-[15px] font-semibold" : "font-display text-2xl"}>{title}</span>
@@ -427,15 +427,15 @@ export function ReaderButton({ on, onClick, mark, name, rating, text, focus, lan
       aria-pressed={on}
       disabled={tarotOnly}
       onClick={onClick}
-      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${tarotOnly ? "cursor-not-allowed border-dashed border-accent/20 opacity-55" : on ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/20"}`}
+      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${tarotOnly ? "cursor-not-allowed border-dashed border-accent/20 opacity-55" : on ? "border-accent shadow-[inset_0_0_0_1px_#C3D7FF]" : "border-accent/20"}`}
     >
-      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-accent text-night" : "bg-[#16203A] text-accent"}`}>
+      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-accent text-night" : "bg-nebula text-accent"}`}>
         {mark}
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">{name}</span>
-          {oracle ? <span className="rounded-full border border-gold/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-gold">{t("app.guidance.ask_oracle_tag")}</span> : null}
+          {oracle ? <span className="rounded-full border border-gold/50 px-2 py-0.5 text-sm text-gold">{t("app.guidance.ask_oracle_tag")}</span> : null}
         </span>
         {tarotOnly ? <span className="text-[13px] text-haze">{t("app.oracle.ask_tarot_only")}</span> : null}
         {rating ? <span className="text-xs text-accent">{rating}</span> : null}
@@ -474,7 +474,7 @@ export function AskState({ state, limit, resetsAt, onEdit, reader = false, why }
   if (state === "support")
     return (
       <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
-        <h2 className="m-0 font-display text-2xl font-medium">{t("app.ask.support_title")}</h2>
+        <h2 className="m-0 font-display text-2xl font-light">{t("app.ask.support_title")}</h2>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.support_text")}</p>
         <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
           <li className="flex justify-between gap-3 rounded-xl bg-night px-3 py-2.5">
@@ -497,7 +497,7 @@ export function AskState({ state, limit, resetsAt, onEdit, reader = false, why }
     const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(resetsAt));
     return (
       <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
-        <h2 className="m-0 font-display text-2xl font-medium">{t("app.ask.limit_title", { n: String(limit) })}</h2>
+        <h2 className="m-0 font-display text-2xl font-light">{t("app.ask.limit_title", { n: String(limit) })}</h2>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.limit_text", { time: `${time} on ${new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: zone }).format(new Date(resetsAt))}` })}</p>
         <a className="btn-ghost" href="/journal">
           {t("app.ask.limit_button")}
@@ -507,7 +507,7 @@ export function AskState({ state, limit, resetsAt, onEdit, reader = false, why }
   }
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-accent/20 bg-ink p-4">
-      <h2 className="m-0 font-display text-2xl font-medium">{t(reader ? "app.ask.reader_paused_title" : "app.ask.paused_title")}</h2>
+      <h2 className="m-0 font-display text-2xl font-light">{t(reader ? "app.ask.reader_paused_title" : "app.ask.paused_title")}</h2>
       <p className="m-0 text-sm leading-relaxed text-haze">{t(reader ? "app.ask.reader_paused_text" : "app.ask.paused_text")}</p>
       {why?.checks ? <WhyPaused {...why} checks={why.checks} reader={reader} /> : null}
     </div>

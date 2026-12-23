@@ -68,14 +68,14 @@ export default function ZiweiReading() {
     return (
       <div data-page className="flex page-narrow flex-col gap-4">
         {head}
-        <h1 className="m-0 font-display text-3xl font-medium">{t("app.paid.confirming_title")}</h1>
+        <h1 className="m-0 font-display text-3xl font-light">{t("app.paid.confirming_title")}</h1>
       </div>
     );
   if (r.status === "expired")
     return (
       <div data-page className="flex page-narrow flex-col gap-4">
         {head}
-        <h1 className="m-0 font-display text-3xl font-medium">{t("app.paid.expired_title")}</h1>
+        <h1 className="m-0 font-display text-3xl font-light">{t("app.paid.expired_title")}</h1>
         <p className="m-0 text-sm text-haze">{t("app.paid.expired_text")}</p>
         <a href="/chart/ask" className="btn-ghost self-start">{t("app.chart.get_reading")}</a>
       </div>
@@ -86,7 +86,7 @@ export default function ZiweiReading() {
     return (
       <div data-page className="flex page-narrow flex-col gap-4">
         {head}
-        <h1 className="m-0 font-display text-3xl font-medium">{t("app.chart.reading_writing")}</h1>
+        <h1 className="m-0 font-display text-3xl font-light">{t("app.chart.reading_writing")}</h1>
         <p className="m-0 text-sm text-haze">{t("app.paid.writing_text")}</p>
         <p className="m-0 text-sm text-haze">{t("app.chart.reading_leave")}</p>
       </div>
@@ -96,7 +96,7 @@ export default function ZiweiReading() {
     return (
       <div data-page className="flex page-narrow flex-col gap-4">
         {head}
-        <h1 className="m-0 font-display text-3xl font-medium">{t(r.charged ? (r.status === "refunded" ? "app.paid.refunded_title" : "app.paid.refunding_title") : "app.paid.released_title")}</h1>
+        <h1 className="m-0 font-display text-3xl font-light">{t(r.charged ? (r.status === "refunded" ? "app.paid.refunded_title" : "app.paid.refunding_title") : "app.paid.released_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{r.charged ? reason : t("app.paid.released_text")}</p>
         <a href="/chart" className="btn-ghost self-start">{t("app.tabs.chart")}</a>
       </div>

@@ -105,7 +105,7 @@ function DetailCell({ chart, p, d, lib, N, layers, lens, selected, related, lit,
   const { t } = useSession();
   const [r, c] = SPOT[p.branch];
   const life = p.branch === chart.lifeBranch;
-  const frame = selected ? "border-[1.5px] border-accent bg-[#111A2E]" : life ? "border border-gold/75 bg-[#0B1020]" : related ? "border border-[#3A4E7A] bg-[#0E1630]" : "border border-nebula bg-[#0B1020]";
+  const frame = selected ? "border-[1.5px] border-accent bg-[#1A1F32]" : life ? "border border-gold/75 bg-[#0B1020]" : related ? "border border-[#3A4E7A] bg-[#0E1630]" : "border border-nebula bg-[#0B1020]";
   const tag = "rounded-[3px] px-[3px] py-px text-[8.5px] leading-none lg:text-[10px]";
   const glow = lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : "";
   return (
@@ -170,7 +170,7 @@ function Centre({ chart, d, lib, N, now, owner }: { chart: ZiweiChart; d: ChartD
   const age = now?.lunar ? now.lunar.year - chart.lunar.year + 1 : null;
   const pillarNames = ["app.chart.pillar_year", "app.chart.pillar_month", "app.chart.pillar_day", "app.chart.pillar_hour"] as const;
   return (
-    <div className="col-[2/4] row-[2/4] flex flex-col items-center justify-center gap-1 rounded-xl border border-gold/45 bg-[#0B1020] p-2 text-center lg:gap-1.5 lg:p-4">
+    <div className="as-before col-[2/4] row-[2/4] flex flex-col items-center justify-center gap-1 rounded-xl border border-gold/45 bg-[#0B1020] p-2 text-center lg:gap-1.5 lg:p-4">
       {owner ? <span className="text-[11px] text-moon lg:text-[13px]">{[owner.firstName, lib.labels.polarity[polarity]].filter(Boolean).join(" · ")}</span> : null}
       <span lang={N.lang} className={`text-gold ${N.lang === "zh" ? "text-lg tracking-[0.08em] lg:text-2xl" : "text-[14px] leading-snug lg:text-xl"}`}>{N.lang === "zh" ? "命" : N.palace("life")} · {life.main.map((s) => N.star(s.star)).join(N.lang === "zh" ? " " : " · ") || "—"}</span>
       <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-haze lg:text-[10.5px]">{N.bureau(chart.bureau)}</span>
@@ -264,7 +264,7 @@ function Timeline({ chart, now, when, onWhen, N }: { chart: ZiweiChart; now: Cha
   const chosen = when.decade ? chart.palaces[BRANCHES.indexOf(when.decade)]! : null;
   const startOf = (age: number) => chart.lunar.year + age - 1;
   const chip = "flex min-h-12 flex-none flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-moon";
-  const look = (on: boolean, colour: string): CSSProperties => (on ? { border: `1.5px solid ${colour}`, background: "#111A2E" } : { border: "1px solid var(--color-nebula)", background: "#0B1020" });
+  const look = (on: boolean, colour: string): CSSProperties => (on ? { border: `1.5px solid ${colour}`, background: "#1A1F32" } : { border: "1px solid var(--color-nebula)", background: "#0B1020" });
   const sub = "whitespace-nowrap text-[10.5px] text-haze";
   return (
     <div className="flex flex-col gap-2">
@@ -318,7 +318,7 @@ function Luck({ luck, day, nowYear, lib, N }: { luck: LuckPeriods; day: ChartDet
         {luck.pillars.map((p) => {
           const on = nowYear !== null && nowYear >= p.year && nowYear < p.year + 10;
           return (
-            <li key={p.year} aria-current={on ? "true" : undefined} className={`flex flex-col items-center gap-px rounded-[10px] py-1.5 ${on ? "border-[1.5px] border-accent bg-[#111A2E]" : "border border-nebula"}`}>
+            <li key={p.year} aria-current={on ? "true" : undefined} className={`flex flex-col items-center gap-px rounded-[10px] py-1.5 ${on ? "border-[1.5px] border-accent bg-[#1A1F32]" : "border border-nebula"}`}>
               <span lang={N.lang} className="text-[9px] text-haze lg:text-[10.5px]">{N.tenGod(tenGod(day.stem, p.stem))}</span>
               <span lang={N.lang} className={`leading-tight ${N.lang === "zh" ? "text-[15px] lg:text-lg" : "text-[10px] lg:text-[13px]"}`}>{N.stemShort(p.stem)}<br />{N.branch(p.branch)}</span>
               <span className="text-[9.5px] text-haze lg:text-[11px]">{t("app.chart.tl_age", { age: String(p.age) })}</span>
@@ -519,7 +519,7 @@ export default function DetailView(props: {
         </div>
         <div ref={ref} data-zw-grid className="relative lg:m-4">
           <Compass lib={lib} />
-          <div className="grid grid-cols-4 grid-rows-[repeat(4,168px)] gap-[3px] lg:grid-rows-[repeat(4,228px)] lg:gap-[5px]">
+          <div className="chart-type grid grid-cols-4 grid-rows-[repeat(4,168px)] gap-[3px] lg:grid-rows-[repeat(4,228px)] lg:gap-[5px]">
             {chart.palaces.map((p, n) => (
               <DetailCell key={p.branch} chart={chart} p={p} d={d.palaces[n]!} lib={lib} N={N} layers={layers} lens={lensMarks(p.branch)} selected={p.branch === pick} related={related.has(p.branch)} lit={lit.has(p.branch)} marks={marks[p.branch] ?? []} onPick={() => onPick(p.branch)} />
             ))}

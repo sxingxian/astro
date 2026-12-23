@@ -23,7 +23,7 @@ export default function LogEntryPage() {
     <div data-page className="flex page-narrow flex-col gap-6">
       <header className="flex flex-col gap-2">
         <p className="eyebrow">{t("app.desk.eyebrow")}</p>
-        <h1 className="m-0 font-display text-4xl font-medium leading-tight">{t(id ? "app.log.edit_title" : "app.log.new_title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light leading-tight">{t(id ? "app.log.edit_title" : "app.log.new_title")}</h1>
         <p className="m-0 flex items-center gap-2 text-sm text-haze"><Lock />{t("app.log.private")}</p>
       </header>
       <div className="panel p-5 lg:p-8">

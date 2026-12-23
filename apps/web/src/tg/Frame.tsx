@@ -13,7 +13,7 @@ export function TgHeader({ eyebrow, title, intro }: { eyebrow: string; title: st
   return (
     <div className="flex flex-col gap-1.5">
       <p className="eyebrow text-accent">{eyebrow}</p>
-      <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
+      <h1 className="m-0 font-display text-4xl font-light">{title}</h1>
       {intro ? <p className="m-0 text-sm leading-relaxed text-haze">{intro}</p> : null}
     </div>
   );

@@ -34,7 +34,7 @@ export default function OfferPage() {
     body = (
       <div className="flex flex-col gap-4">
         <RememberOffer />
-        <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{t("app.offer.title_reader")}</h1>
+        <h1 className="m-0 font-display text-[32px] font-light leading-tight">{t("app.offer.title_reader")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.offer.sign_in_text")}</p>
         <div className="actions">
           <a className="btn-primary" href="/sign-in">{t("app.offer.sign_in")}</a>
@@ -44,7 +44,7 @@ export default function OfferPage() {
   } else if (data.state === "none") {
     body = (
       <div className="flex flex-col gap-4">
-        <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{t("app.offer.none_title")}</h1>
+        <h1 className="m-0 font-display text-[32px] font-light leading-tight">{t("app.offer.none_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.offer.none_text")}</p>
         <div className="actions">
           <a className="btn-ghost" href="/today">{t("app.invite.go_today")}</a>

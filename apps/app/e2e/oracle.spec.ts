@@ -18,8 +18,8 @@ test("Oracle: the card of the day and Oracle three, then Journal and Verify", as
   await page.goto("/today");
   await page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Oracle", exact: true }).click();
   const draws = page.getByTestId("oracle-draws");
-  await expect(draws).toContainText("Oracle card of the day");
-  await expect(draws).toContainText("Keep · Release · Embrace");
+  await expect(draws.getByRole("link", { name: "Draw your oracle card" })).toHaveAttribute("href", "/draw/oracle-one");
+  await expect(draws.getByRole("link", { name: "Draw three oracle cards" })).toHaveAttribute("href", "/draw/oracle-three");
   // Kept for next time.
   await page.reload();
   await expect(page.getByRole("radiogroup", { name: "Read with" }).getByRole("radio", { name: "Oracle", exact: true })).toHaveAttribute("aria-checked", "true");

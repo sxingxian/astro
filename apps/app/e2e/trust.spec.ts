@@ -28,13 +28,13 @@ test("deletes today's reading; the day stays used", async ({ page }) => {
   await expect(page).toHaveURL(/\/journal$/);
   await expect(page.locator(`a[href="/reading/${id}"]`)).toHaveCount(0);
   await page.goto("/today");
-  await expect(page.getByText("You deleted today's reading. Your next free draw is tomorrow.")).toBeVisible();
+  await expect(page.getByText("You deleted today's reading. Your next free draw is tomorrow.").filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Draw today's card" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Draw three pairs" })).toBeVisible();
   // Another tab trying to draw again lands back on Today with the same message.
   await page.goto("/draw/one");
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText("You deleted today's reading. Your next free draw is tomorrow.")).toBeVisible();
+  await expect(page.getByText("You deleted today's reading. Your next free draw is tomorrow.").filter({ visible: true })).toHaveCount(1);
   // The old link no longer opens anything.
   await page.goto(`/reading/${id}`);
   await expect(page.getByRole("button", { name: "Delete this reading" })).toHaveCount(0);

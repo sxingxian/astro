@@ -97,13 +97,13 @@ export function DailyInsight({ chart, today, now, tg }: { chart: ZiweiChart; tod
     <section aria-labelledby="zw-day" className="flex max-w-[560px] flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <p className="eyebrow text-accent">{t("app.chart.day_eyebrow")}</p>
-        <h2 id="zw-day" className="m-0 font-display text-[26px] font-medium">{t("app.chart.day_title", { palace: palaceOf(now.day.branch) })}</h2>
+        <h2 id="zw-day" className="m-0 font-display text-[26px] font-light">{t("app.chart.day_title", { palace: palaceOf(now.day.branch) })}</h2>
         <span className="text-[13.5px] text-haze">{dateLine}</span>
       </div>
       {strip.length ? (
         <ol aria-label={t("app.chart.week_label")} className="m-0 flex list-none gap-1.5 p-0">
           {strip.map((d, i) => (
-            <li key={d.date} className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-2 text-xs ${i === 0 ? "border-[1.5px] border-accent bg-[#111A2E]" : "border border-nebula bg-[#0B1020]"}`}>
+            <li key={d.date} className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-2 text-xs ${i === 0 ? "border-[1.5px] border-accent bg-[#1A1F32]" : "border border-nebula bg-[#0B1020]"}`}>
               <span className="text-haze">{weekdayOf(new Date(`${d.date}T12:00:00Z`), "UTC", locale).slice(0, 3)}</span>
               <span className="text-[15px]">{d.date.slice(8)}</span>
               <span className="max-w-full truncate px-1 font-mono text-[8.5px] uppercase text-haze">{palaceOf(d.branch)}</span>

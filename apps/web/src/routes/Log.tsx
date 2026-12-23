@@ -31,7 +31,7 @@ export default function LogPage() {
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-2">
           <p className="eyebrow">{t("app.desk.eyebrow")}</p>
-          <h1 className="m-0 font-display text-4xl font-medium leading-tight lg:text-5xl">{t("app.log.title")}</h1>
+          <h1 className="m-0 font-display text-4xl font-light leading-tight lg:text-5xl">{t("app.log.title")}</h1>
           <p className="m-0 flex items-center gap-2 text-sm text-haze"><Lock />{t("app.log.private")}</p>
         </div>
         <div className="actions">
@@ -57,7 +57,7 @@ export default function LogPage() {
           <div className="panel hidden overflow-x-auto lg:block">
             <table className="w-full border-collapse text-left text-[15px]">
               <thead>
-                <tr className="text-xs uppercase tracking-[0.08em] text-muted">
+                <tr className="text-sm text-muted">
                   <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.date")}</th>
                   <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.name")}</th>
                   <th scope="col" className="border-b border-accent/15 px-4 py-3 font-semibold">{t("app.log.spread")}</th>

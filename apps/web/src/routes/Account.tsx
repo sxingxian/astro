@@ -73,7 +73,7 @@ function Row({ icon, label, value, warn, onOpen }: { icon: string; label: string
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`g-${id}`} className="flex scroll-mt-6 flex-col gap-2">
-      <h2 id={`g-${id}`} className="m-0 ml-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">{title}</h2>
+      <h2 id={`g-${id}`} className="m-0 ml-1 text-sm font-normal text-haze">{title}</h2>
       <div className="panel flex flex-col overflow-hidden p-0">{children}</div>
     </section>
   );
@@ -117,7 +117,7 @@ export default function AccountPage() {
       <header className="flex items-center gap-4">
         <span aria-hidden="true" className="flex size-12 flex-none items-center justify-center rounded-full bg-nebula font-display text-2xl text-accent">{user.name.slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0">
-          <h1 className="m-0 font-display text-3xl font-medium">{t("app.account.title")}</h1>
+          <h1 className="m-0 font-display text-3xl font-light">{t("app.account.title")}</h1>
           <p className="m-0 truncate text-sm text-haze">{user.email} · {t("app.account.verified")}</p>
         </div>
       </header>

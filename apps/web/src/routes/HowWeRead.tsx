@@ -13,7 +13,7 @@ export default function HowWeRead() {
     <article data-page className="flex page-narrow flex-col gap-3">
       <AstroMark size={30} />
       <p className="eyebrow mt-2">{t("app.how.meta")}</p>
-      <h1 className="m-0 font-display text-[clamp(2rem,8vw,2.75rem)] font-medium leading-tight">{t("app.how.title")}</h1>
+      <h1 className="m-0 font-display text-[clamp(2rem,8vw,2.75rem)] font-light leading-tight">{t("app.how.title")}</h1>
       <p className="m-0 text-[15px] leading-relaxed text-haze">{t("app.how.intro")}</p>
       <ol className="m-0 mt-2 flex list-none flex-col p-0">
         {RULES.map((r) => (

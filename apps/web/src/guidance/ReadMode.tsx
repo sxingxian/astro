@@ -5,7 +5,7 @@ import type { T } from "../session";
 export type ReadMode = "tarot" | "oracle" | "both";
 
 /**
- * The way to read (spec 2026-12-20 §4, board W1): Tarot · Oracle · Tarot + Oracle as one glass switch, saved on each
+ * The way to read (spec 2026-12-20 §4, board W1): Tarot · Oracle · Tarot + Oracle as plain words, the chosen one underlined, saved on each
  * tap and kept for next time. Only the ways the owner offers are shown. Tarot + Oracle comes back with the person's
  * guidance role, for the row below it.
  */
@@ -41,9 +41,9 @@ export function ReadModeSwitch({ t, modes, initial, onChange }: { t: T; modes: R
 /** The switch itself, shared by Today (saved on each tap) and Ask (kept with the request until it's paid for). */
 export function ReadModeRow({ t, modes, mode, onPick }: { t: T; modes: ReadMode[]; mode: ReadMode; onPick: (mode: ReadMode) => void }) {
   return (
-    <div role="radiogroup" aria-label={t("app.read.label")} data-testid="read-mode" className="glass grid gap-0.5 rounded-full p-[3px]" style={{ gridTemplateColumns: modes.map((m) => (m === "both" ? "1.35fr" : "1fr")).join(" ") }}>
+    <div role="radiogroup" aria-label={t("app.read.label")} data-testid="read-mode" className="flex justify-center gap-1">
       {modes.map((m) => (
-        <button key={m} type="button" role="radio" aria-checked={m === mode} onClick={() => onPick(m)} className={`min-h-11 rounded-full border-0 px-1.5 text-sm font-medium text-moon ${m === mode ? "glass-lens" : "bg-transparent"}`}>
+        <button key={m} type="button" role="radio" aria-checked={m === mode} onClick={() => onPick(m)} className="word-tab">
           {t(`app.read.${m}`)}
         </button>
       ))}

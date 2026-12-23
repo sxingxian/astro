@@ -64,7 +64,7 @@ export default function OwnLogPage() {
   const header = (
     <>
       <header className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-medium leading-tight">{t("app.own.log_title")}</h1>
+        <h1 className="m-0 font-display text-[clamp(1.875rem,7vw,2.5rem)] font-light leading-tight">{t("app.own.log_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.own.log_lede")}</p>
       </header>
       <WaySwitch t={t} value={way} onChange={pickWay} />
@@ -135,7 +135,7 @@ export default function OwnLogPage() {
 
       <div role="radiogroup" aria-label={t("app.own.spread")} className="flex gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-sm">
         {(["one", "three"] as const).map((s) => (
-          <button key={s} type="button" role="radio" aria-checked={spread === s} onClick={() => pickSpread(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${spread === s ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+          <button key={s} type="button" role="radio" aria-checked={spread === s} onClick={() => pickSpread(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${spread === s ? "bg-nebula text-moon" : "text-haze"}`}>
             {t(s === "one" ? "app.journal.one" : "app.journal.three")}
           </button>
         ))}
@@ -174,7 +174,7 @@ export default function OwnLogPage() {
         <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.guidance.log_label")}</legend>
         <div role="radiogroup" aria-label={t("app.guidance.log_label")} className="grid auto-cols-fr grid-flow-col gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-md">
           {(logDeck?.guidanceOffered ? (["none", "astro", "own"] as const) : (["none", "own"] as const)).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={gSource === k} onClick={() => setGSource(k)} className={`min-h-11 rounded-full px-2 text-[13px] font-medium ${gSource === k ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+            <button key={k} type="button" role="radio" aria-checked={gSource === k} onClick={() => setGSource(k)} className={`min-h-11 rounded-full px-2 text-[13px] font-medium ${gSource === k ? "bg-nebula text-moon" : "text-haze"}`}>
               {t(k === "none" ? "app.guidance.log_none" : k === "astro" ? "app.guidance.log_astro" : "app.guidance.log_own")}
             </button>
           ))}

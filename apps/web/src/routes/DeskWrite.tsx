@@ -46,7 +46,7 @@ export default function DeskWritePage() {
       {view.holdUntil ? <span className="text-xs font-semibold text-[#E8A87C]">{t("app.desk.hold_ends", { time: timeLeft(view.holdUntil) })}</span> : null}
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">{view.ziwei ? `${view.ziwei.number} · 紫微斗数` : `${view.firstName} · ${spreadOf(t, view.spread ?? "one", view.oracle)}`}</span>
-        <h1 className="m-0 font-display text-[26px] font-medium leading-tight lg:text-4xl">{view.question ? `“${view.question}”` : view.ziwei ? t(`app.chart.ask_name_${view.ziwei.scope}`) : ""}</h1>
+        <h1 className="m-0 font-display text-[26px] font-light leading-tight lg:text-4xl">{view.question ? `“${view.question}”` : view.ziwei ? t(`app.chart.ask_name_${view.ziwei.scope}`) : ""}</h1>
       </div>
       {view.ziwei ? (
         <Suspense fallback={<Loading />}>
@@ -122,11 +122,11 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
   const emptyLabel = (i: number) => (slots[i] === null ? t("app.desk.choose_any") : slots[i] === "major" ? t("app.desk.choose_major") : t("app.desk.choose_minor"));
   return (
     <section aria-labelledby="draw-h" className="flex max-w-xl flex-col gap-4">
-      <h2 id="draw-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.draw_title", { name: view.firstName })}</h2>
+      <h2 id="draw-h" className="m-0 font-display text-2xl font-light">{t("app.desk.draw_title", { name: view.firstName })}</h2>
       {started ? null : (
         <div role="radiogroup" aria-label={t("app.desk.draw_from")} className="grid grid-cols-2 gap-1 rounded-full border border-accent/20 bg-night p-1">
           {(["sealed", "own"] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={from === f} onClick={() => setFrom(f)} className={`min-h-11 rounded-full text-sm ${from === f ? "bg-[#16203A] font-semibold text-moon" : "text-haze"}`}>
+            <button key={f} type="button" role="radio" aria-checked={from === f} onClick={() => setFrom(f)} className={`min-h-11 rounded-full text-sm ${from === f ? "bg-nebula font-semibold text-moon" : "text-haze"}`}>
               {f === "sealed" ? t("app.desk.sealed") : t("app.desk.own")}
             </button>
           ))}
@@ -146,7 +146,7 @@ function Draw({ view, onDone }: { view: DeskRequest; onDone: () => void }) {
           {cleared ? <p role="status" className="-mt-2 m-0 text-xs text-muted">{t("app.deck.cleared")}</p> : null}
           {(view.spread === "one" ? [[0]] : [[0, 1], [2, 3], [4, 5]]).map((group, g) => (
             <div key={g} className="flex flex-col gap-2">
-              {view.spread === "three" ? <h3 className="m-0 text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{t(POSITIONS[g]!)}</h3> : null}
+              {view.spread === "three" ? <h3 className="m-0 text-sm font-medium text-haze">{t(POSITIONS[g]!)}</h3> : null}
               {group.map((i) => {
                 const c = cards[i];
                 return (
@@ -208,7 +208,7 @@ function Cards({ cards, t, firstName }: { cards: DrawnForPrompt[]; t: T; firstNa
       <h2 id="cards-h" className="m-0 text-sm font-semibold text-haze">{t("app.desk.cards_title")}</h2>
       {groups.map((g, i) => (
         <div key={i} className="flex flex-col gap-1.5 border-b border-accent/10 pb-3 last:border-0 last:pb-0">
-          {g[0]!.position !== "single" ? <span className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">{positionLabel(t, g[0]!.position)}</span> : null}
+          {g[0]!.position !== "single" ? <span className="text-sm font-medium text-haze">{positionLabel(t, g[0]!.position)}</span> : null}
           {g.map((c) => (
             <p key={c.cardId} className="m-0 text-[13px] leading-relaxed text-haze">
               <strong className="text-moon">{c.name}</strong>
@@ -289,7 +289,7 @@ function CheckBox({ view, check, setCheck, t }: { view: DeskRequest; check: bool
     <fieldset className="m-0 flex flex-col gap-2.5 rounded-[14px] border border-accent/20 p-3.5">
       <legend className="px-1.5 text-sm text-haze">{t("app.desk.before_send")}</legend>
       <label className="flex items-start gap-2.5 text-sm leading-snug">
-        <input type="checkbox" className="mt-0.5 size-[18px] accent-[#8CB2FF]" checked={view.locked || check} disabled={view.locked} onChange={(e) => setCheck(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-[18px] accent-moon" checked={view.locked || check} disabled={view.locked} onChange={(e) => setCheck(e.target.checked)} />
         {view.locked ? t("app.desk.check_locked_label") : t("app.desk.check")}
       </label>
       <span className="text-xs leading-relaxed text-muted">{t("app.desk.no_contact")}</span>
@@ -327,7 +327,7 @@ function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: Guidan
       <div className="flex gap-3.5">
         {oracle ? <oracle.Face id={id} size="sm" locale={t.locale} className="!h-[92px] !w-[58px] !p-1 [&_.oracle-name]:hidden" /> : <span aria-hidden="true" className="oracle-back block h-[92px] w-[58px] flex-none" />}
         <div className="flex min-w-0 flex-col gap-1">
-          {label ? <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{label}</span> : null}
+          {label ? <span className="text-sm text-gold">{label}</span> : null}
           <p className="m-0 text-[17px] font-semibold">{oracleName(id, t.locale)}</p>
           <p className="m-0 text-xs text-muted">{t("app.guidance.desk_drawn_by", { name: view.firstName })}</p>
           {m ? <p className="m-0 text-[13px] leading-relaxed text-haze">{m.message}</p> : null}
@@ -338,7 +338,7 @@ function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: Guidan
   if (two) {
     return (
       <section aria-labelledby="desk-g-h" data-testid="desk-guidance" className="panel flex flex-col gap-3 border-t-2 border-t-gold/60 p-4">
-        <h2 id="desk-g-h" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t("app.guidance.both_title")}</h2>
+        <h2 id="desk-g-h" className="m-0 text-sm text-gold">{t("app.guidance.both_title")}</h2>
         {card(g.cardId, t("app.guidance.theme"))}
         {card(g.adviceCardId, t("app.guidance.advice"))}
         <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.guidance.desk_role_both", { name: view.firstName })}</p>
@@ -347,7 +347,7 @@ function DeskGuidance({ view, role, onRole }: { view: DeskRequest; role?: Guidan
   }
   return (
     <section aria-labelledby="desk-g-h" data-testid="desk-guidance" className="panel flex flex-col gap-3 border-t-2 border-t-gold/60 p-4">
-      <h2 id="desk-g-h" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t(role === "theme" ? "app.guidance.label_theme" : role === "advice" ? "app.guidance.label_advice" : "app.guidance.label_unset")}</h2>
+      <h2 id="desk-g-h" className="m-0 text-sm text-gold">{t(role === "theme" ? "app.guidance.label_theme" : role === "advice" ? "app.guidance.label_advice" : "app.guidance.label_unset")}</h2>
       {card(g.cardId)}
       {onRole ? (
         <>
@@ -407,7 +407,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           const pair = pairs[i];
           return (
             <div key={i} className="flex flex-col gap-1.5">
-              <label htmlFor={`p${i}`} className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">
+              <label htmlFor={`p${i}`} className="text-sm font-medium text-haze">
                 {label}
               </label>
               {pair?.length ? <span className="text-xs leading-relaxed text-haze">{pair.map((c) => c.name).join(" with ")}</span> : null}
@@ -421,7 +421,7 @@ function Write({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           </button>
         ) : null}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="closing" className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">
+          <label htmlFor="closing" className="text-sm font-medium text-haze">
             {t("app.desk.closing")}
           </label>
           <input id="closing" className={`input ${flaggedBox("closing") ? "border-[#E8A87C]" : ""}`} maxLength={300} value={draft.closing} onChange={(e) => (setDraft((d) => ({ ...d, closing: e.target.value })), setProblem(null))} />
@@ -472,7 +472,7 @@ function Answer({ view, onSent }: { view: DeskRequest; onSent: () => void }) {
           <h2 className="m-0 text-base font-semibold">{t("app.desk.fu_title", { name: view.firstName })}</h2>
           <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{view.followUp?.question}</p>
         </section>
-        <label htmlFor="answer" className="text-[11px] font-semibold uppercase tracking-[0.04em] font-mono text-muted">
+        <label htmlFor="answer" className="text-sm font-medium text-haze">
           {t("app.desk.fu_answer")}
         </label>
         <textarea id="answer" className="input min-h-32 resize-y" maxLength={2_000} value={text} onChange={(e) => (setText(e.target.value), setProblem(null))} />

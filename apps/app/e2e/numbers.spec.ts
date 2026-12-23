@@ -24,7 +24,7 @@ test("Numbers: set up once, then the free number of the day, in its own tab", as
   await signUpVerified(page, uniqueEmail("numbers"));
   await page.goto("/today");
   const tabs = page.getByRole("navigation", { name: "App" });
-  await expect(tabs.getByRole("link")).toHaveText(["Today", "Numbers", "Ask", "Journal"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Today", "Numbers", "Journal", "Ask"]);
   await expect(page.getByText("Number of the day")).toHaveCount(0); // Today is tarot only
 
   await tabs.getByRole("link", { name: "Numbers", exact: true }).click();

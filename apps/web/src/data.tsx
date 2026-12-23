@@ -186,7 +186,7 @@ export function Failed({ error }: { error: ApiError | null }) {
   const missing = error?.status === 404;
   return (
     <div data-page className="flex flex-col gap-4">
-      <h1 className="m-0 font-display text-4xl font-medium">{missing ? t("app.errors.not_found_title") : t("app.errors.generic_title")}</h1>
+      <h1 className="m-0 font-display text-4xl font-light">{missing ? t("app.errors.not_found_title") : t("app.errors.generic_title")}</h1>
       <p className="m-0 text-haze">{missing ? t("app.errors.not_found_body") : t("app.errors.generic_body")}</p>
       <a className="btn-primary min-h-12 px-6 max-lg:w-full lg:self-start" href={missing ? "/today" : ""} onClick={missing ? undefined : (e) => (e.preventDefault(), window.location.reload())}>
         {missing ? t("app.errors.back_today") : t("app.errors.retry")}

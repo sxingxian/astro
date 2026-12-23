@@ -97,7 +97,6 @@ export const zhApp9: Partial<Record<keyof typeof app, string>> = {
   "app.deck.am.marseille_detail": "80 张 · 马赛顺序 · 线描画面",
   "app.deck.am.saved": "已保存。下一次抽牌将使用{deck}。",
   "app.deck.am.change": "更换牌组",
-  "app.deck.am.today_one_sub": "从完整的 80 张牌中抽一张",
   "app.deck.am.fan_one": "洗好的牌，80 张背面朝上",
   "app.deck.am.trumps_label": "大牌 · 24 张",
   "app.deck.am.season_note": "一副 80 张的牌，在你选牌前已洗好。读完后可以核对。",
