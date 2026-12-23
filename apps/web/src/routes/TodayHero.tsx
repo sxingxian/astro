@@ -44,14 +44,14 @@ export function TodayHero({ t, mode, one, three, member, greeting, switcher, not
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || !edge.current || !words.current || !actions.current) return;
-    const [above, below] = [words.current, actions.current];
+    const [line, above, below] = [edge.current, words.current, actions.current];
     const fit = () => {
       for (const [k, v] of Object.entries(measure(el.clientWidth, el.clientHeight, above.offsetTop + above.offsetHeight, below.offsetTop))) el.style.setProperty(k, v);
+      hero.set({ edge: line, light: card.current });
     };
     fit();
     const size = new ResizeObserver(fit);
     for (const box of [el, above, below]) size.observe(box);
-    hero.set({ edge: edge.current, light: card.current });
     return () => {
       size.disconnect();
       hero.set(null);

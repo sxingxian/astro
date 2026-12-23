@@ -9,7 +9,7 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 - The menu is plain words with a gold dot, in this order: Today, Chart, Numbers, Journal, Ask (Desk for readers). Bottom on phones, top from 1024 px.
 - White pill: the main action. Outlined pill: the second. Underline: the chosen word. Lettering: Space Grotesk, self-hosted; Geist stays on cards and in the chart's boxes.
 - No question bar: Ask is an ordinary page.
-- Reduced motion or data saver: one still picture. No WebGL: a plain CSS world.
+- Reduced motion or data saver: one still picture. No WebGL, no graphics chip, or a device that stays too slow: a plain CSS world.
 
 ## Stages
 1. **Look, world, menu and Today** (this change).

@@ -59,10 +59,17 @@ void main() {
   c *= gain * smoothstep(-px * 2., px * 2., d + .004); c = 1. - exp(-c * 1.4); c *= smoothstep(1., .45, length(v)); o = vec4(c, max(c.r, max(c.g, c.b)));
 }`;
 
-/** The painter for this canvas, or null where WebGL 2 isn't there. `lost` is called if the graphics chip drops it later. */
+/** The painter for this canvas, or null where WebGL 2 isn't there or would run on the processor (no graphics chip), which slows the whole app. `lost` is called if the graphics chip drops it later. */
 export function createPaint(canvas: HTMLCanvasElement, lost: () => void): Paint | null {
-  const g = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
+  const g = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   if (!g) return null;
+  // Browsers often don't own up to drawing on the processor (6 pictures a second when measured), so the name decides.
+  const named = g.getExtension("WEBGL_debug_renderer_info");
+  const drawnBy = String(g.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(drawnBy)) {
+    g.getExtension("WEBGL_lose_context")?.loseContext();
+    return null;
+  }
   const program = (fragment: string) => {
     const p = g.createProgram();
     for (const [type, source] of [[g.VERTEX_SHADER, QUAD], [g.FRAGMENT_SHADER, fragment]] as const) {

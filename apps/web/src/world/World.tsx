@@ -35,6 +35,11 @@ export function World({ away }: { away: boolean }) {
     const safeArea = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-bottom")) || 0;
     let inset = safeArea();
 
+    const giveUp = () => {
+      paint = null;
+      if (canvas.current) canvas.current.style.opacity = "0";
+      if (plain.current) plain.current.style.opacity = "1";
+    };
     const draw = (now: number) => {
       frame = 0;
       const dt = last ? Math.min(100, now - last) : 16;
@@ -65,11 +70,12 @@ export function World({ away }: { away: boolean }) {
       // About 30 pictures a second on Today and 20 elsewhere (every frame while it travels); still ones only when something moved.
       const due = moving || now - painted >= (place.rise > 0.05 ? 32 : 48);
       if (paint && (alive ? due : key !== settled)) {
-        // A phone that can't keep up draws fewer pixels (shortcut: it never goes back up until the app is reopened).
+        // A phone that can't keep up draws fewer pixels, then gets the plain world (shortcut: neither goes back up until the app is reopened).
         if (alive && !moving && painted) slow = now - painted > 90 ? slow + 1 : Math.max(0, slow - 0.25);
+        if (slow > 30) giveUp();
         painted = now;
         settled = key;
-        paint({ width, height, place, light, time: alive ? now / 1000 : 20, sharp: slow > 12 ? 0.75 : 1.5 });
+        paint?.({ width, height, place, light, time: alive ? now / 1000 : 20, sharp: slow > 12 ? 0.75 : 1.5 });
       }
       if (document.visibilityState === "visible" && (alive || moving)) next();
       else last = 0;
@@ -92,11 +98,7 @@ export function World({ away }: { away: boolean }) {
     void import("./paint")
       .then(({ createPaint }) => {
         if (!live || !canvas.current) return;
-        paint = createPaint(canvas.current, () => {
-          paint = null; // the graphics chip gave up: the plain world is still there
-          if (canvas.current) canvas.current.style.opacity = "0";
-          if (plain.current) plain.current.style.opacity = "1";
-        });
+        paint = createPaint(canvas.current, giveUp);
         if (paint) {
           canvas.current.style.opacity = "1";
           if (plain.current) plain.current.style.opacity = "0";
