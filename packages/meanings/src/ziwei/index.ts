@@ -131,3 +131,4 @@ export const starPairText = (lib: ZiweiLibrary, pair: StarPair, p: Palace): Star
 export const patternText = (lib: ZiweiLibrary, key: PatternKey): PatternText => lib.patterns.find((x) => x.pattern === key)!;
 /** A main star's meaning in a palace. */
 export const starInPalaceText = (lib: ZiweiLibrary, s: MainStar, p: Palace): StarInPalaceText | undefined => lib.inPalace.find((x) => x.star === s && x.palace === p);
+export { branchPinyin, MINOR_EN, stemPinyin, zwNames, type ZiweiNames } from "./names";

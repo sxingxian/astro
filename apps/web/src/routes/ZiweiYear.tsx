@@ -1,5 +1,5 @@
-import { auxStarText, mainStarText, mutagenText, palaceText, starGroup, ziweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, MAIN_STARS, MUTAGENS, STEM_ZH, STEMS, type Branch, type Star, type ZiweiChart } from "@astro/ziwei";
+import { mutagenText, palaceText, starGroup, ziweiLibrary, zwNames } from "@astro/meanings/ziwei";
+import { BRANCHES, MUTAGENS, STEMS, type Branch, type Star, type ZiweiChart } from "@astro/ziwei";
 import { timing } from "@astro/ziwei/engine";
 import { useMemo, useState } from "react";
 import { localTimeZone } from "@/lib/client";
@@ -20,7 +20,6 @@ interface Ask {
 }
 
 const MONTH_ZH = ["正", "二", "三", "四", "五", "六", "七", "八", "九", "十", "冬", "腊"];
-const isMain = (s: Star) => (MAIN_STARS as readonly string[]).includes(s);
 
 export default function ZiweiYear() {
   const { t, user } = useSession();
@@ -84,13 +83,14 @@ export default function ZiweiYear() {
   const lib = ziweiLibrary(lang);
   const at = (b: Branch) => chart.palaces[BRANCHES.indexOf(b)]!;
   const pName = (b: Branch) => palaceText(lib, at(b).palace).name;
-  const sName = (s: Star) => (isMain(s) ? mainStarText(lib, s as never) : auxStarText(lib, s as never)).pinyin;
+  const N = zwNames(lib, lang);
+  const sName = (s: Star) => N.star(s);
   const where = (s: Star) => chart.palaces.find((p) => p.main.some((x) => x.star === s) || p.aux.some((x) => x.star === s))!;
   const y = ahead.timing.year;
   const d = ahead.timing.decade;
   const group = starGroup(lib, chart, y.branch);
   // 1984 was 甲子: the sexagenary year by arithmetic, no engine call per button.
-  const label = (n: number) => `${n} ${STEM_ZH[STEMS[(((n - 4) % 10) + 10) % 10]!]}${BRANCH_ZH[BRANCHES[(((n - 4) % 12) + 12) % 12]!]}`;
+  const label = (n: number) => `${n} ${N.stemBranch(STEMS[(((n - 4) % 10) + 10) % 10]!, BRANCHES[(((n - 4) % 12) + 12) % 12]!)}`;
   const selling = year === current && ask && (ask.state === "open" || ask.state === "limit") && ask.prices.year != null;
   const card = "flex flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5";
 
@@ -111,8 +111,8 @@ export default function ZiweiYear() {
       <section className={card} aria-labelledby="zy-runs">
         <h2 id="zy-runs" className="eyebrow">{t("app.chart.year_runs")}</h2>
         <p className="m-0 text-[19px] font-medium">
-          {pName(y.branch)} <span lang="zh" className="text-[15px] text-muted">{BRANCH_ZH[y.branch]}</span>
-          <span className="ml-2 text-[15px] font-normal text-accent">{group.stars.map((s) => mainStarText(lib, s).pinyin).join(lang === "zh" ? "、" : " · ")}</span>
+          {pName(y.branch)} <span lang={lang} className="text-[15px] text-muted">{N.branch(y.branch)}</span>
+          <span className="ml-2 text-[15px] font-normal text-accent">{group.stars.map((s) => N.star(s)).join(lang === "zh" ? "、" : " · ")}</span>
         </p>
         <p className="m-0 text-[14.5px] leading-relaxed">{lib.timing.yearFocus[at(y.branch).palace]}</p>
         <p className="m-0 text-[13px] leading-relaxed text-haze">{t("app.chart.year_decade", { from: String(d.range[0]), to: String(d.range[1]), palace: pName(d.branch) })}</p>
@@ -146,7 +146,7 @@ export default function ZiweiYear() {
               onClick={() => setMonth(m.month === month ? null : m.month)}
               className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border text-[11.5px] ${m.month === month ? "border-accent bg-accent/12 text-moon" : "border-nebula text-haze"}`}
             >
-              <span lang="zh" className="text-[15px] text-moon">{MONTH_ZH[m.month - 1]}</span>
+              <span lang={lang} className="text-[15px] text-moon">{lang === "zh" ? MONTH_ZH[m.month - 1] : m.month}</span>
               {pName(m.branch)}
             </button>
           ))}

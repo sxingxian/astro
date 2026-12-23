@@ -1,8 +1,8 @@
 import { formatMoney } from "@astro/app-core/paid/money";
 import type { ReaderCard } from "@astro/app-core/paid/reader/checkout";
 import { ReviewsSheet } from "@/components/reviews/ReviewsSheet";
-import { palaceText, ziweiLibrary } from "@astro/meanings/ziwei";
-import { BRANCH_ZH, BRANCHES, STEM_ZH, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
+import { palaceText, ziweiLibrary, zwNames } from "@astro/meanings/ziwei";
+import { BRANCHES, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
 import { useMemo, useState } from "react";
 import { localTimeZone, postJson } from "@/lib/client";
 import { Failed, Loading, useData } from "../data";
@@ -69,7 +69,7 @@ export default function ZiweiAsk() {
     scope === "decade" && now
       ? t("app.chart.scope_decade_note", { from: String(now.decade.range[0]), to: String(now.decade.range[1]), palace: palaceOf(now.decade.branch) })
       : scope === "year" && now
-        ? t("app.chart.scope_year_note", { year: `${STEM_ZH[now.year.stem]}${BRANCH_ZH[now.year.yearBranch]}`, palace: palaceOf(now.year.branch) })
+        ? t("app.chart.scope_year_note", { year: zwNames(lib, t.locale === "zh" ? "zh" : "en").stemBranch(now.year.stem, now.year.yearBranch), palace: palaceOf(now.year.branch) })
         : scope === "chart"
           ? t("app.chart.scope_chart_note")
           : scope === "pair" && person

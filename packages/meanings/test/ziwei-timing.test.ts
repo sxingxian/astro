@@ -88,7 +88,7 @@ describe("monthly reading and daily insight", () => {
     const r = monthlyReading(en, chart, t, "en");
     expect(r.palace).toBe("career");
     expect(r.focus).toBe(en.timing.monthFocus.career);
-    expect(r.stars).toBe("No main star sits here, so this palace borrows Lian Zhen (Principle) and Tan Lang (Desire) from Partner across the chart.");
+    expect(r.stars).toBe("No main star sits here, so this palace borrows Principle (Lian Zhen) and Desire (Tan Lang) from Partner across the chart.");
     expect(r.help).toEqual({ star: "tai_yang", palace: "home", text: en.timing.mutagenInPalace.lu.home });
     expect(r.watch).toEqual({ star: "tian_tong", palace: "parents", text: en.timing.mutagenInPalace.ji.parents });
   });
@@ -106,7 +106,7 @@ describe("monthly reading and daily insight", () => {
     const next = timing(chart, "2026-12-10");
     const r = dailyReading(en, chart, next, "en", DAY_LEAN_ON.en);
     expect(r.palace).toBe("friends");
-    expect(r.stars).toBe("Tian Ji (Strategist)");
+    expect(r.stars).toBe("Strategist (Tian Ji)");
   });
 });
 

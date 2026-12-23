@@ -2079,3 +2079,27 @@ Batch 3 adds 武相, 武杀, 武破, 武贪, 同阴 and 同巨 in all 12 palaces
 - **What people see:** unchanged: "One of today's pattern numbers · +2" in that pick's reasons.
 
 **Nothing to set.** Migration 0052 runs with astro-api.
+
+## 91. Zi Wei: everything in English when EN is selected
+
+> **Why:** owner, 23 Dec: "I need the Chinese wordings to be translated too when EN is selected." Chosen: English names in the chart, with the pinyin beside them in the palace sheet.
+
+- **Chart switched to EN (Simple and Detailed):** no Chinese characters at all.
+  - **Stars:** English names (Emperor, Treasury, Left Aide). The 38 minor stars get short new ones (Joy, Romance, Dragon Pool).
+  - **Brightness:** Peak, Strong, Good…
+  - **四化 chips:** A, P, R, F (Abundance, Power, Recognition, Friction), spelled out in the legend.
+  - **Palaces:** English names.
+  - **Branches:** zodiac animals (Horse).
+  - **Stems:** Yang/Yin + element; just the element in tight spots ("Metal Horse").
+  - **Spirits and 十神:** short English names (Seed, General, Peer); 小限 / 流年 become Limit / Years.
+  - **Patterns:** their English names.
+- **Detailed chart in English:** one star per line, since English doesn't fit the top-to-bottom columns. On a phone the cells show the animal alone (e.g. "Snake"), so palace names stay whole. 中文 is unchanged.
+- **Palace sheet:** English with pinyin, e.g. "Emperor (Zi Wei)", "Joy (Tian Xi)". Readings use the same order ("Minister (Tian Xiang)").
+- **Same rule on every Zi Wei screen:** the full reading, Patterns, year ahead, kept charts, Together, the month and daily readings, and the Ask screen.
+- **English wording** in the app no longer contains Chinese, e.g. "Patterns in your chart · 格局" → "Patterns in your chart". New key: `app.chart.body_mark` ("Body").
+- **English pattern and 四化 texts** no longer contain Chinese characters, e.g. "at 午" → "in the Horse branch". Pinyin stays where it helps, e.g. "Friction (Hua Ji)".
+- **Paid AI readings in English:** the writer is told to use English names with pinyin and no Chinese characters, and the checker fails a reading that has any.
+- **Guards:** tests fail if any English name, English library text or English app wording contains a Chinese character. The landing page keeps its 中文 link and festival names on purpose.
+- Nothing to set, no migration.
+
+**Check afterwards:** Chart → **EN** → Simple, then Detailed: no Chinese anywhere except the "中文" button. Tap a palace: stars read "Emperor (Zi Wei)".

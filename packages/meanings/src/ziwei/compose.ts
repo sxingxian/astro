@@ -37,8 +37,8 @@ function starName(lib: ZiweiLibrary, star: Star, locale: "en" | "zh"): string {
   const aux = lib.auxStars.find((s) => s.star === star);
   const entry = main ?? aux;
   if (!entry) return star;
-  // English: "Zi Wei (Emperor)"; Chinese: "紫微" (the pinyin field holds the Chinese name in the zh library).
-  return locale === "zh" ? entry.pinyin : `${entry.pinyin} (${entry.name})`;
+  // English: "Emperor (Zi Wei)"; Chinese: "紫微" (the pinyin field holds the Chinese name in the zh library).
+  return locale === "zh" ? entry.pinyin : `${entry.name} (${entry.pinyin})`;
 }
 
 const list = (names: string[], locale: "en" | "zh") =>

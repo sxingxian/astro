@@ -155,7 +155,7 @@ describe("paid through the partner", () => {
     expect((await row(id))!.status).toBe("ready");
     expect(told).toEqual([id]);
     const prompts = ai.bodies.map((b) => b.body).join("\n");
-    expect(prompts).toContain("Tian Xiang (Minister)");
+    expect(prompts).toContain("Minister (Tian Xiang)");
     for (const secret of ["1992-08-16", "Singapore", PERSON]) expect(prompts).not.toContain(secret);
     const status = await call<{ status: string; insight: { paragraphs: string[] } }>("insightStatus", { person: PERSON, orderId: id });
     expect(status.ok && status.data.status).toBe("ready");

@@ -1,5 +1,5 @@
-import { auxStarText, mainStarText, mutagenText, palaceText, togetherReading, ziweiLibrary, type CrossLine } from "@astro/meanings/ziwei";
-import { MAIN_STARS, type Palace, type Star, type ZiweiChart } from "@astro/ziwei";
+import { mutagenText, palaceText, togetherReading, ziweiLibrary, zwNames, type CrossLine } from "@astro/meanings/ziwei";
+import type { Palace, ZiweiChart } from "@astro/ziwei";
 import { useMemo } from "react";
 import { useData } from "../data";
 import { useSession } from "../session";
@@ -9,7 +9,6 @@ import type { Relation } from "./KeptCharts";
 /** The palace of your own chart a relationship is read from (夫妻 for a partner, 父母 for a parent…). */
 export const RELATION_PALACE: Record<Relation, Palace> = { partner: "partner", parent: "parents", child: "children", sibling: "siblings", friend: "friends", other: "friends" };
 
-const isMain = (s: Star) => (MAIN_STARS as readonly string[]).includes(s);
 
 /**
  * Part 7, board R6: how your chart and a kept chart meet (合盘), from the library alone: your palace for this
@@ -41,7 +40,7 @@ export function Together({ me, them, name, relation, personId }: { me: ZiweiChar
     );
   }
   const pName = (p: Palace) => palaceText(lib, p).name;
-  const sName = (s: Star) => (isMain(s) ? mainStarText(lib, s as never) : auxStarText(lib, s as never)).pinyin;
+  const sName = zwNames(lib, lang).star;
   const stars = (c: ZiweiChart, p: Palace) => c.palaces.find((x) => x.palace === p)!.main.map((s) => sName(s.star)).join(lang === "zh" ? "、" : " · ") || t("app.chart.together_empty");
   const mine = RELATION_PALACE[relation];
   const line = (x: CrossLine) => (
