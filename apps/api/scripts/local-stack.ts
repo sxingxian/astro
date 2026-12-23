@@ -188,6 +188,8 @@ const vars: Record<string, string> = {
   STRIPE_API_URL: `http://127.0.0.1:${STRIPE_PORT}`,
   AI_KEY_ENCRYPTION_KEY: "0".repeat(64),
   AI_GATEWAY_URL: `http://127.0.0.1:${AI_PORT}/gateway`,
+  // Zi Wei (development value; the tab still stays hidden until ziwei_enabled is on).
+  ZIWEI_DATA_KEY: "5".repeat(64),
   // Numbers (development values; the tab still stays hidden until numbers_enabled is on).
   NUMBERS_DATA_KEY: "4".repeat(64),
   NUMBERS_SEED_KEY: "local-stack-numbers-seed-0123456789abcdef"

@@ -82,11 +82,12 @@ function PersonForm({ initial, adding, onDone, onCancel }: { initial?: Kept; add
 export default function ZiweiPerson() {
   const { t, user } = useSession();
   const params = useParams();
-  const adding = params.id === "new";
+  // /chart/people/new is its own route, so it carries no :id.
+  const adding = !params.id;
   useTitle(t(adding ? "app.chart.people_new_title" : "app.chart.people_meta"));
   const { data, error } = useData<{ people: Kept[] }>(user ? "/api/ziwei/people" : null);
   // Your own chart, for Together (合盘). Missing: Together asks you to save it first.
-  const { data: me } = useData<{ profile: { chart: ZiweiChart } | null }>(user && params.id !== "new" ? "/api/ziwei/me" : null);
+  const { data: me } = useData<{ profile: { chart: ZiweiChart } | null }>(user && !adding ? "/api/ziwei/me" : null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
