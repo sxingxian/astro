@@ -60,7 +60,7 @@ export default function DeskPage() {
     <div data-page className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <p className="eyebrow">{t("app.desk.eyebrow")}</p>
-        <h1 className="m-0 font-display text-4xl font-medium leading-tight lg:text-5xl">{t("app.desk.title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light leading-tight lg:text-5xl">{t("app.desk.title")}</h1>
         {data.accepted ? (
           <p className="m-0 flex flex-wrap gap-x-2 text-sm text-haze">
             <span>{data.monthTotal.length ? t("app.desk.month_total", { amount: data.monthTotal.map(money).join(" + ") }) : t("app.desk.month_none")}</span>
@@ -74,7 +74,7 @@ export default function DeskPage() {
       </header>
       {data.guidelines ? (
         <section aria-labelledby="g-h" className="panel flex max-w-[720px] flex-col gap-4 p-5 lg:p-6">
-          <h2 id="g-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.guidelines_title")}</h2>
+          <h2 id="g-h" className="m-0 font-display text-2xl font-light">{t("app.desk.guidelines_title")}</h2>
           <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.guidelines_text")}</p>
           <GuidelinesBox label={t("app.legal.guidelines_meta")}>
             <DocView doc={data.guidelines.doc} />
@@ -86,7 +86,7 @@ export default function DeskPage() {
           <div className="flex flex-col gap-6">
             {!approved || data.profile?.pending ? (
               <section aria-labelledby="pf-h" className="panel flex flex-col gap-3 p-5">
-                <h2 id="pf-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.profile_needed_title")}</h2>
+                <h2 id="pf-h" className="m-0 font-display text-2xl font-light">{t("app.desk.profile_needed_title")}</h2>
                 <p className="m-0 text-sm leading-relaxed text-haze">{data.profile?.pending ? t("app.desk.profile_waiting") : t("app.desk.profile_needed_text")}</p>
                 <div className="actions">
                   <a className="btn-ghost" href="/desk/profile">{t("app.desk.profile_link")}</a>
@@ -99,7 +99,7 @@ export default function DeskPage() {
           </div>
           <div className="flex flex-col gap-6">
             <section aria-labelledby="log-h" className="panel flex flex-col gap-3 p-5 lg:p-6">
-              <h2 id="log-h" className="m-0 font-display text-2xl font-medium">{t("app.desk.log_title")}</h2>
+              <h2 id="log-h" className="m-0 font-display text-2xl font-light">{t("app.desk.log_title")}</h2>
               <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.log_text")}</p>
               <div className="actions mt-auto">
                 <a className="btn-primary" href="/desk/log">{t("app.desk.log_open")}</a>

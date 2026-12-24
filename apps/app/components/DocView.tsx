@@ -18,7 +18,7 @@ export function DocView({ doc }: { doc: Doc }) {
     <div className="doc flex flex-col gap-4 leading-relaxed text-haze">
       {doc.blocks.map((b, i) => {
         switch (b.t) {
-          case "h2": return <h2 key={i} className="m-0 mt-4 font-display text-3xl font-medium text-moon"><Runs runs={b.c} /></h2>;
+          case "h2": return <h2 key={i} className="m-0 mt-4 font-display text-3xl font-light text-moon"><Runs runs={b.c} /></h2>;
           case "h3": return <h3 key={i} className="m-0 mt-2 text-lg font-semibold text-moon"><Runs runs={b.c} /></h3>;
           case "p": return <p key={i} className="m-0"><Runs runs={b.c} /></p>;
           case "quote": return <blockquote key={i} className="m-0 border-l-2 border-accent/40 pl-4 italic"><Runs runs={b.c} /></blockquote>;

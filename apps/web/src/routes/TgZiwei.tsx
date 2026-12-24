@@ -66,7 +66,7 @@ function AskAi({ token, chart, timing, readings, onExpired }: { token: string; c
   if (outcome === "sent") {
     return (
       <section className="flex flex-col gap-3 rounded-2xl border border-nebula bg-ink p-4">
-        <h2 className="m-0 font-display text-2xl font-medium">{t("app.tg.ask_title")}</h2>
+        <h2 className="m-0 font-display text-2xl font-light">{t("app.tg.ask_title")}</h2>
         <p role="status" className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm leading-relaxed text-moon">{t("app.tg.ask_sent")}</p>
         <BackToChat />
       </section>
@@ -75,7 +75,7 @@ function AskAi({ token, chart, timing, readings, onExpired }: { token: string; c
   return (
     <section aria-labelledby="tg-ask" className="flex flex-col gap-4 rounded-2xl border border-nebula bg-ink p-4">
       <div className="flex flex-col gap-1">
-        <h2 id="tg-ask" className="m-0 font-display text-2xl font-medium">{t("app.tg.ask_title")}</h2>
+        <h2 id="tg-ask" className="m-0 font-display text-2xl font-light">{t("app.tg.ask_title")}</h2>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.tg.ask_intro")}</p>
       </div>
       {scopes.length > 1 ? (

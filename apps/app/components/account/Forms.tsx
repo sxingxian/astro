@@ -192,7 +192,7 @@ export function DeckChoice({ current, art, labelledBy }: { current: DrawDeckId; 
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-labelledby={labelledBy} aria-busy={busy || undefined} className="grid gap-3 sm:grid-cols-2">
         {DRAW_DECKS.map((d) => (
-          <label key={d} className={`flex items-center gap-4 rounded-2xl border bg-ink p-3.5 ${deck === d ? "border-accent shadow-[inset_0_0_0_1px_#8CB2FF]" : "border-accent/25"} cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
+          <label key={d} className={`flex items-center gap-4 rounded-2xl border bg-ink p-3.5 ${deck === d ? "border-accent shadow-[inset_0_0_0_1px_#C3D7FF]" : "border-accent/25"} cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
             <input type="radio" name="deck" checked={deck === d} onChange={() => choose(d)} className="sr-only" />
             {/* A sample of the deck's faces, scaled from the small card (92 × 150). */}
             <span aria-hidden="true" className="relative block h-[98px] w-[60px] flex-none">

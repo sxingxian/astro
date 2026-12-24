@@ -21,7 +21,7 @@ export function DeskReviews() {
 
   return (
     <section aria-labelledby="dr-h" className="panel flex flex-col gap-3 p-5">
-      <h2 id="dr-h" className="m-0 font-display text-2xl font-medium">
+      <h2 id="dr-h" className="m-0 font-display text-2xl font-light">
         {t("app.reviews.desk_title")}
       </h2>
       <p className="m-0 text-xs text-muted">{t("app.reviews.desk_note")}</p>

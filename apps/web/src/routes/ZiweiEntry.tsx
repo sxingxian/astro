@@ -39,7 +39,7 @@ export default function ZiweiEntry() {
     <div data-page className="flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <p className="eyebrow text-accent">{t(month ? "app.chart.month_eyebrow" : "app.chart.day_eyebrow")} · {formatDate(e.localDay, "UTC", locale)}</p>
-        <h1 className="m-0 font-display text-[30px] font-medium">{t(month ? "app.chart.month_title" : "app.chart.day_title", { palace: name(e.data.palace) })}</h1>
+        <h1 className="m-0 font-display text-[30px] font-light">{t(month ? "app.chart.month_title" : "app.chart.day_title", { palace: name(e.data.palace) })}</h1>
       </div>
       <section className="flex flex-col gap-4">
         {part(t(month ? "app.chart.focus" : "app.chart.lean_on"), month ? lib.timing.monthFocus[e.data.palace] : (e.leanOn ?? ""))}

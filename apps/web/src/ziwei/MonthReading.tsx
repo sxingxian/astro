@@ -91,11 +91,11 @@ export function MonthReading({ chart, month, save = false, share: canShare = tru
     <section aria-labelledby="zw-month" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <p className="eyebrow text-accent">{t("app.chart.month_eyebrow")}</p>
-        <h2 id="zw-month" className="m-0 font-display text-[26px] font-medium">{t("app.chart.month_title", { palace })}</h2>
+        <h2 id="zw-month" className="m-0 font-display text-[26px] font-light">{t("app.chart.month_title", { palace })}</h2>
         <span className="text-[13.5px] text-haze">{dates}</span>
       </div>
       <div className="flex items-center gap-3.5 rounded-[18px] border border-gold/45 bg-[#0B1020] p-3.5">
-        <div aria-hidden="true" className="flex h-[104px] w-[84px] flex-none flex-col justify-between rounded-[10px] border-[1.5px] border-accent bg-[#111A2E] p-1.5">
+        <div aria-hidden="true" className="flex h-[104px] w-[84px] flex-none flex-col justify-between rounded-[10px] border-[1.5px] border-accent bg-[#1A1F32] p-1.5">
           <span className="truncate font-mono text-[9px] uppercase tracking-[0.06em] text-haze">{palace}</span>
           <span className="text-[11px] leading-tight text-moon">{p.main.map((s) => N.star(s.star)).join(locale === "zh" ? " " : " · ") || t("app.chart.empty")}</span>
           <span className="text-[10px] text-muted">{N.stemBranch(p.stem, p.branch)}</span>

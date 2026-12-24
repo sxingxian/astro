@@ -129,10 +129,6 @@ export const zhApp5: Partial<Record<keyof typeof app, string>> = {
   "app.today.terms": "条款",
   "app.today.privacy": "隐私",
 
-  "app.nav.account_free": "免费账户",
-  "app.nav.account_reader": "塔罗师",
-  "app.nav.two_step_on": "两步验证已开",
-  "app.nav.two_step_off": "两步验证未开",
 
   "app.errors.not_found_title": "这里什么都没有",
   "app.errors.not_found_body": "这个页面不存在，或者不属于你。",

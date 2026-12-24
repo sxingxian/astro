@@ -94,7 +94,7 @@ function RevealStage({ face, n, tr, onDone }: { face: ReactNode; n: number | nul
         <FlipCard width={186} height={300} sparks>{face}</FlipCard>
       </div>
       <div className="flex flex-col items-center gap-2 px-6 pb-10 text-center">
-        {n ? <p className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent">{tr("app.reading.reveal_status", { n: String(n) })}</p> : null}
+        {n ? <p className="m-0 text-sm text-accent">{tr("app.reading.reveal_status", { n: String(n) })}</p> : null}
         <p className="m-0 max-w-[300px] text-xs leading-relaxed text-haze">{tr("app.reading.reveal_note")}</p>
       </div>
     </div>,
@@ -175,13 +175,13 @@ export default function ReadingPage() {
   ) : null;
   const verifyHref = `/reading/${reading.sessionId}/verify`;
   // Today's focus (professional reader plan, Part 3): a tag at the top and a line under the question to sit with.
-  const focusTag = reading.focus ? <p data-testid="reading-focus" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent">{tr(`app.focus.for_${reading.focus}`)}</p> : null;
+  const focusTag = reading.focus ? <p data-testid="reading-focus" className="m-0 text-sm text-accent">{tr(`app.focus.for_${reading.focus}`)}</p> : null;
   const lens = reading.focus ? tr(`app.focus.reflect_${reading.focus}`) : null;
   const fp = reading.decks[0]?.fingerprint ?? "";
   // L5: the verify link and the seal, in mono under the heading (desktop; phones have the shield in the top bar).
   const sealLine = (
-    <a href={verifyHref} className="hidden w-fit items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-haze no-underline lg:flex">
-      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#8CB2FF" strokeWidth="1.8" strokeLinecap="round" /></svg>
+    <a href={verifyHref} className="hidden w-fit items-center gap-2 text-sm text-haze no-underline lg:flex">
+      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#C3D7FF" strokeWidth="1.8" strokeLinecap="round" /></svg>
       <span className="text-accent">{tr("app.reading.verify_link")}</span>
       {fp ? <span aria-hidden="true">· {tr("app.reading.seal", { fp: "" }).trim()} <span className="normal-case">{`${fp.slice(0, 6)}…${fp.slice(-4)}`}</span></span> : null}
     </a>
@@ -256,17 +256,17 @@ export default function ReadingPage() {
             </div>
             <header className="flex flex-col gap-3">
               {focusTag}
-              <p className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-accent lg:hidden">{tr("app.oracle.one_eyebrow")}</p>
+              <p className="m-0 text-sm text-accent lg:hidden">{tr("app.oracle.one_eyebrow")}</p>
               <div className="flex flex-wrap items-center gap-1.5">
-                {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
+                {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 text-sm text-haze">{k}</span>)}
               </div>
-              <h1 className="m-0 font-display text-[clamp(1.75rem,7.5vw,3rem)] font-semibold leading-none">{oracleName(id, tr.locale)}</h1>
+              <h1 className="m-0 font-display text-[clamp(1.75rem,7.5vw,3rem)] font-light leading-none">{oracleName(id, tr.locale)}</h1>
             </header>
             <section aria-labelledby="oracle-message" className="flex flex-col gap-4">
               <h2 id="oracle-message" className="sr-only">{tr("app.reading.meaning")}</h2>
               <p data-testid="meaning-summary" className="m-0 text-[17px] leading-relaxed lg:font-display lg:text-2xl lg:leading-snug">{m.message}</p>
               <div className="panel flex flex-col gap-1.5 border-t-2 border-t-gold/60 p-4">
-                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{tr("app.oracle.try_today")}</span>
+                <span className="text-sm text-gold">{tr("app.oracle.try_today")}</span>
                 <p className="m-0 leading-relaxed">{m.asAdvice}</p>
               </div>
             </section>
@@ -287,7 +287,7 @@ export default function ReadingPage() {
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-2">
               <p className="eyebrow">{tr("app.oracle.reading_three", { date: dayLabel(reading, tr) })}</p>
-              <h1 className="m-0 font-display text-[28px] font-semibold leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr("app.oracle.reading_three_title")}</h1>
+              <h1 className="m-0 font-display text-[28px] font-light leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr("app.oracle.reading_three_title")}</h1>
               {focusTag}
               {sealLine}
             </div>
@@ -302,7 +302,7 @@ export default function ReadingPage() {
               const m = oracle.meaning(c.cardId);
               return (
                 <section key={pos} aria-labelledby={`o-${pos}`} className="panel flex flex-col gap-2 p-4 lg:items-center lg:gap-3 lg:p-6 lg:text-center">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{tr(`app.oracle.${pos}`)}</span>
+                  <span className="text-sm text-gold">{tr(`app.oracle.${pos}`)}</span>
                   <span className="text-[13px] text-haze lg:-mt-1">{tr(`app.oracle.${pos}_lens`)}</span>
                   <div className="reading-glow hidden lg:block">
                     <FlipCard width={128} height={216} delay={i * 160} oracle><oracle.Face id={c.cardId} size="md" locale={tr.locale} className="!h-full !w-full" /></FlipCard>
@@ -370,10 +370,10 @@ export default function ReadingPage() {
             {focusTag}
             {printed ? <p className="m-0 font-mono text-sm tracking-[0.04em] text-gold">{[printed.numeral, printed.title].filter(Boolean).join(" · ")}</p> : null}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`mr-1 font-mono text-[11px] uppercase tracking-[0.08em] ${t.reversed ? "text-gold" : "text-accent"}`}>{tr(t.reversed ? "app.card.reversed" : "app.card.upright")}</span>
-              {t.card.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
+              <span className={`mr-1 text-sm ${t.reversed ? "text-gold" : "text-accent"}`}>{tr(t.reversed ? "app.card.reversed" : "app.card.upright")}</span>
+              {t.card.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 text-sm text-haze">{k}</span>)}
             </div>
-            <h1 className="m-0 font-display text-[clamp(1.75rem,7.5vw,3rem)] font-semibold leading-none">{t.title}</h1>
+            <h1 className="m-0 font-display text-[clamp(1.75rem,7.5vw,3rem)] font-light leading-none">{t.title}</h1>
           </header>
           {guidanceBlock("theme")}
           <section aria-labelledby="meaning" className="flex flex-col gap-4">
@@ -406,7 +406,7 @@ export default function ReadingPage() {
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-2">
               <p className="eyebrow">{tr("app.spreads.eyebrow", { name: tr(`app.spreads.${extra}_title`), date: dayLabel(reading, tr) })}</p>
-              <h1 className="m-0 font-display text-[28px] font-semibold leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr(`app.spreads.${extra}_title`)}</h1>
+              <h1 className="m-0 font-display text-[28px] font-light leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr(`app.spreads.${extra}_title`)}</h1>
               {sealLine}
               {focusTag}
             </div>
@@ -432,7 +432,7 @@ export default function ReadingPage() {
               return (
                 <section key={pos} aria-labelledby={`p-${pos}`} className="panel flex flex-col gap-2 p-5">
                   <span className="eyebrow">{names[i]}</span>
-                  <h2 id={`p-${pos}`} className="m-0 font-display text-2xl font-medium leading-tight">{c.title}</h2>
+                  <h2 id={`p-${pos}`} className="m-0 font-display text-2xl font-light leading-tight">{c.title}</h2>
                   <p className="m-0 text-accent">{tr(`app.spreads.${extra}_${pos}_line` as "app.spreads.sao_situation_line")}</p>
                   <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
                   {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
@@ -481,7 +481,7 @@ export default function ReadingPage() {
         <div className="hidden items-start justify-between gap-4 lg:flex">
           <div className="flex flex-col gap-2">
             <p className="eyebrow">{tr("app.reading.three_eyebrow", { date: dayLabel(reading, tr) })}</p>
-            <h1 className="m-0 font-display text-[40px] font-semibold leading-tight tracking-[-0.04em]">{tr("app.reading.three_title")}</h1>
+            <h1 className="m-0 font-display text-[40px] font-light leading-tight tracking-[-0.04em]">{tr("app.reading.three_title")}</h1>
             {sealLine}
           </div>
           {deskRow}
@@ -509,7 +509,7 @@ export default function ReadingPage() {
                     <FlipCard width={92} height={150} delay={i * 160 + 80}><CardFace locale={tr.locale} id={c.card.id} size="sm" label={tr("app.card.clarifier")} reversed={c.reversed} className="!h-full !w-full" deck={face(c.card.id)} /></FlipCard>
                   </span>
                 </span>
-                <span className={`font-mono text-[10px] uppercase tracking-[0.12em] lg:hidden ${pos === chosen ? "text-accent" : "text-muted"}`}>{`0${i + 1} · ${tr(LABEL[pos])}`}</span>
+                <span className={`text-sm lg:hidden ${pos === chosen ? "text-accent" : "text-muted"}`}>{`0${i + 1} · ${tr(LABEL[pos])}`}</span>
               </button>
             );
           })}
@@ -530,7 +530,7 @@ export default function ReadingPage() {
             <section key={pos} id={`pair-${pos}`} role="tabpanel" aria-labelledby={`h-${pos}`} className={`flex flex-col gap-3 lg:-mt-px lg:gap-4 lg:px-7 lg:pb-6 lg:pt-7 ${pos === chosen ? "pair-now" : "max-lg:hidden lg:border lg:border-transparent"}`}>
               <div className="flex items-center justify-between gap-3">
                 <h2 id={`h-${pos}`} className="m-0"><button type="button" aria-pressed={pos === chosen} onClick={() => setChosen(pos)} className={`eyebrow cursor-pointer border-0 bg-transparent p-0 ${pos === chosen ? "lg:text-accent" : ""}`}><span aria-hidden="true">{`0${i + 1} / `}</span>{tr(LABEL[pos])}</button></h2>
-                {m.reversed || c.reversed ? <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{tr("app.card.reversed")}</span> : null}
+                {m.reversed || c.reversed ? <span className="text-sm text-gold">{tr("app.card.reversed")}</span> : null}
               </div>
               <p className="m-0 font-display text-[22px] font-semibold leading-snug">{m.title} <span className="font-medium text-muted">{tr("app.reading.with")}</span> {c.title}</p>
               <p data-testid="meaning-summary" className="m-0 text-[16px] leading-relaxed">{text.theme}</p>

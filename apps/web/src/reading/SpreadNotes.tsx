@@ -89,13 +89,13 @@ export function TakeAway({ question, affirmation, lens, signedIn, t }: { questio
     <section aria-labelledby="takeaway-h" data-testid="take-away" className="panel flex flex-col gap-3 border-t-2 border-t-accent p-4 lg:p-5">
       {affirmation ? (
         <>
-          <h2 id="takeaway-h" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t("app.reflect.say")}</h2>
+          <h2 id="takeaway-h" className="m-0 text-sm text-gold">{t("app.reflect.say")}</h2>
           <p className="m-0 font-display text-[21px] leading-snug tracking-[-0.02em] text-gold">{affirmation}</p>
         </>
       ) : null}
       {question ? (
         <>
-          {affirmation ? <h3 className="m-0 border-t border-moon/10 pt-3 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-muted">{t("app.reflect.ask")}</h3> : <h2 id="takeaway-h" className="eyebrow">{t("app.reflect.title")}</h2>}
+          {affirmation ? <h3 className="m-0 border-t border-moon/10 pt-3 text-sm font-normal text-haze">{t("app.reflect.ask")}</h3> : <h2 id="takeaway-h" className="eyebrow">{t("app.reflect.title")}</h2>}
           <p data-testid="reflect-question" className="m-0 text-lg leading-snug tracking-[-0.015em]">{question}</p>
           {lens ? <p className="m-0 text-sm text-muted">{lens}</p> : null}
         </>

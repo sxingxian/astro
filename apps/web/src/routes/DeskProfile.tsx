@@ -37,7 +37,7 @@ function ProfileForm({ data }: { data: DeskData }) {
   return (
     <div data-page className="flex page-narrow flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="m-0 font-display text-4xl font-medium">{t("app.desk.profile_title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light">{t("app.desk.profile_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.desk.profile_note")}</p>
       </div>
       {p?.pending ? <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">{t("app.desk.profile_waiting")}</p> : null}

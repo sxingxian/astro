@@ -38,7 +38,7 @@ export const guidanceLabel = (g: Pick<GuidanceView, "role">, t: T) => t(g.role =
 export function GuidanceBlock({ guidance: g, sessionId, oracle, t, band = false, drawHref, note, pair }: { guidance: GuidanceView; sessionId: string; oracle: Oracle | null; t: T; band?: boolean; /** A paid reading's draw page, instead of the daily draw's. */ drawHref?: string; /** One line under the card (a paid reading's: who sets the role, or that Astro drew it). */ note?: string | null; /** Both: the Theme card, given to the Advice row. */ pair?: GuidanceView }) {
   const [open, setOpen] = useState(false);
   const frame = `flex gap-4 border border-moon/10 border-t-2 border-t-gold/60 bg-ink p-4 ${band ? "rounded-b-2xl lg:items-center lg:px-6" : "rounded-b-2xl"}`;
-  const label = <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{guidanceLabel(g, t)}</span>;
+  const label = <span className="text-sm text-gold">{guidanceLabel(g, t)}</span>;
 
   if (g.source === "own_deck" && g.typed) {
     return (
@@ -106,10 +106,10 @@ function Message({ g, oracle, t, named, divided }: { g: GuidanceView; oracle: Or
       <div className="flex gap-4">
         <oracle.Face id={id} size="sm" locale={t.locale} />
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{guidanceLabel(g, t)}</span>
+          <span className="text-sm text-gold">{guidanceLabel(g, t)}</span>
           {named ? <p className="m-0 text-[17px] font-semibold">{oracleName(id, t.locale)}</p> : null}
           <div className="flex flex-wrap gap-1.5">
-            {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
+            {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 text-sm text-haze">{k}</span>)}
           </div>
         </div>
       </div>

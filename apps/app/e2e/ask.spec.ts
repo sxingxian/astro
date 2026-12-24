@@ -122,7 +122,7 @@ test("after the daily limit, Ask says when it opens again", async ({ page }) => 
   }
 });
 
-test("desktop Ask and reading use the side menu and two columns, and every paid screen passes the layout rules", async ({ page }) => {
+test("desktop Ask and reading use the top menu and two columns, and every paid screen passes the layout rules", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("ask-desk"));
   await ask(page, "What do I need to hear today?", "One card");
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
@@ -150,7 +150,7 @@ test("desktop Ask and reading use the side menu and two columns, and every paid 
   }
   expect(found).toEqual([]);
 
-  // Desktop: the side menu is the navigation, and Ask lays its form and summary side by side.
+  // Desktop: the top menu is the navigation, and Ask lays its form and summary side by side.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/ask");
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();

@@ -24,7 +24,6 @@ export const zhApp10: Partial<Record<keyof typeof app, string>> = {
   "app.guidance.save_failed": "没能保存你的选择，请再试一次。",
   "app.guidance.kept": "你正在进行的解读已经抽了牌，所以会保留它的指引卡。这个选择从下次抽牌开始生效。",
   "app.guidance.today_plus": "+ 一张指引卡",
-  "app.guidance.today_plus_both": "+ 两张指引卡",
   "app.guidance.sheet_title": "什么是指引卡？",
   "app.guidance.sheet_text": "一张来自 Astro 自有 52 张神谕牌的牌，与你的塔罗牌一起解读。塔罗牌承载解读，指引卡为它添上色彩。",
   "app.guidance.sheet_theme": "先抽。它点出主线，你的塔罗牌透过它来解读。",

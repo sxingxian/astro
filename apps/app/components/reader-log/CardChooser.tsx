@@ -43,12 +43,12 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
   const cards = useMemo(() => (query.trim() ? searchCards(t, deck, query, only) : deckCards(deck).filter((c) => (!only || c.arcana === only) && tabOf(c) === tab)), [query, tab, only, deck, t]);
 
   return (
-    <dialog ref={ref} aria-labelledby="cc-h" onClose={onClose} className="m-auto mb-0 w-full max-w-[560px] rounded-t-3xl border-t border-accent/30 bg-[#0D1322] p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
+    <dialog ref={ref} aria-labelledby="cc-h" onClose={onClose} className="m-auto mb-0 w-full max-w-[560px] rounded-t-3xl border-t border-accent/30 bg-ink p-0 text-moon backdrop:bg-night/70 sm:mb-auto sm:rounded-3xl sm:border">
       <div className="flex max-h-[86vh] flex-col gap-3.5 px-5 pb-6 pt-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-muted">{context}</span>
-            <h2 id="cc-h" className="m-0 font-display text-[26px] font-medium">{t("app.log.chooser_title")}</h2>
+            <h2 id="cc-h" className="m-0 font-display text-[26px] font-light">{t("app.log.chooser_title")}</h2>
           </div>
           <button type="button" aria-label={t("app.log.close")} onClick={onClose} className="flex size-11 items-center justify-center rounded-xl text-haze">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
@@ -85,7 +85,7 @@ export function CardChooser({ open, context, only, initial, taken, onChoose, onC
           })}
           {cards.length === 0 ? <p className="col-span-2 m-0 text-sm text-muted">{t("app.log.no_match")}</p> : null}
         </div>
-        <div role="radiogroup" aria-label={t("app.log.orientation")} className="flex flex-none gap-1 rounded-full border border-accent/20 bg-[#0A0E1A] p-1">
+        <div role="radiogroup" aria-label={t("app.log.orientation")} className="flex flex-none gap-1 rounded-full border border-accent/20 bg-ink p-1">
           {[false, true].map((r) => (
             <button key={String(r)} type="button" role="radio" aria-checked={reversed === r} onClick={() => setReversed(r)} className={`min-h-10 flex-1 rounded-full text-sm ${reversed === r ? "bg-accent font-semibold text-night" : "text-haze"}`}>
               {t(r ? "app.log.reversed_option" : "app.log.upright")}

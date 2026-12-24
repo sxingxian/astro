@@ -84,7 +84,7 @@ export default function JournalPage() {
   return (
     <div data-page className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="m-0 font-display text-4xl font-medium">{t("app.journal.title")}</h1>
+        <h1 className="m-0 font-display text-4xl font-light">{t("app.journal.title")}</h1>
         <a href="/own/new" className="btn-ghost max-sm:w-full">{t("app.journal.log_own")}</a>
       </div>
       <JournalSwitch current="readings" />
@@ -130,7 +130,7 @@ export default function JournalPage() {
                   <span className="text-xs text-muted">{formatDate(it.localDay, "UTC", t.locale)} · {it.own ? `${t("app.journal.own_reading")} · ` : ""}{it.own?.aiCount || it.season?.aiCount ? `${t("app.journal.ai_reading")} · ` : ""}{it.paid ? `${it.paid.kind === "reader" ? t("app.journal.reader_reading") : t("app.journal.ai_reading")} · ` : ""}{spreadLabel(it, t)}{it.private ? t("app.journal.private_suffix") : ""}{deckOf(it) ? ` · ${t(deckOf(it)!)}` : ""}</span>
                   <span className="truncate font-display text-xl leading-tight">{it.paid ? it.paid.question || t("app.paid.general") : it.own?.question ?? drawnNames(it, t)}</span>
                   {it.guidance && (it.guidance.card || it.guidance.typed) ? (
-                    <span data-testid="guidance-chip" className="self-start rounded-full border border-gold/45 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-gold">
+                    <span data-testid="guidance-chip" className="self-start rounded-full border border-gold/45 px-2 py-0.5 text-sm text-gold">
                       {it.guidance.card && it.guidance.then
                         ? t("app.guidance.chip_both", { theme: oracleName(it.guidance.card, t.locale), advice: oracleName(it.guidance.then, t.locale) })
                         : t("app.guidance.chip", { role: t(it.guidance.role === "theme" || it.guidance.role === "both" ? "app.guidance.theme" : "app.guidance.advice"), name: it.guidance.card ? oracleName(it.guidance.card, t.locale) : it.guidance.typed! })}

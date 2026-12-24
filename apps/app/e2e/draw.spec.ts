@@ -24,7 +24,7 @@ test("a guest draws today's card, once", async ({ page }) => {
   const readingUrl = page.url();
 
   await page.goto("/today");
-  await expect(page.getByText(/Drawn today. Your next draw opens at/)).toBeVisible();
+  await expect(page.getByText(/Drawn today. Your next draw opens at/).filter({ visible: true })).toBeVisible();
   await page.goto("/draw/one");
   await expect(page).toHaveURL(readingUrl);
 });

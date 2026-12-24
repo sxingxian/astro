@@ -44,7 +44,7 @@ function Cell({ p, lib, N, selected, life, lit, mark, onPick }: { p: ChartPalace
       aria-label={t("app.chart.palace_aria", { palace: name })}
       onClick={onPick}
       style={{ gridRow: r, gridColumn: c }}
-      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[10px] px-1.5 pb-1 pt-1.5 text-left text-moon lg:px-2.5 lg:pt-2 ${selected ? "border-[1.5px] border-accent bg-[#111A2E]" : life ? "border border-gold/70 bg-[#0B1020]" : "border border-nebula bg-[#0B1020]"}${lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : ""}`}
+      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[10px] px-1.5 pb-1 pt-1.5 text-left text-moon lg:px-2.5 lg:pt-2 ${selected ? "border-[1.5px] border-accent bg-[#1A1F32]" : life ? "border border-gold/70 bg-[#0B1020]" : "border border-nebula bg-[#0B1020]"}${lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : ""}`}
     >
       <span className="flex items-baseline justify-between gap-0.5">
         <span className="truncate font-mono text-[8.5px] uppercase text-haze lg:text-[11px] lg:tracking-[0.06em]">{name}</span>
@@ -237,11 +237,11 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
       <div className="flex flex-col gap-3">
         {controls}
         {note}
-        <div data-zw-grid className="grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
+        <div data-zw-grid className="chart-type grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
           {chart.palaces.map((p) => (
             <Cell key={p.branch} p={p} lib={lib} N={N} selected={p.branch === pick} life={p.branch === chart.lifeBranch} lit={litSet.has(p.branch)} mark={marks[p.branch] ? `${marks[p.branch]![0]}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
           ))}
-          <div className="col-[2/4] row-[2/4] flex flex-col justify-center gap-1.5 rounded-xl border border-gold/45 bg-[#0B1020] p-2.5 text-center">
+          <div className="as-before col-[2/4] row-[2/4] flex flex-col justify-center gap-1.5 rounded-xl border border-gold/45 bg-[#0B1020] p-2.5 text-center">
             <span className={`text-gold ${lang === "zh" ? "text-xl tracking-[0.08em]" : "text-[15px] leading-snug lg:text-lg"}`}>{lang === "zh" ? "命" : N.palace("life")} · {lifeStars || "—"}</span>
             <span className="text-xs leading-snug text-haze">
               {t("app.chart.life_in", { branch: N.branch(chart.lifeBranch) })}

@@ -71,7 +71,7 @@ export function GuidanceChoice({ t, initial, onChange, choices = CHOICES }: { t:
         <dl className="m-0 flex flex-col gap-2.5">
           {choices.map((c) => (
             <div key={c} className="flex gap-3">
-              <dt className="w-16 flex-none pt-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{t(`app.guidance.${c}`)}</dt>
+              <dt className="w-16 flex-none pt-0.5 text-sm text-gold">{t(`app.guidance.${c}`)}</dt>
               <dd className="m-0 leading-relaxed">{t(`app.guidance.sheet_${c}`)}</dd>
             </div>
           ))}

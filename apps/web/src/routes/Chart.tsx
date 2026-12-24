@@ -43,7 +43,7 @@ function Header({ title, intro }: { title: string; intro?: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <p className="eyebrow text-accent">{t("app.chart.eyebrow")}</p>
-      <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
+      <h1 className="m-0 font-display text-4xl font-light">{title}</h1>
       {intro ? <p className="m-0 page-narrow text-sm leading-relaxed text-haze">{intro}</p> : null}
     </div>
   );

@@ -65,9 +65,8 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await page.goto("/account#deck");
   await expect(page.getByRole("dialog", { name: "Your deck" })).toBeVisible();
 
-  // Today (B1): the deck tag, the way back to the choice, and the 80-card wording.
+  // Today (B1): the deck tag and the way back to the choice.
   await page.goto("/today");
-  await expect(page.getByText("One card from the full deck of 80")).toBeVisible();
   await expect(page.getByRole("link", { name: "Change deck" })).toHaveAttribute("href", "/account#deck");
 
   // The draw (B2): 80 cards face down.
@@ -110,7 +109,6 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await choice.getByText("Astro deck", { exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. From your next draw: Astro deck.");
   await page.goto("/today");
-  await expect(page.getByText("One card from the full deck of 80")).toBeVisible();
   await expect(page.getByRole("link", { name: "Change deck" })).toBeVisible();
 
   // The Journal tags both readings.

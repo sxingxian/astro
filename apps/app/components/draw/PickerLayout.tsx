@@ -18,7 +18,7 @@ export function PickerLayout({ eyebrow, title, lede, note, slots, fan, footer, b
         <div className="flex flex-col gap-2">
           <p className={`eyebrow ${compactPhone ? "max-lg:hidden" : ""}`}>{eyebrow}</p>
           {note ? <p className="m-0 text-sm text-muted">{note}</p> : null}
-          <h1 id="pick-h" className="m-0 font-display text-[32px] font-medium leading-tight lg:text-4xl">{title}</h1>
+          <h1 id="pick-h" className="m-0 font-display text-[32px] font-light leading-tight lg:text-4xl">{title}</h1>
           {lede ? <p className="m-0 text-haze">{lede}</p> : null}
           {focus}
         </div>

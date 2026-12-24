@@ -44,7 +44,7 @@ export default function NumbersHistoryPage() {
                     , {t("app.numbers.day_label")}: {d.numberOfTheDay}
                   </span>
                 </h2>
-                <p className="m-0 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{t("app.numbers.personal_day", { n: String(d.personalDay) })}</p>
+                <p className="m-0 text-sm text-haze">{t("app.numbers.personal_day", { n: String(d.personalDay) })}</p>
                 <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
                   {d.fourDigit ? (
                     <div className="flex gap-1.5">

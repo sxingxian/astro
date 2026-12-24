@@ -91,7 +91,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
   }
 
   const seg = (s: ShareShape) => (
-    <button type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${shape === s ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+    <button type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={`min-h-11 flex-1 rounded-full text-sm font-medium ${shape === s ? "bg-nebula text-moon" : "text-haze"}`}>
       {t(s === "story" ? "app.share.story" : "app.share.square")}
     </button>
   );
@@ -110,7 +110,7 @@ export function ShareSheet({ open, input, fileName, hasQuestion, hasLines, pairs
       <div className="flex flex-col gap-3.5 px-5 pb-7 pt-3">
         <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-accent/35 sm:hidden" />
         <div className="flex items-center justify-between">
-          <h2 id="share-h" className="m-0 font-display text-[26px] font-medium">{copy?.title ?? t("app.share.title")}</h2>
+          <h2 id="share-h" className="m-0 font-display text-[26px] font-light">{copy?.title ?? t("app.share.title")}</h2>
           <button type="button" aria-label={t("app.log.close")} onClick={onClose} className="flex size-11 items-center justify-center rounded-xl text-haze">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           </button>

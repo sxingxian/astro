@@ -34,15 +34,15 @@ export function GuidanceDraw({ g, taken, back, lede, aside, pick, next, bar = tr
       <>
         {bar ? <GlassBar back={back} center={t("app.guidance.draw_meta")} /> : null}
         <section data-page aria-labelledby="g-h" className="flex flex-col items-center gap-5 pb-28 text-center">
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gold">{guidanceLabel(g, t)}</span>
+          <span className="text-sm text-gold">{guidanceLabel(g, t)}</span>
           <div className="reading-glow flex justify-center py-2">
             <FlipCard width={128} height={216} sparks={turned !== null} landed={turned === null} oracle>
               <oracle.Face id={card} size="md" locale={t.locale} className="!h-full !w-full" />
             </FlipCard>
           </div>
-          <h1 id="g-h" className="m-0 font-display text-[32px] font-medium leading-tight">{oracleName(card, t.locale)}</h1>
+          <h1 id="g-h" className="m-0 font-display text-[32px] font-light leading-tight">{oracleName(card, t.locale)}</h1>
           <div className="flex flex-wrap justify-center gap-1.5">
-            {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{k}</span>)}
+            {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 text-sm text-haze">{k}</span>)}
           </div>
           <p className="m-0 max-w-[560px] text-left leading-relaxed text-haze">{m.message}</p>
           {g.role ? <p className="m-0 max-w-[560px] text-left leading-relaxed">{g.role === "theme" ? m.asTheme : m.asAdvice}</p> : null}

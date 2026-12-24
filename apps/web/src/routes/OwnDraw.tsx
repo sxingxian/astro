@@ -99,7 +99,7 @@ export default function OwnDrawPage() {
           <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
           {t(oracleOwn ? "app.own.oracle_label" : "app.own.label")} · {formatDate(reading.localDay, "UTC", t.locale)}
         </span>
-        <h1 className="m-0 font-display text-[clamp(1.625rem,6vw,2.5rem)] font-medium leading-tight">{heading}</h1>
+        <h1 className="m-0 font-display text-[clamp(1.625rem,6vw,2.5rem)] font-light leading-tight">{heading}</h1>
       </header>
 
       <div className="flex flex-col gap-5">
@@ -110,7 +110,7 @@ export default function OwnDrawPage() {
                 <span aria-hidden="true" className="oracle-back flex h-[58px] w-[38px] flex-none items-center justify-center rounded-md font-mono text-[11px] text-gold">{i + 1}</span>
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="font-display text-xl leading-tight">{c.cardName}</span>
-                  {c.message ? <p className="m-0 text-sm leading-relaxed text-haze"><span className="font-mono text-[11px] uppercase tracking-[0.06em] text-gold">{t("app.own.oracle_your_words")} · </span>{c.message}</p> : null}
+                  {c.message ? <p className="m-0 text-sm leading-relaxed text-haze"><span className="text-sm text-gold">{t("app.own.oracle_your_words")} · </span>{c.message}</p> : null}
                 </div>
               </li>
             ))}
@@ -132,7 +132,7 @@ export default function OwnDrawPage() {
           input={{ label: t(oracleOwn ? "app.own.oracle_label" : reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: oracleOwn ? typedCards.map((c) => ({ name: null, cards: [{ name: c.cardName, reversed: false, dark: true }] })) : sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
-        {oracleOwn ? null : <h2 className="m-0 mt-1 font-display text-2xl font-medium">{t("app.own.meanings")}</h2>}
+        {oracleOwn ? null : <h2 className="m-0 mt-1 font-display text-2xl font-light">{t("app.own.meanings")}</h2>}
         {guidanceBlock("theme")}
         {oracleOwn ? null : reading.spread === "one" && texts[0] ? (
           <section className="panel flex flex-col gap-2 p-4">

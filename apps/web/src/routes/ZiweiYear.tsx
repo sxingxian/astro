@@ -98,7 +98,7 @@ export default function ZiweiYear() {
     <div data-page className="flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <p className="eyebrow text-accent">{other ? `${t("app.chart.people_chart_title", { name: other.label })} · ` : ""}{t("app.chart.year_eyebrow")}</p>
-        <h1 className="m-0 font-display text-4xl font-medium">{t("app.chart.year_title", { year: label(year) })}</h1>
+        <h1 className="m-0 font-display text-4xl font-light">{t("app.chart.year_title", { year: label(year) })}</h1>
       </div>
       <div role="group" aria-label={t("app.chart.year_pick")} className="flex gap-2">
         {[current - 1, current, current + 1].map((n) => (

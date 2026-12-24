@@ -94,7 +94,7 @@ export function Header({ title, intro, eyebrow }: { title: string; intro?: strin
   return (
     <div className="flex flex-col gap-1.5">
       <p className="eyebrow text-accent">{eyebrow ?? t("app.numbers.eyebrow")}</p>
-      <h1 className="m-0 font-display text-4xl font-medium">{title}</h1>
+      <h1 className="m-0 font-display text-4xl font-light">{title}</h1>
       {intro ? <p className="m-0 page-narrow text-sm leading-relaxed text-haze">{intro}</p> : null}
     </div>
   );
@@ -285,7 +285,7 @@ export function DayView({ data }: { data: Today }) {
           </h2>
           <span className="text-xs text-muted">{t("app.numbers.free")}</span>
         </div>
-        <p className="m-0 font-mono text-[11px] uppercase tracking-[0.06em] text-haze">{t("app.numbers.personal_day", { n: String(data.personalDay) })}</p>
+        <p className="m-0 text-sm text-haze">{t("app.numbers.personal_day", { n: String(data.personalDay) })}</p>
         {line ? <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t(line)}</p> : null}
       </div>
     </section>

@@ -11,7 +11,6 @@ const WORDING: Record<string, [string, string]> = {
   "app.deck.am.marseille_detail": ["80 cards · Marseille order · line art", "80 张 · 马赛顺序 · 线描画面"],
   "app.deck.am.saved": ["Saved. From your next draw: {deck}.", "已保存。下一次抽牌将使用{deck}。"],
   "app.deck.am.change": ["Change deck", "更换牌组"],
-  "app.deck.am.today_one_sub": ["One card from the full deck of 80", "从完整的 80 张牌中抽一张"],
   "app.deck.am.fan_one": ["Shuffled deck, 80 cards face down", "洗好的牌，80 张背面朝上"],
   "app.deck.am.trumps_label": ["Trumps · 24 cards", "大牌 · 24 张"],
   "app.deck.am.season_note": ["One deck of 80, shuffled before you chose. You can check it after the reading.", "一副 80 张的牌，在你选牌前已洗好。读完后可以核对。"],

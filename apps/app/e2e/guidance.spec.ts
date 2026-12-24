@@ -25,7 +25,6 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
   await expect(choice.getByRole("radio")).toHaveCount(3);
   await choice.getByRole("radio", { name: "Theme" }).click();
   await expect(page.getByText("Theme: you draw it first.")).toBeVisible();
-  await expect(page.getByText("One card from the full deck of 78 + a guidance card")).toBeVisible();
   await page.getByRole("button", { name: "What's this?" }).click();
   await expect(page.getByRole("dialog", { name: "What's a guidance card?" })).toBeVisible();
   await page.keyboard.press("Escape");

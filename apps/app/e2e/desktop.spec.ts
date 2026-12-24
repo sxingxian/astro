@@ -41,7 +41,7 @@ test("on desktop, screens use two columns where the mockups do; on phones they s
 // 6 Dec): their own glass top bar with a back button, no bottom tabs. Every other screen keeps the tabs.
 const immersive = (path: string) => path.startsWith("/draw/") || /^\/reading\/[^/]+$/.test(path);
 
-test("every screen has the side menu on desktop and the bottom tabs on phones (reading screens: a glass back button)", async ({ page }) => {
+test("every screen has the menu at the top on desktop and the bottom tabs on phones (reading screens: a glass back button)", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("shell"));
   // The draw page first: once today's card is drawn it sends you to the reading instead.
   for (const [width, menu] of [[1280, true], [390, false]] as const) {
@@ -72,10 +72,11 @@ test("every screen has the side menu on desktop and the bottom tabs on phones (r
   await expect(page.getByRole("link", { name: "Back", exact: true })).toBeVisible();
   await page.goto("/account");
   await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
-  // Today on desktop follows mockup D1: greeting, Ask panel, the two spreads and the right-hand column.
+  // Today on desktop (Horizon): today's card and the greeting, then the Ask panel and the right-hand column.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/today");
-  await expect(page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)\.$/ })).toBeVisible();
+  await expect(page.getByText(/^Good (morning|afternoon|evening)\. /)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText((await page.locator(".hero-card .card-face").getAttribute("aria-label"))!);
   await expect(page.getByRole("link", { name: "Ask a question" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recent readings" })).toBeVisible();

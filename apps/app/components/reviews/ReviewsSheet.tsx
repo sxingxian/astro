@@ -38,7 +38,7 @@ export function ReviewsSheet({ readerId, name, open, onClose }: { readerId: stri
       <div className="flex flex-col gap-3.5 px-5 pb-7 pt-3">
         <span aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-accent/35 sm:hidden" />
         <div className="flex items-center justify-between gap-3">
-          <h2 id="reviews-h" className="m-0 font-display text-[26px] font-medium">
+          <h2 id="reviews-h" className="m-0 font-display text-[26px] font-light">
             {t("app.reviews.sheet_title", { name })}
           </h2>
           <button type="button" aria-label={t("app.log.close")} onClick={onClose} className="flex size-11 flex-none items-center justify-center rounded-xl text-haze">

@@ -61,7 +61,7 @@ export default function SeasonReadingPage() {
     <article data-page className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10">
       <header className="flex flex-col gap-2 lg:col-span-2">
         <p className="eyebrow">{t("app.season.eyebrow_date", { date })}</p>
-        <h1 className="m-0 font-display text-[clamp(2rem,7vw,3rem)] font-medium leading-tight">{seasonName(kind, t)}</h1>
+        <h1 className="m-0 font-display text-[clamp(2rem,7vw,3rem)] font-light leading-tight">{seasonName(kind, t)}</h1>
       </header>
 
       <div className="flex flex-col gap-6">
@@ -85,7 +85,7 @@ export default function SeasonReadingPage() {
           return (
             <section key={pos} aria-labelledby={`s-${pos}`} className="panel flex flex-col gap-2 p-5">
               <span className="eyebrow">{names[i]}</span>
-              <h2 id={`s-${pos}`} className="m-0 font-display text-2xl font-medium leading-tight">{c.title}</h2>
+              <h2 id={`s-${pos}`} className="m-0 font-display text-2xl font-light leading-tight">{c.title}</h2>
               <p className="m-0 text-accent">{positionLine(pos, t)}</p>
               <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
               {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}

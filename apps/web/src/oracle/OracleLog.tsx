@@ -14,7 +14,7 @@ export function WaySwitch({ t, value, onChange }: { t: T; value: LogWay; onChang
   return (
     <div role="radiogroup" aria-label={t("app.read.label")} data-testid="log-way" className="grid grid-cols-[1fr_1fr_1.35fr] gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-md">
       {(["tarot", "oracle", "both"] as const).map((w) => (
-        <button key={w} type="button" role="radio" aria-checked={value === w} onClick={() => onChange(w)} className={`min-h-11 rounded-full px-1.5 text-sm font-medium ${value === w ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+        <button key={w} type="button" role="radio" aria-checked={value === w} onClick={() => onChange(w)} className={`min-h-11 rounded-full px-1.5 text-sm font-medium ${value === w ? "bg-nebula text-moon" : "text-haze"}`}>
           {t(`app.read.${w}`)}
         </button>
       ))}
@@ -86,7 +86,7 @@ export function OracleLog({ t, header, deckName: lastDeck }: { t: T; header: Rea
         <span id="ol-count" className="text-sm font-medium text-haze">{t("app.own.oracle_count")}</span>
         <div role="radiogroup" aria-labelledby="ol-count" className="grid grid-cols-3 gap-1 rounded-full border border-accent/20 bg-ink p-1 lg:max-w-sm">
           {[1, 2, 3].map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={cards.length === n} onClick={() => setCount(n)} className={`min-h-11 rounded-full text-sm font-medium ${cards.length === n ? "bg-[#16203A] text-moon" : "text-haze"}`}>
+            <button key={n} type="button" role="radio" aria-checked={cards.length === n} onClick={() => setCount(n)} className={`min-h-11 rounded-full text-sm font-medium ${cards.length === n ? "bg-nebula text-moon" : "text-haze"}`}>
               {n === 1 ? t("app.own.oracle_n_one") : t("app.own.oracle_n", { n: String(n) })}
             </button>
           ))}

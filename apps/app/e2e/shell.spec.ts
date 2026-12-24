@@ -35,14 +35,14 @@ test("accepts state changes from its own origin (then asks who is signed in)", a
 });
 
 test.describe("app layout", () => {
-  test("desktop shows the side menu; phones show the bottom tabs", async ({ page }) => {
+  test("desktop shows the menu at the top; phones show it at the bottom", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/today");
     const menu = page.getByRole("navigation", { name: "Main menu" });
     await expect(menu).toBeVisible();
     // Patterns now lives inside Journal (Zi Wei Part B); Chart shows only when Zi Wei is switched on.
-    for (const name of ["Today", "Ask", "Journal", "Account"]) await expect(menu.getByRole("link", { name })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Patterns" })).toHaveCount(0);
+    await expect(menu.getByRole("link")).toHaveText(["Today", "Journal", "Ask"]);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" }).filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole("navigation", { name: "App" })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 
@@ -51,7 +51,7 @@ test.describe("app layout", () => {
     const tabs = page.getByRole("navigation", { name: "App" });
     await expect(tabs).toBeVisible();
     // Account is the round button at the top right on phones (Numbers spec §2), not a tab; guests see Sign in there.
-    await expect(tabs.getByRole("link")).toHaveText(["Today", "Ask", "Journal"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Today", "Journal", "Ask"]);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });

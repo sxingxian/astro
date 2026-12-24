@@ -114,10 +114,10 @@ function Confirming({ view }: { view: PaidView }) {
     <div data-page className="mx-auto flex page-narrow flex-col items-center gap-6 py-6 text-center">
       <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={t("app.layout.loading")} className="motion-safe:animate-spin">
         <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(140 178 255 / 0.2)" strokeWidth="3" />
-        <path d="M32 6a26 26 0 0 1 26 26" fill="none" stroke="#8CB2FF" strokeWidth="3" strokeLinecap="round" />
+        <path d="M32 6a26 26 0 0 1 26 26" fill="none" stroke="#C3D7FF" strokeWidth="3" strokeLinecap="round" />
       </svg>
       <div role="status" className="flex flex-col gap-2">
-        <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{t("app.paid.confirming_title")}</h1>
+        <h1 className="m-0 font-display text-[32px] font-light leading-tight">{t("app.paid.confirming_title")}</h1>
         <p className="m-0 text-sm leading-relaxed text-haze">{t("app.paid.confirming_text")}</p>
       </div>
       <div className="w-full text-left">
@@ -155,7 +155,7 @@ function Progress({ view }: { view: PaidView }) {
   return (
     <div data-page className="mx-auto flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-1.5 text-center">
-        <h1 className="m-0 font-display text-[32px] font-medium leading-tight">{revising ? t("app.paid.revising_title") : t("app.paid.writing_title")}</h1>
+        <h1 className="m-0 font-display text-[32px] font-light leading-tight">{revising ? t("app.paid.revising_title") : t("app.paid.writing_title")}</h1>
         <p className="m-0 text-sm text-haze">{revising ? t("app.paid.revising_text") : t("app.paid.writing_text")}</p>
       </div>
       <ol aria-label={t("app.paid.writing_title")} className="m-0 flex list-none flex-col gap-4 rounded-[18px] border border-accent/15 bg-ink/85 p-5">
@@ -171,7 +171,7 @@ function Progress({ view }: { view: PaidView }) {
                 </svg>
               ) : st.state === "now" ? (
                 <svg width="16" height="16" viewBox="0 0 24 24" className="motion-safe:animate-spin">
-                  <path d="M12 3a9 9 0 1 1-9 9" fill="none" stroke="#8CB2FF" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M12 3a9 9 0 1 1-9 9" fill="none" stroke="#C3D7FF" strokeWidth="2.2" strokeLinecap="round" />
                 </svg>
               ) : null}
             </span>
@@ -293,7 +293,7 @@ function Ready({ view, onChange: setView }: { view: PaidView; onChange: (v: Paid
         <span className="eyebrow">
           {day} · {t("app.journal.ai_reading")} · {spreadName(t, view.spread, view.reading, view.service)}
         </span>
-        <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question || t("app.paid.general")}</h1>
+        <h1 className="m-0 font-display text-[30px] font-light leading-tight lg:text-[44px]">{view.question || t("app.paid.general")}</h1>
       </div>
       <p className="m-0 flex items-center gap-2.5 self-start rounded-xl border border-ok/35 bg-ok/10 px-3 py-2.5 text-sm">
         {t("app.paid.checked_badge")} <a href="#how">{t("app.paid.how_link")}</a>
@@ -459,7 +459,7 @@ function ReaderProgress({ view, onChange }: { view: PaidView; onChange: () => vo
     <div data-page className="mx-auto flex page-narrow flex-col gap-5">
       <div className="flex flex-col gap-2">
         <span className="eyebrow">{t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading, view.service) })}</span>
-        <h1 className="m-0 font-display text-[30px] font-medium leading-tight">“{view.question}”</h1>
+        <h1 className="m-0 font-display text-[30px] font-light leading-tight">“{view.question}”</h1>
       </div>
       <Steps label={t("app.paid.reader_eyebrow", { spread: spreadName(t, view.spread, view.reading, view.service) })} steps={steps} />
       <PaidGuidance view={view} at="after" />
@@ -500,7 +500,7 @@ function ReaderReady({ view, onChange }: { view: PaidView; onChange: () => Promi
         <span className="eyebrow">
           {t("app.paid.read_by", { name })} · {day} · {spreadName(t, view.spread, view.reading, view.service)}
         </span>
-        <h1 className="m-0 font-display text-[30px] font-medium leading-tight lg:text-[44px]">{view.question}</h1>
+        <h1 className="m-0 font-display text-[30px] font-light leading-tight lg:text-[44px]">{view.question}</h1>
       </div>
       <PaidGuidance view={view} at="before" />
       <CardRow cards={cards} deck={view.reading?.deck} typed={view.ownOracle} />
@@ -600,7 +600,7 @@ function Refunded({ view }: { view: PaidView }) {
   const amount = formatMoney(view.amount, view.currency);
   return (
     <div data-page className="flex flex-col gap-6">
-      <h1 className="m-0 font-display text-[34px] font-medium leading-tight lg:text-5xl">{released ? t("app.paid.released_title") : done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
+      <h1 className="m-0 font-display text-[34px] font-light leading-tight lg:text-5xl">{released ? t("app.paid.released_title") : done ? t("app.paid.refunded_title") : t("app.paid.refunding_title")}</h1>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <section className="panel flex flex-col gap-4 p-5 lg:p-6">
           <p className="m-0 text-[15px] leading-relaxed text-[#D9E0EA]">{released ? t(reason === "no_reader" ? "app.paid.released_no_reader" : reason === "cancelled" ? "app.paid.released_cancelled" : reason === "oracle_off" ? "app.paid.released_oracle_off" : "app.paid.released_text") : t(`app.paid.reason_${reason}` as "app.paid.reason_manual")}</p>
@@ -627,7 +627,7 @@ function Closed() {
   const { t } = useSession();
   return (
     <div data-page className="flex page-narrow flex-col gap-4">
-      <h1 className="m-0 font-display text-4xl font-medium">{t("app.paid.expired_title")}</h1>
+      <h1 className="m-0 font-display text-4xl font-light">{t("app.paid.expired_title")}</h1>
       <p className="m-0 leading-relaxed text-haze">{t("app.paid.expired_text")}</p>
       <div className="actions">
         <a className="btn-primary" href="/ask">

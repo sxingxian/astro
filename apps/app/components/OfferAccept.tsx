@@ -64,7 +64,7 @@ export function OfferAccept(props: { offerId: string; reader: boolean; portalRol
   return (
     <div className="flex flex-col gap-5">
       <span className="eyebrow">{t("app.offer.eyebrow")}</span>
-      <h1 className="m-0 font-display text-[36px] font-medium leading-tight">{props.title}</h1>
+      <h1 className="m-0 font-display text-[36px] font-light leading-tight">{props.title}</h1>
       <p className="m-0 text-[15px] leading-relaxed text-haze">{props.text}</p>
       <ol aria-label={t("app.offer.steps_label")} className="m-0 flex list-none flex-col gap-4 rounded-2xl border border-accent/15 bg-[rgba(14,20,36,.85)] p-4">
         <Step n={1} done>{t("app.offer.step_signed_in")}</Step>
