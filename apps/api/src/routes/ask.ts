@@ -43,7 +43,7 @@ export const sendOf = (env: Env): Send => async (m, opts) => {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const pickBody = z.object({ stage: z.enum(["single", "majors", "minors", "oracle"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(10) }); // 10: the Celtic Cross
+const pickBody = z.object({ stage: z.enum(["single", "majors", "minors", "oracle"]), positions: z.array(z.number().int().min(0).max(79)).min(1).max(10), /** One card at a time: the places picked so far. */ partial: z.boolean().optional() }); // 10: the Celtic Cross
 
 const problemBody = z.object({ kind: z.enum(["not_my_question", "wrong_cards", "upsetting", "other"]), note: z.string().max(500).optional() });
 
@@ -105,7 +105,7 @@ export function askRoutes(app: App) {
       if (await themeFirst(db, id)) return fail(c, 409, "wrong_stage");
       const now = new Date(c.get("now")());
       try {
-        const out = await pick(db, { kind: "user", userId: user.uid, timeZone: r.timeZone }, r.drawSessionId, body.stage, body.positions, now);
+        const out = await pick(db, { kind: "user", userId: user.uid, timeZone: r.timeZone }, r.drawSessionId, body.stage, body.positions, now, body.partial);
         if (out.status === "complete") await cardsPicked(db, sendOf(c.get("env")), notifyOf(c, c.get("env")), id, now);
         return c.json(out);
       } catch (e) {

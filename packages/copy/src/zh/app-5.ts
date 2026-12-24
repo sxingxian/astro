@@ -106,7 +106,6 @@ export const zhApp5: Partial<Record<keyof typeof app, string>> = {
   "app.log.no_match": "没有匹配的牌。",
   "app.log.taken": "已在这次解读中",
 
-  "app.draw.three_step": "三组对牌 · 第 {n} 步，共 2 步",
   "app.draw.your_card": "你的牌",
   "app.draw.picks_label": "你的选择：{n} / {total}",
   "app.draw.desktop_hint": "把鼠标移到牌上会抬起它，点击即可选择。把指针停在边缘附近，扇形牌阵就会滑动。",

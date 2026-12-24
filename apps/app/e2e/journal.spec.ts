@@ -1,11 +1,11 @@
 import { expect } from "@playwright/test";
-import { pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
 
 test("a member's reading lands in the journal with its note", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("journal"));
   await page.goto("/draw/one");
   await pickCard(page, 40, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   await expect(page.getByTestId("meaning-summary")).toBeVisible();
   const name = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
@@ -24,7 +24,7 @@ test("Patterns waits for a few readings before drawing conclusions", async ({ pa
   await signUpVerified(page, uniqueEmail("patterns"));
   await page.goto("/draw/one");
   await pickCard(page, 7, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   await page.goto("/journal");
   await page.getByRole("navigation", { name: "Journal view" }).getByRole("link", { name: "Patterns" }).click();

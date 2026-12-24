@@ -89,7 +89,7 @@ export async function autoPick(db: AnyDb, send: Send, readingId: string, now: Da
   for (const stage of r.spread === "one" || r.spread === "celtic" ? (["single"] as const) : (["majors", "minors"] as const)) {
     const d = decks.find((x) => x.stage === stage);
     if (!d || (d.picks ?? []).length >= want) continue;
-    const taken = new Set<number>();
+    const taken = new Set<number>(d.picks ?? []); // cards the person already turned stay theirs
     while (taken.size < want) taken.add(randomUnpicked(Number(d.size), taken));
     const out = await pick(db, actor, r.sessionId, stage, [...taken], now);
     if (out.status === "complete") break;

@@ -1,22 +1,37 @@
 "use client";
 
 import { CardBack } from "@astro/ui";
-import { gsap } from "gsap";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useT } from "../CopyProvider";
-import { angleStep, cardAngle, cardLift, clampRotation, coastStep, DESKTOP_FAN, dragDegrees, edgeVelocity, type FanGeometry, geometryFor, indexAt, keepVisible, maxRotation } from "@/lib/draw/fan-geometry";
+import { angleStep, cardAngle, cardLift, clampRotation, coastStep, dragDegrees, edgeVelocity, type FanGeometry, indexAt, keepVisible, safeAngle } from "@/lib/draw/fan-geometry";
+
+/** Where a picked card was on screen as it left the fan: its centre, turn and width, for its flight. */
+export interface Pose {
+  x: number;
+  y: number;
+  angle: number;
+  width: number;
+}
+export interface FanHandle {
+  /** Turns the deck a little towards its first (1) or last (-1) card. */
+  turn: (towards: 1 | -1) => void;
+}
 
 interface Props {
+  ref?: Ref<FanHandle>;
+  g: FanGeometry;
   /** "oracle": Astro Oracle's card backs, for drawing a guidance card. */
   back?: "tarot" | "oracle";
   size: number;
-  selected: number[];
-  limit: number;
+  /** Places already picked: their cards have left the fan. */
+  picked: number[];
   locked?: boolean;
   /** Places already drawn from this deck (Both's Theme card, when drawing its Advice card): shown dim, can't be picked. */
   taken?: number[];
   label: string;
-  onToggle: (position: number) => void;
+  onPick: (position: number, from: Pose) => void;
+  /** The card under the pointer or keyboard changed (-1: none). */
+  onOver?: (position: number) => void;
 }
 
 const EDGE_ZONE = 115;
@@ -60,7 +75,7 @@ const FanCard = memo(function FanCard(p: CardProps) {
       tabIndex={p.tabStop ? 0 : -1}
       disabled={p.locked}
       // Still focusable, so arrow keys move past it; picking it does nothing.
-      aria-disabled={p.taken || undefined}
+      aria-disabled={p.taken || p.picked || undefined}
       style={{
         top: p.g.cardTop,
         width: p.g.cardW,
@@ -70,7 +85,7 @@ const FanCard = memo(function FanCard(p: CardProps) {
         transform: `rotate(${p.angle.toFixed(2)}deg) translateY(${(-p.lift).toFixed(1)}px)`,
         zIndex: p.lifted ? 400 : p.i,
         // Opacity, not visibility: off-arc cards stay focusable, so arrow keys can still reach them.
-        opacity: p.visible ? (p.taken ? 0.35 : 1) : 0,
+        opacity: p.visible && !p.picked ? (p.taken ? 0.35 : 1) : 0,
         pointerEvents: "none",
         transition: p.transition
       }}
@@ -87,15 +102,16 @@ const FanCard = memo(function FanCard(p: CardProps) {
 });
 
 /**
- * The fan-out card picker (approved prototype "Option 5 · Fan out"). The shuffled deck fans out like a hand of
- * cards. A finger drags the fan round (a flick lets it coast); a tap picks the card under it. With a mouse, the
- * card under the pointer lifts, and resting near either edge turns the fan. Each card is a real button
- * ("Card N of M"): arrow keys move along the fan, Enter picks. Only positions ever leave the browser.
+ * The fan-out card picker (approved prototype "Option 5 · Fan out"), standing along the edge of the glass world. The
+ * shuffled deck fans out like a hand of cards; a picked card leaves it for good. A finger drags the fan round (a
+ * flick lets it coast); a tap picks the card under it. With a mouse, the card under the pointer lifts, and resting near
+ * either edge turns the fan. Each card is a real button ("Card N of M"): arrow keys move along the fan, Enter picks.
+ * Only positions ever leave the browser.
  *
  * The whole fan turns as one layer (the ring), so turning never restarts 78 card animations; cards animate only
  * when they lift or settle.
  */
-export function FanPicker({ size, selected, limit, locked = false, taken, label, onToggle, back = "tarot" }: Props) {
+export function FanPicker({ ref, g, size, picked: gone, locked = false, taken, label, onPick, onOver, back = "tarot" }: Props) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -104,7 +120,6 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
   const [focus, setFocus] = useState(-1);
   const [fanned, setFanned] = useState(false);
   const [settled, setSettled] = useState(false);
-  const [sliding, setSliding] = useState(0);
   // The ring follows a finger or the ticker directly; it eases only for keyboard turns.
   const [ringEase, setRingEase] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -119,30 +134,22 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
   const sample = useRef<{ x: number; t: number; v: number } | null>(null);
   const edge = useRef(0);
   const coast = useRef(0);
-  // Phones get the prototype's fan; a wide stage (desktop panel) gets mockup D2's larger cards.
-  const g = geometryFor(width);
-  const live = useRef({ rot: 0, width: 390, g, focus: -1 });
-  live.current = { rot, width, g, focus };
+  const live = useRef({ rot: 0, width: 390, g, focus: -1, gone });
+  live.current = { rot, width, g, focus, gone };
 
   // Reduce Motion: no fan-out animation, no coasting and no sliding motion.
   useEffect(() => {
-    const mm = gsap.matchMedia();
-    mm.add({ reduce: "(prefers-reduced-motion: reduce)", ok: "(prefers-reduced-motion: no-preference)" }, (ctx) => {
-      const r = Boolean(ctx.conditions?.reduce);
-      setReduced(r);
-      if (r) {
-        setFanned(true);
-        setSettled(true);
-        return;
-      }
-      const a = window.setTimeout(() => setFanned(true), 150);
-      const b = window.setTimeout(() => setSettled(true), 1400);
-      return () => {
-        window.clearTimeout(a);
-        window.clearTimeout(b);
-      };
-    });
-    return () => mm.revert();
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const follow = () => setReduced(calm.matches);
+    follow();
+    calm.addEventListener("change", follow);
+    const a = window.setTimeout(() => setFanned(true), calm.matches ? 0 : 150);
+    const b = window.setTimeout(() => setSettled(true), calm.matches ? 0 : 1400);
+    return () => {
+      calm.removeEventListener("change", follow);
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
   }, []);
 
   useEffect(() => {
@@ -160,7 +167,10 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
   const cardAt = useCallback(
     (p: { x: number; y: number } | null, r: number, f = live.current.focus) => {
       const l = live.current;
-      return p ? indexAt(p.x - l.width / 2, p.y - (l.g.cardTop + l.g.radius), r, size, l.g, f) : -1;
+      let i = p ? indexAt(p.x - l.width / 2, p.y - (l.g.cardTop + l.g.radius), r, size, l.g, f) : -1;
+      // Where a picked card was, the card beneath it shows.
+      while (i > 0 && l.gone.includes(i)) i--;
+      return i;
     },
     [size]
   );
@@ -176,10 +186,10 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
     [size]
   );
 
-  // GSAP's ticker turns the fan while a mouse rests in an edge zone, and lets a flicked fan coast to a stop.
+  // Every frame: turns the fan while a mouse rests in an edge zone, and lets a flicked fan coast to a stop. `frames` is the
+  // time since the last one in 60 Hz frames, so it moves at the same pace on any screen.
   const tick = useCallback(
-    (_time: number, _delta: number, _frame: number) => {
-      const frames = gsap.ticker.deltaRatio(60);
+    (frames: number) => {
       if (coast.current) {
         const before = live.current.rot;
         const after = turnTo(before + coast.current * frames);
@@ -191,8 +201,7 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
       if (!v) return;
       const before = live.current.rot;
       const after = turnTo(before + v * frames);
-      if (after === before) return setSliding(0);
-      setSliding(v > 0 ? 1 : -1);
+      if (after === before) return;
       const i = cardAt(last.current, after);
       if (i >= 0) setFocus(i);
     },
@@ -203,28 +212,46 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
       // Reduce Motion: the fan jumps a card at a time instead of sliding.
       const id = window.setInterval(() => {
         const v = edge.current;
-        if (v) turnTo(live.current.rot + Math.sign(v) * angleStep(size));
+        if (v) turnTo(live.current.rot + Math.sign(v) * angleStep(size, live.current.g));
       }, 250);
       return () => window.clearInterval(id);
     }
-    gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
+    let id = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      tick(Math.min(3, ((now - last) * 60) / 1000));
+      last = now;
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
   }, [tick, reduced, size, turnTo]);
 
   // Edge zones are for a resting mouse only: on a phone the finger drags the fan instead.
   const updateEdge = (p: { x: number; y: number } | null) => {
     edge.current = p && p.y > 40 ? edgeVelocity(p.x, live.current.width, EDGE_ZONE, SLIDE_SPEED) : 0;
-    if (!edge.current) setSliding(0);
   };
   const stopEdge = () => {
     edge.current = 0;
-    setSliding(0);
   };
+  useImperativeHandle(ref, () => ({
+    turn: (towards) => {
+      stopEdge();
+      setFocus(-1);
+      setRingEase(true);
+      turnTo(live.current.rot + towards * safeAngle(live.current.width, live.current.g) * 1.4);
+    }
+  }), [turnTo]);
+  useEffect(() => onOver?.(focus), [focus, onOver]);
 
   const toggle = (i: number) => {
-    if (locked || taken?.includes(i)) return;
-    const isPicked = selected.includes(i);
-    if (isPicked || selected.length < limit || limit === 1) onToggle(i);
+    if (locked || taken?.includes(i) || gone.includes(i)) return;
+    const r = buttons.current[i]?.getBoundingClientRect();
+    if (!r) return;
+    coast.current = 0;
+    stopEdge();
+    setFocus(-1);
+    onPick(i, { x: r.left + r.width / 2, y: r.top + r.height / 2, angle: cardAngle(i, size, live.current.rot, live.current.focus, g), width: g.cardW });
   };
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
@@ -275,21 +302,10 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
     if (pr.touch) setFocus(-1);
   };
 
-  const tabStop = focus >= 0 ? focus : (selected[0] ?? Math.floor(size / 2));
-  // Arrows show only when the fan can still turn that way (a fan that fits the stage has none).
-  const maxRot = maxRotation(size, width, g);
-  const leftMore = fanned && rot < maxRot - 0.5;
-  const rightMore = fanned && rot > -maxRot + 0.5;
+  const tabStop = focus >= 0 ? focus : (gone.at(-1) ?? Math.floor(size / 2));
   const cardTransition = reduced ? "none" : !settled ? null : "transform 180ms cubic-bezier(.22,1,.36,1)";
 
-  const focusText =
-    focus >= 0
-      ? t(selected.includes(focus) ? "app.draw.fan_focus_picked" : "app.draw.fan_focus", { n: String(focus + 1), total: String(size) })
-      : t(g === DESKTOP_FAN ? "app.draw.desktop_hint" : "app.draw.fan_hint"); // one instruction line, worded for the pointer in use
-
   return (
-    <div className="fan-wrap">
-      <p className="m-0 px-5 text-sm text-haze lg:px-0" aria-hidden="true">{focusText}</p>
       <div
         ref={stageRef}
         role="group"
@@ -297,8 +313,6 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
         data-testid="fan-stage"
         data-rot={rot.toFixed(1)}
         className="fan-stage"
-        data-size={g === DESKTOP_FAN ? "desktop" : "phone"}
-        style={{ height: g.stageH }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           const p = local(e);
@@ -377,14 +391,14 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
           }}
         >
           {Array.from({ length: size }, (_, i) => {
-            const picked = selected.includes(i);
-            const angle = fanned ? cardAngle(i, size, 0, focus) : 0;
+            const picked = gone.includes(i);
+            const angle = fanned ? cardAngle(i, size, 0, focus, g) : 0;
             return (
               <FanCard
                 key={i}
                 i={i}
                 angle={angle}
-                lift={fanned ? cardLift(i, focus, picked, g) : 0}
+                lift={fanned ? cardLift(i, focus, g) : 0}
                 visible={Math.abs(angle + rot) < VISIBLE_ANGLE}
                 picked={picked}
                 lifted={i === focus && fanned}
@@ -404,13 +418,6 @@ export function FanPicker({ size, selected, limit, locked = false, taken, label,
             );
           })}
         </div>
-        <div aria-hidden="true" className="fan-edge fan-edge-left" data-on={leftMore || undefined} data-sliding={sliding > 0 || undefined}>
-          <svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </div>
-        <div aria-hidden="true" className="fan-edge fan-edge-right" data-on={rightMore || undefined} data-sliding={sliding < 0 || undefined}>
-          <svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </div>
       </div>
-    </div>
   );
 }

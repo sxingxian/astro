@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Stage 2 layout rules, checked on every main screen at phone, tablet and desktop widths: nothing scrolls sideways,
 // no button label wraps, and no button sits on top of text.
@@ -12,7 +12,7 @@ test("member and guest screens follow the layout rules at 360, 768 and 1280 px",
   await signUpVerified(page, email);
   await page.goto("/draw/one");
   await pickCard(page, 20, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await page.waitForURL(/\/reading\//);
   const reading = new URL(page.url()).pathname;
   const [u] = await sql<{ id: string }[]>`select id from "user" where email = ${email}`;
@@ -66,18 +66,23 @@ test("reader screens follow the layout rules at 360, 768 and 1280 px", async ({ 
   expect(found).toEqual([]);
 });
 
-test("the longest two-word card titles stay on one line on a small phone", async ({ page }) => {
+test("a card's very large name stays on a small phone's screen", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("layout-title"));
   await page.goto("/draw/one");
   await pickCard(page, 20, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await page.waitForURL(/\/reading\//);
-  await page.setViewportSize({ width: 360, height: 800 });
-  const found: string[] = [];
-  // Whatever card was drawn, try the widest two-word titles in its heading.
-  for (const title of ["Temperance, reversed", "Judgement, reversed", "Strength, reversed"]) {
-    await page.getByRole("heading", { level: 1 }).evaluate((h, t) => (h.textContent = t), title);
-    for (const p of await problems(page, 360)) found.push(`${title}: ${p}`);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    // Whatever card was drawn, try the longest names; `fit` is what CardOpening works out for them (test/card-opening).
+    for (const [name, fit] of [["Temperance", 10], ["The Hierophant", 10], ["Knight of Pentacles", 9]] as const) {
+      const over = await page.getByRole("heading", { level: 1 }).evaluate((h, v) => {
+        h.textContent = v.name;
+        h.style.setProperty("--fit", String(v.fit));
+        h.toggleAttribute("data-long", v.name.length > 12);
+        return h.scrollWidth - h.clientWidth;
+      }, { name, fit });
+      expect(over, `${name} at ${width}`).toBeLessThanOrEqual(0);
+    }
   }
-  expect(found).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Three ways to read, Part A (spec 2026-12-20, boards W1–W4, W7, W8): the switch on Today, an Oracle card of the day,
 // Oracle three, Journal, Verify, and a draw logged from the person's own oracle deck.
@@ -28,7 +28,7 @@ test("Oracle: the card of the day and Oracle three, then Journal and Verify", as
   await expect(page).toHaveURL(/\/draw\/oracle-one$/);
   await expect(page.locator(".fan-card .oracle-back").first()).toBeAttached();
   await pickCard(page, 9, 52);
-  await page.getByRole("button", { name: "Turn your card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   const one = page.url().split("/").pop()!;
   await expect(page.getByTestId("oracle-reading")).toContainText("Try today");
@@ -37,7 +37,7 @@ test("Oracle: the card of the day and Oracle three, then Journal and Verify", as
   await page.getByRole("link", { name: "Draw three oracle cards" }).click();
   await expect(page).toHaveURL(/\/draw\/oracle-three$/);
   for (const n of [3, 20, 41]) await pickCard(page, n, 52);
-  await page.getByRole("button", { name: "Turn the three cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   const reading = page.getByTestId("oracle-reading");
   await expect(reading.getByRole("heading", { name: "Keep, release, embrace" })).toBeVisible();

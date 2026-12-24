@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { pickCard, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Professional reader plan, Part 1 (boards 2–5): reading the spread as a whole, each pair's elements in plain words,
 // and the take-away that leads into the reading's note.
@@ -10,7 +10,7 @@ test("Three pairs: the spread as a whole, each pair's elements, and a question t
   for (const n of [2, 9, 17]) await pickCard(page, n, 22);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 44]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
 
   const notes = page.getByTestId("spread-notes");
@@ -35,7 +35,7 @@ test("Oracle card of the day: an affirmation and a question; guests see them wit
     await signUpVerified(page, uniqueEmail("reader-oracle"));
     await page.goto("/draw/oracle-one");
     await pickCard(page, 9, 52);
-    await page.getByRole("button", { name: "Turn your card" }).click();
+    await openPicked(page);
     await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
     const take = page.getByTestId("take-away");
     await expect(take.getByRole("heading", { name: "Say it" })).toBeVisible();
@@ -50,9 +50,8 @@ test("Oracle card of the day: an affirmation and a question; guests see them wit
   const guest = await (await browser.newContext()).newPage();
   await guest.goto("/draw/one");
   await pickCard(guest, 4, 78);
-  await guest.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(guest);
   await expect(guest).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
-  await guest.getByRole("button", { name: "Skip" }).first().click().catch(() => {});
   await expect(guest.getByTestId("reflect-question")).toHaveText(/\?$/);
   await expect(guest.getByTestId("take-away").getByRole("button")).toHaveCount(0);
 });
@@ -74,7 +73,7 @@ test("a reader's Desk shows the same notes for Three pairs, as a starting point"
   for (const n of [2, 9, 17]) await pickCard(page, n, 22);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 44]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/, { timeout: 30_000 });
 
   await vega.page.goto("/desk");

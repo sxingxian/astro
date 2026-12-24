@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { pickCard, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Paid Oracle readings, Part C (spec 2026-12-20 §7, §8, boards W6, W9), against the local stack's stand-in Stripe and
 // AI gateway.
@@ -30,7 +30,7 @@ test("Ask → Oracle three by AI: the person draws Keep, Release and Embrace; th
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Choose three oracle cards" })).toBeVisible();
   for (const n of [4, 19, 40]) await pickCard(page, n, 52);
-  await page.getByRole("button", { name: "Turn the three cards" }).click();
+  await openPicked(page);
 
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Oracle three", { exact: false }).first()).toBeVisible();

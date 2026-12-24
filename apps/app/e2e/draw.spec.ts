@@ -1,6 +1,6 @@
 import { majors } from "@astro/cards";
 import { expect, type Page } from "@playwright/test";
-import { newVisitor, pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { newVisitor, openPicked, pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 const FINGERPRINT = /^[0-9a-f]{4}( [0-9a-f]{4}){7}$/;
 
@@ -11,7 +11,7 @@ async function drawGuestCard(page: Page) {
   const fp = page.getByTestId("fingerprint").first();
   await expect(fp).toHaveText(FINGERPRINT);
   await pickCard(page, 13, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
@@ -59,9 +59,23 @@ test("a member draws three pairs in two stages", async ({ page }) => {
   for (const n of [2, 9, 17]) await pickCard(page, n, 22);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 44]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
-  for (const pos of ["Past", "Present", "Future"]) await expect(page.getByRole("heading", { name: pos, exact: true })).toBeVisible();
+  // Present stands in the middle; the others come round by tab, arrow key or a tap at the side.
+  const pair = page.getByRole("tabpanel");
+  await expect(page.getByRole("tab", { name: "Present" })).toHaveAttribute("aria-selected", "true");
+  await expect(pair).toHaveCount(1);
+  const present = await pair.getByRole("heading").innerText();
+  await page.getByRole("tab", { name: "Past" }).click();
+  await expect(pair).toHaveCount(1);
+  await expect(pair).toHaveAccessibleName("Past");
+  expect(await pair.getByRole("heading").innerText()).not.toBe(present);
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Future" })).toBeFocused();
+  await expect(pair).toHaveAccessibleName("Future");
+  const wheel = (await page.getByTestId("wheel").boundingBox())!;
+  await page.mouse.click(wheel.x + 60, wheel.y + 200);
+  await expect(page.getByRole("tab", { name: "Present" })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("link", { name: "Verify this shuffle" }).click();
   await expect(page.getByText("Matches ✓")).toHaveCount(2);
@@ -84,7 +98,8 @@ test("the guest flow works by keyboard alone", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Card 5 of 78" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Card 5 of 78" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Turn the card" }).focus();
+  // Once the card has turned over, the keyboard is on the button.
+  await expect(page.getByRole("button", { name: "Open your reading" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/reading\//);
   await ctx.close();
@@ -101,7 +116,7 @@ test("draw screens fit a 360 px phone and calm motion is respected", async ({ br
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   }
   await pickCard(page, 3, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.waitForTimeout(400);

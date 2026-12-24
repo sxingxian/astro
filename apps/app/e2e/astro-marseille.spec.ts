@@ -2,7 +2,7 @@ import { cardName, deckNumeral, getCard, mfHasTitle, mfTitleKey } from "@astro/c
 import { catalogue } from "@astro/copy";
 import { marseilleMeaning } from "@astro/meanings/marseille";
 import { expect, type Page, type Route } from "@playwright/test";
-import { pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Astro Marseille (spec §8.2–8.4, boards F1, B1–B4): chosen in Account, drawn from 80, read with its line art.
 const offer = (on: boolean) => sql`insert into app_setting (key, value) values ('astro_marseille', ${String(on)}::text::jsonb) on conflict (key) do update set value = excluded.value`;
@@ -73,7 +73,7 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await expect(page.getByRole("group", { name: "Shuffled deck, 80 cards face down" })).toBeVisible();
   await pickCard(page, 80, 80);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   const id = page.url().split("/reading/")[1]!;
 
@@ -97,7 +97,7 @@ test("a member chooses Astro Marseille, draws from 80 cards and reads its line a
   for (const n of [1, 12, 24]) await pickCard(page, n, 24);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 56]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   await expect(page.locator('.card-face svg[viewBox="0 0 160 200"]')).toHaveCount(6);
   await page.getByRole("link", { name: "Verify this shuffle" }).click();

@@ -22,14 +22,13 @@ export function FocusChips({ sessionId, initial }: { sessionId: string; initial:
     if (!res.ok) setFocus(before);
   }
   return (
-    <div role="group" aria-labelledby="focus-h" data-testid="focus-chips" className="flex flex-col gap-2">
-      <p id="focus-h" className="m-0 text-sm text-haze">{t("app.focus.label")} <span className="text-muted">{t("app.focus.optional")}</span></p>
-      <div className="flex flex-wrap gap-2">
+    <div role="group" aria-labelledby="focus-h" data-testid="focus-chips" className="flex flex-wrap items-center justify-center gap-x-1 lg:justify-start">
+      <p id="focus-h" className="m-0 mr-1 text-[15px] text-haze">{t("app.focus.label")} {t("app.focus.optional")}</p>
+      <div className="-mx-1 flex">
         {FOCUSES.map((f) => (
-          <button key={f} type="button" className="chip" aria-pressed={focus === f} onClick={() => void choose(f)}>{t(`app.focus.${f}`)}</button>
+          <button key={f} type="button" className="word-tab !px-2.5" aria-pressed={focus === f} onClick={() => void choose(f)}>{t(`app.focus.${f}`)}</button>
         ))}
       </div>
-      <p className="m-0 text-xs text-muted">{t("app.focus.note")}</p>
     </div>
   );
 }

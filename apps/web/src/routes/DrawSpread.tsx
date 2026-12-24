@@ -1,4 +1,4 @@
-import { DrawSpread } from "@/components/draw/DrawSpread";
+import { DrawSpread } from "../draw/DrawSpread";
 import { isExtraSpread } from "@astro/draw";
 import { useParams } from "react-router";
 import { useSession, useTitle } from "../session";
@@ -22,7 +22,7 @@ export default function DrawSpreadPage() {
   return (
     <>
       <GlassBar back="/today" center={title} />
-      <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
+      <div data-page>
         <DrawSpread key={spread} spread={spread} />
       </div>
     </>

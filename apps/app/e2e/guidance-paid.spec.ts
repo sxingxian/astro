@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Guidance card, Part B (spec 2026-12-09 §6.4, boards G5, G6, G14): paid readings, against the local stack's
 // stand-in Stripe and AI gateway.
@@ -18,7 +18,7 @@ test.afterEach(async () => {
 async function drawGuidance(page: Page, next: string) {
   await expect(page.getByRole("heading", { name: "Draw your guidance card" })).toBeVisible({ timeout: 30_000 });
   await pickCard(page, 11, 52);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await page.getByRole("link", { name: next }).click();
 }
 
@@ -41,7 +41,7 @@ test("AI reading with an Advice card: chosen on Ask, drawn after the tarot, show
   for (const n of [2, 9, 17]) await pickCard(page, n, 22);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 44]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await drawGuidance(page, "See your reading");
 
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
@@ -84,7 +84,7 @@ test("a real reader who reads oracle cards: the person draws it last, the reader
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
   const id = page.url().split("/").at(-2)!;
   await pickCard(page, 12, 78);
-  await page.getByRole("button", { name: /Turn the card|Turn your card/ }).click();
+  await openPicked(page);
   await drawGuidance(page, "See your request");
   await expect(page.getByText("Your reader will read this as the theme or the advice.")).toBeVisible();
 
@@ -133,12 +133,12 @@ test("AI reading with Both: the Theme card before the tarot, the Advice card aft
   await drawGuidance(page, "Draw your tarot cards");
   await expect(page).toHaveURL(/\/pick$/, { timeout: 30_000 });
   await pickCard(page, 4, 78);
-  await page.getByRole("button", { name: /Turn the card|Turn your card/ }).click();
+  await openPicked(page);
   // The Advice card comes from the same 52; the Theme card's place can't be picked again.
   await expect(page.getByText("Advice · Guidance card")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Card 11 of 52" })).toHaveAttribute("aria-disabled", "true");
   await pickCard(page, 20, 52);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await page.getByRole("link", { name: "See your reading" }).click();
 
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });

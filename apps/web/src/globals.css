@@ -146,16 +146,62 @@
 
 /* ---------- Draw: the fan of face-down cards ---------- */
 @layer components {
-  .fan-wrap { display: flex; flex-direction: column; gap: 4px; }
-  /* Picker: slots that fill as cards are picked (prototype; 76×124 on desktop as in mockup D2). */
-  .picker-slot { display: block; width: 40px; height: 64px; border-radius: 8px; border: 1px dashed rgb(206 222 255 / 0.5); box-sizing: border-box; overflow: hidden; }
-  .picker-slot[data-filled] { border: 0; box-shadow: 0 8px 22px rgba(233, 180, 76, 0.25); }
-  .picker-slot .card-back { width: 100%; height: 100%; border-radius: 8px; }
+  /* The picking screen (Picker.tsx places everything from the screen's size). The world (z 20) covers the cards' feet. */
+  .pick { position: relative; width: 100vw; margin: 0 calc(50% - 50vw) -40px; height: calc(100svh - 64px); min-height: 520px; overflow-x: clip; }
+  .pick-words, .pick-slots, .pick-controls, .pick-check { position: absolute; z-index: 21; }
+  .pick-words { inset: 2px 20px auto; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .pick-check { inset: 34% 20px auto; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .pick-focus { transition: opacity 300ms ease, visibility 300ms; }
+  .pick[data-started] .pick-focus { opacity: 0; visibility: hidden; }
+  .pick-slots { inset-inline: 12px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(var(--columns), max-content); justify-content: space-evenly; align-content: center; gap: 8px; pointer-events: none; }
+  .pick-slots > li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+  /* A little wider than its card, without pushing the cards apart. */
+  .pick-label { width: 0; min-width: calc(100% + 10px); margin-inline: -5px; text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.15; color: var(--astro-moon); }
+  .pick-place, .picked { box-sizing: border-box; flex: none; width: var(--slot); height: calc(var(--slot) * 1.6875); }
+  .pick-place { display: grid; place-items: center; border: 1px dashed rgb(206 222 255 / 0.5); border-radius: calc(var(--slot) * 0.094); color: var(--astro-haze); font-size: 15px; text-align: center; }
+  .pick-fan { position: absolute; inset: 0; overflow: clip; transition: transform 700ms var(--ease-out), filter 700ms ease; }
+  .pick[data-all] .pick-fan { transform: translateY(44px); filter: brightness(0.45); }
+  .pick-controls { inset: auto 20px calc(10px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .pick-controls::before { content: ""; position: absolute; inset: -14px -60px -10px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgb(3 3 8 / 0.82) 30%, transparent); }
+  .pick-turner { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+  .pick-arrow { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--astro-moon); display: grid; place-items: center; cursor: pointer; }
+  .pick[data-all] .pick-arrow, .pick[data-all] .pick-line { visibility: hidden; }
+  .pick-line { position: relative; width: 100%; max-width: 180px; height: 12px; background: linear-gradient(rgb(244 247 255 / 0.3) 0 0) center / 100% 1px no-repeat; }
+  .pick-line > i { position: absolute; top: 0; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--astro-gold); transition: left 200ms ease; }
+  .pick-controls > .pick-next { min-height: 56px; align-self: stretch; }
+  .pick-next:disabled { opacity: 1; background: rgb(8 10 18 / 0.7); color: var(--astro-haze); box-shadow: inset 0 0 0 1px rgb(206 222 255 / 0.3); }
+  .pick-small { position: relative; text-align: center; font-size: 14px; color: var(--astro-haze); }
+  .pick-small > summary { display: inline-flex; align-items: center; min-height: 40px; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(206 222 255 / 0.35); }
+  .pick-small > summary::-webkit-details-marker { display: none; }
+  .pick-small:not([open]) > div { display: none; }
+  .pick-small[open] > div { position: absolute; inset: auto 0 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 18px; border: 1px solid rgb(206 222 255 / 0.22); background: rgb(12 14 24 / 0.97); text-align: left; line-height: 1.45; }
   @media (min-width: 1024px) {
-    .picker { background: rgb(12 14 24 / 0.8); } /* plain panel; the only light is the A5 glow behind the fan (owner, 6 Dec) */
-    .picker-slot { width: 76px; height: 124px; border-radius: 9px; }
+    .pick { height: calc(100svh - 76px); min-height: 640px; margin-block: -24px -128px; }
+    .pick-back { position: absolute; left: 0; top: 0; }
+    .pick[data-single] .pick-back { position: static; }
+    .pick-words { inset: 20px 64px auto; gap: 8px; }
+    .pick[data-single] .pick-words { inset-inline-end: auto; max-width: 340px; align-items: flex-start; text-align: left; }
+    .pick-slots { justify-content: center; column-gap: 28px; }
+    .pick-controls { bottom: 20px; max-width: 360px; }
+    .pick-controls > .pick-next { align-self: center; padding: 0 48px; }
   }
-  .fan-stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; border-radius: 16px; }
+
+  /* Short phones: the hint goes, so the cards keep their room. */
+  @media (max-height: 700px) and (max-width: 1023px) { .pick-hint { display: none; } .pick-controls { gap: 6px; } .pick-controls > .pick-next { min-height: 48px; } .pick-words { gap: 0; } }
+
+  /* A picked card: `picked-flight` carries it up from the fan, `picked-turn` turns it over. Faces are laid out at 128 × 216. */
+  .picked { position: relative; display: block; }
+  .picked-flight, .picked-turn, .picked-side { position: absolute; inset: 0; display: block; }
+  .picked-flight { perspective: 760px; }
+  .picked-turn { transform-style: preserve-3d; }
+  .picked-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .picked-face { transform: rotateY(180deg); }
+  .picked[data-still] > .picked-flight > .picked-turn { transform: rotateY(180deg); }
+  .picked-art { display: block; width: 128px; height: 216px; transform-origin: 0 0; scale: var(--k); }
+  .picked-art > :is(.card-back, .oracle-back) { display: block; width: 100%; height: 100%; }
+  .picked-flash { position: absolute; left: 50%; top: 50%; width: 340%; aspect-ratio: 0.87; margin: -195% 0 0 -170%; opacity: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(closest-side, #fff 6%, rgb(255 226 180 / 0.85) 22%, rgb(190 160 255 / 0.42) 48%, transparent); }
+
+  .fan-stage { position: relative; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
   /* The whole fan turns as one layer; cards keep their places on it (one GPU layer instead of 78). */
   .fan-ring { position: absolute; inset: 0; will-change: transform; }
   .fan-card {
@@ -164,33 +210,20 @@
   }
   .fan-card .card-back { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); }
   .fan-card[data-lifted] .card-back { box-shadow: 0 0 0 1px var(--astro-moon), 0 16px 34px rgba(0, 0, 0, 0.6); }
-  .fan-card[aria-pressed="true"] .card-back { box-shadow: 0 0 0 2px var(--astro-gold), 0 12px 28px rgba(233, 180, 76, 0.45); }
   .fan-card:focus-visible { outline: 2px solid var(--astro-moon); outline-offset: 3px; }
-  .fan-edge {
-    position: absolute; top: 0; bottom: 0; width: 80px; display: flex; align-items: center; color: var(--astro-accent);
-    pointer-events: none; opacity: 0; transition: opacity 200ms ease, background-color 150ms ease;
-  }
-  .fan-edge[data-on] { opacity: 1; }
-  .fan-edge-left { left: 0; padding-left: 8px; background: linear-gradient(90deg, rgb(3 3 5 / 0.75), transparent); }
-  .fan-edge-right { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(270deg, rgb(3 3 5 / 0.75), transparent); }
-  .fan-edge-left[data-sliding] { background: linear-gradient(90deg, rgba(140, 178, 255, 0.22), transparent); }
-  .fan-edge-right[data-sliding] { background: linear-gradient(270deg, rgba(140, 178, 255, 0.22), transparent); }
-  @media (prefers-reduced-motion: reduce) { .fan-edge { transition: none; } }
 
   /* The flip on reveal (liquid glass reading, 6 Dec): the card lifts toward you, turns over (520 ms, expo), lands and
      its gold glow blooms then settles. About 1.1 s in all: a deliberate ritual moment (the spec's one exception to the
-     300 ms rule), and the reading page has a Skip button. */
+     300 ms rule). Paid readings only: see `picked` above for cards turned as they are picked. */
   .flip { position: relative; perspective: 900px; }
   .flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 520ms var(--ease-expo); }
   .flip.is-lifting .flip-inner { transform: translateY(-12px) rotateX(8deg); transition-duration: 140ms; transition-timing-function: var(--ease-out); }
   .flip.is-flipped .flip-inner { transform: rotateY(180deg); }
-  .flip.is-instant .flip-inner { transition: none; }
   .flip-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 12px; }
   .flip-face { transform: rotateY(180deg); }
   .flip-side > * { width: 100%; height: 100%; }
   /* Gold belongs to the cards: a turned card keeps a soft gold halo. */
   .flip.is-landed .flip-face { box-shadow: 0 0 0 1px rgb(233 180 76 / 0.35), 0 0 48px -8px rgb(233 180 76 / 0.45); animation: flip-glow 480ms ease-out; }
-  .flip.is-instant .flip-face { animation: none; }
   @keyframes flip-glow { 40% { box-shadow: 0 0 0 1px rgb(233 180 76 / 0.6), 0 0 80px 0 rgb(233 180 76 / 0.6); } }
 
   @media (prefers-reduced-motion: reduce) {
@@ -205,7 +238,7 @@
 }
 
 /* ---------- Liquid glass (6 Dec 2026), after Apple's Liquid Glass ----------
-   Glass is for controls only (back, Skip, Share, the position switcher, the side menu); reading text and cards stay on
+   Glass is for controls only (back, Share, notes); reading text and cards stay on
    the plain night background. Clear rather than frosted: a light blur, a bright rim top-left and a softer one
    bottom-right. One main action per screen is white (Horizon, 24 Dec). Design note:
    docs/spec/2026-12-06-liquid-glass-reading-design.md. */
@@ -262,6 +295,7 @@
 
   /* Reading screens: plain night, no grid lines (owner, 6 Dec). */
   .reading-sky { min-height: 100dvh; }
+  @media (min-width: 1024px) { .reading-sky { min-height: calc(100dvh - 76px); } }
   /* The phone top bar a reading screen draws itself (L1, L3, L4): glass buttons over a see-through bar. */
   .glass-bar {
     position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px;
@@ -293,10 +327,55 @@
     .reading-actions > .glass-circle { width: 48px; height: 48px; }
   }
 
-  /* Three pairs on desktop: columns divided by hairlines; Present (now) gets the blue halo. */
-  @media (min-width: 1024px) {
-    .pair-now { background: var(--astro-ink); border: 1px solid rgb(140 178 255 / 0.25); border-top: 2px solid var(--astro-accent); border-radius: 0 0 18px 18px; box-shadow: 0 20px 60px -20px rgb(140 178 255 / 0.35); }
+  /* A one-card reading's opening (CardOpening.tsx): the world whole and off to the right, the card large before it. */
+  .open { --page-left: max(20px, calc(50vw - 260px)); position: relative; width: 100vw; margin: 0 calc(50% - 50vw); padding: 362px var(--page-left) 0; box-sizing: border-box; overflow-x: clip; }
+  .open-world { position: absolute; left: calc(98% - 150px); top: 36px; width: 300px; height: 300px; }
+  .open-card { --slot: 170px; --k: 1.328; position: absolute; left: calc(66% - 85px); top: 34px; width: 170px; height: 287px; }
+  .open-aside { position: absolute; left: var(--page-left); top: 40px; width: calc(66vw - 99px - var(--page-left)); display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.3; color: var(--astro-haze); }
+  .open-words { display: flex; flex-direction: column; gap: 12px; }
+  .open-words > h1 { margin: 0 0 2px -3px; font: 300 min(70px, calc((100vw - 44px) / (var(--fit) * 0.54))) / 1 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
+  .open-words > h1[data-long] { font-size: min(54px, calc((100vw - 44px) / (var(--fit) * 0.54))); }
+  @media (max-height: 700px) and (max-width: 1023px) {
+    .open { padding-top: 258px; }
+    .open-card { --slot: 124px; --k: 0.969; width: 124px; height: 209px; margin-left: 23px; top: 24px; }
+    .open-world { width: 210px; height: 210px; left: calc(98% - 105px); top: 24px; }
   }
+  .open-lead { margin: 0; font-size: 22px; line-height: 1.28; text-wrap: pretty; }
+  @media (min-width: 1024px) {
+    .open, .open-rest { --page-left: max(64px, calc(50vw - 576px)); }
+    .open { --words: min(600px, calc(74vw - 254px)); min-height: calc(100svh - 76px); margin-top: -24px; padding: 40px 0 40px var(--page-left); }
+    .open-aside { position: static; width: auto; flex-direction: row; flex-wrap: wrap; gap: 4px 18px; font-size: 17px; margin-bottom: 14px; }
+    .open-words { max-width: var(--words); gap: 18px; }
+    .open-words > h1 { margin-left: -6px; font-size: min(136px, calc(var(--words) / (var(--fit) * 0.5))); line-height: 0.95; letter-spacing: -0.055em; }
+    .open-words > h1[data-long] { font-size: min(100px, calc(var(--words) / (var(--fit) * 0.5))); }
+    .open-lead { font-size: 28px; line-height: 1.26; }
+    .open-card { --slot: 300px; --k: 2.344; left: min(74%, calc(50% + 370px)); margin-left: -150px; top: clamp(24px, calc(50svh - 311px), 160px); width: 300px; height: 506px; }
+    .open-world { left: min(94%, calc(50% + 620px)); margin-left: -350px; top: clamp(-73px, calc(50svh - 408px), 63px); width: 700px; height: 700px; }
+    /* What follows lines up under the words. */
+    .open-rest { margin-left: calc(var(--page-left) - 50vw + 50%); max-width: 720px; }
+  }
+
+  /* Three pairs and Oracle three (Wheel.tsx): the chosen one stands on the horizon, the others wait at its sides. */
+  .wheel { position: relative; width: 100vw; margin: 0 calc(50% - 50vw); overflow-x: clip; }
+  .wheel-tabs { position: relative; z-index: 2; display: flex; justify-content: center; width: max-content; margin: 0 auto; }
+  .wheel-tabs > button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--astro-haze); font: 500 17px/1 var(--font-sans); cursor: pointer; transition: color 250ms ease; }
+  .wheel-tabs > [aria-selected="true"] { color: var(--astro-moon); }
+  .wheel-line { position: absolute; left: 0; bottom: 5px; width: 0; height: 1.5px; border-radius: 1px; background: var(--astro-moon); }
+  .wheel-edge { top: 300px; }
+  .wheel-light { position: absolute; left: 50%; translate: -50% -50%; }
+  .wheel-stage { position: absolute; inset: 44px 0 auto; height: 256px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .wheel-stage:active { cursor: grabbing; }
+  .wheel-pair { position: absolute; left: 0; top: -44px; width: 0; height: 0; }
+  .wheel-pair > span { position: absolute; left: 0; top: 0; width: 128px; height: 216px; pointer-events: none; }
+  .wheel-words { position: relative; margin-top: 256px; padding: 84px 20px 8px; background: linear-gradient(transparent, rgb(3 3 8 / 0.86) 84px, rgb(3 3 8 / 0.95)); }
+  .wheel-words > article { display: flex; flex-direction: column; gap: 14px; max-width: 680px; margin: 0 auto; }
+  .wheel-words > article[hidden] { display: none; }
+  /* While one leaves and the next arrives they share the place. */
+  .wheel-words > article:not([hidden]) ~ article:not([hidden]) { position: absolute; inset: 84px 20px auto; }
+  /* What follows stands on the same dark ground, edge to edge, so the world never shows between the panels. */
+  .wheel-rest { max-width: 680px; margin: -24px auto 0; padding-top: 24px; background: rgb(3 3 8 / 0.95); box-shadow: 0 0 0 100vmax rgb(3 3 8 / 0.95); clip-path: inset(0 -100vmax); }
+  .wheel-name { margin: 0; font: 300 clamp(27px, 8.4vw, 34px) / 1.1 var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
+  @media (min-width: 1024px) { .wheel-name { font-size: 46px; } .wheel-edge { top: 402px; } .wheel-stage { height: 358px; } .wheel-words { margin-top: 358px; padding-top: 96px; } }
 
   /* Solid glass where the browser can't blur, or the person has asked for less transparency. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

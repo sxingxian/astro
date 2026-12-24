@@ -8,6 +8,8 @@ export interface DeckState {
   size: number;
   fingerprint: string;
   picks: number[];
+  /** The cards already turned, in order (missing where only their places are known). */
+  cards?: PickedCard[];
 }
 
 export interface StartState {
@@ -54,14 +56,24 @@ export async function startReading(spread: "one" | "three" | "oracle_one" | "ora
   return { kind: "error", message: "app.draw.shuffle_failed" };
 }
 
-export async function pickCards(sessionId: string, stage: DeckState["stage"], positions: number[]): Promise<boolean> {
-  return (await postJson("/api/draw/pick", { sessionId, stage, positions })).ok;
+export interface PickedCard {
+  position: number;
+  cardId: string;
+  orientation: "upright" | "reversed";
 }
+/** The cards turned so far in this stage; "stale" when another tab got there first (reload to see it); null when it didn't go through. */
+export type Picked = PickedCard[] | "stale" | null;
+
+/** Saves the places picked so far in this stage and returns their cards. Only the places leave the browser. */
+async function savePicks(url: string, body: { sessionId?: string; stage: DeckState["stage"]; positions: number[] }): Promise<Picked> {
+  const res = await postJson<{ cards: PickedCard[] }>(url, { ...body, partial: true });
+  return res.ok ? res.data.cards : res.status === 409 ? "stale" : null;
+}
+export const pickCards = (sessionId: string, stage: DeckState["stage"], positions: number[]): Promise<Picked> => savePicks("/api/draw/pick", { sessionId, stage, positions });
 
 /** Picks cards for a paid reading (its own sealed decks): the person's own pick, or a reader's (`pickUrl`). */
-export async function pickPaidCards(readingId: string, stage: DeckState["stage"], positions: number[], pickUrl?: string): Promise<boolean> {
-  return (await postJson(pickUrl ?? `/api/ask/${encodeURIComponent(readingId)}/pick`, { stage, positions })).ok;
-}
+export const pickPaidCards = (readingId: string, stage: DeckState["stage"], positions: number[], pickUrl?: string): Promise<Picked> =>
+  savePicks(pickUrl ?? `/api/ask/${encodeURIComponent(readingId)}/pick`, { stage, positions });
 
 /**
  * A paid reading being picked: its id and its decks. A reader picking for the person posts to their own address

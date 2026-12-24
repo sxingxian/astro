@@ -1,11 +1,8 @@
 import type { GuidanceView } from "@astro/app-core/draw/guidance";
 import { oracleName } from "@astro/cards";
-import { FormError } from "@/components/AuthShell";
-import { FanPicker } from "@/components/draw/FanPicker";
-import { FingerprintText } from "@/components/draw/FingerprintText";
-import { FlipCard } from "@/components/draw/FlipCard";
-import { PickerLayout } from "@/components/draw/PickerLayout";
 import { useState, type ReactNode } from "react";
+import { useFaces } from "../draw/faces";
+import { Picker, Seal } from "../draw/Picker";
 import { Loading } from "../data";
 import { go } from "../nav";
 import { useOracle } from "../oracle";
@@ -14,36 +11,29 @@ import { GlassBar } from "../shell/GlassBar";
 import { guidanceLabel } from "./GuidanceBlock";
 
 /**
- * Drawing a sealed guidance card (boards G2 and G6): the 52 Astro Oracle backs, then the card turns. Shared by the
- * daily draws and paid readings, so both look and behave the same; only the words around it and where it leads differ.
+ * Drawing a sealed guidance card (boards G2 and G6) from the 52 Astro Oracle backs, on the same screen as every draw,
+ * then its message. Shared by the daily draws and paid readings: only the words around it and where it leads differ.
  * A card with no role yet (a real reader sets it) shows Astro's message alone.
  */
-export function GuidanceDraw({ g, taken, back, lede, aside, pick, next, bar = true }: { g: GuidanceView; /** Both's Theme card place, when drawing its Advice card. */ taken?: number[]; back: string; lede: string; aside?: ReactNode; /** False where the screen's own top bar is already shown (paid readings). */ bar?: boolean; pick: (position: number) => Promise<{ id: string } | null>; next: { href: string; label: string } }) {
+export function GuidanceDraw({ g, taken, back, lede, aside, pick, next }: { g: GuidanceView; /** Both's Theme card place, when drawing its Advice card. */ taken?: number[]; back: string; lede: string; aside?: ReactNode; pick: (position: number) => Promise<{ id: string } | null>; next: { href: string; label: string } }) {
   const { t } = useSession();
   const oracle = useOracle(true);
-  const [selected, setSelected] = useState<number[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const faces = useFaces("oracle");
   const [turned, setTurned] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   if (!oracle) return <Loading />;
-  const card = turned ?? g.card?.id ?? null;
+  const card = (reading ? turned : null) ?? g.card?.id ?? null;
 
   if (card) {
     const m = oracle.meaning(card);
     return (
       <>
-        {bar ? <GlassBar back={back} center={t("app.guidance.draw_meta")} /> : null}
+        <GlassBar back={back} center={t("app.guidance.draw_meta")} />
         <section data-page aria-labelledby="g-h" className="flex flex-col items-center gap-5 pb-28 text-center">
           <span className="text-sm text-gold">{guidanceLabel(g, t)}</span>
-          <div className="reading-glow flex justify-center py-2">
-            <FlipCard width={128} height={216} sparks={turned !== null} landed={turned === null} oracle>
-              <oracle.Face id={card} size="md" locale={t.locale} className="!h-full !w-full" />
-            </FlipCard>
-          </div>
-          <h1 id="g-h" className="m-0 font-display text-[32px] font-light leading-tight">{oracleName(card, t.locale)}</h1>
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {m.keywords.map((k) => <span key={k} className="rounded-full border border-moon/25 px-2.5 py-1 text-sm text-haze">{k}</span>)}
-          </div>
+          <div className="reading-glow flex justify-center py-2"><oracle.Face id={card} size="md" locale={t.locale} /></div>
+          <h1 id="g-h" className="m-0 font-display text-[40px] font-light leading-[1.05] tracking-[-0.03em]">{oracleName(card, t.locale)}</h1>
+          <p className="m-0 text-haze">{m.keywords.join(t.locale === "zh" ? "、" : ", ")}</p>
           <p className="m-0 max-w-[560px] text-left leading-relaxed text-haze">{m.message}</p>
           {g.role ? <p className="m-0 max-w-[560px] text-left leading-relaxed">{g.role === "theme" ? m.asTheme : m.asAdvice}</p> : null}
           <div className="reading-actions reading-actions-start lg:self-center">
@@ -54,36 +44,32 @@ export function GuidanceDraw({ g, taken, back, lede, aside, pick, next, bar = tr
     );
   }
 
-  async function turn() {
-    if (selected.length !== 1) return;
-    setBusy(true);
-    setFailed(false);
-    const out = await pick(selected[0]!);
-    setBusy(false);
-    if (!out) return setFailed(true);
-    setTurned(out.id);
-  }
-
   return (
     <>
-      {bar ? <GlassBar back={back} center={t("app.guidance.draw_meta")} /> : null}
-      <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
-        <PickerLayout
-          eyebrow={guidanceLabel(g, t)}
+      <GlassBar back={back} center={t("app.guidance.draw_meta")} />
+      <div data-page>
+        <Picker
           title={t("app.guidance.draw_title")}
-          lede={lede}
-          slots={[{ label: t("app.guidance.slot"), filled: selected.length === 1 }]}
-          compactPhone
-          fan={<FanPicker back="oracle" size={g.size} selected={selected} limit={1} taken={taken} label={t("app.guidance.fan")} onToggle={(i) => setSelected([i])} />}
-          footer={
+          doneTitle={t("app.draw.here_one")}
+          note={<><span className="block text-gold">{guidanceLabel(g, t)}</span>{lede}</>}
+          deck={{ size: g.size, picks: [] }}
+          labels={[t("app.guidance.slot")]}
+          taken={taken}
+          fanLabel={t("app.guidance.fan")}
+          oracle
+          faces={faces}
+          pick={async (places) => {
+            const out = await pick(places[0]!);
+            if (!out) return null;
+            setTurned(out.id);
+            return [{ position: places[0]!, cardId: out.id, orientation: "upright" }];
+          }}
+          next={{ label: t("app.guidance.open_message"), go: () => setReading(true) }}
+          small={
             <>
-              <FormError message={failed ? t("app.guidance.failed") : null} />
-              <div className="reading-actions reading-actions-start">
-                <button type="button" className="glass-tint glass-btn lg:px-10" disabled={selected.length !== 1 || busy} onClick={() => void turn()}>{t("app.guidance.turn")}</button>
-              </div>
               {aside}
-              {g.fingerprint ? <FingerprintText fingerprint={g.fingerprint} label={t("app.guidance.fingerprint")} /> : null}
-              <p className="m-0 text-xs text-muted">{t("app.guidance.note")}</p>
+              <Seal fingerprint={g.fingerprint} label={t("app.guidance.fingerprint")} />
+              <p className="m-0">{t("app.guidance.note")}</p>
             </>
           }
         />

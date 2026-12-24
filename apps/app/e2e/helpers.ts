@@ -68,12 +68,18 @@ export async function newVisitor(browser: Browser) {
   return browser.newContext({ extraHTTPHeaders: { "cf-connecting-ip": randomIp() } });
 }
 
-/** Picks a card from the fan by keyboard: focusing a card turns the fan to show it, Enter picks it. */
+/** Picks a card from the fan by keyboard: focusing a card turns the fan to show it, Enter picks it. Returns once it's saved. */
 export async function pickCard(page: Page, n: number, total: number) {
-  await page.getByRole("button", { name: `Card ${n} of ${total}` }).focus();
+  const card = page.getByRole("button", { name: `Card ${n} of ${total}`, exact: true });
+  await card.focus();
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/(pick|guidance)$/.test(new URL(r.url()).pathname));
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: `Card ${n} of ${total}` })).toHaveAttribute("aria-pressed", "true");
+  expect((await saved).ok()).toBe(true);
+  await expect(card).toHaveAttribute("aria-pressed", "true");
 }
+
+/** Once every card has turned over: on to the reading, the guidance card, or the paid question. */
+export const openPicked = (page: Page) => page.getByRole("button", { name: /^(Open your reading|Draw your guidance card|Read its message|Continue)$/ }).click();
 
 /** The active owner's id, creating an owner account if this test database has none. Invites and offers need a sender who may still grant. */
 export async function ownerId(): Promise<string> {
@@ -116,6 +122,7 @@ export async function problems(page: Page, width: number): Promise<string[]> {
     // Text squeezed to one word per line (the old Today cards on a small phone, "Three / pairs" on desktop).
     for (const el of scope.querySelectorAll("p, h1, h2, h3")) {
       if (!shown(el)) continue;
+      if (el.closest(".open-words") && el.tagName === "H1") continue; // a card's name is very large on purpose (Horizon, 24 Dec)
       // A Chinese character counts as a word: Chinese has no spaces between words.
       const words = ((el.textContent ?? "").trim().match(/\p{Script=Han}|[^\s\p{Script=Han}]+/gu) ?? []).length;
       const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;

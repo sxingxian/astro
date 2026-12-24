@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
 
 const mainWidth = (page: Page) => page.locator("[data-page]:not([aria-busy])").first().evaluate((el) => el.getBoundingClientRect().width);
 const noSideScroll = async (page: Page, width: number) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -8,7 +8,7 @@ test("on desktop, screens use two columns where the mockups do; on phones they s
   await signUpVerified(page, uniqueEmail("desk"));
   await page.goto("/draw/one");
   await pickCard(page, 20, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   const reading = page.url();
 
@@ -22,7 +22,7 @@ test("on desktop, screens use two columns where the mockups do; on phones they s
     await page.goto(reading);
     const card = (await page.getByRole("img").first().boundingBox())!;
     const meaning = (await page.getByTestId("meaning-summary").first().boundingBox())!;
-    expect(card.x + card.width).toBeLessThanOrEqual(meaning.x);
+    expect(meaning.x + meaning.width).toBeLessThanOrEqual(card.x);
     for (const path of ["/draw/three", "/ask", "/privacy", "/check-in/x"]) {
       await page.goto(path);
       await noSideScroll(page, width);
@@ -53,7 +53,7 @@ test("every screen has the menu at the top on desktop and the bottom tabs on pho
   }
   await page.setViewportSize({ width: 1280, height: 844 });
   await pickCard(page, 7, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   const reading = new URL(page.url()).pathname;
   const paths = ["/today", "/draw/three", reading, `${reading}/verify`, "/journal", "/journal/patterns", "/account", "/ask", "/privacy", "/reader-guidelines"];

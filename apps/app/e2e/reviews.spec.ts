@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Verified reviews of real readers (Plan 5 Part 3, mockups B3, B4), on the local stack.
 
@@ -32,7 +32,7 @@ async function deliveredReading(page: Page, reader: { page: Page }, name: string
   await page.getByRole("button", { name: /^Pay .+ and pick cards$/ }).click();
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
   await pickCard(page, 12, 78);
-  await page.getByRole("button", { name: /Turn the card|Turn your card/ }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   await reader.page.goto("/desk");
   await reader.page.getByRole("button", { name: "Accept" }).click();

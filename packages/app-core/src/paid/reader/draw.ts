@@ -56,12 +56,12 @@ async function sealedSession(db: AnyDb, readerId: string, readingId: string, r: 
  * The reader picks positions from Astro's sealed deck for the person (same rules as the person's own pick). The
  * draw belongs to the person; when its last stage is picked the reading moves on to `claimed`.
  */
-export async function readerPickSealed(db: AnyDb, readerId: string, readingId: string, stage: Stage, positions: number[], now: Date): Promise<{ cards: DrawnCard[]; status: "picking" | "complete" }> {
+export async function readerPickSealed(db: AnyDb, readerId: string, readingId: string, stage: Stage, positions: number[], now: Date, partial = false): Promise<{ cards: DrawnCard[]; status: "picking" | "complete" }> {
   const r = await heldBy(db, readerId, readingId);
   const sid = await sealedSession(db, readerId, readingId, r, now);
   let out: { cards: DrawnCard[]; status: "picking" | "complete" };
   try {
-    out = await pick(db, { kind: "user", userId: r.userId, timeZone: r.timeZone }, sid, stage, positions, now);
+    out = await pick(db, { kind: "user", userId: r.userId, timeZone: r.timeZone }, sid, stage, positions, now, partial);
   } catch (e) {
     if (e instanceof DrawError && e.code === "stage_done") throw new HttpError(409, "cards_set");
     throw e;
