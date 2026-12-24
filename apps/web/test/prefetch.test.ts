@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { joinInflight, prefetch, takeReady, within } from "../src/prefetch";
+import { joinInflight, lastSeen, prefetch, remember, takeReady, within } from "../src/prefetch";
 
 afterEach(() => vi.useRealTimers());
 
@@ -42,5 +42,21 @@ describe("within", () => {
     await slow;
     expect(done).toBe(true);
     await expect(within(Promise.reject(new Error("x")), 600)).resolves.toBeUndefined();
+  });
+});
+
+describe("what a screen last showed", () => {
+  it("is kept for ten minutes, but never for screens that send people on, or forms", () => {
+    vi.useFakeTimers();
+    for (const p of ["/api/today", "/api/ask/options?kind=reader", "/api/journal?filter=all", "/api/numbers/today/full"]) {
+      remember(p, { p });
+      expect(lastSeen(p), p).toEqual({ p });
+    }
+    for (const p of ["/api/ask/9f0c2b1e-0000-4000-8000-000000000001", "/api/reading/x", "/api/session", "/api/account", "/api/desk", "/api/own/options"]) {
+      remember(p, { p });
+      expect(lastSeen(p), p).toBeUndefined();
+    }
+    vi.advanceTimersByTime(10 * 60_000 + 1);
+    expect(lastSeen("/api/today")).toBeUndefined();
   });
 });

@@ -63,5 +63,14 @@ Checked against the mockup's own code, screen by screen. Only Reduce Motion stop
 - The threads are drawn from a small noise texture, not worked out per pixel: cheaper, and the same on every graphics chip (some phones showed jagged patches). 60 pictures a second where the device keeps up; it steps down in sharpness, then to 30.
 - A screen's words and cards fade in over 0.28 s. No movement at all with motion turned off.
 
+## A connection that freezes (owner, 24 Dec)
+
+A phone's connection can stop without failing. On 24 Dec it held everything for 66 seconds and Ask stayed on "Loading".
+
+- Each try waits 12 seconds at most, then once more (`api.ts`), then the usual error with Try again.
+- Screens people move between are shown as last seen (this tab's memory, 10 minutes) when the answer takes over 0.3 s, and update when it comes. Never screens that send people on, nor forms (`KEPT` in `prefetch.ts`).
+- "Loading" changes after 6 seconds to say so, with Try again: a reload, because a new connection is what ends it.
+- A reading's page asks again only once the last answer is in.
+
 ## The share image (owner, 24 Dec)
 Every card is drawn as its own deck prints it: title, number, drawing, and upside down when reversed. A card typed from the person's own oracle deck shows its name and a small planet, never someone else's artwork. All cards of a spread are on it, as large as the space allows. Around them: the night sky, the glass world on its horizon with the invitation on it, and ASTRO at the top; one card has the light behind it. Without a graphics chip a plain world stands there. It is still made on the device, and nothing is uploaded.
