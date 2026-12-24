@@ -62,3 +62,6 @@ Checked against the mockup's own code, screen by screen. Only Reduce Motion stop
 - Phones take the graphics away from pages in the background. The plain night stands in at once and the living world is made again when they come back.
 - The threads are drawn from a small noise texture, not worked out per pixel: cheaper, and the same on every graphics chip (some phones showed jagged patches). 60 pictures a second where the device keeps up; it steps down in sharpness, then to 30.
 - A screen's words and cards fade in over 0.28 s. No movement at all with motion turned off.
+
+## The share image (owner, 24 Dec)
+Every card is drawn as its own deck prints it: title, number, drawing, and upside down when reversed. A card typed from the person's own oracle deck shows its name and a small planet, never someone else's artwork. All cards of a spread are on it, as large as the space allows. Around them: the night sky, the glass world on its horizon with the invitation on it, and ASTRO at the top; one card has the light behind it. Without a graphics chip a plain world stands there. It is still made on the device, and nothing is uploaded.

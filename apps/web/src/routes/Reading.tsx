@@ -89,7 +89,7 @@ export default function ReadingPage() {
   const extra = isExtraSpread(reading.spread) ? reading.spread : null;
   const extraNames = extra ? SPREAD_POSITIONS[extra].map((p) => tr(`app.spreads.${extra}_${p}` as "app.spreads.sao_situation")) : [];
   const names: readonly string[] = extra ? extraNames : isOracle ? [tr("app.oracle.keep"), tr("app.oracle.release"), tr("app.oracle.embrace")] : [tr("app.draw.past"), tr("app.draw.present"), tr("app.draw.future")];
-  const positions = sharePositions(reading, names, tr.locale);
+  const positions = sharePositions(reading, names, tr);
   // Astro's meaning for each pair (or the one card), for the optional reading line on the image; an oracle card's
   // own message for the card of the day.
   const shareLines = extra ? [] : isOracle ? (reading.spread === "oracle_one" && oracle && reading.decks[0]?.cards[0] ? [oracle.meaning(reading.decks[0].cards[0].cardId).asAdvice] : []) : positions.map((p, i) => {

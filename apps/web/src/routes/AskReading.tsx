@@ -278,7 +278,7 @@ function PaidShare({ view, text }: { view: PaidView; text: string | null }) {
       day={view.reading.localDay}
       hasQuestion
       hasLines={Boolean(text)}
-      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: view.ownOracle?.length ? view.ownOracle.map((c) => ({ name: null, cards: [{ name: c.cardName, reversed: false, dark: true }] })) : sharePositions(view.reading, positionNames(t, view.reading), t.locale), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, guidance: shareGuidance(view.guidance, t), copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+      input={{ label: t(view.kind === "reader" ? "app.share.label_reader" : "app.share.label_ai"), date: formatDate(view.createdAt, user?.timeZone, t.locale), positions: view.ownOracle?.length ? view.ownOracle.map((c) => ({ name: null, cards: [{ deck: "oracle", name: c.cardName, reversed: false }] })) : sharePositions(view.reading, positionNames(t, view.reading), t), question: view.question || null, lines: text ? [text] : [], verified, host: window.location.host, guidance: shareGuidance(view.guidance, t), copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
     />
   );
 }
