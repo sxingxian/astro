@@ -101,13 +101,13 @@ export function Header({ title, intro }: { title: string; intro?: string }) {
 }
 
 /** The number of the day inside the glass world (Horizon, stage 3); a plain ring where the world isn't shown. */
-function DayOrb({ n, className = "" }: { n: number; className?: string }) {
+function DayOrb({ n, small = false }: { n: number; small?: boolean }) {
   const world = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (world.current) hero.set({ edge: world.current, light: null });
+    if (world.current) hero.set({ edge: world.current, light: null, dial: !small });
     return () => hero.set(null);
-  }, []);
-  return <span ref={world} aria-hidden="true" className={`day-orb ${className}`}><span>{n}</span></span>;
+  }, [small]);
+  return <span ref={world} aria-hidden="true" className={`day-orb ${small ? "day-orb-small" : ""}`}><span>{n}</span></span>;
 }
 
 /** A choice between a few words, the chosen one underlined. */
@@ -683,7 +683,7 @@ export function FullView({ data, links = false }: { data: Full; links?: boolean 
           <Header title={t("app.numbers.top_title")} intro={sub} />
           <p className="m-0 mt-1.5 text-[15px] text-gold">{left}</p>
         </div>
-        <DayOrb n={data.numberOfTheDay} className="day-orb-small" />
+        <DayOrb n={data.numberOfTheDay} small />
       </div>
       {wide ? (
         // Desktop (board N7, cleaned up 11 Dec): both lists, then the core numbers and the week, on the left;

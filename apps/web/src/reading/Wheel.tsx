@@ -31,7 +31,7 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
   const panels = useRef<(HTMLElement | null)[]>([]);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [at, setAt] = useState(start);
-  const m = useRef({ to: start, pos: start, vel: 0, frame: 0, last: 0, drag: null as null | { x: number; pos: number; moved: boolean; lx: number; lt: number; v: number } });
+  const m = useRef({ to: start, pos: start, vel: 0, frame: 0, last: 0, open: 0, drag: null as null | { x: number; pos: number; moved: boolean; lx: number; lt: number; v: number } });
   const wake = useRef(() => {});
 
   const go = (i: number) => {
@@ -59,12 +59,13 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
       const top = edge.current.offsetTop; // the world's edge
       const centre = top + world;
       const two = (items[0]?.cards.length ?? 1) > 1;
+      const up = 1 - (1 - s.open) ** 3; // opening: the pairs rise from behind the world
       items.forEach((_, i) => {
         const off = i - s.pos;
         const far = Math.abs(off);
         const k = soft(clamp01(far));
         const angle = off * APART * (far > 1 ? 1 + (far - 1) * 0.35 : 1);
-        const r = world + mix(cardH / 2 + (wide ? 22 : 38), cardH * 0.3, k);
+        const r = world + mix(cardH / 2 + (wide ? 22 : 38), cardH * 0.3, k) - (1 - up) * (190 + far * 60);
         const p = pairs.current[i];
         if (p) {
           p.style.transform = `translate(${(width / 2 + Math.sin(angle * DEG) * r).toFixed(1)}px, ${(centre - Math.cos(angle * DEG) * r).toFixed(1)}px) rotate(${(angle * 0.62).toFixed(2)}deg) scale(${mix(1, 0.385, k).toFixed(3)})`;
@@ -83,7 +84,7 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
         if (t) {
           const seen = clamp01(1 - far * 2.1);
           t.hidden = seen < 0.01;
-          t.style.opacity = seen.toFixed(3);
+          t.style.opacity = (seen * up).toFixed(3);
           [...t.children].forEach((c, j) => ((c as HTMLElement).style.transform = far > 0.002 ? `translateX(${(off * (56 + Math.min(j, 4) * 34)).toFixed(1)}px)` : ""));
         }
       });
@@ -97,15 +98,16 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
         line.current.style.transform = `translateX(${(mix(a.offsetLeft, b.offsetLeft, k) + 12 - stretch / 2).toFixed(1)}px)`;
       }
       // The light gathers behind the pair once it's still.
-      const still = clamp01(1 - Math.abs(s.pos - Math.round(s.pos)) * 2.6);
+      const still = clamp01(1 - Math.abs(s.pos - Math.round(s.pos)) * 2.6) * up;
       light.current.style.width = `${Math.max(8, (two ? cardW * 1.72 : cardW * 0.94) * still).toFixed(0)}px`;
       light.current.style.height = `${(cardH * 0.86).toFixed(0)}px`;
-      light.current.style.top = `${(top - cardH / 2 - (wide ? 22 : 38)).toFixed(0)}px`;
+      light.current.style.top = `${(top - cardH / 2 - (wide ? 22 : 38) + (1 - up) * 190).toFixed(0)}px`;
     };
     const tick = (now: number) => {
       s.frame = 0;
       const dt = Math.min(0.05, s.last ? (now - s.last) / 1000 : 0.016);
       s.last = now;
+      s.open = calm.matches ? 1 : Math.min(1, s.open + dt / 0.9);
       if (!s.drag) {
         if (calm.matches) {
           s.pos = s.to;
@@ -122,13 +124,15 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
         }
       }
       place();
-      if (s.drag || s.pos !== s.to) wake.current();
+      if (s.drag || s.pos !== s.to || s.open < 1) wake.current();
       else s.last = 0;
     };
     wake.current = () => {
       if (!s.frame) s.frame = requestAnimationFrame(tick);
     };
+    if (calm.matches) s.open = 1;
     place();
+    wake.current();
     const size = new ResizeObserver(place);
     if (box.current) size.observe(box.current);
     void document.fonts?.ready.then(place); // the underline follows the words' real width
@@ -140,7 +144,7 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
   }, [items.length]);
 
   useEffect(() => {
-    if (edge.current) hero.set({ edge: edge.current, light: light.current, spin: () => m.current.pos * APART * DEG });
+    if (edge.current) hero.set({ edge: edge.current, light: light.current, spin: () => m.current.pos * APART * DEG, glow: () => 0.7 });
     return () => hero.set(null);
   }, []);
 

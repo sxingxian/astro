@@ -30,3 +30,27 @@ test("the glass world's box always reaches the bottom, whatever the address bar 
     if ((await page.evaluate(() => window.scrollY)) > height * 0.42) await expect.poll(top).toBeCloseTo(low, 0);
   }
 });
+
+// Reported 24 Dec: the world and the light behind the card stood still. Data Saver had stopped them; only Reduce Motion may.
+for (const calm of [false, true])
+  test(`the world, its sky and today's card ${calm ? "stand still with motion turned off" : "keep moving, with Data Saver on too"}`, async ({ page }) => {
+    if (calm) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", { value: { saveData: true } });
+      // This machine draws on its processor, which the app turns down for being slow: here it says it's a graphics chip.
+      const p = WebGL2RenderingContext.prototype;
+      const real = p.getParameter;
+      p.getParameter = function (n: number) { return n === 0x9246 || n === this.RENDERER ? "Test GPU" : real.call(this, n); };
+      const open = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, k: string, o?: object) => RenderingContext | null;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, k: string, o?: object) { return open.call(this, k, { ...o, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true }); } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    await page.goto("/today");
+    await expect(page.locator("html[data-sky]")).toBeAttached(); // both painters started: their drawing code is sound
+    await page.waitForTimeout(2500); // the world has risen
+    const looks = () => page.evaluate(() => [...document.querySelectorAll("canvas")].map((c) => c.toDataURL()).concat(getComputedStyle(document.querySelector(".hero-card .sway")!).transform));
+    const before = await looks();
+    await page.waitForTimeout(1200);
+    const after = await looks();
+    expect(before.length).toBe(3); // the sky, the world and the card
+    expect(after.map((x, i) => x !== before[i])).toEqual([!calm, !calm, !calm]);
+  });

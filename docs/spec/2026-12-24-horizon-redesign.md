@@ -37,3 +37,12 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 
 ## The world and the sliding address bar (reported 24 Dec)
 On phones and tablets the visible window grows as the address bar slides away, long before the page is laid out again. A `fixed inset-0` box stays short until then, so the world was cut off above the bottom edge. Its box is now always 100vh. Low, it hangs from the bottom like the menu; risen, from the top with the card (`holdTo` in `world/place.ts`). Never size it from `inset-0`.
+
+## What moves, as in the approved mockup (24 Dec)
+Checked against the mockup's own code, screen by screen. Only Reduce Motion stops it (not Data Saver); a device that can't keep up gets a less finely drawn world first, and the plain one only if that isn't enough.
+- **Everywhere:** 120 stars twinkle behind the page (`createSky`), and the world's threads and rim drift, about 30 pictures a second.
+- **Today and readings:** the card sways side to side, floats and nods, each at its own pace (`.sway`). Today's deck turns 1.1° a second on phones, 0.7° on wide screens.
+- **Readings:** ice, violet and pink without the gold (`cool`), and two rings of light circle the world.
+- **Numbers:** the same rings, and a dial of ticks and arcs turns around the number (`dial`).
+- **Picking:** the light travels with the card, swells as it turns (`glow`), and a band of light crosses the face as it lands.
+- **Three pairs and spreads:** the cards rise from behind the world as the reading opens.

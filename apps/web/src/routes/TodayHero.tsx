@@ -30,7 +30,7 @@ function measure(width: number, height: number, top: number, bottom: number): Re
     "--card-scale": (card / 216).toFixed(4),
     "--deck-w": `${deck.toFixed(1)}px`,
     "--step": `${step.toFixed(3)}deg`,
-    "--turn": `${(step / 1.1).toFixed(1)}s`
+    "--turn": `${(step / (wide ? 0.7 : 1.1)).toFixed(1)}s`
   };
 }
 
@@ -111,7 +111,7 @@ export function TodayHero({ t, mode, one, three, member, greeting, switcher, not
         </div>
       </div>
       {/* The same place as the main button, for a tap on the card itself; the button is what the keyboard and screen readers use. */}
-      <a ref={card} href={oneHref} tabIndex={-1} aria-hidden="true" className="hero-card"><span>{face}</span></a>
+      <a ref={card} href={oneHref} tabIndex={-1} aria-hidden="true" className="hero-card"><span className="sway"><span>{face}</span></span></a>
       <div ref={actions} className="hero-actions">
         <div className="hero-buttons">{buttons}</div>
         {switcher}
