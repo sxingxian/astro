@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { hero } from "./hero";
-import { placeWorld } from "./place";
+import { holdTo, placeWorld } from "./place";
 import type { Paint } from "./paint";
 
 /**
@@ -9,6 +9,7 @@ import type { Paint } from "./paint";
  * A plain CSS world shows first and stays where WebGL is missing; the living one is drawn over it once its code is in.
  */
 export function World({ away }: { away: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
   const plain = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const gone = useRef(away);
@@ -66,11 +67,18 @@ export function World({ away }: { away: boolean }) {
       }
       lit = h?.light ? step(lit, 1) : 0;
       const width = document.documentElement.clientWidth;
-      const height = window.innerHeight;
-      const place = placeWorld({ width, height, safeArea: inset, scroll: window.scrollY, heroTop, shown: shownNow, risen, leaves, orb });
+      const view = window.innerHeight;
+      const seen = placeWorld({ width, height: view, safeArea: inset, scroll: window.scrollY, heroTop, shown: shownNow, risen, leaves, orb });
+      const height = box.current?.clientHeight ?? view;
+      const { bottom, shift } = holdTo(seen, view, height);
+      if (box.current) {
+        box.current.style.top = bottom ? "auto" : "0";
+        box.current.style.bottom = bottom ? "0" : "auto";
+      }
+      const place = { ...seen, top: seen.top + shift };
       const moving = shownNow !== show || risen !== (h ? 1 : 0) || (lit > 0 && lit < 1);
-      const box = h?.light ? h.light.getBoundingClientRect() : null;
-      const light = box && box.bottom > 0 && box.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width / 2, h: box.height / 2, strength: risen * lit } : null;
+      const card = h?.light ? h.light.getBoundingClientRect() : null;
+      const light = card && card.bottom > 0 && card.width ? { x: card.left + card.width / 2, y: card.top + card.height / 2 + shift, w: card.width / 2, h: card.height / 2, strength: risen * lit } : null;
       const el = plain.current;
       if (el) {
         const size = place.radius * 2;
@@ -103,6 +111,7 @@ export function World({ away }: { away: boolean }) {
     };
     const off = hero.subscribe(next);
     window.addEventListener("resize", resized);
+    window.visualViewport?.addEventListener("resize", next); // the address bar sliding; the window's own event comes only when it has stopped
     window.addEventListener("scroll", next, { passive: true });
     document.addEventListener("visibilitychange", next);
     calm.addEventListener("change", next);
@@ -125,6 +134,7 @@ export function World({ away }: { away: boolean }) {
       cancelAnimationFrame(frame);
       off();
       window.removeEventListener("resize", resized);
+      window.visualViewport?.removeEventListener("resize", next);
       window.removeEventListener("scroll", next);
       document.removeEventListener("visibilitychange", next);
       calm.removeEventListener("change", next);
@@ -132,7 +142,7 @@ export function World({ away }: { away: boolean }) {
   }, []);
 
   return (
-    <div aria-hidden="true" data-world className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+    <div ref={box} aria-hidden="true" data-world className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[100vh] overflow-hidden">
       <div ref={plain} className="world-plain" />
       <canvas ref={canvas} className="absolute inset-0 size-full opacity-0 transition-opacity duration-500 motion-reduce:transition-none" />
     </div>

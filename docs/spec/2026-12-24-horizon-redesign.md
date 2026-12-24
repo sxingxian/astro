@@ -34,3 +34,6 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 - **Numbers:** the number of the day stands inside the world (`DayOrb`); with a Daily pass a small one stands beside the top 5. The fixed line about draws stays.
 - **Journal:** a month at a time (`journal/Calendar.tsx`). `GET /api/journal?month=now|YYYY-MM&filter=` gives the whole month (up to 300 from each source), where the person is, and the months that have something, for the arrows. The chosen day is in the address, so Back returns to it. The old paged list still answers without `month`, for apps opened before the update.
 - **Ask:** the question first, then who reads (with the price), then the spread. Nothing about paying changed.
+
+## The world and the sliding address bar (reported 24 Dec)
+On phones and tablets the visible window grows as the address bar slides away, long before the page is laid out again. A `fixed inset-0` box stays short until then, so the world was cut off above the bottom edge. Its box is now always 100vh. Low, it hangs from the bottom like the menu; risen, from the top with the card (`holdTo` in `world/place.ts`). Never size it from `inset-0`.
