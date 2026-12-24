@@ -2,6 +2,7 @@ import type { Meaning } from "@astro/meanings";
 import { useEffect, useState } from "react";
 import { busy } from "./busy";
 import { useSession } from "./session";
+import { useHold } from "./Whole";
 
 /**
  * Astro Marseille's line art and meanings, each its own file, fetched only by a page that shows a Marseille card,
@@ -39,7 +40,7 @@ function loadAll(locale: "en" | "zh"): Promise<Marseille> {
  * Loads one part while `enabled`; null until it has. A failed download goes to the route's error screen, unless
  * `optional`: then it stays null and the page goes on without it.
  */
-function useLoaded<T>(enabled: boolean, ready: T | null, load: () => Promise<T>, optional = false): T | null {
+function useLoaded<T>(enabled: boolean, ready: T | null, load: () => Promise<T>, optional = false, wait = !optional): T | null {
   const [value, setValue] = useState<T | null>(ready);
   const [failed, setFailed] = useState<unknown>(null);
   useEffect(() => {
@@ -49,21 +50,22 @@ function useLoaded<T>(enabled: boolean, ready: T | null, load: () => Promise<T>,
       (v) => live && setValue(() => v),
       (e: unknown) => {
         art = all = null; // the retry on the error screen fetches again
-        if (live && !optional) setFailed(e ?? new Error("marseille"));
+        if (live) setFailed(e ?? new Error("marseille"));
       }
     );
     return () => void (live = false);
   }, [enabled, value]); // `load` and `optional` are fixed for each caller
-  if (failed) throw failed;
+  useHold(wait && enabled && !value && !failed);
+  if (failed && !optional) throw failed;
   return enabled ? value : null;
 }
 
 /**
  * Astro Marseille's art alone, or null until loaded. `optional` (Account's sample card): a failed download leaves it
- * null instead of showing the error screen.
+ * null instead of showing the error screen, and the screen doesn't wait for it unless `wait` (Today's own card).
  */
-export function useMarseilleArt(enabled: boolean, { optional = false }: { optional?: boolean } = {}): MarseilleArt | null {
-  return useLoaded(enabled, loadedArt, loadArt, optional);
+export function useMarseilleArt(enabled: boolean, { optional = false, wait }: { optional?: boolean; wait?: boolean } = {}): MarseilleArt | null {
+  return useLoaded(enabled, loadedArt, loadArt, optional, wait);
 }
 
 /** The art and meanings, for a reading whose deck `isMarseille`; null until both have loaded. */

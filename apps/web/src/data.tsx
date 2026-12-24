@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useLocation } from "react-router";
 import { ApiError, api } from "./api";
 import { signInFor } from "@/lib/sign-in-next";
 import { busy } from "./busy";
 import { go } from "./nav";
 import { joinInflight, takeReady } from "./prefetch";
-import { skeletonFor, type Skeleton } from "./screens";
 import { useSession } from "./session";
+import { useHold } from "./Whole";
 
 type State<T> = { data: T; error: null } | { data: null; error: ApiError | null };
 
@@ -63,115 +62,40 @@ export function useData<T>(path: string | null): State<T> {
       live = false;
     };
   }, [path, round]);
+  useHold(path !== null && !state.data && !state.error);
   return state;
 }
 
-/** True once `ms` have passed, so quick loads never flash a placeholder. */
-function useAfter(ms: number) {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setOn(true), ms);
-    return () => clearTimeout(id);
-  }, [ms]);
-  return on;
-}
-
-/** The placeholder's body, shaped like the screen it stands for (mockup S3). */
-function Shape({ kind }: { kind: Skeleton }) {
-  const card = <div className="skeleton h-44 rounded-[20px]" />;
-  if (kind === "cards")
-    return (
-      <>
-        {card}
-        <div className="grid gap-5 lg:grid-cols-2">
-          {card}
-          {card}
-        </div>
-      </>
-    );
-  if (kind === "list")
-    return (
-      <div className="flex flex-col">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex items-center justify-between gap-4 border-b border-accent/10 py-4">
-            <div className="flex flex-col gap-2">
-              <div className="skeleton h-4 w-56 max-w-[60vw]" />
-              <div className="skeleton h-3 w-36" />
-            </div>
-            <div className="skeleton h-6 w-16 rounded-full" />
-          </div>
-        ))}
-      </div>
-    );
-  if (kind === "reading")
-    return (
-      <>
-        <div className="flex gap-4">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="skeleton h-40 w-24 rounded-[10px]" />
-          ))}
-        </div>
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
-            <div className="skeleton h-4 w-full" />
-            <div className="skeleton h-4 w-11/12" />
-            <div className="skeleton h-4 w-3/4" />
-          </div>
-        ))}
-      </>
-    );
-  if (kind === "form")
-    return (
-      <div className="flex flex-col gap-5 rounded-[20px] border border-accent/15 p-6">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
-            <div className="skeleton h-3 w-28" />
-            <div className="skeleton h-12 w-full rounded-xl" />
-          </div>
-        ))}
-        <div className="skeleton h-12 w-40 rounded-full" />
-      </div>
-    );
-  return (
-    <>
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex flex-col gap-2">
-          <div className="skeleton h-4 w-full" />
-          <div className="skeleton h-4 w-5/6" />
-        </div>
-      ))}
-    </>
-  );
-}
-
 /**
- * While a screen's data loads: nothing for 150 ms, then a placeholder shaped like the screen. Screen readers hear
- * "Loading". Moving between screens usually skips this: the old screen stays up until the new one's data is in.
+ * A main part of a screen that isn't here yet. The whole screen waits for it behind one placeholder (see Whole);
+ * only outside a screen's frame does it draw the placeholder itself.
  */
 export function Loading() {
-  const { t } = useSession();
-  const { pathname } = useLocation();
-  const show = useAfter(150);
-  return (
-    <div data-page className="flex flex-col gap-5" aria-busy="true">
-      <span className="sr-only" role="status">{t("app.layout.loading")}</span>
-      {show ? (
-        <div data-skeleton={skeletonFor(pathname)} className="flex flex-col gap-5">
-          <div className="flex flex-col gap-3">
-            <div className="skeleton h-3 w-36" />
-            <div className="skeleton h-10 w-64 max-w-full" />
-          </div>
-          <Shape kind={skeletonFor(pathname)} />
-        </div>
-      ) : null}
-    </div>
-  );
+  return useHold(true, "main") ? null : <Placeholder />;
 }
 
-/** While a screen's own code downloads (first visit to it): counts as loading for the progress line. */
-export function RouteLoading() {
+/** When "Loading" was last on screen: the next one, in the same wait, carries straight on from it. */
+let lastShown = -Infinity;
+
+/**
+ * While a screen loads, the same on every screen: the night sky and the world, the line at the top and, if it takes a
+ * while, a quiet "Loading" (read aloud from the start). Moving between screens usually skips this: the old screen
+ * stays up until the new one is in.
+ */
+function Placeholder() {
+  const { t } = useSession();
+  const [slow, setSlow] = useState(() => performance.now() - lastShown < 100);
   useEffect(() => busy.start(), []);
-  return <Loading />;
+  useEffect(() => {
+    if (slow) return () => void (lastShown = performance.now());
+    const id = setTimeout(() => setSlow(true), 600);
+    return () => clearTimeout(id);
+  }, [slow]);
+  return (
+    <div data-page aria-busy="true" className="pt-[24vh] text-center">
+      <p role="status" className={slow ? "m-0 text-[15px] text-haze" : "sr-only"}>{t("app.layout.loading")}</p>
+    </div>
+  );
 }
 
 /** A thin line at the very top while any screen is loading. */

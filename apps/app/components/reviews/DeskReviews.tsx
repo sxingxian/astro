@@ -3,22 +3,12 @@
 import type { DeskReviews as Data } from "@astro/app-core/reviews";
 import { formatMonth } from "@astro/copy/dates";
 import { postJson } from "@/lib/client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocale, useT } from "../CopyProvider";
 
 /** "Your reviews" on the Desk (mockup B5): from 3 reviews, by month, each reportable once. Never who or which reading. */
-export function DeskReviews() {
+export function DeskReviews({ data, failed, onReported }: { data: Data | null; failed: boolean; onReported: () => void }) {
   const t = useT();
-  const [data, setData] = useState<Data | null>(null);
-  const [failed, setFailed] = useState(false);
-  const load = () =>
-    fetch("/api/desk/reviews", { credentials: "same-origin", headers: { accept: "application/json" } })
-      .then((res) => (res.ok ? (res.json() as Promise<Data>) : Promise.reject(new Error(String(res.status)))))
-      .then(setData, () => setFailed(true));
-  useEffect(() => {
-    void load();
-  }, []);
-
   return (
     <section aria-labelledby="dr-h" className="panel flex flex-col gap-3 p-5">
       <h2 id="dr-h" className="m-0 font-display text-2xl font-light">
@@ -36,7 +26,7 @@ export function DeskReviews() {
           <p className="m-0 text-sm text-haze">{t("app.reviews.summary", { average: data.average.toFixed(1), count: String(data.count) })}</p>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {data.items.map((i) => (
-              <Item key={i.ref} item={i} onReported={load} />
+              <Item key={i.ref} item={i} onReported={onReported} />
             ))}
           </ul>
         </>
@@ -45,7 +35,7 @@ export function DeskReviews() {
   );
 }
 
-function Item({ item, onReported }: { item: Data["items"][number]; onReported: () => Promise<unknown> }) {
+function Item({ item, onReported }: { item: Data["items"][number]; onReported: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -58,7 +48,7 @@ function Item({ item, onReported }: { item: Data["items"][number]; onReported: (
     const res = await postJson(`/api/desk/reviews/${encodeURIComponent(item.ref)}/report`, { note: note.trim() });
     setBusy(false);
     if (!res.ok && res.status !== 409) return setFailed(true);
-    await onReported();
+    onReported();
   }
   return (
     <li className="flex flex-col gap-2 rounded-[14px] border border-accent/15 p-3.5">

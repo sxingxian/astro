@@ -1,6 +1,7 @@
 import { DeskReviews } from "@/components/reviews/DeskReviews";
 import type { Doc } from "@astro/copy";
 import type { DeskLists, MineItem, OfferedItem, QueueItem } from "@astro/app-core/paid/reader/desk";
+import type { DeskReviews as DeskReviewsData } from "@astro/app-core/reviews";
 import type { DeskProfile, DeskSwitches } from "@astro/app-core/paid/reader/profile";
 import { formatMoney } from "@astro/app-core/paid/money";
 import { postJson } from "@/lib/client";
@@ -35,6 +36,11 @@ export const spreadOf = (t: T, s: "one" | "three", oracle = false) => t(oracle ?
 const money = (m: { currency: string; amount: number }) => formatMoney(m.amount, m.currency as "sgd" | "usd");
 
 /** The reader's Desk (mockup R4): switches, requests offered to them, the open queue, what they hold, and My log. */
+function Reviews() {
+  const { data, error } = useData<DeskReviewsData>("/api/desk/reviews");
+  return <DeskReviews data={data} failed={error !== null} onReported={refreshData} />;
+}
+
 export default function DeskPage() {
   const { t, user, reload } = useSession();
   useTitle(t("app.desk.meta"));
@@ -95,7 +101,7 @@ export default function DeskPage() {
             ) : null}
             {approved && data.switches ? <Switches initial={data.switches} /> : null}
             {approved && data.lists ? <Lists lists={data.lists} /> : null}
-            {approved ? <DeskReviews /> : null}
+            {approved ? <Reviews /> : null}
           </div>
           <div className="flex flex-col gap-6">
             <section aria-labelledby="log-h" className="panel flex flex-col gap-3 p-5 lg:p-6">

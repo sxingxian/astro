@@ -4,6 +4,7 @@ import { guidanceDue, guidancePath, pickCards, type StartState } from "@/lib/dra
 import { kindOf, positionName, positionsOf, seasonName } from "@/lib/season";
 import { go } from "../nav";
 import { useSession } from "../session";
+import { useHold } from "../Whole";
 import { useFaces } from "./faces";
 import { Picker, Seal } from "./Picker";
 
@@ -28,6 +29,8 @@ export function DrawSeason({ seasonKey }: { seasonKey: string }) {
   }, [seasonKey]);
   useEffect(() => void start(), [start]);
 
+  // Nothing shows until we know this is the right screen (see DrawOne).
+  useHold(!state && !error, "main");
   const deck = state?.decks[0] ?? null;
   const advice = state !== null && guidanceDue(state, "advice");
   return (

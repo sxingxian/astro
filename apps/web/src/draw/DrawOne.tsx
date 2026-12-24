@@ -4,6 +4,7 @@ import { Turnstile } from "@/components/Turnstile";
 import { guidanceDue, guidancePath, pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "../nav";
 import { useSession } from "../session";
+import { useHold } from "../Whole";
 import { useFaces } from "./faces";
 import { Picker, Seal } from "./Picker";
 
@@ -32,6 +33,8 @@ export function DrawOne({ mode, siteKey, paid, member = false }: { mode: "on" | 
   useEffect(() => { if (!paid) void start(); }, [start, paid]);
   const onToken = useCallback((t: string) => { if (t) void start(t); }, [start]);
 
+  // This draw may already be done, or start with a guidance card: nothing shows until we know it's the right screen.
+  useHold(!paid && !state && !needsCheck && !error, "main");
   const deck = state?.decks[0] ?? null;
   // An Advice guidance card is drawn once the tarot is turned.
   const advice = !paid && state !== null && guidanceDue(state, "advice");

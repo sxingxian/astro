@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import { postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
+import { go } from "../nav";
 import { useSession, useTitle } from "../session";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
@@ -116,7 +117,7 @@ export default function ZiweiPerson() {
     return (
       <div data-page className="flex page-narrow flex-col gap-5">
         <h1 className="m-0 font-display text-3xl font-light">{t("app.chart.people_new_title")}</h1>
-        <PersonForm adding onDone={(id) => window.location.assign(`/chart/people/${id}`)} onCancel={() => window.location.assign("/chart")} />
+        <PersonForm adding onDone={(id) => go(`/chart/people/${id}`, { replace: true })} onCancel={() => go("/chart", { replace: true })} />
       </div>
     );
   }
@@ -126,10 +127,7 @@ export default function ZiweiPerson() {
     setBusy(true);
     const res = await postJson(`/api/ziwei/people/${person.id}`, {}, {}, "DELETE");
     setBusy(false);
-    if (res.ok) {
-      refreshData();
-      window.location.assign("/chart");
-    }
+    if (res.ok) go("/chart", { replace: true });
   };
 
   if (editing) {

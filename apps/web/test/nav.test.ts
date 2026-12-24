@@ -23,6 +23,12 @@ describe("appPath()", () => {
     expect(appPath("/desk/log/a/b", ORIGIN)).toBeNull();
   });
 
+  it("opens the year ahead, kept charts, larger and seasonal spreads and guidance cards in place", () => {
+    const id = "9f0c2b1e-0000-4000-8000-000000000001";
+    for (const p of [`/chart/year?person=${id}`, "/chart/people/new", `/chart/people/${id}`, "/draw/spread/sao", "/season/draw/2026-winter", `/season/${id}`, `/season/${id}/ask`, `/guidance/${id}`, "/how-we-read"]) expect(appPath(p, ORIGIN), p).toBe(p);
+    for (const p of ["/chart/people/x", "/season/x", "/draw/spread/a/b"]) expect(appPath(p, ORIGIN), p).toBeNull();
+  });
+
   it("opens the reader's request, drawing, earnings and profile screens in place", () => {
     for (const p of ["/desk/9f0c2b1e-0000-4000-8000-000000000001", "/desk/9f0c2b1e-0000-4000-8000-000000000001/pick", "/desk/earnings", "/desk/profile"]) expect(appPath(p, ORIGIN), p).toBe(p);
     for (const p of ["/desk/not-an-id", "/desk/9f0c2b1e-0000-4000-8000-000000000001/other", "/desk/earnings/x"]) expect(appPath(p, ORIGIN), p).toBeNull();

@@ -1,11 +1,12 @@
 import type { AppKey } from "@astro/copy";
+import { localTimeZone } from "@/lib/client";
 import { needsSignIn, signInFor } from "@/lib/sign-in-next";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, useMatches, useNavigate, useRouteError } from "react-router";
 import { PreviewBar } from "@/components/PreviewBar";
-import { Failed, Main, ProgressLine, RouteLoading } from "./data";
+import { Failed, Loading, Main, ProgressLine } from "./data";
 import { prefetch, within } from "./prefetch";
-import { dataPath } from "./screens";
+import { nextData, screenData, type Visitor } from "./screens";
 import { busy } from "./busy";
 import { interceptLinks, setNavigator, verifyBack } from "./nav";
 import Maintenance from "./routes/Maintenance";
@@ -13,6 +14,7 @@ import { ApiError } from "./api";
 import { useSession, type SessionUser } from "./session";
 import { AppShell, type ShellTab } from "./shell/AppShell";
 import { isStaleChunk, reloadOnce } from "./stale";
+import { Whole } from "./Whole";
 
 // Each screen is its own file, loaded when first opened; the draw screens bring the animation library with them.
 const Account = lazy(() => import("./routes/Account"));
@@ -89,8 +91,10 @@ function ShellLayout() {
   return (
     <AppShell current={tab} back={screen.back?.(match?.params ?? {}, search)} title={screen.title ? t(screen.title) : undefined} immersive={screen.immersive}>
       <Main>
-        <Suspense fallback={<RouteLoading />}>
-          <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Whole key={pathname}>
+            <Outlet />
+          </Whole>
         </Suspense>
       </Main>
     </AppShell>
@@ -101,12 +105,21 @@ function ShellLayout() {
 function BareLayout() {
   return (
     <Main>
-      <Suspense fallback={<RouteLoading />}>
+      <Suspense fallback={<Loading />}>
         <Outlet />
       </Suspense>
     </Main>
   );
 }
+
+/** Asks for everything a screen shows, all at once, before it opens: its parts then arrive together. */
+const readAhead = (to: string, who: Visitor) =>
+  Promise.allSettled(
+    screenData(to, who).map(async (path) => {
+      const next = nextData(path, await prefetch(path));
+      if (next) await prefetch(next);
+    })
+  );
 
 /** The longest a tap waits, with the old screen up, before switching to the next screen's placeholder. */
 const HOLD_MS = 600;
@@ -116,6 +129,10 @@ function Frame() {
   const { t, preview, maintenance, user } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
+  const who = useMemo<Visitor>(() => ({ signedIn: Boolean(user), locale: t.locale ?? "en", timeZone: user?.timeZone ?? localTimeZone() }), [user, t.locale]);
+  const paused = maintenance.on && location.pathname !== "/maintenance";
+  // The first screen: its data is asked for while its code downloads.
+  useState(() => void (paused || (!user && needsSignIn(location.pathname)) || readAhead(`${location.pathname}${location.search}`, who)));
   // A move counts as loading until the new screen is on screen: React keeps the old one up while the next one's
   // code downloads, and the progress line shows that wait.
   const moving = useRef<(() => void) | null>(null);
@@ -133,8 +150,7 @@ function Frame() {
       moving.current?.();
       moving.current = busy.start();
       const id = ++seq;
-      const data = dataPath(to);
-      void (data ? within(prefetch(data), HOLD_MS) : Promise.resolve()).then(() => {
+      void within(readAhead(to, who), HOLD_MS).then(() => {
         if (id === seq) void navigate(to, { replace });
       });
     });
@@ -143,7 +159,7 @@ function Frame() {
       stop();
       setNavigator(null);
     };
-  }, [navigate, user]);
+  }, [navigate, user, who]);
 
   // After moving to another screen, screen readers and keyboards start at its content, as after a page load.
   const first = useRef(true);
@@ -152,7 +168,6 @@ function Frame() {
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [location.pathname]);
 
-  const paused = maintenance.on && location.pathname !== "/maintenance";
   return (
     <>
       <a href="#main" className="skip-link">
@@ -184,7 +199,7 @@ function RouteError() {
     console.error(error);
     setFailed(true);
   }, [error, failed]);
-  return <Main>{failed ? <Failed error={null} /> : <RouteLoading />}</Main>;
+  return <Main>{failed ? <Failed error={null} /> : <Loading />}</Main>;
 }
 
 
