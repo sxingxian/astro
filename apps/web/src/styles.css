@@ -18,6 +18,13 @@
 /* Space Grotesk for the app (Horizon, 24 Dec); Geist stays on the cards. */
 html.astro-fonts { --font-ui: "Space Grotesk"; --font-mono: "Geist Mono"; }
 
+/* A screen's words and cards fade in as it opens, while the world glides to its new place. Each piece by itself where some
+   stand in front of the world (z 21): fading the whole page would put them behind it meanwhile. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-whole] :is([data-page]:not(:has(.hero, .day-orb, .pick)), .hero > *, .hero ~ *, .numbers-home > :not(.day), .day-orb > span, .day-words) { animation: screen-in 0.28s ease-out backwards; }
+  @keyframes screen-in { from { opacity: 0; } }
+}
+
 /* A thin line at the top while a screen loads. */
 .progress-line { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
 .progress-line::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--astro-moon); box-shadow: 0 0 10px rgb(160 195 255 / 0.8); transform: translateX(-100%); }

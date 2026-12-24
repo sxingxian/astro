@@ -16,9 +16,15 @@ let now: Hero | null = null;
 const listeners = new Set<() => void>();
 export const hero = {
   get: () => now,
-  set: (next: Hero | null) => {
+  /** Gives back how to take it away again: only if it's still this screen's, never the next one's (its cleanup can run late). */
+  set: (next: Hero) => {
     now = next;
     listeners.forEach((l) => l());
+    return () => {
+      if (now !== next) return;
+      now = null;
+      listeners.forEach((l) => l());
+    };
   },
   subscribe: (l: () => void) => {
     listeners.add(l);

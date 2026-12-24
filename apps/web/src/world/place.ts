@@ -9,6 +9,8 @@ export interface Place {
   radius: number;
   /** 0 low on the horizon, 1 risen (Today's opening). */
   rise: number;
+  /** 0–1: how much it's the whole world in a circle (readings, Numbers) rather than a horizon. */
+  whole: number;
 }
 
 /** The wide breakpoint the app's frame uses (menu at the top, no bottom menu). */
@@ -40,8 +42,20 @@ export function placeWorld(v: { width: number; height: number; safeArea: number;
   const flat = radiusFor(v.width, v.width < WIDE ? 64 : 46);
   // Radii are mixed by curvature, so the edge bends evenly instead of snapping round at the end.
   const radius = 1 / mix(1 / flat, 1 / (v.orb?.r ?? risenRadius(v.width)), rise);
-  return { x: v.orb ? mix(v.width / 2, v.orb.x, rise) : v.width / 2, top: mix(v.height + 60, top, smooth(v.shown)), radius, rise };
+  return { x: v.orb ? mix(v.width / 2, v.orb.x, rise) : v.width / 2, top: mix(v.height + 60, top, smooth(v.shown)), radius, rise, whole: v.orb ? rise : 0 };
 }
+
+/** Part of the way from one place to another. Bent by curvature, like the radii above. */
+export const between = (a: Place, b: Place, k: number): Place => ({
+  x: mix(a.x, b.x, k),
+  top: mix(a.top, b.top, k),
+  radius: 1 / mix(1 / a.radius, 1 / b.radius, k),
+  rise: mix(a.rise, b.rise, k),
+  whole: mix(a.whole, b.whole, k)
+});
+
+/** How far along a glide is, `ms` after it set off: it starts gently, never overshoots, and is there after about a second. */
+export const glide = (ms: number): number => (ms > 1100 ? 1 : 1 - (1 + ms / 110) * Math.exp(-ms / 110));
 
 /**
  * Browsers whose address bar slides away while scrolling: the visible window (`view`) grows long before the page is laid

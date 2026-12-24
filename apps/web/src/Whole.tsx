@@ -38,7 +38,7 @@ export function Whole({ children }: { children: ReactNode }) {
     if (!missing.current.main && !missing.current.extra) shown.current = true;
   });
   return (
-    <div className={waiting ? "grid" : "contents"}>
+    <div className={waiting ? "grid" : "contents"} data-whole={waiting ? undefined : ""}>
       {waiting ? <div className="min-w-0 [grid-area:1/1]"><Loading /></div> : null}
       <div className={waiting ? "invisible min-w-0 [grid-area:1/1]" : "contents"}>
         <Hold.Provider value={hold}>{children}</Hold.Provider>

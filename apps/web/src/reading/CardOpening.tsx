@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { hero } from "../world/hero";
 
 /** How many letters must fit on one line (a Chinese character is about two wide): sizes the card's name. */
@@ -15,10 +15,7 @@ export function nameWidth(name: string): number {
 export function CardOpening({ face, name, aside, above, children }: { face: ReactNode; name: string; aside: ReactNode; above?: ReactNode; children: ReactNode }) {
   const world = useRef<HTMLSpanElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (world.current) hero.set({ edge: world.current, light: card.current, cool: true, glow: () => 0.93 });
-    return () => hero.set(null);
-  }, []);
+  useLayoutEffect(() => (world.current ? hero.set({ edge: world.current, light: card.current, cool: true, glow: () => 0.93 }) : undefined), []);
   return (
     <section className="open" aria-labelledby="card-h">
       <span ref={world} aria-hidden="true" className="open-world" />

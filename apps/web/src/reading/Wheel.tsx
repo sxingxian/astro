@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { hero } from "../world/hero";
 import { clamp01, risenRadius, WIDE } from "../world/place";
 
@@ -143,10 +143,7 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
     };
   }, [items.length]);
 
-  useEffect(() => {
-    if (edge.current) hero.set({ edge: edge.current, light: light.current, spin: () => m.current.pos * APART * DEG, glow: () => 0.7 });
-    return () => hero.set(null);
-  }, []);
+  useLayoutEffect(() => (edge.current ? hero.set({ edge: edge.current, light: light.current, spin: () => m.current.pos * APART * DEG, glow: () => 0.7 }) : undefined), []);
 
   const release = (e: React.PointerEvent, cancelled: boolean) => {
     const s = m.current;

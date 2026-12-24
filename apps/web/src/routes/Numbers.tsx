@@ -2,7 +2,7 @@ import { formatMoney } from "@astro/app-core/paid/money";
 import { formatDate, weekdayOf } from "@astro/copy/dates";
 import { localDay } from "@astro/draw";
 import { expressionNumber, type FourDigitPick, type PersonalResult, type SetPick } from "@astro/numbers";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { DatePicker } from "@/components/DatePicker";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
@@ -103,10 +103,7 @@ export function Header({ title, intro }: { title: string; intro?: string }) {
 /** The number of the day inside the glass world (Horizon, stage 3); a plain ring where the world isn't shown. */
 function DayOrb({ n, small = false }: { n: number; small?: boolean }) {
   const world = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (world.current) hero.set({ edge: world.current, light: null, dial: !small });
-    return () => hero.set(null);
-  }, [small]);
+  useLayoutEffect(() => (world.current ? hero.set({ edge: world.current, light: null, dial: !small }) : undefined), [small]);
   return <span ref={world} aria-hidden="true" className={`day-orb ${small ? "day-orb-small" : ""}`}><span>{n}</span></span>;
 }
 
