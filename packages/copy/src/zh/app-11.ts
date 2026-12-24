@@ -69,6 +69,7 @@ export const zhApp11: Partial<Record<keyof typeof app, string>> = {
   "app.chart.month_title": "本月：{palace}",
   "app.chart.month_dates": "农历{month}月 · {from} – {to}",
   "app.chart.month_dates_leap": "农历闰{month}月 · {from} – {to}",
+  "app.chart.month_more": "什么有帮助，什么要留意",
   "app.chart.focus": "重点",
   "app.chart.help": "助力",
   "app.chart.watch": "留意",

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Numbers Part A: its own tab, separate from the tarot reading; free shows the number of the day only, and every
 // Numbers screen says the numbers don't change any draw.
@@ -53,6 +53,10 @@ test("Numbers: set up once, then the free number of the day, in its own tab", as
   await expect(free.getByText(/^\d{4}$/)).toBeVisible();
   await expect(free.getByText(/^(\d{1,2} ){5}\d{1,2}$/)).toBeVisible();
   await expect(free.getByText(/^extra number \d{1,2}$/)).toBeAttached();
+  for (const width of [1280, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await problems(page, width)).toEqual([]);
+  }
   // "Feels right" / "Not for me" on the free pick: kept on the server, taken back by tapping again.
   const yes = free.getByRole("button", { name: "Feels right" }).first();
   await yes.click();

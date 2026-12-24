@@ -20,7 +20,7 @@ const soft = (k: number) => k * k * (3 - 2 * k);
  * Past, Present and Future on one wheel around the world (owner, 24 Dec: "when navigating in three pairs, animate it").
  * Moving between them turns the wheel and the world together: the pair you leave sets while the next rises. By tab,
  * swipe, a tap on a side pair or arrow keys; without movement for people who turned motion off. The first is on the left,
- * the last on the right, and it doesn't wrap round.
+ * the last on the right, and it doesn't wrap round. Seasonal and larger spreads use it too, one card at each place.
  */
 export function Wheel({ label, items, start }: { label: string; items: WheelItem[]; start: number }) {
   const box = useRef<HTMLElement>(null);
@@ -39,6 +39,10 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
     m.current.to = next;
     setAt(next);
     wake.current();
+    // Long names (seasonal spreads) don't all fit on a phone: the row moves so the chosen one is in view.
+    const tab = tabs.current[next];
+    const row = tab?.parentElement?.parentElement;
+    if (tab && row) row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   useLayoutEffect(() => {
@@ -158,6 +162,7 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
 
   return (
     <section ref={box} className="wheel">
+      <div className="wheel-row">
       <div role="tablist" aria-label={label} className="wheel-tabs">
         {items.map((it, i) => (
           <button
@@ -182,6 +187,7 @@ export function Wheel({ label, items, start }: { label: string; items: WheelItem
           </button>
         ))}
         <span ref={line} aria-hidden="true" className="wheel-line" />
+      </div>
       </div>
       <span ref={edge} aria-hidden="true" className="hero-edge wheel-edge" />
       <span ref={light} aria-hidden="true" className="wheel-light" />

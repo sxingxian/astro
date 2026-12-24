@@ -92,6 +92,31 @@ describe("screen reads: same data as the Next.js pages, one database request eac
     expect(r.requests).toBe(1);
   });
 
+  it("the Journal's calendar: one month where the person is, the months with something in them, one request", async () => {
+    const p = await person();
+    const actor = { kind: "user" as const, userId: p.uid, timeZone: "Asia/Singapore" };
+    // 23:30 on 30 Sep in Singapore, then 00:30 on 1 Oct: the day where they are decides the month.
+    const ids: string[] = [];
+    for (const at of [new Date("2026-09-30T15:30:00Z"), new Date("2026-09-30T16:30:00Z")]) {
+      const s = await startDraw(tcp, actor, "one", at);
+      await pick(tcp, actor, s.sessionId, "single", [4], at);
+      ids.push(s.sessionId);
+    }
+    const sep = await measured("/api/journal?filter=all&month=2026-09", p.cookie);
+    expect(sep.requests).toBe(1);
+    expect(sep.body).toMatchObject({ month: "2026-09", months: ["2026-09", "2026-10"], waiting: [] });
+    expect(sep.body.items.map((i: { id: string }) => i.id)).toEqual([ids[0]]);
+    const oct = await measured("/api/journal?filter=one&month=2026-10", p.cookie);
+    expect(oct.body.items.map((i: { id: string }) => i.id)).toEqual([ids[1]]);
+    // A filter with nothing in it has no months; a month that isn't one falls back to this month; nobody else's shows.
+    expect((await measured("/api/journal?filter=own&month=2026-09", p.cookie)).body).toMatchObject({ months: [], items: [] });
+    const now = await measured("/api/journal?filter=all&month=2026-13", p.cookie);
+    expect(now.body.month).toBe(now.body.today.slice(0, 7));
+    const other = await person();
+    expect((await measured("/api/journal?filter=all&month=2026-09", other.cookie)).body).toMatchObject({ months: [], items: [] });
+    expect((await get("/api/journal?filter=all&month=2026-09")).status).toBe(401);
+  });
+
   it("Patterns", async () => {
     const m = await memberWithHistory();
     const r = await measured("/api/patterns?range=90d", m.cookie);

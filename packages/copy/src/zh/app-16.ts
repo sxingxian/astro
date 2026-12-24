@@ -186,7 +186,6 @@ export const zhApp16: Partial<Record<keyof typeof app, string>> = {
   "app.spreads.more_sub": "每种每天一次，从整副牌里抽。",
   "app.spreads.draw": "抽牌",
   "app.spreads.pick_title": "选 {count} 张牌",
-  "app.spreads.eyebrow": "{name} · {date}",
   "app.spreads.fan": "整副牌，共 {count} 张",
   "app.settings.reversed_title": "读逆位牌",
   "app.settings.reversed_on": "有些牌会以逆位出现，带着它自己的含义。",

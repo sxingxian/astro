@@ -63,6 +63,12 @@ describe("Zi Wei in the Journal", () => {
     expect(seen).toHaveLength(26);
     expect(new Set(seen).size).toBe(26);
     expect(second.nextCursor).toBeNull();
+    // The calendar: the whole month at once, Zi Wei included, and its own filter lists only those.
+    const month = await json(await get("/api/journal?filter=all&month=2026-11", p.cookie));
+    expect(month.items.map((i: { id: string }) => i.id)).toEqual(seen);
+    expect(month.months).toEqual(["2026-11"]);
+    expect((await json(await get("/api/journal?filter=ziwei&month=2026-11", p.cookie))).items).toHaveLength(1);
+    expect((await json(await get("/api/journal?filter=ziwei&month=2026-10", p.cookie))).items).toHaveLength(0);
     // Other filters leave Zi Wei out; the Zi Wei filter leaves tarot out.
     expect((await json(await get("/api/journal?filter=one", p.cookie))).items.some((i: { ziwei?: unknown }) => i.ziwei)).toBe(false);
     expect((await json(await get("/api/journal?filter=ziwei", p.cookie))).items).toHaveLength(1);

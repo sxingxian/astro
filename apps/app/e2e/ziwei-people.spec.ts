@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Zi Wei Part 6: a chart kept for someone else, from the Chart tab's button to deleting it again.
 const setOn = (on: boolean) => sql`insert into app_setting (key, value) values ('ziwei_enabled', ${String(on)}::text::jsonb) on conflict (key) do update set value = excluded.value`;
@@ -27,6 +27,18 @@ test("Charts you keep: add someone, open their chart, delete it", async ({ page 
   // The section shows once the person's own chart is saved.
   await fillBirth(page);
   await page.locator("form button[type=submit]").click();
+  // This month's reading stands by the chart until a palace is tapped, and comes back with its own words.
+  const month = page.getByRole("heading", { level: 2, name: /^Your month: / });
+  await expect(month).toBeVisible();
+  for (const width of [1280, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await problems(page, width)).toEqual([]);
+  }
+  await page.getByRole("button", { name: "Travel palace" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Travel" })).toBeVisible();
+  await expect(month).toBeHidden();
+  await page.getByRole("button", { name: /^Your month: / }).click();
+  await expect(month).toBeVisible();
   await page.getByRole("link", { name: "Add someone" }).click();
   await expect(page).toHaveURL(/\/chart\/people\/new$/);
   await expect(page.getByRole("heading", { level: 1, name: "Add someone's chart" })).toBeVisible();

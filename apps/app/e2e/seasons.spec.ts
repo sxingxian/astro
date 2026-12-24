@@ -44,6 +44,7 @@ test("a birthday spread: saved in Account, drawn from Today, read, kept once and
   const id = page.url().split("/").pop()!;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Birthday spread");
   for (const pos of ["The year you're leaving", "Your gift this year", "Your lesson this year"]) await expect(page.getByText(pos, { exact: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Your gift this year" }).click();
   await expect(page.getByText("A strength to lean on in the year ahead.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Ask AI · / })).toBeVisible();
   for (const width of [360, 1280]) {

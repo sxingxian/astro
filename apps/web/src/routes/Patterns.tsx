@@ -7,8 +7,8 @@ import { ELEMENT_KEY, patternsCopy, SUIT_KEY } from "@/lib/patterns-copy";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { JournalSwitch } from "../shell/JournalSwitch";
+import { PageHead } from "../shell/PageHead";
 
-// Ported from apps/app/app/journal/patterns/page.tsx (same markup); data from GET /api/patterns.
 const RANGES = [
   { key: "30d", label: "app.patterns.range_30" },
   { key: "90d", label: "app.patterns.range_90" },
@@ -44,16 +44,19 @@ export default function PatternsPage() {
 
   return (
     <div data-page className="flex flex-col gap-5">
-      <div className="flex items-baseline justify-between">
-        <h1 className="m-0 font-display text-4xl font-light">{t("app.journal.title")}</h1>
-        <span className="text-sm text-muted">{t(p.readings === 1 ? "app.patterns.count_one" : "app.patterns.count_many", { n: String(p.readings) })}</span>
+      <div className="flex flex-col gap-2">
+        <PageHead title={t("app.journal.title")}>
+          <JournalSwitch current="patterns" />
+        </PageHead>
+        <div className="flex items-center justify-between gap-3">
+          <nav aria-label={t("app.patterns.range_label")} className="-ml-3 flex">
+            {RANGES.map((r) => (
+              <a key={r.key} href={r.key === "30d" ? "/journal/patterns" : `/journal/patterns?range=${r.key}`} aria-current={r.key === range ? "page" : undefined} className="word-tab">{t(r.label)}</a>
+            ))}
+          </nav>
+          <span className="text-right text-[15px] text-haze">{t(p.readings === 1 ? "app.patterns.count_one" : "app.patterns.count_many", { n: String(p.readings) })}</span>
+        </div>
       </div>
-      <JournalSwitch current="patterns" />
-      <nav aria-label={t("app.patterns.range_label")} className="flex flex-wrap gap-2">
-        {RANGES.map((r) => (
-          <a key={r.key} href={r.key === "30d" ? "/journal/patterns" : `/journal/patterns?range=${r.key}`} aria-current={r.key === range ? "page" : undefined} className="chip">{t(r.label)}</a>
-        ))}
-      </nav>
 
       {early ? (
         <p className="m-0 rounded-xl bg-accent/8 px-4 py-3 text-sm leading-relaxed text-moon">

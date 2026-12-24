@@ -14,6 +14,13 @@ const seg = (s: string) => {
   }
 };
 
+/** The Journal's month: this one ("now", wherever the person is) unless the address names another. */
+export function journalData(q: URLSearchParams): string {
+  const f = q.get("filter") ?? "";
+  const month = q.get("month") ?? "";
+  return `/api/journal?${new URLSearchParams({ filter: ["one", "three", "oracle", "paid", "own", "ziwei"].includes(f) ? f : "all", month: /^\d{4}-\d{2}$/.test(month) ? month : "now" })}`;
+}
+
 export function dataPath(to: string): string | null {
   const u = new URL(to, "https://app.invalid");
   const p = u.pathname;
@@ -39,11 +46,7 @@ export function dataPath(to: string): string | null {
   if (p === "/promise") return "/api/promise";
   if (p === "/terms" || p === "/privacy") return `/api/legal${p}`;
   if (p === "/reader-guidelines") return "/api/legal/guidelines";
-  if (p === "/journal") {
-    const f = q.get("filter");
-    const cursor = q.get("cursor");
-    return `/api/journal?${new URLSearchParams({ filter: f === "one" || f === "three" ? f : "all", ...(cursor ? { cursor } : {}) })}`;
-  }
+  if (p === "/journal") return journalData(q);
   if (p === "/journal/patterns") {
     const r = q.get("range");
     return `/api/patterns?range=${r === "90d" || r === "all" ? r : "30d"}`;

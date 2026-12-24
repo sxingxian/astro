@@ -19,7 +19,12 @@ test("Today offers more spreads; Two paths draws five cards and reads each posit
   const reading = page.getByTestId("spread-reading");
   await expect(reading.getByRole("heading", { name: "Two paths", level: 1 })).toBeVisible();
   for (const pos of ["You now", "Path A", "Where A leads", "Path B", "Where B leads"]) await expect(reading.getByText(pos, { exact: true }).first()).toBeVisible();
+  // One card at a time: the first place first, the others by their words.
   await expect(page.getByTestId("meaning-summary")).toHaveCount(5);
+  await expect(page.getByTestId("meaning-summary").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Where B leads" }).click();
+  await expect(page.getByTestId("meaning-summary").last()).toBeVisible();
+  await expect(page.getByTestId("meaning-summary").first()).toBeHidden();
   await expect(page.getByTestId("reflect-question")).toHaveText(/\?$/);
 
   await page.goto("/today");
@@ -37,7 +42,7 @@ test("reading upright: Account's switch shows every card upright, and back again
   // Make all three cards reversed, so the switch has something to change.
   await sql`update draw_deck set orientations = array_fill('reversed'::text, array[78]) where session_id = ${id}`;
   await page.reload();
-  await expect(page.getByTestId("spread-reading").getByRole("heading", { level: 2, name: /reversed/i })).toHaveCount(3);
+  await expect(page.getByTestId("spread-reading").getByRole("heading", { level: 2, name: /reversed/i, includeHidden: true })).toHaveCount(3);
 
   await page.goto("/account");
   const toggle = page.getByRole("switch", { name: /Read with reversed cards/ });
@@ -49,7 +54,7 @@ test("reading upright: Account's switch shows every card upright, and back again
 
   await page.goto(`/reading/${id}`);
   await expect(page.getByTestId("meaning-summary").first()).toBeVisible();
-  await expect(page.getByTestId("spread-reading").getByRole("heading", { level: 2, name: /reversed/i })).toHaveCount(0);
+  await expect(page.getByTestId("spread-reading").getByRole("heading", { level: 2, name: /reversed/i, includeHidden: true })).toHaveCount(0);
   // The seal is unchanged: Verify still has the sealed orientations.
   await page.goto("/account");
   await page.getByRole("switch", { name: /Read with reversed cards/ }).click();

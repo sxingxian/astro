@@ -225,7 +225,7 @@ export const router = createBrowserRouter([
           { path: "/own/:id", element: <OwnDraw />, handle: { tab: "journal", back: () => "/journal", title: "app.journal.title" } satisfies Screen },
           { path: "/own/:id/ask", element: <OwnAsk />, handle: { tab: "journal", back: (p) => `/own/${encodeURIComponent(p.id ?? "")}`, title: "app.journal.ai_reading" } satisfies Screen },
           { path: "/season/draw/:key", element: <DrawSeason />, handle: { tab: "today", back: () => "/today", title: "app.season.meta", immersive: true } satisfies Screen },
-          { path: "/season/:id", element: <SeasonReading />, handle: { tab: "journal", back: () => "/journal", title: "app.season.meta" } satisfies Screen },
+          { path: "/season/:id", element: <SeasonReading />, handle: { tab: "journal", back: () => "/journal", title: "app.season.meta", immersive: true } satisfies Screen },
           { path: "/season/:id/ask", element: <OwnAsk />, handle: { tab: "journal", back: (p) => `/season/${encodeURIComponent(p.id ?? "")}`, title: "app.journal.ai_reading" } satisfies Screen },
           { path: "/account", element: <Account />, handle: { tab: "account" } satisfies Screen },
           { path: "/check-in/:id", element: <CheckIn />, handle: { tab: "today", back: () => "/today", title: "app.check_in.meta" } satisfies Screen },

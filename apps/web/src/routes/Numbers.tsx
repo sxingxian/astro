@@ -8,6 +8,8 @@ import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
 import { useSession, useTitle } from "../session";
+import { PageHead } from "../shell/PageHead";
+import { hero } from "../world/hero";
 import { checkoutUrl } from "./Ask";
 
 // Numbers (spec 2026-12-09-numbers, boards N2–N6). Its own tab, separate from the tarot reading. Free: the number of
@@ -64,16 +66,16 @@ function Feel({ question, value, onMark }: { question: string; value: Vote; onMa
     setBusy(false);
   };
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="m-0 text-[15px] font-semibold">{question}</h3>
-      <div className="grid grid-cols-2 gap-2">
+    <section aria-labelledby={id} className="flex flex-col gap-1.5">
+      <h3 id={id} className="m-0 text-[16px] font-normal">{question}</h3>
+      <div className="-mx-3 -my-1.5 flex">
         {([[1, "app.numbers.feel_yes"], [-1, "app.numbers.feel_no"]] as const).map(([v, key]) => (
-          <button key={v} type="button" aria-pressed={value === v} disabled={busy} onClick={() => void choose(v)} className={`btn-ghost min-h-11 ${value === v ? "border-accent bg-accent/12 text-moon" : ""}`}>
+          <button key={v} type="button" aria-pressed={value === v} disabled={busy} onClick={() => void choose(v)} className="word-tab">
             {t(key)}
           </button>
         ))}
       </div>
-      <p role="status" className={`${help} ${failed ? "text-error" : ""}`}>{failed ? t("app.numbers.feel_failed") : value ? t("app.numbers.feel_noted") : ""}</p>
+      <p role="status" className={`${help} empty:hidden ${failed ? "text-error" : ""}`}>{failed ? t("app.numbers.feel_failed") : value ? t("app.numbers.feel_noted") : ""}</p>
     </section>
   );
 }
@@ -89,13 +91,30 @@ const PASS_KEYS = ["app.numbers.pass_four", "app.numbers.pass_sets", "app.number
 
 export const help = "m-0 text-[13px] leading-relaxed text-haze";
 
-export function Header({ title, intro, eyebrow }: { title: string; intro?: string; eyebrow?: string }) {
-  const { t } = useSession();
+export function Header({ title, intro }: { title: string; intro?: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="eyebrow text-accent">{eyebrow ?? t("app.numbers.eyebrow")}</p>
-      <h1 className="m-0 font-display text-4xl font-light">{title}</h1>
-      {intro ? <p className="m-0 page-narrow text-sm leading-relaxed text-haze">{intro}</p> : null}
+      <PageHead title={title} />
+      {intro ? <p className="m-0 page-narrow leading-relaxed text-haze">{intro}</p> : null}
+    </div>
+  );
+}
+
+/** The number of the day inside the glass world (Horizon, stage 3); a plain ring where the world isn't shown. */
+function DayOrb({ n, className = "" }: { n: number; className?: string }) {
+  const world = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (world.current) hero.set({ edge: world.current, light: null });
+    return () => hero.set(null);
+  }, []);
+  return <span ref={world} aria-hidden="true" className={`day-orb ${className}`}><span>{n}</span></span>;
+}
+
+/** A choice between a few words, the chosen one underlined. */
+export function Words<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: readonly (readonly [V, string])[]; onChange: (v: V) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="-mx-3 flex">
+      {options.map(([v, text]) => <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)} className="word-tab">{text}</button>)}
     </div>
   );
 }
@@ -275,41 +294,37 @@ export function DayView({ data }: { data: Today }) {
   };
   return (
     <>
-    <section aria-labelledby="nd-h" className="flex items-center gap-4 rounded-[18px] border border-nebula bg-ink p-4">
-      <div className="flex size-[72px] flex-none items-center justify-center rounded-full border-[1.5px] border-accent text-[34px] font-medium" aria-hidden="true">{data.numberOfTheDay}</div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <h2 id="nd-h" className="m-0 text-[15px] font-semibold">
+    <section aria-labelledby="nd-h" className="day">
+      <DayOrb n={data.numberOfTheDay} />
+      <div className="day-words">
+        <div className="flex flex-wrap justify-center gap-x-2.5 text-haze">
+          <h2 id="nd-h" className="m-0 text-base font-normal">
             {t("app.numbers.day_label")}
             <span className="sr-only">: {data.numberOfTheDay}</span>
           </h2>
-          <span className="text-xs text-muted">{t("app.numbers.free")}</span>
+          <span aria-hidden="true">·</span>
+          <p className="m-0">{t("app.numbers.personal_day", { n: String(data.personalDay) })}</p>
         </div>
-        <p className="m-0 text-sm text-haze">{t("app.numbers.personal_day", { n: String(data.personalDay) })}</p>
-        {line ? <p className="m-0 text-[13.5px] leading-relaxed text-haze">{t(line)}</p> : null}
+        {line ? <p className="m-0 text-[22px] leading-snug text-balance">{t(line)}</p> : null}
       </div>
     </section>
-    <section aria-labelledby="fp-h" className="flex flex-col gap-1 rounded-[18px] border border-accent/40 bg-ink p-4">
-      <h2 id="fp-h" className="m-0 mb-1 text-[15px] font-semibold">{t("app.numbers.free_pick_title")}</h2>
-      <dl className="m-0 flex flex-col">
-        <div className="flex min-h-11 items-center justify-between gap-3 border-b border-nebula">
-          <dt className="text-[13px] text-haze">{t("app.numbers.format_four")}</dt>
-          <dd className="m-0 font-mono text-xl tracking-[0.08em]">{pick.fourDigit}</dd>
-        </div>
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
-          <dt className="text-[13px] text-haze">{t("app.numbers.format_sets")}</dt>
-          <dd className="m-0 flex items-center gap-2">
-            <span className="font-mono text-[15px] tracking-[0.04em]">{pick.set.main.join(" ")}</span>
-            <span className="rounded-full border border-dashed border-accent px-2 py-0.5 font-mono text-[13px] text-accent">
-              <span aria-hidden="true">{t("app.numbers.extra", { n: String(pick.set.extra) })}</span>
-              <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.set.extra) })}</span>
-            </span>
-          </dd>
-        </div>
-      </dl>
+    <section aria-labelledby="fp-h" className="flex flex-col gap-3.5 border-t border-[rgb(206_222_255/0.14)] pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="fp-h" className="m-0 text-[17px] font-medium">{t("app.numbers.free_pick_title")}</h2>
+        <span className="text-[27px] leading-none tracking-[0.1em]"><span className="sr-only">{t("app.numbers.format_four")}: </span><span>{pick.fourDigit}</span></span>
+      </div>
+      <div className="flex justify-between">
+        <span className="sr-only">{t("app.numbers.format_sets")}: </span>
+        <span className="sr-only">{pick.set.main.join(" ")}</span>
+        {pick.set.main.map((n) => <span key={n} aria-hidden="true" className="ball">{n}</span>)}
+        <span className="ball ball-extra">
+          <span aria-hidden="true">+{pick.set.extra}</span>
+          <span className="sr-only">{t("app.numbers.extra_sr", { n: String(pick.set.extra) })}</span>
+        </span>
+      </div>
       <p className={help}>{t("app.numbers.free_pick_note")}</p>
       {marks ? (
-        <div className="mt-2 flex flex-col gap-4 border-t border-nebula pt-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:gap-10">
           <Feel question={t("app.numbers.feel_q_four", { n: pick.fourDigit })} value={marks.fourDigit} onMark={mark("four")} />
           <Feel question={t("app.numbers.feel_q_set")} value={marks.set} onMark={mark("sets")} />
         </div>
@@ -364,7 +379,7 @@ export function PassList({ pass, waiting, priceText, onBuy }: {
   return (
     <section aria-labelledby="pass-h" className="flex flex-col gap-4">
       <div className="flex flex-col">
-        <h2 id="pass-h" className="eyebrow m-0 mb-1 text-accent">{t("app.numbers.pass_title")}</h2>
+        <h2 id="pass-h" className="m-0 mb-1 text-[17px] font-medium">{t("app.numbers.pass_title")}</h2>
         <ul className="m-0 list-none p-0">
           {/* Telegram has no page for other dates (nothing is kept there), so it isn't offered. */}
           {PASS_KEYS.filter((k) => !onBuy || k !== "app.numbers.pass_date").map((k) => (
@@ -663,7 +678,13 @@ export function FullView({ data, links = false }: { data: Full; links?: boolean 
   );
   return (
     <div className="flex flex-col gap-5">
-      <Header eyebrow={left} title={t("app.numbers.top_title")} intro={sub} />
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <Header title={t("app.numbers.top_title")} intro={sub} />
+          <p className="m-0 mt-1.5 text-[15px] text-gold">{left}</p>
+        </div>
+        <DayOrb n={data.numberOfTheDay} className="day-orb-small" />
+      </div>
       {wide ? (
         // Desktop (board N7, cleaned up 11 Dec): both lists, then the core numbers and the week, on the left;
         // the reasons beside them, pinned while you scroll, so neither column ends early.
@@ -683,7 +704,7 @@ export function FullView({ data, links = false }: { data: Full; links?: boolean 
         </div>
       ) : (
         <>
-          <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
+          <Words label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
           <PickList picks={asPicks(data, format)} onOpen={setOpen} marks={marks?.[format]} />
           {more}
         </>
@@ -719,11 +740,13 @@ function NumbersHome() {
   if (!data) return <Loading />;
   if (data.active) return <PassNumbers />;
   return (
-    <div className="flex page-narrow flex-col gap-6">
+    <>
       <Header title={t("app.numbers.title")} />
-      <DayCard />
-      <PassList pass={data} waiting={waiting} />
-    </div>
+      <div className="numbers-home">
+        <DayCard />
+        <PassList pass={data} waiting={waiting} />
+      </div>
+    </>
   );
 }
 

@@ -126,16 +126,16 @@ export default function ZiweiAsk() {
               <textarea id="zw-q" className="input min-h-[84px] resize-none py-2.5" rows={3} maxLength={280} value={question} onChange={(e) => (setQuestion(e.target.value), setRefused(null))} />
             </div>
           ) : null}
-          {scope === "pair" ? null : <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
+          {scope === "pair" ? null : <fieldset className="choice-list">
             <legend className="mb-2.5 p-0 text-sm font-semibold text-haze">{t("app.ask.who_label")}</legend>
-            <Choice name="zw-who" on={!byReader} onSelect={() => (setKind("ai"), setRefused(null), setFailed(null))} title={t("app.ask.ai_title")} aside={t("app.ask.ai_time")} />
+            <Choice name="zw-who" on={!byReader} onSelect={() => (setKind("ai"), setRefused(null), setFailed(null))} title={t("app.ask.ai_title")} sub={t("app.ask.ai_time")} />
             <Choice
               name="zw-who"
               on={byReader}
               disabled={options.reader.state === "paused"}
               onSelect={() => (setKind("reader"), setRefused(null), setFailed(null))}
               title={t("app.chart.ask_reader_title")}
-              aside={options.reader.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours: String(options.reader.deadlineHours) })}
+              sub={options.reader.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours: String(options.reader.deadlineHours) })}
             >
               {byReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ziwei_reader.ask_reader_text")}</span> : null}
             </Choice>

@@ -92,29 +92,24 @@ export default function AskPage() {
 function AskGuest() {
   const { t } = useSession();
   const option = (title: string, text: string) => (
-    <div className="panel flex flex-col gap-2 p-5">
-      <h2 className="m-0 font-display text-2xl font-light">{title}</h2>
-      <p className="m-0 text-sm leading-relaxed text-haze">{text}</p>
+    <div className="flex flex-col gap-1 border-t border-[rgb(206_222_255/0.14)] py-4">
+      <h2 className="m-0 text-[19px] font-medium">{title}</h2>
+      <p className="m-0 leading-relaxed text-haze">{text}</p>
     </div>
   );
   return (
-    <div data-page className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4 rounded-3xl border border-accent bg-ink p-6 lg:p-8">
-        <span className="eyebrow">{t("app.ask.eyebrow")}</span>
-        <h1 className="m-0 font-display text-4xl font-light leading-tight lg:text-5xl">{t("app.ask.title")}</h1>
-        <p className="m-0 leading-relaxed text-haze">{t("app.ask.lede")}</p>
-      </section>
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div data-page className="flex max-w-[720px] flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <h1 className="m-0 font-display text-[40px] font-light leading-[1.12] lg:text-[56px]">{t("app.ask.title")}</h1>
+        <p className="m-0 text-[17px] leading-relaxed text-haze">{t("app.ask.lede")}</p>
+      </div>
+      <div>
         {option(t("app.ask.ai_title"), t("app.ask.ai_text"))}
         {option(t("app.ask.reader_title"), t("app.ask.reader_text"))}
       </div>
       <div className="flex flex-col gap-3">
-        <p className="m-0 text-sm text-haze">{t("app.ask.guest_note")}</p>
-        <div className="actions">
-          <a href="/sign-up" className="btn-primary">
-            {t("app.ask.guest_cta")}
-          </a>
-        </div>
+        <a href="/sign-up" className="btn-primary min-h-[56px] lg:self-start lg:px-10">{t("app.ask.guest_cta")}</a>
+        <p className="m-0 text-[15px] text-haze">{t("app.ask.guest_note")}</p>
       </div>
     </div>
   );
@@ -195,20 +190,16 @@ function AskForm() {
     setRefused(code === "support" || code === "paused" || code === "limit" || code === "reader_unavailable" || code === "oracle_off" || code === "no_oracle_readers" ? code : code === "email_not_verified" ? "verify" : code?.startsWith("guidance_") ? "guidance" : "failed");
   }
 
+  const money = (o: AskOptions | ReaderOptions | null | undefined) => {
+    const p = o ? ((o.prices as Record<string, number | null | undefined>)[spread] ?? null) : null;
+    return o && p !== null ? formatMoney(p, o.currency) : undefined;
+  };
   const spreadButton = (s: "one" | "three" | "celtic") => {
-    const on = spread === s;
     const p = (data.prices as Record<string, number | null | undefined>)[s] ?? null;
     return (
-      <button
-        key={s}
-        type="button"
-        role="radio"
-        aria-checked={on}
-        onClick={() => setDraft((d) => ({ ...d, spread: s }))}
-        className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm ${on ? "bg-accent font-semibold text-night" : "text-haze"}`}
-      >
+      <button key={s} type="button" role="radio" aria-checked={spread === s} onClick={() => setDraft((d) => ({ ...d, spread: s }))} className="word-tab spread-word">
         <span>{t(s === "celtic" ? "app.spreads.celtic_title" : s === "one" ? "app.ask.spread_one" : oracle ? "app.oracle.three_title" : "app.ask.spread_three")}</span>
-        {p !== null ? <span className={`text-xs ${on ? "font-medium" : "text-muted"}`}>{formatMoney(p, data.currency)}</span> : null}
+        {p !== null ? <small>{formatMoney(p, data.currency)}</small> : null}
       </button>
     );
   };
@@ -239,36 +230,26 @@ function AskForm() {
       <button type="button" className="btn-primary" disabled={!canPay} onClick={() => void pay()} aria-busy={busy || undefined}>
         {busy ? t("app.ask.paying") : isReader && pickedBy === "reader" ? t("app.ask.pay_only", { price: priceText }) : t("app.ask.pay", { price: priceText })}
       </button>
-      <p className="m-0 text-center text-xs leading-relaxed text-muted lg:text-left">{isReader ? t("app.ask.reader_privacy") : t("app.ask.pay_note")}</p>
+      <p className="m-0 text-center text-sm leading-relaxed text-haze lg:text-left">{isReader ? t("app.ask.reader_privacy") : t("app.ask.pay_note")}</p>
     </div>
   );
 
   return (
     <div data-page className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <span className="eyebrow">{t("app.ask.eyebrow")}</span>
-        <h1 className="m-0 font-display text-4xl font-light leading-tight lg:text-5xl">{t("app.ask.form_title")}</h1>
-      </div>
+      <h1 className="m-0 max-w-[12ch] font-display text-[40px] font-light leading-[1.12] lg:max-w-none lg:text-[56px]">{t("app.ask.form_title")}</h1>
       {cancelled && !refused ? (
         <p role="status" className="m-0 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm leading-relaxed">
           {t("app.ask.cancelled")}
         </p>
       ) : null}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section aria-label={t("app.ask.form_title")} className="panel flex flex-col gap-5 p-5 lg:p-6">
-          {modes.length > 1 ? (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-haze">{t("app.read.label")}</span>
-              <ReadModeRow t={t} modes={modes} mode={mode} onPick={(m) => (setDraft((d) => ({ ...d, mode: m })), setRefused(null))} />
-            </div>
-          ) : null}
-          <div className="flex flex-col gap-2">
-            <label htmlFor="ask-q" className="text-sm font-medium text-haze">
-              {t("app.ask.question_label")}
-            </label>
+      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start">
+        <section aria-label={t("app.ask.form_title")} className="flex flex-col gap-6">
+          <div className="flex flex-col gap-2.5">
+            <label htmlFor="ask-q" className="sr-only">{t("app.ask.question_label")}</label>
             <textarea
               id="ask-q"
-              className="input min-h-24 resize-none"
+              className="question"
+              placeholder={t("app.ask.question_label")}
               rows={3}
               maxLength={280}
               value={draft.question}
@@ -277,16 +258,22 @@ function AskForm() {
                 if (refused === "support" || refused === "failed") setRefused(null);
               }}
             />
-            <span className="flex justify-between gap-3 text-xs text-muted">
+            <span className="flex justify-between gap-3 text-[15px] leading-snug text-haze">
               <span>{t("app.ask.question_hint")} <a href="/how-we-read">{t("app.how.meta")}</a></span>
-              <span>{t("app.ask.count", { n: String(draft.question.length) })}</span>
+              <span className="flex-none">{t("app.ask.count", { n: String(draft.question.length) })}</span>
             </span>
             <QuestionCoach question={draft.question} t={t} onUse={(q) => setDraft((d) => ({ ...d, question: q }))} />
           </div>
-          <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
-            <legend className="mb-2.5 p-0 text-sm font-medium text-haze">{t("app.ask.who_label")}</legend>
-            <Choice name="who" on={!isReader} onSelect={() => (setDraft((d) => ({ ...d, kind: "ai" })), setRefused(null))} title={t("app.ask.ai_title")} aside={t("app.ask.ai_time")}>
-              {!isReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ask.ai_text")}</span> : null}
+          {modes.length > 1 ? (
+            <div className="ask-row">
+              <span>{t("app.read.label")}</span>
+              <ReadModeRow t={t} modes={modes} mode={mode} onPick={(m) => (setDraft((d) => ({ ...d, mode: m })), setRefused(null))} />
+            </div>
+          ) : null}
+          <fieldset className="choice-list">
+            <legend className="sr-only">{t("app.ask.who_label")}</legend>
+            <Choice name="who" on={!isReader} onSelect={() => (setDraft((d) => ({ ...d, kind: "ai" })), setRefused(null))} title={t("app.ask.ai_title")} sub={t("app.ask.ai_time")} aside={money(ai.data)}>
+              {!isReader ? <span className="text-[15px] leading-relaxed text-haze">{t("app.ask.ai_text")}</span> : null}
             </Choice>
             <Choice
               name="who"
@@ -294,15 +281,16 @@ function AskForm() {
               disabled={!reader || readerClosed}
               onSelect={() => (setDraft((d) => ({ ...d, kind: "reader" })), setRefused(null))}
               title={t("app.ask.reader_title")}
-              aside={reader?.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours })}
+              sub={reader?.state === "paused" ? t("app.ask.soon") : t("app.ask.reader_time", { hours })}
+              aside={reader?.state === "paused" ? undefined : money(reader)}
             >
-              {isReader ? <span className="text-sm leading-relaxed text-haze">{t("app.ask.reader_choice_text")}</span> : null}
-              {readerClosed ? <span className="text-sm leading-relaxed text-haze">{t("app.oracle.ask_no_readers")}</span> : null}
+              {isReader ? <span className="text-[15px] leading-relaxed text-haze">{t("app.ask.reader_choice_text")}</span> : null}
+              {readerClosed ? <span className="text-[15px] leading-relaxed text-haze">{t("app.oracle.ask_no_readers")}</span> : null}
             </Choice>
           </fieldset>
           {isReader && reader.readers.length ? (
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-              <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.which_reader")}</legend>
+              <legend className="mb-2.5 p-0 text-[17px] font-medium text-moon">{t("app.ask.which_reader")}</legend>
               <ReaderButton on={chosen === null} onClick={() => setDraft((d) => ({ ...d, readerId: null }))} mark={<Star />} name={t(oracle ? "app.oracle.ask_any_reader" : "app.ask.any_reader")} text={t(oracle ? "app.oracle.ask_any_reader_text" : "app.ask.any_reader_text")} focus={[]} />
               {reader.readers.map((r) => (
                 <div key={r.id} className="flex flex-col gap-1">
@@ -331,7 +319,7 @@ function AskForm() {
           ) : null}
           {isReader && !oracle ? (
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-              <legend className="mb-2 p-0 text-sm font-medium text-haze">{t("app.ask.who_picks")}</legend>
+              <legend className="mb-2.5 p-0 text-[17px] font-medium text-moon">{t("app.ask.who_picks")}</legend>
               <div className="grid grid-cols-2 gap-2">
                 <Choice name="pick" compact on={draft.pickedBy === "person"} onSelect={() => setDraft((d) => ({ ...d, pickedBy: "person" }))} title={t("app.ask.i_pick")}>
                   <span className="text-xs leading-relaxed text-haze">{t("app.ask.i_pick_text")}</span>
@@ -344,16 +332,16 @@ function AskForm() {
             </fieldset>
           ) : null}
           <div className="flex flex-col gap-2">
-            <span id="ask-spread" className="text-sm font-medium text-haze">
-              {t("app.ask.spread_label")}
-            </span>
-            <div role="radiogroup" aria-labelledby="ask-spread" className="flex gap-1 rounded-[18px] border border-accent/20 bg-night p-1">
-              {spreadButton("one")}
-              {spreadButton("three")}
-              {celticOffered ? spreadButton("celtic") : null}
+            <div className="ask-row">
+              <span id="ask-spread">{t("app.ask.spread_label")}</span>
+              <div role="radiogroup" aria-labelledby="ask-spread" className="flex">
+                {spreadButton("one")}
+                {spreadButton("three")}
+                {celticOffered ? spreadButton("celtic") : null}
+              </div>
             </div>
-            {oracle ? <span className="text-xs text-haze">{t("app.oracle.ask_price_note")}</span> : null}
-            <span className="text-xs text-muted">{t("app.ask.currency_note")}</span>
+            {oracle ? <span className="text-sm text-haze">{t("app.oracle.ask_price_note")}</span> : null}
+            <span className="text-sm text-muted">{t("app.ask.currency_note")}</span>
           </div>
           {oracle ? <p data-testid="ask-oracle-note" className="m-0 rounded-xl border border-gold/25 bg-ink px-3.5 py-3 text-[13px] leading-relaxed text-haze">{t(isReader ? "app.oracle.ask_reader_note" : "app.oracle.ask_ai_note")}</p> : null}
           {gMode ? (
@@ -373,7 +361,7 @@ function AskForm() {
           ) : null}
           <div className="lg:hidden">{payArea}</div>
         </section>
-        <aside aria-labelledby="ask-sum" className="panel flex flex-col gap-4 border-accent/40 p-5 lg:p-6">
+        <aside aria-labelledby="ask-sum" className="flex flex-col gap-4 lg:panel lg:sticky lg:top-[100px] lg:p-6">
           <h2 id="ask-sum" className="m-0 hidden font-display text-[28px] font-light lg:block">
             {t("app.ask.summary_title")}
           </h2>
@@ -393,21 +381,38 @@ function AskForm() {
             ))}
           </dl>
           <div className="hidden lg:block">{payArea}</div>
-          <p className="m-0 text-xs leading-relaxed text-haze">{t("app.ask.safety")}</p>
-          {isReader ? null : <p className="m-0 text-xs leading-relaxed text-muted">{t("app.ask.privacy")}</p>}
+          <p className="m-0 text-sm leading-relaxed text-haze">{t("app.ask.safety")}</p>
+          {isReader ? null : <p className="m-0 text-sm leading-relaxed text-muted">{t("app.ask.privacy")}</p>}
         </aside>
       </div>
     </div>
   );
 }
 
-/** One option of a radio group, drawn as a card (mockup R1). The input stays in the page for keyboards and readers. */
-export function Choice({ name, on, onSelect, title, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
+/**
+ * One option of a radio group: a ruled line with its round mark, a line under the name, and the price at the end; `compact`
+ * ones are small boxes set side by side.
+ */
+export function Choice({ name, on, onSelect, title, sub, aside, disabled, compact, children }: { name: string; on: boolean; onSelect: () => void; title: string; sub?: string; aside?: string; disabled?: boolean; compact?: boolean; children?: React.ReactNode }) {
+  if (!compact)
+    return (
+      <label className={`choice ${disabled ? "opacity-55" : "cursor-pointer"}`}>
+        <input type="radio" name={name} checked={on} disabled={disabled} onChange={onSelect} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="text-[19px] font-medium leading-snug">{title}</span>
+            {aside ? <span className="flex-none font-medium">{aside}</span> : null}
+          </span>
+          {sub ? <span className="text-[15px] leading-snug text-haze">{sub}</span> : null}
+          {children}
+        </span>
+      </label>
+    );
   return (
-    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border bg-ink ${compact ? "px-3.5 py-3" : "p-4"} ${on ? "border-accent shadow-[inset_0_0_0_1px_#C3D7FF]" : "border-accent/25"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
+    <label className={`relative flex h-full flex-col gap-1.5 rounded-2xl border px-3.5 py-3 ${on ? "border-moon" : "border-[rgb(206_222_255/0.2)]"} ${disabled ? "opacity-55" : "cursor-pointer"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
       <input type="radio" name={name} checked={on} disabled={disabled} onChange={onSelect} className="sr-only" />
       <span className="flex items-baseline justify-between gap-3">
-        <span className={compact ? "text-[15px] font-semibold" : "font-display text-2xl"}>{title}</span>
+        <span className="text-[16px] font-medium">{title}</span>
         {aside ? <span className="text-right text-sm text-haze">{aside}</span> : null}
       </span>
       {children}
@@ -427,9 +432,9 @@ export function ReaderButton({ on, onClick, mark, name, rating, text, focus, lan
       aria-pressed={on}
       disabled={tarotOnly}
       onClick={onClick}
-      className={`flex min-h-16 w-full items-start gap-3 rounded-[14px] border bg-night p-3 text-left text-moon ${tarotOnly ? "cursor-not-allowed border-dashed border-accent/20 opacity-55" : on ? "border-accent shadow-[inset_0_0_0_1px_#C3D7FF]" : "border-accent/20"}`}
+      className={`flex min-h-16 w-full items-start gap-3 rounded-2xl border bg-transparent p-3 text-left text-moon ${tarotOnly ? "cursor-not-allowed border-dashed border-accent/20 opacity-55" : on ? "border-moon" : "border-[rgb(206_222_255/0.2)]"}`}
     >
-      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-accent text-night" : "bg-nebula text-accent"}`}>
+      <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center rounded-full font-display text-xl ${on ? "bg-moon text-night" : "bg-nebula text-moon"}`}>
         {mark}
       </span>
       <span className="flex min-w-0 flex-col gap-1">

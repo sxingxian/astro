@@ -14,7 +14,9 @@ import { ShareButton } from "@/components/share/ShareButton";
 import { sharePositions } from "@/lib/share/input";
 import { describe } from "@/lib/draw/describe";
 import { SpreadNotes } from "../reading/SpreadNotes";
-import { CardDetails } from "../reading/CardDetails";
+import { cardLines } from "../reading/cardLines";
+import { GlassBar } from "../shell/GlassBar";
+import { Wheel } from "../reading/Wheel";
 import { kindOf, positionLine, positionName, positionsOf, seasonName } from "@/lib/season";
 import { Failed, Loading, useData } from "../data";
 import { useMarseille } from "../marseille";
@@ -57,45 +59,26 @@ export default function SeasonReadingPage() {
   const date = formatDate(reading.localDay, "UTC", t.locale);
 
   return (
-    <article data-page className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10">
-      <header className="flex flex-col gap-2 lg:col-span-2">
-        <p className="eyebrow">{t("app.season.eyebrow_date", { date })}</p>
-        <h1 className="m-0 font-display text-[clamp(2rem,7vw,3rem)] font-light leading-tight">{seasonName(kind, t)}</h1>
-      </header>
-
-      <div className="flex flex-col gap-6">
-        <ol className={`m-0 grid list-none gap-3 p-0 ${positions.length === 4 ? "grid-cols-4" : "grid-cols-3"} lg:max-w-[560px]`}>
-          {cards.map((c, i) => (
-            <li key={i} className="flex flex-col items-center gap-1.5 text-center">
-              <span className="eyebrow min-h-[2.5em] leading-tight">{names[i]}</span>
-              <span className="block h-[128px] w-[76px]"><CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, reading.deck, c.card.id, marseille?.art)} /></span>
-              <span className="font-display text-sm leading-tight">{c.card.name}</span>
-              {c.reversed ? <span className="card-reversed">{t("app.card.reversed")}</span> : null}
-            </li>
-          ))}
-        </ol>
-        <DeckTag deck={reading.deck} />
+    <>
+      <GlassBar back="/journal" center={date} />
+      <article data-page className="relative z-[21] flex flex-col gap-6">
+        <header>
+          <h1 className="wheel-title">{seasonName(kind, t)}</h1>
+          <p className="m-0 hidden text-center text-haze lg:block">{t("app.season.eyebrow_date", { date })}</p>
+        </header>
+        <Wheel
+          label={t("app.reading.jump")}
+          start={0}
+          items={cards.flatMap((c, i) => {
+            const pos = positions[i];
+            return pos ? [{ key: pos, label: names[i]!, cards: [<CardFace key="card" locale={t.locale} id={c.card.id} size="md" reversed={c.reversed} deck={deckFace(t, reading.deck, c.card.id, marseille?.art)} />], lines: cardLines(c, positionLine(pos, t), t, marseilleDeck) }] : [];
+          })}
+        />
+        <div className="wheel-rest flex w-full flex-col gap-6">
         <SpreadNotes cards={cards.map((c) => ({ cardId: c.card.id, reversed: c.reversed }))} mixed t={t} />
         {guidanceBlock("theme")}
-
-        {cards.map((c, i) => {
-          const pos = positions[i];
-          if (!pos) return null;
-          return (
-            <section key={pos} aria-labelledby={`s-${pos}`} className="panel flex flex-col gap-2 p-5">
-              <span className="eyebrow">{names[i]}</span>
-              <h2 id={`s-${pos}`} className="m-0 font-display text-2xl font-light leading-tight">{c.title}</h2>
-              <p className="m-0 text-accent">{positionLine(pos, t)}</p>
-              <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
-              {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
-              <CardDetails cardId={c.card.id} t={t} marseille={marseilleDeck} />
-            </section>
-          );
-        })}
         {guidanceBlock("advice")}
-      </div>
-
-      <div className="flex flex-col gap-4 lg:sticky lg:top-8">
+        <DeckTag deck={reading.deck} />
         {price !== null ? (
           <section aria-labelledby="season-ai" className="flex flex-col gap-2.5 rounded-[18px] border border-accent bg-ink p-4">
             <h2 id="season-ai" className="m-0 text-base font-semibold">{t("app.season.ai_title")}</h2>
@@ -133,13 +116,13 @@ export default function SeasonReadingPage() {
           />
         )}
         <ReadingNotes sessionId={reading.sessionId} note={note} isPrivate={reading.private} onPrivateChange={setPrivateNow} />
-      </div>
-
-      <footer className="flex flex-col gap-4 lg:col-span-2">
+      <footer className="flex flex-col gap-4">
         <a href={`/reading/${reading.sessionId}/verify?from=/season/${encodeURIComponent(id)}`}>{t("app.reading.verify_link")}</a>
         {inUse ? null : <DeleteReading sessionId={reading.sessionId} confirmText={t("app.season.delete_confirm")} onDeleted={() => go("/journal", { replace: true })} />}
         <p className="m-0 text-xs text-muted">{t("app.reading.disclaimer")}</p>
       </footer>
-    </article>
+        </div>
+      </article>
+    </>
   );
 }
