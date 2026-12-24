@@ -39,12 +39,14 @@
 @layer base {
   html { background: var(--astro-night); color: var(--astro-moon); color-scheme: dark; }
   body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  /* Space behind every screen: a faint blue glow and a few still stars. Drawn once, never animated. */
+  /* Space behind every screen: a faint blue glow and a few still stars, until the moving ones are ready. */
   body::before {
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' fill='%23DCE6FF'%3E%3Ccircle cx='38' cy='61' r='.9' opacity='.5'/%3E%3Ccircle cx='120' cy='22' r='.6' opacity='.4'/%3E%3Ccircle cx='207' cy='96' r='1' opacity='.32'/%3E%3Ccircle cx='331' cy='44' r='.7' opacity='.55'/%3E%3Ccircle cx='389' cy='143' r='.9' opacity='.3'/%3E%3Ccircle cx='74' cy='188' r='.7' opacity='.38'/%3E%3Ccircle cx='276' cy='205' r='.8' opacity='.5'/%3E%3Ccircle cx='161' cy='251' r='.6' opacity='.3'/%3E%3Ccircle cx='352' cy='287' r='1' opacity='.36'/%3E%3Ccircle cx='29' cy='318' r='.8' opacity='.42'/%3E%3Ccircle cx='228' cy='342' r='.7' opacity='.55'/%3E%3Ccircle cx='113' cy='388' r='.9' opacity='.3'/%3E%3Ccircle cx='303' cy='401' r='.6' opacity='.4'/%3E%3C/svg%3E"),
       radial-gradient(90% 60% at 50% 34%, #0A1026, var(--astro-night) 78%);
   }
+  /* While the moving sky is drawn (world/World.tsx), its stars replace these. */
+  html[data-sky] body::before { background: radial-gradient(90% 60% at 50% 34%, #0A1026, var(--astro-night) 78%); }
   a { color: var(--astro-accent); }
   :focus-visible { outline: 2px solid var(--astro-accent); outline-offset: 3px; border-radius: 4px; }
   .font-display { letter-spacing: -0.028em; }
@@ -137,9 +139,8 @@
   .hero-deck .card-back, .hero-deck .oracle-back { display: block; width: 100%; height: 100%; border-radius: 9px; }
   @keyframes hero-deck { to { rotate: calc(var(--step) * -1); } }
   .hero-card { position: absolute; z-index: 21; left: 50%; top: var(--card-top); width: 128px; height: 216px; margin-left: -64px; transform-origin: 50% 0; scale: var(--card-scale); display: block; text-decoration: none; }
-  .hero-card > span { display: block; width: 100%; height: 100%; animation: hero-card 11s ease-in-out infinite alternate; }
+  .hero-card > span, .hero-card > span > span { display: block; width: 100%; height: 100%; }
   .hero-card :is(.card-back, .oracle-back) { display: block; width: 100%; height: 100%; }
-  @keyframes hero-card { from { transform: perspective(900px) rotateY(-9deg) rotateX(3deg) translateY(2px); } to { transform: perspective(900px) rotateY(9deg) rotateX(-3deg) translateY(-3px); } }
   .hero-actions { position: absolute; z-index: 21; inset: auto 16px calc(74px + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 480px; margin: 0 auto; }
   .hero-actions > .hero-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
   .hero-actions .btn-primary { flex: 1 1 auto; } .hero-actions :is(.btn-primary, .btn-ghost) { min-height: 52px; padding: 0 12px; font-size: 15px; align-self: auto; }
@@ -153,7 +154,17 @@
   /* Short screens: the note moves below the opening, so the card keeps its room. */
   .hero-note-below { display: none; }
   @media (max-height: 700px) and (max-width: 1023px) { .hero-note { display: none; } .hero-note-below { display: block; } .hero-actions { gap: 4px; } .hero-actions :is(.btn-primary, .btn-ghost) { min-height: 48px; } }
-  @media (prefers-reduced-motion: reduce) { .hero-deck, .hero-card > span { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hero-deck { animation: none; } }
+  /* The deck is brightest behind the card and falls away to the sides. */
+  .hero-deck > span > * { filter: brightness(1.28); }
+  .hero-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 3 8 / 0.45), transparent 42% 58%, rgb(3 3 8 / 0.45)); }
+  /* A card that sways in space (Today, readings): side to side, up and down and nodding, each at its own pace, so it never repeats itself. */
+  .sway { display: block; width: 100%; height: 100%; --sine: cubic-bezier(0.37, 0, 0.63, 1); animation: sway-side 5.7s var(--sine) infinite alternate, sway-float 3.9s var(--sine) infinite alternate; }
+  .sway > span { display: block; width: 100%; height: 100%; animation: sway-nod 7.5s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+  @keyframes sway-side { from { transform: perspective(900px) rotateY(-9deg); } to { transform: perspective(900px) rotateY(9deg); } }
+  @keyframes sway-float { from { translate: 0 3px; } to { translate: 0 -3px; } }
+  @keyframes sway-nod { from { transform: perspective(900px) rotateX(-4deg); } to { transform: perspective(900px) rotateX(4deg); } }
+  @media (prefers-reduced-motion: reduce) { .sway, .sway > span { animation: none; } }
 }
 
 /* ---------- Journal: a month of cards ---------- */
@@ -203,7 +214,7 @@
 /* ---------- Numbers: the number of the day inside the world ---------- */
 @layer components {
   .numbers-home { display: flex; flex-direction: column; gap: 26px; }
-  .day { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; padding-top: 8px; }
+  .day { display: flex; flex-direction: column; align-items: center; gap: 44px; text-align: center; padding-top: 34px; } /* room for the ring of ticks */
   .day-orb { position: relative; flex: none; display: grid; place-items: center; width: 252px; height: 252px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(206 222 255 / 0.3); }
   /* In front of the world, with a little dark behind it so it always reads. */
   .day-orb > span { position: relative; z-index: 21; display: grid; place-items: center; width: 88%; height: 62%; font: 300 118px / 1 var(--font-display); letter-spacing: -0.05em; background: radial-gradient(closest-side, rgb(3 3 8 / 0.74), transparent); }
@@ -217,7 +228,7 @@
   @media (max-width: 359px) { .ball { width: 36px; height: 36px; font-size: 15px; } .day-orb:not(.day-orb-small) { width: 210px; height: 210px; } }
   @media (min-width: 1024px) {
     .numbers-home { display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 480px); gap: 32px 64px; align-items: start; }
-    .numbers-home > .day { grid-row: 1 / 3; position: sticky; top: 110px; z-index: 21; padding-top: 0; } /* sticky makes its own layer, so the whole of it goes in front */
+    .numbers-home > .day { grid-row: 1 / 3; position: sticky; top: 110px; z-index: 21; padding-top: 44px; gap: 60px; } /* sticky makes its own layer, so the whole of it goes in front */
     .numbers-home > :not(.day) { grid-column: 2; }
     .numbers-home .day-orb { width: 380px; height: 380px; }
     .numbers-home .day-orb > span { font-size: 176px; }
@@ -296,6 +307,8 @@
   .picked-turn { transform-style: preserve-3d; }
   .picked-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .picked-face { transform: rotateY(180deg); }
+  /* A band of light crosses the face as it lands. */
+  .picked-face::after { content: ""; position: absolute; inset: 0; border-radius: 9% / 5.5%; pointer-events: none; mix-blend-mode: overlay; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.95) 48%, rgb(255 226 170 / 0.6) 54%, transparent 66%) var(--sheen, -80%) 0 / 220% 100% no-repeat; }
   .picked[data-still] > .picked-flight > .picked-turn { transform: rotateY(180deg); }
   .picked-art { display: block; width: 128px; height: 216px; transform-origin: 0 0; scale: var(--k); }
   .picked-art > :is(.card-back, .oracle-back) { display: block; width: 100%; height: 100%; }

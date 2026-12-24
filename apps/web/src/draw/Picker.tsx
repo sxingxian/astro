@@ -73,6 +73,7 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
   const controls = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLSpanElement>(null);
   const newest = useRef<HTMLDivElement>(null);
+  const glow = useRef(1.13);
   const nextRef = useRef<HTMLButtonElement>(null);
   const fan = useRef<FanHandle>(null);
   const saving = useRef(false);
@@ -98,9 +99,9 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
     return () => size.disconnect();
   }, [count, single, Boolean(beside)]);
 
-  // The world stands at the fan's feet, and light pours from the newest card.
+  // The world stands at the fan's feet, and light pours from the newest card, following it up and as it turns.
   useEffect(() => {
-    if (edge.current) hero.set({ edge: edge.current, light: slots.length ? newest.current : null });
+    if (edge.current) hero.set({ edge: edge.current, light: slots.length ? (newest.current?.querySelector<HTMLElement>(".picked-turn") ?? null) : null, glow: () => glow.current });
   }, [m, slots.length]);
   useEffect(() => () => hero.set(null), []);
 
@@ -166,7 +167,7 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
               <span className="flex gap-2">
                 {beside ? <span className="picked" data-still><span className="picked-art">{beside[i]}</span></span> : null}
                 {s && faces ? (
-                  <faces.Card key={s.position} ref={i === slots.length - 1 ? newest : undefined} from={s.from} oracle={oracle} face={s.card ? faces.face(s.card) : null} onUp={() => setSlots((all) => all.map((x) => (x.position === s.position ? { ...x, up: true } : x)))} />
+                  <faces.Card key={s.position} ref={i === slots.length - 1 ? newest : undefined} from={s.from} oracle={oracle} face={s.card ? faces.face(s.card) : null} onGlow={(g) => { if (i === slots.length - 1) glow.current = g; }} onUp={() => setSlots((all) => all.map((x) => (x.position === s.position ? { ...x, up: true } : x)))} />
                 ) : (
                   <span className="pick-place">{single ? label : null}</span>
                 )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lowHeight, placeWorld } from "../src/world/place";
+import { holdTo, lowHeight, placeWorld } from "../src/world/place";
 
 const at = (v: Partial<Parameters<typeof placeWorld>[0]>) => placeWorld({ width: 390, height: 844, safeArea: 0, scroll: 0, heroTop: 542, shown: 1, risen: 1, ...v });
 
@@ -23,5 +23,17 @@ describe("where the glass world stands", () => {
   });
   it("is off the screen when it's away", () => {
     expect(at({ risen: 0, shown: 0 }).top).toBeGreaterThan(844);
+  });
+  it("stays on the bottom edge while the address bar slides away, and with the card while it's risen", () => {
+    const box = 956; // as tall as the window gets; 859 is with the address bar showing (the owner's tablet, 24 Dec)
+    for (const view of [859, 900, 956]) {
+      const low = at({ width: 1600, height: view, risen: 0 });
+      const { bottom, shift } = holdTo(low, view, box);
+      expect({ bottom, top: low.top + shift }).toEqual({ bottom: true, top: box - lowHeight(1600) }); // the same place in the box throughout
+    }
+    expect(holdTo(at({ height: 747 }), 747, 844)).toEqual({ bottom: false, shift: 0 });
+    // Gone (a reading screen): below the box itself, so nothing peeks out as the window grows.
+    const away = at({ height: 747, risen: 0, shown: 0 });
+    expect(away.top + holdTo(away, 747, 844).shift).toBeGreaterThan(844);
   });
 });

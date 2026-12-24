@@ -42,3 +42,12 @@ export function placeWorld(v: { width: number; height: number; safeArea: number;
   const radius = 1 / mix(1 / flat, 1 / (v.orb?.r ?? risenRadius(v.width)), rise);
   return { x: v.orb ? mix(v.width / 2, v.orb.x, rise) : v.width / 2, top: mix(v.height + 60, top, smooth(v.shown)), radius, rise };
 }
+
+/**
+ * Browsers whose address bar slides away while scrolling: the visible window (`view`) grows long before the page is laid
+ * out again. So the world's box is always as tall as the window gets (100vh, `box`), and never cut short. Low down it
+ * hangs from the bottom, where the browser itself keeps it on the edge, like the menu; risen, it hangs from the top, with
+ * the card. `shift` is how much further down things are in the box than in the window.
+ */
+export const holdTo = (place: Place, view: number, box: number): { bottom: boolean; shift: number } =>
+  place.rise === 0 ? { bottom: true, shift: box - view } : { bottom: false, shift: 0 };

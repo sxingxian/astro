@@ -34,3 +34,15 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 - **Numbers:** the number of the day stands inside the world (`DayOrb`); with a Daily pass a small one stands beside the top 5. The fixed line about draws stays.
 - **Journal:** a month at a time (`journal/Calendar.tsx`). `GET /api/journal?month=now|YYYY-MM&filter=` gives the whole month (up to 300 from each source), where the person is, and the months that have something, for the arrows. The chosen day is in the address, so Back returns to it. The old paged list still answers without `month`, for apps opened before the update.
 - **Ask:** the question first, then who reads (with the price), then the spread. Nothing about paying changed.
+
+## The world and the sliding address bar (reported 24 Dec)
+On phones and tablets the visible window grows as the address bar slides away, long before the page is laid out again. A `fixed inset-0` box stays short until then, so the world was cut off above the bottom edge. Its box is now always 100vh. Low, it hangs from the bottom like the menu; risen, from the top with the card (`holdTo` in `world/place.ts`). Never size it from `inset-0`.
+
+## What moves, as in the approved mockup (24 Dec)
+Checked against the mockup's own code, screen by screen. Only Reduce Motion stops it (not Data Saver); a device that can't keep up gets a less finely drawn world first, and the plain one only if that isn't enough.
+- **Everywhere:** 120 stars twinkle behind the page (`createSky`), and the world's threads and rim drift, about 30 pictures a second.
+- **Today and readings:** the card sways side to side, floats and nods, each at its own pace (`.sway`). Today's deck turns 1.1° a second on phones, 0.7° on wide screens.
+- **Readings:** ice, violet and pink without the gold (`cool`), and two rings of light circle the world.
+- **Numbers:** the same rings, and a dial of ticks and arcs turns around the number (`dial`).
+- **Picking:** the light travels with the card, swells as it turns (`glow`), and a band of light crosses the face as it lands.
+- **Three pairs and spreads:** the cards rise from behind the world as the reading opens.

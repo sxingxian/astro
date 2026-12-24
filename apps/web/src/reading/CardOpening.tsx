@@ -16,14 +16,14 @@ export function CardOpening({ face, name, aside, above, children }: { face: Reac
   const world = useRef<HTMLSpanElement>(null);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (world.current) hero.set({ edge: world.current, light: card.current });
+    if (world.current) hero.set({ edge: world.current, light: card.current, cool: true, glow: () => 0.93 });
     return () => hero.set(null);
   }, []);
   return (
     <section className="open" aria-labelledby="card-h">
       <span ref={world} aria-hidden="true" className="open-world" />
       <div className="open-aside">{aside}</div>
-      <div ref={card} className="open-card"><span className="picked-art">{face}</span></div>
+      <div ref={card} className="open-card"><span className="sway"><span><span className="picked-art">{face}</span></span></span></div>
       <div className="open-words">
         {above}
         <h1 id="card-h" data-long={name.length > 12 || undefined} style={{ "--fit": nameWidth(name) } as CSSProperties}>{name}</h1>
