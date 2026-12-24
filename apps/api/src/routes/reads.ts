@@ -3,15 +3,15 @@ import { deckOfferedSql, drawChoiceQuery, drawDeckShape, guidanceOfferedSql, isO
 import { liveFresh, liveSnapshot, PREVIEW_ID, previewLive, previewSnapshot, READ_TIMEOUT_MS, rememberLive, withTimeout } from "@astro/app-core/copy";
 import { existingGuestHash } from "@astro/app-core/draw/guest";
 import { findTodayQuery, findTodayShape, getReadingQuery, getReadingShape, type Actor } from "@astro/app-core/draw/service";
-import { decodeCursor, listReadingsQuery, listReadingsShape, mergeJournal, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
-import { ziweiJournalQuery, ziweiJournalShape } from "@astro/app-core/ziwei-journal";
+import { decodeCursor, isMonth, journalMonthsQuery, listReadingsQuery, listReadingsShape, mergeJournal, MONTH_LIMIT, noteQuery, unfinishedPaidQuery, waitingPaidQuery } from "@astro/app-core/journal";
+import { ziweiJournalQuery, ziweiJournalShape, ziweiMonthsQuery } from "@astro/app-core/ziwei-journal";
 import { loadLegalWithDetails } from "@astro/app-core/legal-tokens";
 import { drawnByQuery, drawnByShape } from "@astro/app-core/paid/reader/checkout";
 import { makeMaintenanceCheck, NOT_PAUSED, readMaintenanceWith, readSiteStateWith, type MaintenanceState } from "@astro/app-core/maintenance";
 import { computePatterns } from "@astro/app-core/patterns";
 import { readerStatusQuery, readerStatusShape } from "@astro/app-core/readers";
 import { guestSeasons, seasonsQuery, seasonsShape } from "@astro/app-core/seasons";
-import { isTimeZone } from "@astro/draw";
+import { isTimeZone, localDay } from "@astro/draw";
 import { catalogue, defaultFor, type Locale } from "@astro/copy";
 import { zh } from "@astro/copy/zh";
 import { desc, eq, rowsOf, runBatch, schema } from "@astro/db";
@@ -171,7 +171,17 @@ export function readRoutes(app: App) {
     const cursor = c.req.query("cursor") ?? undefined;
     // Zi Wei entries and readings (Part C3) join "All" and have their own filter, in the same one batch.
     const zw = filter === "all" || filter === "ziwei";
-    const [list, waiting, ziwei] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter: filter === "ziwei" ? "none" : filter, cursor }), waitingPaidQuery(db, w.uid), ziweiJournalQuery(db, w.uid, zw ? decodeCursor(cursor) : null, zw ? 20 : -1)] as const);
+    const draws = filter === "ziwei" ? "none" : filter;
+    // The calendar (Horizon, stage 3): one whole month, "now" being this month where the person is, and the months with something in them.
+    const asked = c.req.query("month");
+    if (asked) {
+      const today = localDay(new Date(c.get("now")()), w.tz);
+      const month = isMonth(asked) ? asked : today.slice(0, 7);
+      const [list, waiting, ziwei, months, zwMonths] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter: draws, month, limit: MONTH_LIMIT }), waitingPaidQuery(db, w.uid), ziweiJournalQuery(db, w.uid, null, zw ? MONTH_LIMIT : -1, month), journalMonthsQuery(db, w.uid, draws), ziweiMonthsQuery(db, w.uid)] as const);
+      const has = new Set([...months.map((m) => m.month), ...(zw ? rowsOf<{ month: string }>(zwMonths).map((m) => m.month) : [])]);
+      return c.json({ month, today, months: [...has].sort(), items: mergeJournal(list, zw ? ziweiJournalShape(rowsOf(ziwei)) : [], MONTH_LIMIT).items, waiting: waiting.filter((r) => r.service !== "ziwei").map((r) => ({ id: r.id, spread: r.spread, service: r.service, question: r.question, status: r.status, kind: r.kind })) }); // Zi Wei ones are in the month itself
+    }
+    const [list, waiting, ziwei] = await runBatch(db, [listReadingsQuery(db, w.uid, { filter: draws, cursor }), waitingPaidQuery(db, w.uid), ziweiJournalQuery(db, w.uid, zw ? decodeCursor(cursor) : null, zw ? 20 : -1)] as const);
     const page = mergeJournal(list, zw ? ziweiJournalShape(rowsOf(ziwei)) : []);
     // Readings waiting for their cards are listed above the first page only.
     return c.json({ ...page, waiting: cursor ? [] : waiting.map((r) => ({ id: r.id, spread: r.spread, question: r.question, status: r.status, kind: r.kind })) });

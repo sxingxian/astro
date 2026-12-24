@@ -26,6 +26,7 @@ import { SPREAD_POSITIONS, isExtraSpread } from "@astro/draw";
 import { bondLine, SpreadNotes, TakeAway } from "../reading/SpreadNotes";
 import { CardDetails } from "../reading/CardDetails";
 import { CardOpening } from "../reading/CardOpening";
+import { cardLines } from "../reading/cardLines";
 import { Wheel } from "../reading/Wheel";
 
 // Data from GET /api/reading/:id. Horizon (owner, 24 Dec): one card opens large in front of the world (CardOpening), three
@@ -303,48 +304,31 @@ export default function ReadingPage() {
     return (
       <>
         <GlassBar back="/today" center={dayLabel(reading, tr)} end={<div className="glass glass-group"><a href={verifyHref} aria-label={tr("app.reading.verify_link")}>{Icon.shield}</a>{barShare}</div>} />
-        <article data-page data-testid="spread-reading" className="flex flex-col gap-6 pb-28 lg:pb-0">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <p className="eyebrow">{tr("app.spreads.eyebrow", { name: tr(`app.spreads.${extra}_title`), date: dayLabel(reading, tr) })}</p>
-              <h1 className="m-0 font-display text-[28px] font-light leading-tight lg:text-[40px] lg:tracking-[-0.04em]">{tr(`app.spreads.${extra}_title`)}</h1>
-              {sealLine}
-              {focusTag}
-            </div>
+        <article data-page data-testid="spread-reading" className="relative z-[21] flex flex-col gap-6 pb-28 lg:pb-0">
+          <h1 className="wheel-title">{tr(`app.spreads.${extra}_title`)}</h1>
+          <Wheel
+            label={tr("app.reading.jump")}
+            start={0}
+            items={cards.map((c, i) => {
+              const pos = positions[i]!;
+              return {
+                key: pos,
+                label: names[i]!,
+                cards: [<CardFace key="card" locale={tr.locale} id={c.card.id} size="md" reversed={c.reversed} deck={face(c.card.id)} />],
+                lines: cardLines(c, tr(`app.spreads.${extra}_${pos}_line` as "app.spreads.sao_situation_line"), tr, marseilleDeck)
+              };
+            })}
+          />
+          <div className="wheel-rest flex w-full items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">{focusTag}{sealLine}</div>
             {deskRow}
           </div>
-          <ol className={`reading-glow m-0 grid list-none gap-3 p-0 ${positions.length === 5 ? "grid-cols-5" : "grid-cols-3"} lg:max-w-[640px]`}>
-            {cards.map((c, i) => (
-              <li key={i} className="flex flex-col items-center gap-1.5 text-center">
-                <span className="eyebrow min-h-[2.5em] text-[10px] leading-tight">{names[i]}</span>
-                {/* Laid out at the small face's own size (92 × 150) so long names never wrap, then scaled to fit the row. */}
-                <span className={`relative block ${positions.length === 5 ? "h-[98px] w-[60px]" : "h-[124px] w-[76px]"}`}>
-                  <span className={`absolute left-0 top-0 origin-top-left ${positions.length === 5 ? "scale-[0.652]" : "scale-[0.826]"}`}>
-                    <CardFace locale={tr.locale} id={c.card.id} size="sm" reversed={c.reversed} deck={face(c.card.id)} />
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <div className="wheel-rest flex w-full flex-col gap-6">
           <SpreadNotes cards={cards.map((c) => ({ cardId: c.card.id, reversed: c.reversed }))} mixed t={tr} />
-          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-5">
-            {cards.map((c, i) => {
-              const pos = positions[i]!;
-              return (
-                <section key={pos} aria-labelledby={`p-${pos}`} className="panel flex flex-col gap-2 p-5">
-                  <span className="eyebrow">{names[i]}</span>
-                  <h2 id={`p-${pos}`} className="m-0 font-display text-2xl font-light leading-tight">{c.title}</h2>
-                  <p className="m-0 text-accent">{tr(`app.spreads.${extra}_${pos}_line` as "app.spreads.sao_situation_line")}</p>
-                  <p data-testid="meaning-summary" className="m-0 leading-relaxed">{c.side.summary}</p>
-                  {c.side.body.map((p, k) => <p key={k} className="m-0 text-sm leading-relaxed text-haze">{p}</p>)}
-                  <CardDetails cardId={c.card.id} t={tr} marseille={marseilleDeck} />
-                </section>
-              );
-            })}
-          </div>
           <TakeAway question={closing.meaning.reflect} lens={lens} signedIn={Boolean(user)} t={tr} />
           <DeckTag deck={reading.deck} />
           {footer}
+          </div>
         </article>
         {phoneBar}
         {shareSheet}

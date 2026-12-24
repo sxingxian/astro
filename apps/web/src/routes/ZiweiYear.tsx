@@ -100,9 +100,9 @@ export default function ZiweiYear() {
         <p className="eyebrow text-accent">{other ? `${t("app.chart.people_chart_title", { name: other.label })} · ` : ""}{t("app.chart.year_eyebrow")}</p>
         <h1 className="m-0 font-display text-4xl font-light">{t("app.chart.year_title", { year: label(year) })}</h1>
       </div>
-      <div role="group" aria-label={t("app.chart.year_pick")} className="flex gap-2">
+      <div role="group" aria-label={t("app.chart.year_pick")} className="word-row flex-none">
         {[current - 1, current, current + 1].map((n) => (
-          <button key={n} type="button" aria-pressed={n === year} onClick={() => (setPicked(n), setMonth(null))} className={`min-h-10 rounded-full border px-4 text-sm ${n === year ? "border-accent bg-accent/12 text-moon" : "border-nebula text-haze"}`}>
+          <button key={n} type="button" aria-pressed={n === year} onClick={() => (setPicked(n), setMonth(null))} className="word-tab">
             {label(n)}
           </button>
         ))}

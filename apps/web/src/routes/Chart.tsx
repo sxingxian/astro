@@ -1,11 +1,12 @@
 import { formatDate } from "@astro/copy/dates";
-import { ziweiLibrary } from "@astro/meanings/ziwei";
+import { palaceText, ziweiLibrary } from "@astro/meanings/ziwei";
 import { findPatterns, type StoredBirth, type ZiweiChart } from "@astro/ziwei";
 import { useMemo, useState } from "react";
 import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
 import { useSession, useTitle } from "../session";
+import { PageHead } from "../shell/PageHead";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
 import { chartFor, localToday, monthNow } from "../ziwei/compute";
@@ -38,13 +39,11 @@ function useMonth(chart: ZiweiChart | null, timeZone: string) {
   }, [chart, timeZone]);
 }
 
-function Header({ title, intro }: { title: string; intro?: string }) {
-  const { t } = useSession();
+function Header({ title, intro }: { title: string; intro: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="eyebrow text-accent">{t("app.chart.eyebrow")}</p>
-      <h1 className="m-0 font-display text-4xl font-light">{title}</h1>
-      {intro ? <p className="m-0 page-narrow text-sm leading-relaxed text-haze">{intro}</p> : null}
+      <PageHead title={title} />
+      <p className="m-0 page-narrow leading-relaxed text-haze">{intro}</p>
     </div>
   );
 }
@@ -209,25 +208,25 @@ function AccountChart() {
     );
   }
 
+  const palace = month && data.profile.chart.palaces.find((p) => p.branch === month.timing.month.branch)?.palace;
+  const lead = month && palace ? { label: t("app.chart.month_title", { palace: palaceText(ziweiLibrary(t.locale === "zh" ? "zh" : "en"), palace).name }), body: <MonthReading chart={data.profile.chart} month={month} save folded /> } : undefined;
   return (
     <div data-page className="flex flex-col gap-6">
-      <Header title={t("app.chart.title")} />
       {data.chartUpdated && !noteSeen ? (
         <div role="status" className="page-narrow flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="m-0 leading-relaxed">{t(data.chartUpdated.moved.length ? "app.chart.updated_moved" : "app.chart.updated_marks")}</p>
           <button type="button" className="btn-ghost shrink-0" onClick={() => setNoteSeen(true)}>{t("app.chart.updated_ok")}</button>
         </div>
       ) : null}
-      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} deeper={<GoDeeper />} />
-      <a href="/chart/year" className="page-narrow flex items-center justify-between gap-3 rounded-[18px] border border-nebula bg-ink p-4 text-moon no-underline">
-        <span className="flex flex-col gap-1">
-          <span className="text-[16px] font-semibold">{t("app.chart.year_open")}</span>
-          <span className="text-[13.5px] leading-relaxed text-haze">{t("app.chart.year_open_body")}</span>
+      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} deeper={<GoDeeper />} title={t("app.chart.title")} lead={lead} />
+      <a href="/chart/year" className="page-narrow line-row w-full border-y border-[rgb(206_222_255/0.14)] py-4">
+        <span className="flex flex-1 flex-col gap-1">
+          <span className="line-name">{t("app.chart.year_open")}</span>
+          <span className="text-[15px] leading-relaxed text-haze">{t("app.chart.year_open_body")}</span>
         </span>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-accent"><path d="m9 6 6 6-6 6" /></svg>
       </a>
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
-      {month ? <div className="page-narrow"><MonthReading chart={data.profile.chart} month={month} save /></div> : null}
       <ZiweiReadings />
       <KeptCharts />
       <Footer />

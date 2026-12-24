@@ -1,15 +1,12 @@
 import { useSession } from "../session";
 
-// Ported from apps/app/components/journal/JournalSwitch.tsx.
+/** Readings or Patterns, as plain words beside the Journal's title. */
 export function JournalSwitch({ current }: { current: "readings" | "patterns" }) {
   const { t } = useSession();
-  const item = (href: string, label: string, on: boolean) => (
-    <a href={href} aria-current={on ? "page" : undefined} className={`flex min-h-10 flex-1 items-center justify-center rounded-full text-sm no-underline ${on ? "bg-nebula font-semibold text-moon" : "text-haze"}`}>{label}</a>
-  );
   return (
-    <nav aria-label={t("app.journal.switch_label")} className="flex gap-1 rounded-full border border-accent/15 bg-ink p-1">
-      {item("/journal", t("app.journal.readings"), current === "readings")}
-      {item("/journal/patterns", t("app.journal.patterns"), current === "patterns")}
+    <nav aria-label={t("app.journal.switch_label")} className="flex">
+      <a href="/journal" aria-current={current === "readings" ? "page" : undefined} className="word-tab">{t("app.journal.readings")}</a>
+      <a href="/journal/patterns" aria-current={current === "patterns" ? "page" : undefined} className="word-tab">{t("app.journal.patterns")}</a>
     </nav>
   );
 }

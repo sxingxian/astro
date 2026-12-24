@@ -4,9 +4,9 @@ import { dataPath, skeletonFor } from "../src/screens";
 describe("dataPath", () => {
   it("gives the same data address each screen asks for", () => {
     expect(dataPath("/today")).toBe("/api/today");
-    expect(dataPath("/journal")).toBe("/api/journal?filter=all");
-    expect(dataPath("/journal?filter=three&cursor=a%2Fb")).toBe("/api/journal?filter=three&cursor=a%2Fb");
-    expect(dataPath("/journal?filter=nonsense")).toBe("/api/journal?filter=all");
+    expect(dataPath("/journal")).toBe("/api/journal?filter=all&month=now");
+    expect(dataPath("/journal?filter=oracle&month=2026-11&day=2026-11-03")).toBe("/api/journal?filter=oracle&month=2026-11");
+    expect(dataPath("/journal?filter=nonsense&month=x")).toBe("/api/journal?filter=all&month=now");
     expect(dataPath("/journal/patterns")).toBe("/api/patterns?range=30d");
     expect(dataPath("/journal/patterns?range=90d")).toBe("/api/patterns?range=90d");
     expect(dataPath("/account")).toBe("/api/account");

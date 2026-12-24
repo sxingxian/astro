@@ -46,9 +46,9 @@ export interface ZiweiJournalItem {
 
 type Row = { id: string; at: Date; local_day: string; kind: string; palace: string | null; scope: string | null; question: string | null; status: string | null };
 
-/** The query behind the Journal's Zi Wei items: saved entries and paid readings, newest first, after the cursor. */
-export function ziweiJournalQuery(db: AnyDb, userId: string, after: { at: Date; id: string } | null, limit: number) {
-  const cursor = after ? sql`where (x.at, x.id) < (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)` : sql``;
+/** The query behind the Journal's Zi Wei items: saved entries and paid readings, newest first, after the cursor or in one month. */
+export function ziweiJournalQuery(db: AnyDb, userId: string, after: { at: Date; id: string } | null, limit: number, month?: string) {
+  const cursor = month ? sql`where x.local_day like ${`${month}-%`}` : after ? sql`where (x.at, x.id) < (${after.at.toISOString()}::timestamptz, ${after.id}::uuid)` : sql``;
   return db.execute(sql`
     select * from (
       select e.id, e.created_at as at, e.local_day::text, e.kind, e.data->>'palace' as palace, null as scope, null as question, null as status
@@ -59,6 +59,14 @@ export function ziweiJournalQuery(db: AnyDb, userId: string, after: { at: Date; 
     ) x ${cursor}
     order by x.at desc, x.id desc
     limit ${limit + 1}`);
+}
+
+/** The months ("2026-12") with a Zi Wei item, for the calendar's arrows. */
+export function ziweiMonthsQuery(db: AnyDb, userId: string) {
+  return db.execute<{ month: string }>(sql`
+    select to_char(e.local_day, 'YYYY-MM') as month from ziwei_entry e where e.user_id = ${userId}
+    union
+    select to_char(p.local_day, 'YYYY-MM') from paid_reading p where p.user_id = ${userId} and p.service = 'ziwei' and p.status not in ('awaiting_payment', 'expired')`);
 }
 
 export function ziweiJournalShape(rows: Row[]): (ZiweiJournalItem & { at: Date })[] {

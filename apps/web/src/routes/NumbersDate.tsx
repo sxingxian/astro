@@ -6,7 +6,7 @@ import { localTimeZone } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, useData } from "../data";
 import { useSession, useTitle } from "../session";
-import { Disclaimer, EL_KEYS, Header, help, PickList, Segmented, type Pick } from "./Numbers";
+import { Disclaimer, EL_KEYS, Header, help, PickList, Words, type Pick } from "./Numbers";
 
 // Numbers for the date (board N9): from the date alone, the same for everyone; Daily pass only, today to 6 days ahead.
 
@@ -47,7 +47,7 @@ export default function NumbersDatePage() {
 
   return (
     <div data-page className="flex page-narrow flex-col gap-5">
-      <Header eyebrow={t("app.numbers.date_eyebrow")} title={t("app.numbers.date_title")} intro={t("app.numbers.date_intro")} />
+      <Header title={t("app.numbers.date_title")} intro={t("app.numbers.date_intro")} />
       {error?.status === 402 ? (
         <PassNeeded />
       ) : error ? (
@@ -96,7 +96,7 @@ export default function NumbersDatePage() {
                   <p className={help}>{t("app.numbers.date_number_line", { n: String(data.universalDay) })}</p>
                 </div>
               </section>
-              <Segmented label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
+              <Words label={t("app.numbers.format_label")} value={format} options={[["four", t("app.numbers.format_four")], ["sets", t("app.numbers.format_sets")]] as const} onChange={setFormat} />
               <PickList picks={picks} />
             </>
           )}

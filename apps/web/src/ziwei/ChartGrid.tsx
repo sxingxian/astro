@@ -3,6 +3,7 @@ import { BRANCHES, findPatterns, MUTAGEN_ZH, MUTAGENS, type Branch, type ChartPa
 import type { Timing } from "@astro/ziwei/engine";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "../session";
+import { PageHead } from "../shell/PageHead";
 import { FullReading } from "./FullReading";
 import { Patterns } from "./Patterns";
 
@@ -30,7 +31,7 @@ export function MutagenChip({ m, className = "", lang }: { m: Mutagen; className
   return <span aria-hidden="true" className={`inline-block rounded px-[3px] py-[2px] text-[10px] leading-none ${MUTAGEN_CHIP[m]} ${className}`}>{zh ? MUTAGEN_ZH[m] : MUTAGEN_LETTER[m]}</span>;
 }
 
-function Cell({ p, lib, N, selected, life, lit, mark, onPick }: { p: ChartPalace; lib: ZiweiLibrary; N: ZiweiNames; selected: boolean; life: boolean; lit: boolean; mark: string | null; onPick: () => void }) {
+function Cell({ p, lib, N, selected, month, lit, mark, onPick }: { p: ChartPalace; lib: ZiweiLibrary; N: ZiweiNames; selected: boolean; /** This month's palace: gold. */ month: boolean; lit: boolean; mark: string | null; onPick: () => void }) {
   const { t } = useSession();
   const name = palaceText(lib, p.palace).name;
   // 中文 shows the English palace name beside the Chinese; English shows English only.
@@ -44,10 +45,10 @@ function Cell({ p, lib, N, selected, life, lit, mark, onPick }: { p: ChartPalace
       aria-label={t("app.chart.palace_aria", { palace: name })}
       onClick={onPick}
       style={{ gridRow: r, gridColumn: c }}
-      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[10px] px-1.5 pb-1 pt-1.5 text-left text-moon lg:px-2.5 lg:pt-2 ${selected ? "border-[1.5px] border-accent bg-[#1A1F32]" : life ? "border border-gold/70 bg-[#0B1020]" : "border border-nebula bg-[#0B1020]"}${lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : ""}`}
+      className={`flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-[10px] px-1.5 pb-1 pt-1.5 text-left text-moon lg:px-2.5 lg:pt-2 border ${selected ? "border-moon" : month ? "border-gold" : "border-[rgb(206_222_255/0.16)]"} ${month ? "bg-[#1C160B]" : selected ? "bg-[#1A1F32]" : "bg-[#0A0C16]"}${lit ? " shadow-[0_0_0_2px_var(--color-ok)]" : ""}`}
     >
       <span className="flex items-baseline justify-between gap-0.5">
-        <span className="truncate font-mono text-[8.5px] uppercase text-haze lg:text-[11px] lg:tracking-[0.06em]">{name}</span>
+        <span className="truncate text-[11px] text-haze lg:text-[13px]">{name}</span>
         {other ? <span className="flex-none text-[10px] text-muted lg:text-[11px]">{other}</span> : null}
       </span>
       <span className="flex flex-1 flex-col gap-px">
@@ -65,7 +66,7 @@ function Cell({ p, lib, N, selected, life, lit, mark, onPick }: { p: ChartPalace
           <span className="min-w-0 truncate">{N.lang === "zh" ? N.stemBranch(p.stem, p.branch) : <><span className="lg:hidden">{N.branch(p.branch)}</span><span className="hidden lg:inline">{N.stemBranch(p.stem, p.branch)}</span></>}</span>
           {p.body ? <span className="flex-none text-gold">{N.lang === "zh" ? "身" : t("app.chart.body_mark")}</span> : null}
         </span>
-        {mark ? <span className="rounded bg-accent px-[3px] py-px font-mono text-[8.5px] uppercase text-night lg:text-[10px]">{mark}</span> : null}
+        {mark ? <span className={`flex-none text-[10.5px] lg:text-[12px] ${month ? "text-gold" : "text-moon"}`}>{mark}</span> : null}
       </span>
     </button>
   );
@@ -100,8 +101,6 @@ const keepView = (v: View) => {
 
 // The detailed chart recasts the chart with the engine, so it loads only when someone picks it.
 const DetailView = lazy(() => import("./DetailGrid"));
-
-const pill = (on: boolean) => `min-h-8 rounded-full px-2.5 ${on ? "border border-accent bg-ink text-moon" : "border border-nebula bg-transparent text-haze"}`;
 
 /** The selected palace in words: its name, stars and meanings, and the timing that runs through it. */
 export function PalaceWords({ chart, p, lib, lang, now }: { chart: ZiweiChart; p: ChartPalace; lib: ZiweiLibrary; lang: Lang; now: ChartNow | null }) {
@@ -183,7 +182,13 @@ export const MutagenLegend = ({ lib, lang }: { lib: ZiweiLibrary; lang?: Lang })
  * Z2 / Z4 / E1: the twelve palaces on the classic square, the centre, the legend and the selected palace in words,
  * as the simple chart or (when picked, remembered on this device) the detailed one.
  */
-export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: ZiweiChart; now: ChartNow | null; owner?: ChartOwner; deeper?: ReactNode }) {
+export function ChartGrid({ chart: given, now, owner, deeper = null, title, lead }: {
+  chart: ZiweiChart; now: ChartNow | null; owner?: ChartOwner; deeper?: ReactNode;
+  /** The screen's name, beside the Simple and Detailed words. */
+  title?: string;
+  /** What stands beside the simple chart until a palace is tapped (this month's reading), and the words that bring it back. */
+  lead?: { label: string; body: ReactNode };
+}) {
   const { t } = useSession();
   // A chart saved or sealed under older rules (e.g. an earlier reading request on the Desk) shown under today's.
   const chart = useMemo(() => withReference(given), [given]);
@@ -191,7 +196,8 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
   const [view, setView] = useState<View>(readView);
   const lib = ziweiLibrary(lang);
   const N = zwNames(lib, lang);
-  const [pick, setPick] = useState<Branch>(chart.lifeBranch);
+  const [picked, setPick] = useState<Branch | null>(lead ? null : chart.lifeBranch);
+  const pick = picked ?? chart.lifeBranch;
   const at = (b: Branch) => chart.palaces[BRANCHES.indexOf(b)]!;
   const marks = useMarks(now);
   const sel = at(pick);
@@ -212,18 +218,22 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
     keepView(v);
   };
 
-  const controls = (
-    <div className="flex items-center justify-between gap-2">
-      <div role="group" aria-label={t("app.chart.view_label")} className="flex gap-1 text-xs">
-        {(["simple", "detailed"] as const).map((v) => (
-          <button key={v} type="button" aria-pressed={view === v} onClick={() => choose(v)} className={pill(view === v)}>
-            {t(`app.chart.view_${v}`)}
-          </button>
-        ))}
-      </div>
-      <div role="group" aria-label={t("app.chart.lang_label")} className="flex gap-1 text-xs">
+  const views = (
+    <div role="group" aria-label={t("app.chart.view_label")} className={`flex ${title ? "" : "-mx-3"}`}>
+      {(["simple", "detailed"] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} onClick={() => choose(v)} className="word-tab">
+          {t(`app.chart.view_${v}`)}
+        </button>
+      ))}
+    </div>
+  );
+  const controls = title ? <PageHead title={title}>{views}</PageHead> : views;
+  const legend = (
+    <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <MutagenLegend lib={lib} lang={lang} />
+      <div role="group" aria-label={t("app.chart.lang_label")} className="-mr-3 ml-auto flex">
         {(["en", "zh"] as const).map((l) => (
-          <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className={pill(lang === l)}>
+          <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className="word-tab text-[14px]">
             {l === "en" ? "EN" : "中文"}
           </button>
         ))}
@@ -232,14 +242,15 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
   );
   const words = <PalaceWords chart={chart} p={sel} lib={lib} lang={lang} now={now} />;
 
+  // Phones: the chart, what it says, then the rest. Desktop: what it says stands beside the chart and stays in view.
   const simple = (note: ReactNode = null) => (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div className="zw-page">
       <div className="flex flex-col gap-3">
         {controls}
         {note}
-        <div data-zw-grid className="chart-type grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
+        <div data-zw-grid className="chart-type grid grid-cols-4 grid-rows-[repeat(4,104px)] gap-1 max-lg:-mx-2 lg:grid-rows-[repeat(4,144px)] lg:gap-1.5">
           {chart.palaces.map((p) => (
-            <Cell key={p.branch} p={p} lib={lib} N={N} selected={p.branch === pick} life={p.branch === chart.lifeBranch} lit={litSet.has(p.branch)} mark={marks[p.branch] ? `${marks[p.branch]![0]}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
+            <Cell key={p.branch} p={p} lib={lib} N={N} selected={p.branch === (lead ? picked : pick)} month={p.branch === now?.month?.branch} lit={litSet.has(p.branch)} mark={marks[p.branch] ? `${marks[p.branch]!.at(-1)}${marks[p.branch]!.length > 1 ? ` +${marks[p.branch]!.length - 1}` : ""}` : null} onPick={() => setPick(p.branch)} />
           ))}
           <div className="as-before col-[2/4] row-[2/4] flex flex-col justify-center gap-1.5 rounded-xl border border-gold/45 bg-[#0B1020] p-2.5 text-center">
             <span className={`text-gold ${lang === "zh" ? "text-xl tracking-[0.08em]" : "text-[15px] leading-snug lg:text-lg"}`}>{lang === "zh" ? "命" : N.palace("life")} · {lifeStars || "—"}</span>
@@ -252,20 +263,26 @@ export function ChartGrid({ chart: given, now, owner, deeper = null }: { chart: 
             <span className="text-[11.5px] leading-snug text-moon">{t("app.chart.year_hour", { year: N.stemBranch(chart.yearStem, chart.yearBranch), hour: N.branch(BRANCHES[chart.hour % 12]!) })}</span>
           </div>
         </div>
-        <MutagenLegend lib={lib} lang={lang} />
-        {patterns}
+        {legend}
       </div>
-
-      <section aria-live="polite" className="flex flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:sticky lg:top-10 lg:p-5">
-        {words}
+      <section aria-live="polite" className="zw-words">
+        {lead ? <div hidden={picked !== null}>{lead.body}</div> : null}
+        {lead && picked === null ? null : (
+          <div className="flex flex-col gap-2.5">
+            {words}
+            {lead ? <button type="button" onClick={() => setPick(null)} className="-ml-3 self-start word-tab underline">{lead.label}</button> : null}
+          </div>
+        )}
       </section>
+      <div className="zw-rest">{patterns}</div>
     </div>
   );
 
   if (view === "simple") return simple();
   return (
     <Suspense fallback={simple()}>
-      <DetailView chart={chart} now={now} owner={owner ?? null} lang={lang} pick={pick} onPick={setPick} marks={marks} lit={litSet} patterns={patterns} controls={controls} words={words} simple={simple} />
+      <DetailView chart={chart} now={now} owner={owner ?? null} lang={lang} pick={pick} onPick={setPick} marks={marks} lit={litSet} patterns={patterns} controls={controls} legend={legend} words={words} simple={simple} />
+      {lead ? <div className="page-narrow">{lead.body}</div> : null}
     </Suspense>
   );
 }

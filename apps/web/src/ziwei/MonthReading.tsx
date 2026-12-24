@@ -13,7 +13,7 @@ const MONTH_ZH = ["正月", "二月", "三月", "四月", "五月", "六月", "�
 
 /** Z3: this lunar month's palace, then Focus, Help (the month's 化禄) and Watch (its 化忌). Text from the library only. */
 /** `share`: off for a chart kept for someone else (Part 6): their month isn't the person's to share. */
-export function MonthReading({ chart, month, save = false, share: canShare = true }: { chart: ZiweiChart; month: { timing: Timing; from: string; to: string }; save?: boolean; share?: boolean }) {
+export function MonthReading({ chart, month, save = false, share: canShare = true, folded = false }: { chart: ZiweiChart; month: { timing: Timing; from: string; to: string }; save?: boolean; share?: boolean; /** Beside the chart: on phones, what helps and what to watch open with a tap. */ folded?: boolean }) {
   const { t } = useSession();
   const locale = t.locale === "zh" ? "zh" : "en";
   const lib = ziweiLibrary(locale);
@@ -89,22 +89,19 @@ export function MonthReading({ chart, month, save = false, share: canShare = tru
 
   return (
     <section aria-labelledby="zw-month" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="eyebrow text-accent">{t("app.chart.month_eyebrow")}</p>
-        <h2 id="zw-month" className="m-0 font-display text-[26px] font-light">{t("app.chart.month_title", { palace })}</h2>
-        <span className="text-[13.5px] text-haze">{dates}</span>
+      <div className="flex flex-col gap-1">
+        <h2 id="zw-month" className="m-0 font-display text-[30px] font-light leading-tight">{t("app.chart.month_title", { palace })}</h2>
+        <span className="text-[15px] text-haze">{dates}</span>
       </div>
-      <div className="flex items-center gap-3.5 rounded-[18px] border border-gold/45 bg-[#0B1020] p-3.5">
-        <div aria-hidden="true" className="flex h-[104px] w-[84px] flex-none flex-col justify-between rounded-[10px] border-[1.5px] border-accent bg-[#1A1F32] p-1.5">
-          <span className="truncate font-mono text-[9px] uppercase tracking-[0.06em] text-haze">{palace}</span>
-          <span className="text-[11px] leading-tight text-moon">{p.main.map((s) => N.star(s.star)).join(locale === "zh" ? " " : " · ") || t("app.chart.empty")}</span>
-          <span className="text-[10px] text-muted">{N.stemBranch(p.stem, p.branch)}</span>
+      <p className="m-0 text-[17px] leading-relaxed">{r.focus}</p>
+      <details className="fold" open={!folded || window.matchMedia("(min-width: 1024px)").matches}>
+        <summary>{t("app.chart.month_more")}</summary>
+        <div className="flex flex-col gap-4 pt-2">
+          <p className="m-0 text-[15px] leading-relaxed text-haze">{r.stars}</p>
+          {r.help ? part(t("app.chart.help"), r.help.text, "lu", r.help) : null}
+          {r.watch ? part(t("app.chart.watch"), r.watch.text, "ji", r.watch) : null}
         </div>
-        <p className="m-0 text-sm leading-relaxed">{r.stars}</p>
-      </div>
-      {part(t("app.chart.focus"), r.focus)}
-      {r.help ? part(t("app.chart.help"), r.help.text, "lu", r.help) : null}
-      {r.watch ? part(t("app.chart.watch"), r.watch.text, "ji", r.watch) : null}
+      </details>
       {canShare ? <ShareButton
         input={share}
         day={`${lunar.year}-${String(lunar.month).padStart(2, "0")}`}

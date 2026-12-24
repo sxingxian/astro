@@ -6,7 +6,7 @@ import {
 import { chartDetail, chartLayers, luckPeriods, type ChartDetail, type ChartLayer, type LuckPeriods, type PalaceDetail } from "@astro/ziwei/engine";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useSession } from "../session";
-import { MutagenChip, MutagenLegend, SPOT, type ChartNow, type ChartOwner, type Lang } from "./ChartGrid";
+import { MutagenChip, SPOT, type ChartNow, type ChartOwner, type Lang } from "./ChartGrid";
 
 /**
  * E1: the detailed chart (plan claude/zi-wei-detailed-chart-plan.md, board E1/E5). The engine recasts the saved chart
@@ -462,10 +462,11 @@ export default function DetailView(props: {
   lit: ReadonlySet<Branch>;
   patterns: ReactNode;
   controls: ReactNode;
+  legend: ReactNode;
   words: ReactNode;
   simple: (note?: ReactNode) => ReactNode;
 }) {
-  const { chart, now, owner, lang, pick, onPick, marks, lit, patterns, controls, words, simple } = props;
+  const { chart, now, owner, lang, pick, onPick, marks, lit, patterns, controls, legend, words, simple } = props;
   const { t } = useSession();
   const d = useMemo(() => chartDetail(chart), [chart]);
   const [when, setWhen] = useState<When>({ decade: null, year: null });
@@ -507,12 +508,12 @@ export default function DetailView(props: {
     fly: flown
   });
   return (
-    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(300px,340px)] xl:items-start xl:gap-8">
+    <div className="zw-page zw-detail">
       <div className="flex max-w-[792px] flex-col gap-3">
         {controls}
-        <div role="group" aria-label={t("app.chart.lens_label")} className="grid grid-cols-3 gap-0.5 rounded-full border border-nebula bg-ink p-[3px]">
+        <div role="group" aria-label={t("app.chart.lens_label")} className="-mx-3 flex">
           {LENSES.map((l) => (
-            <button key={l} type="button" aria-pressed={lens === l} onClick={() => setLens(l)} className={`min-h-10 rounded-full text-[13.5px] font-medium ${lens === l ? "bg-moon text-night" : "text-moon"}`}>
+            <button key={l} type="button" aria-pressed={lens === l} onClick={() => setLens(l)} className="word-tab">
               {t(`app.chart.lens_${l}`)}
             </button>
           ))}
@@ -527,17 +528,17 @@ export default function DetailView(props: {
           </div>
           <Overlay pick={pick} lens={lens} arrows={arrows} size={size} />
         </div>
-        <MutagenLegend lib={lib} lang={lang} />
+        {legend}
         {lens === "trines" ? null : <p className="m-0 text-[12px] leading-relaxed text-haze">{t(lens === "four" ? "app.chart.lens_key_four" : "app.chart.lens_key_flying")}</p>}
         <LayerKey layers={layers} N={N} />
         <Timeline chart={chart} now={now} when={when} N={N} onWhen={(w, b) => { setWhen(w); if (b) onPick(b); }} />
         {luck ? <Luck luck={luck} day={d.pillars[2]!} nowYear={now?.lunar ? now.lunar.year : null} lib={lib} N={N} /> : null}
-        {patterns}
       </div>
-      <section aria-live="polite" className="flex max-w-[792px] flex-col gap-2.5 rounded-[18px] border border-nebula bg-ink p-4 lg:p-5 xl:sticky xl:top-10">
+      <section aria-live="polite" className="zw-words flex max-w-[792px] flex-col gap-2.5">
         {words}
         <DetailWords chart={chart} p={sel} d={d.palaces[i]!} lib={lib} N={N} layers={layers} when={when} lens={lens} />
       </section>
+      <div className="zw-rest max-w-[792px]">{patterns}</div>
     </div>
   );
 }

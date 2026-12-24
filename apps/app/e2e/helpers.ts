@@ -100,7 +100,7 @@ export async function problems(page: Page, width: number): Promise<string[]> {
     if (!main) return [...out, "no main"];
     const shown = (el: Element) => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && el.checkVisibility(); // the last: not inside a closed fold
     };
     // An open modal makes the page behind it inert, so check only inside the modal.
     const scope = main.querySelector("dialog[open]") ?? main;

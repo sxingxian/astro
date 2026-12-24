@@ -14,7 +14,7 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 ## Stages
 1. **Look, world, menu and Today.**
 2. **Picking and reading** (below).
-3. Chart, Numbers, Journal and Ask layouts, and what's left.
+3. **Chart, Numbers, Journal and Ask**, and the readings that were left (below).
 
 ## Picking (stage 2)
 - One screen for every draw: `apps/web/src/draw/Picker.tsx`. The fan stands on the world's edge; a tapped card flies to its place and turns over (`PickedCard.tsx`, GSAP). A picked card is final.
@@ -26,4 +26,11 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 - One card (`CardOpening.tsx`): the card large before the whole world, its name very large.
 - Three pairs and Oracle three (`Wheel.tsx`): one stands on the horizon, the others wait at its sides. The wheel and the world turn together, by tab, swipe, side tap or arrow keys.
 - Cards are already face up: the old full-screen reveal and Skip are gone.
-- Seasonal and larger spreads keep their layout for now.
+- Seasonal and larger spreads use the same wheel, one card at each place, starting at the first (stage 3).
+
+## The other pages (stage 3)
+- A menu page starts with `PageHead`: its name, large and light, and a choice of plain words at the right. Lists stand on open space with a thin line between rows (`.line-list`); boxes are kept for forms and panels of detail. Forms keep their pill switches.
+- **Chart:** the middle is untouched. This month's palace is gold, a tapped one has a white edge. Beside the simple chart (under it on phones) stands this month's reading until a palace is tapped; "Your month" brings it back.
+- **Numbers:** the number of the day stands inside the world (`DayOrb`); with a Daily pass a small one stands beside the top 5. The fixed line about draws stays.
+- **Journal:** a month at a time (`journal/Calendar.tsx`). `GET /api/journal?month=now|YYYY-MM&filter=` gives the whole month (up to 300 from each source), where the person is, and the months that have something, for the arrows. The chosen day is in the address, so Back returns to it. The old paged list still answers without `month`, for apps opened before the update.
+- **Ask:** the question first, then who reads (with the price), then the spread. Nothing about paying changed.

@@ -51,10 +51,42 @@ export function decodeCursor(cursor?: string): { at: Date; id: string } | null {
   return Number.isNaN(at.getTime()) || !id || !/^[0-9a-f-]{36}$/i.test(id) ? null : { at, id };
 }
 
+/** A calendar month, "2026-12". */
+export const isMonth = (m: string | undefined): m is string => /^(20|21)\d{2}-(0[1-9]|1[0-2])$/.test(m ?? "");
+/** The most one month's calendar lists, from each source. */
+export const MONTH_LIMIT = 300;
+
 type ListDeck = { order: string[]; orientations: string[]; picks: number[] | null };
 
+/** The finished readings a Journal filter shows. */
+function filterWhere(userId: string, filter: Exclude<JournalFilter, "ziwei"> | "none") {
+  const s = schema.drawSession;
+  return and(
+    eq(s.userId, userId),
+    eq(s.status, "complete"),
+    isNotNull(s.completedAt),
+    filter === "all"
+      ? undefined
+      : filter === "none"
+        ? sql`false`
+        : filter === "own"
+          ? eq(s.kind, "own")
+          : filter === "paid"
+            ? or(eq(s.kind, "paid"), and(inArray(s.kind, ["own", "season"]), sql`exists (select 1 from paid_reading p where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired'))`))
+            : filter === "oracle"
+              ? sql`${s.spread} like 'oracle%'`
+              : eq(s.spread, filter)
+  );
+}
+
+/** The months ("2026-12") with something a filter shows, for the calendar's arrows. */
+export function journalMonthsQuery(db: AnyDb, userId: string, filter: Exclude<JournalFilter, "ziwei"> | "none") {
+  const month = sql<string>`to_char(${schema.drawSession.localDay}, 'YYYY-MM')`;
+  return db.selectDistinct({ month }).from(schema.drawSession).where(filterWhere(userId, filter));
+}
+
 /** The query behind `listReadings` (each reading with its first-stage deck, in one round trip), for batching. */
-export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", cursor, limit = 20 }: { filter?: Exclude<JournalFilter, "ziwei"> | "none"; cursor?: string; limit?: number }) {
+export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", cursor, limit = 20, month }: { filter?: Exclude<JournalFilter, "ziwei"> | "none"; cursor?: string; limit?: number; month?: string }) {
   const s = schema.drawSession;
   const after = decodeCursor(cursor);
   return db
@@ -91,20 +123,8 @@ export function listReadingsQuery(db: AnyDb, userId: string, { filter = "all", c
     .leftJoin(schema.paidReading, and(eq(schema.paidReading.drawSessionId, s.id), eq(s.kind, "paid")))
     .where(
       and(
-        eq(s.userId, userId),
-        eq(s.status, "complete"),
-        isNotNull(s.completedAt),
-        filter === "all"
-          ? undefined
-          : filter === "none"
-            ? sql`false`
-          : filter === "own"
-            ? eq(s.kind, "own")
-            : filter === "paid"
-              ? or(eq(s.kind, "paid"), and(inArray(s.kind, ["own", "season"]), sql`exists (select 1 from paid_reading p where p.draw_session_id = ${s.id} and p.status not in ('awaiting_payment', 'expired'))`))
-              : filter === "oracle"
-                ? sql`${s.spread} like 'oracle%'`
-                : eq(s.spread, filter),
+        filterWhere(userId, filter),
+        month ? sql`${s.localDay} >= ${`${month}-01`}::date and ${s.localDay} < ${`${month}-01`}::date + interval '1 month'` : undefined,
         after ? or(lt(s.completedAt, after.at), and(eq(s.completedAt, after.at), lt(s.id, after.id))) : undefined
       )
     )
