@@ -120,14 +120,15 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
     setFailed(false);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const before = slots;
-    setSlots([...before, { position, from: calm ? null : from, card: null, up: false }]);
+    // Added to the cards as they are now, not as last drawn: an earlier card may have finished turning since.
+    setSlots((s) => [...s, { position, from: calm ? null : from, card: null, up: false }]);
     const r = await pick([...before.map((s) => s.position), position]);
     saving.current = false;
     // Another tab picked first: show what it picked.
     if (r === "stale") return window.location.reload();
     const card = r?.[before.length];
     if (!card) {
-      setSlots(before); // the card goes back to the deck
+      setSlots((s) => s.filter((x) => x.position !== position)); // the card goes back to the deck
       return setFailed(true);
     }
     setSlots((s) => s.map((x, i) => (i === before.length ? { ...x, card } : x)));
