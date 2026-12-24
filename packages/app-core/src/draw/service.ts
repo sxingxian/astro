@@ -130,14 +130,15 @@ const ownerFilter = (actor: Actor) =>
       ? eq(schema.drawSession.partnerSubject, actor.subject)
       : eq(schema.drawSession.guestHash, actor.guestHash);
 
-function deckView(d: DeckRow): DeckView {
+/** `upright`: the person reads every card upright (their setting), so a reversed card is shown to them upright. */
+function deckView(d: DeckRow, upright = false): DeckView {
   const picks = d.picks ?? [];
   return {
     stage: d.stage,
     size: d.order.length,
     fingerprint: d.fingerprint,
     picks,
-    cards: picks.map((p) => ({ position: p, cardId: d.order[p] as string, orientation: d.orientations[p] as Orientation }))
+    cards: picks.map((p) => ({ position: p, cardId: d.order[p] as string, orientation: upright ? "upright" : (d.orientations[p] as Orientation) }))
   };
 }
 
@@ -160,8 +161,8 @@ const toDecks = (rows: DeckJson[]): DeckRow[] =>
 const uprightJson = sql<boolean | null>`(select not u.read_reversed from "user" u where u.id = ${schema.drawSession.userId})`;
 export const withDecks = { ...getTableColumns(schema.drawSession), decks: decksJson, guidance: guidanceJsonSql, upright: uprightJson };
 
-function startResult(s: SessionRow, decks: DeckRow[], guidance: GuidanceJson | null = null): StartResult {
-  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map(deckView), guidance: guidanceView(guidance), focus: s.focus ?? null };
+function startResult(s: SessionRow, decks: DeckRow[], guidance: GuidanceJson | null = null, upright?: boolean | null): StartResult {
+  return { sessionId: s.id, spread: s.spread, season: s.season, status: s.status, timeZone: s.timeZone, deck: s.deck, decks: decks.map((d) => deckView(d, upright === true)), guidance: guidanceView(guidance), focus: s.focus ?? null };
 }
 
 /** A spread's freshly shuffled, sealed decks (one per stage) from this deck's cards, ready to save. */
@@ -178,10 +179,10 @@ export function findTodayQuery(db: AnyDb, actor: Actor, spread: Spread) {
 }
 
 /** Today's reading from `findTodayQuery`'s rows: the latest one, if it still counts as today in its own timezone. */
-export function findTodayShape(rows: (SessionRow & { decks: DeckJson[]; guidance?: GuidanceJson | null })[], now: Date = new Date()): StartResult | null {
+export function findTodayShape(rows: (SessionRow & { decks: DeckJson[]; guidance?: GuidanceJson | null; upright?: boolean | null })[], now: Date = new Date()): StartResult | null {
   const latest = rows[0];
   if (!latest || localDay(now, latest.timeZone) !== latest.localDay) return null;
-  return startResult(latest, toDecks(latest.decks), latest.guidance ?? null);
+  return startResult(latest, toDecks(latest.decks), latest.guidance ?? null, latest.upright);
 }
 
 /** Today's reading for this spread if one exists, without creating anything. One query. */
@@ -284,7 +285,9 @@ export async function startDraw(db: AnyDb, actor: Actor, spread: Spread, now: Da
       )
     );
     const r = (typeof row?.r === "string" ? JSON.parse(row.r) : row?.r) as { session: SessionJson; decks: DeckJson[]; guidance?: GuidanceJson | null };
-    return finish(sessionOf(r.session), toDecks(r.decks), r.guidance ?? null);
+    const started = finish(sessionOf(r.session), toDecks(r.decks), r.guidance ?? null);
+    // Coming back to a half-picked draw: read it as the person sees it, with their upright setting.
+    return actor.kind === "user" && started.decks.some((d) => d.cards.length) ? await getReading(db, actor, started.sessionId) : started;
   } catch (e) {
     if (e instanceof DrawError) throw e;
     const code = pgCode(e);
@@ -333,10 +336,17 @@ export async function forgetPartnerPerson(db: AnyDb, subject: string): Promise<n
   return rows.length;
 }
 
-const sameList = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+/** True when `list` begins with `start`, in order. */
+const beginsWith = (list: number[], start: number[]) => start.length <= list.length && start.every((v, i) => v === list[i]);
+const pgInts = (list: number[]) => `{${list.join(",")}}`;
 
-/** Reveals the cards at the chosen positions. Repeating the same pick returns the same cards. Two database requests. */
-export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: Stage, positions: number[], now: Date = new Date()): Promise<{ cards: DrawnCard[]; status: "picking" | "complete" }> {
+/**
+ * Reveals the cards at the chosen positions, once they are saved. A stage is sent whole, or with `partial` a card at a
+ * time: each request repeats the places already picked and adds to them. Saved places never change, so a card that has
+ * been seen can't be swapped, and nothing but the saved cards is ever returned. Repeating a pick returns the same cards.
+ * Two database requests.
+ */
+export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: Stage, positions: number[], now: Date = new Date(), partial = false): Promise<{ cards: DrawnCard[]; status: "picking" | "complete" }> {
   // The reading and its decks in one query.
   const [session] = await getReadingQuery(db, actor, sessionId);
   if (!session || session.status === "deleted") throw new DrawError("not_found");
@@ -352,15 +362,15 @@ export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: St
   const deck = decks.find((d) => d.stage === stage);
   if (!deck) throw new DrawError("not_found");
   const previous = stageIndex > 0 ? decks.find((d) => d.stage === plan[stageIndex - 1]!.stage) : undefined;
-  if (previous && (previous.picks ?? []).length === 0) throw new DrawError("wrong_stage");
+  if (previous && (previous.picks ?? []).length < plan[stageIndex - 1]!.count) throw new DrawError("wrong_stage");
 
   const valid =
-    positions.length === spec.count &&
+    (partial ? positions.length >= 1 && positions.length <= spec.count : positions.length === spec.count) &&
     positions.every((p) => Number.isInteger(p) && p >= 0 && p < deck.order.length) &&
     new Set(positions).size === positions.length;
   if (!valid) throw new DrawError("bad_positions");
 
-  const isLast = stageIndex === plan.length - 1;
+  const isLast = stageIndex === plan.length - 1 && positions.length === spec.count;
   // Completes the reading only if these picks are the ones stored for its last stage.
   const complete = () =>
     db
@@ -370,31 +380,32 @@ export async function pick(db: AnyDb, actor: Actor, sessionId: string, stage: St
         and(
           eq(schema.drawSession.id, session.id),
           eq(schema.drawSession.status, "picking"),
-          sql`exists (select 1 from draw_deck where session_id = ${session.id} and stage = ${stage} and picks = ${`{${positions.join(",")}}`}::integer[])`
+          sql`exists (select 1 from draw_deck where session_id = ${session.id} and stage = ${stage} and picks = ${pgInts(positions)}::integer[])`
         )
       )
       .returning({ id: schema.drawSession.id });
 
   let current = deck;
   let status = session.status;
-  if ((deck.picks ?? []).length === 0) {
+  const before = deck.picks ?? [];
+  if (before.length < positions.length && beginsWith(positions, before)) {
     const save = db
       .update(schema.drawDeck)
       .set({ picks: positions })
-      .where(and(eq(schema.drawDeck.sessionId, session.id), eq(schema.drawDeck.stage, stage), sql`cardinality(${schema.drawDeck.picks}) = 0`))
+      .where(and(eq(schema.drawDeck.sessionId, session.id), eq(schema.drawDeck.stage, stage), sql`${schema.drawDeck.picks} = ${pgInts(before)}::integer[]`))
       .returning();
     // Saving the picks and completing the reading: one request, in order.
     const [saved, completed] = isLast && status === "picking" ? await runInOrder(db, [save, complete()] as const) : [await save, []];
     if (completed.length) status = "complete";
     current = saved[0] ?? (await decksFor(db, session.id)).find((d) => d.stage === stage) ?? deck;
   }
-  if (!sameList(current.picks ?? [], positions)) throw new DrawError("stage_done");
+  if (!beginsWith(current.picks ?? [], positions)) throw new DrawError("stage_done");
   // Someone else saved the same picks first: make sure the reading is complete.
   if (isLast && status === "picking") {
     await complete();
     status = "complete";
   }
-  return { cards: deckView(current).cards, status };
+  return { cards: deckView(current, session.upright === true).cards, status };
 }
 
 /** A reading as its owner may see it. Orders, orientations and salts appear only once it is complete. */
@@ -409,11 +420,9 @@ export function getReadingShape(rows: (SessionRow & { decks: DeckJson[]; guidanc
   const s = rows[0];
   if (!s || s.status === "deleted") throw new DrawError("not_found");
   const decks = toDecks(s.decks);
-  const started = startResult(s, decks, s.guidance ?? null);
   // Read upright: the cards show and read upright; `reveal` keeps the sealed orientations, so Verify still checks them.
-  const shown = s.upright ? { ...started, decks: started.decks.map((d) => ({ ...d, cards: d.cards.map((c) => ({ ...c, orientation: "upright" as const })) })) } : started;
   const base: Reading = {
-    ...shown,
+    ...startResult(s, decks, s.guidance ?? null, s.upright),
     localDay: s.localDay,
     private: s.private,
     kind: s.kind,
@@ -461,7 +470,7 @@ export async function startSeason(db: AnyDb, actor: { userId: string; timeZone: 
   if (!row) throw new DrawError("not_found");
   if (row.status === "deleted") throw new DrawError("daily_limit", { deleted: true });
   if (row.status === "complete") throw new DrawError("daily_limit", { sessionId: row.id });
-  return startResult(row, toDecks(row.decks), row.guidance ?? null);
+  return startResult(row, toDecks(row.decks), row.guidance ?? null, row.upright);
 }
 
 /**

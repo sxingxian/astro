@@ -1,6 +1,6 @@
 import { oracleName } from "@astro/cards";
 import { expect } from "@playwright/test";
-import { pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Guidance card, Part A (spec 2026-12-09, boards G1–G3, G7, G8, G10): the Today choice, the order of the draw, the
 // reading, Journal, Verify and a typed card from the person's own oracle deck.
@@ -38,7 +38,7 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
   await expect(page.getByRole("heading", { name: "Draw your guidance card" })).toBeVisible();
   await expect(page.locator(".fan-card .oracle-back").first()).toBeAttached();
   await pickCard(page, 7, 52);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page.getByText("Theme · Guidance card")).toBeVisible();
   // The label shows before the turn too, so wait for the turned card's link before reading its name.
   await expect(page.getByRole("link", { name: "Draw your tarot cards" })).toBeVisible();
@@ -47,7 +47,7 @@ test("Theme: the guidance card is drawn first, then today's card; both show on t
 
   await expect(page).toHaveURL(/\/draw\/one$/);
   await pickCard(page, 3, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
   const block = page.getByTestId("guidance");
@@ -77,14 +77,14 @@ test("Both: a Theme card first, today's card, then an Advice card from the same 
   await expect(page).toHaveURL(/\/guidance\/[0-9a-f-]{36}$/);
   await expect(page.getByText("Theme · Guidance card")).toBeVisible();
   await pickCard(page, 7, 52);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page.getByRole("link", { name: "Draw your tarot cards" })).toBeVisible();
   const theme = (await page.locator("h1").innerText()).trim();
   await page.getByRole("link", { name: "Draw your tarot cards" }).click();
 
   await expect(page).toHaveURL(/\/draw\/one$/);
   await pickCard(page, 3, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/guidance\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
   await expect(page.getByText("Advice · Guidance card")).toBeVisible();
@@ -95,7 +95,7 @@ test("Both: a Theme card first, today's card, then an Advice card from the same 
   await page.keyboard.press("Enter");
   await expect(taken).toHaveAttribute("aria-pressed", "false");
   await pickCard(page, 9, 52);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page.getByRole("link", { name: "See your reading" })).toBeVisible();
   const advice = (await page.locator("h1").innerText()).trim();
   expect(advice).not.toBe(theme);
@@ -127,7 +127,7 @@ test("Advice: today's card first, then the guidance card; leaving early keeps it
   await expect(page.getByRole("radiogroup", { name: "Guidance card role" })).toBeVisible();
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await pickCard(page, 5, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/guidance\//);
   const sid = page.url().split("/").pop()!;
 
@@ -136,7 +136,7 @@ test("Advice: today's card first, then the guidance card; leaving early keeps it
   await expect(page.getByTestId("guidance")).toContainText("Your guidance card is waiting.");
   await page.getByRole("link", { name: "Draw your guidance card" }).click();
   await pickCard(page, 40, 52);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page.getByText("Advice · Guidance card")).toBeVisible();
   await page.getByRole("link", { name: "See your reading" }).click();
   await expect(page.getByTestId("guidance")).toContainText("Advice · Guidance card");
@@ -188,7 +188,7 @@ test("Tarot after opening a Theme draw: continuing goes straight to the tarot, w
   await page.getByRole("link", { name: "Continue your reading" }).first().click();
   await expect(page).toHaveURL(/\/draw\/one$/);
   await pickCard(page, 3, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId("guidance")).toHaveCount(0);
 });

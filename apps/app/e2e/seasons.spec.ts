@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { pickCard, problems, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Plan 5 Part 4b: seasonal spreads. The fixed seasons depend on the calendar, so this uses the Birthday spread, which
 // opens on the day the person saves as their birthday: today, in their own time zone.
@@ -36,9 +36,9 @@ test("a birthday spread: saved in Account, drawn from Today, read, kept once and
   }
   await card.getByRole("link", { name: "Draw this spread" }).click();
   await expect(page.getByRole("heading", { name: "Choose 3 cards" })).toBeVisible();
-  await expect(page.getByText("The year you're leaving · Your gift this year · Your lesson this year")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Your picks: 0 of 3" }).getByRole("listitem")).toHaveText(["The year you're leaving", "Your gift this year", "Your lesson this year"]);
   for (const n of [3, 40, 71]) await pickCard(page, n, 78);
-  await page.getByRole("button", { name: "Turn the cards" }).click();
+  await openPicked(page);
 
   await expect(page).toHaveURL(/\/season\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
@@ -89,5 +89,5 @@ test("the birthday spread in Chinese", async ({ page }) => {
   await expect(card).toContainText("三张牌，迎接你新的一岁。");
   await card.getByRole("link", { name: "抽这个牌阵" }).click();
   await expect(page.getByRole("heading", { name: "选3张牌" })).toBeVisible();
-  await expect(page.getByText("按顺序放入：告别的这一岁、今年的礼物、今年的功课。")).toBeVisible();
+  await expect(page.locator(".pick-slots > li")).toHaveText(["告别的这一岁", "今年的礼物", "今年的功课"]);
 });

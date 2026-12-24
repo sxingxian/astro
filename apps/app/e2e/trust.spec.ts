@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Plan 5 Part 2: deleting one reading, the wider private switch, Download my data and the promise (mockups T1–T4).
 
@@ -10,7 +10,7 @@ async function drawToday(page: Page) {
   await page.goto("/today");
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await pickCard(page, 13, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   return page.url().split("/").pop()!;
 }

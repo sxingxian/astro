@@ -1,4 +1,4 @@
-import { DrawOracle } from "@/components/draw/DrawOracle";
+import { DrawOracle } from "../draw/DrawOracle";
 import { useLocation } from "react-router";
 import { useSession, useTitle } from "../session";
 import { GlassBar } from "../shell/GlassBar";
@@ -16,7 +16,7 @@ export default function DrawOraclePage() {
   return (
     <>
       <GlassBar back="/today" center={title} />
-      <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
+      <div data-page>
         <DrawOracle key={three ? "three" : "one"} spread={three ? "oracle_three" : "oracle_one"} />
       </div>
     </>

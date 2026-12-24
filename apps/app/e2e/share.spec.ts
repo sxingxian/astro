@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, seedPaidSetup, signUpVerified, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, seedPaidSetup, signUpVerified, test, uniqueEmail } from "./helpers";
 
 // Plan 5 Part 1: sharing a draw as an image made in the browser (mockups S1–S4).
 
@@ -10,7 +10,7 @@ async function drawToday(page: Page) {
   await page.goto("/today");
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await pickCard(page, 13, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
 }
 

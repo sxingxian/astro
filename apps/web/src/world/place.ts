@@ -3,6 +3,8 @@
  * px lower than the middle; everything is worked out from that, so the drawn and the plain version always match.
  */
 export interface Place {
+  /** Its centre, across. */
+  x: number;
   top: number;
   radius: number;
   /** 0 low on the horizon, 1 risen (Today's opening). */
@@ -26,15 +28,17 @@ export function risenRadius(width: number): number {
 }
 
 /**
+ * `orb`, a circle on screen, is where a reading wants the whole world; it moves with the page. `leaves`: scrolling takes
+ * the world away with the page instead of down to the menu (screens without one).
  * `shown` 0–1 slides the world in from below; `risen` 0–1 is how far it has moved to Today's opening, where it stands at
  * `heroTop` (from the top of the page) and sinks to its low place as the page scrolls.
  */
-export function placeWorld(v: { width: number; height: number; safeArea: number; scroll: number; heroTop: number; shown: number; risen: number }): Place {
-  const low = v.height - lowHeight(v.width, v.safeArea);
-  const rise = v.risen * (1 - smooth(clamp01(v.scroll / (v.height * 0.42))));
-  const top = mix(low, v.heroTop, rise);
+export function placeWorld(v: { width: number; height: number; safeArea: number; scroll: number; heroTop: number; shown: number; risen: number; leaves?: boolean; orb?: { x: number; y: number; r: number } | null }): Place {
+  const low = v.leaves ? v.height + 60 : v.height - lowHeight(v.width, v.safeArea);
+  const rise = v.orb || v.leaves ? v.risen : v.risen * (1 - smooth(clamp01(v.scroll / (v.height * 0.42))));
+  const top = mix(low, v.orb ? v.orb.y - v.orb.r : v.leaves ? v.heroTop - v.scroll : v.heroTop, rise);
   const flat = radiusFor(v.width, v.width < WIDE ? 64 : 46);
   // Radii are mixed by curvature, so the edge bends evenly instead of snapping round at the end.
-  const radius = 1 / mix(1 / flat, 1 / risenRadius(v.width), rise);
-  return { top: mix(v.height + 60, top, smooth(v.shown)), radius, rise };
+  const radius = 1 / mix(1 / flat, 1 / (v.orb?.r ?? risenRadius(v.width)), rise);
+  return { x: v.orb ? mix(v.width / 2, v.orb.x, rise) : v.width / 2, top: mix(v.height + 60, top, smooth(v.shown)), radius, rise };
 }

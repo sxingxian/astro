@@ -1,7 +1,9 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { newVisitor, signUpVerified, test, uniqueEmail } from "./helpers";
+import { newVisitor, pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
 
 const stage = (page: Page) => page.getByTestId("fan-stage");
+/** From the top of the fan to the middle of its cards (their feet are behind the world). */
+const ON_CARDS = 115;
 const lifted = (page: Page) => page.locator("[data-lifted]");
 
 async function openOneCard(page: Page) {
@@ -18,13 +20,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }
     await openOneCard(page);
     const box = (await stage(page).boundingBox())!;
     const cx = box.x + box.width / 2;
-    const y = box.y + box.height * 0.35;
+    const y = box.y + ON_CARDS;
     await page.mouse.move(cx - 40, y);
     await page.mouse.move(cx, y, { steps: 5 });
     await expect(lifted(page)).toHaveCount(1);
-    const name = await lifted(page).getAttribute("aria-label");
-    await page.mouse.click(cx, y);
-    await expect(page.getByRole("button", { name: name! })).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
 
     // Holding the pointer in the left edge zone turns the fan.
@@ -36,9 +35,53 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }
     // Leaving the fan lowers the card again.
     await page.mouse.move(box.x + box.width / 2, box.y - 60);
     await expect(lifted(page)).toHaveCount(0);
+
+    // A tap picks: the card leaves the fan, turns over on its place, and can't be put back.
+    await page.mouse.move(cx, y);
+    await expect(lifted(page)).toHaveCount(1);
+    const card = page.getByRole("button", { name: (await lifted(page).getAttribute("aria-label"))!, exact: true });
+    await page.mouse.click(cx, y);
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("heading", { name: "Here is your card" })).toBeVisible();
+    await expect(page.locator(".pick-slots").getByRole("img")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Open your reading" })).toBeEnabled();
+    await expect(card).toHaveCSS("opacity", "0");
+    await expect(card).toBeDisabled();
     await ctx.close();
   });
 }
+
+test("a card that couldn't be saved goes back to the deck, face down", async ({ browser }) => {
+  const ctx = await newVisitor(browser);
+  const page = await ctx.newPage();
+  await openOneCard(page);
+  await page.route("**/api/draw/pick", (r) => r.abort());
+  const card = page.getByRole("button", { name: "Card 40 of 78" });
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("That didn't go through. Please try again.");
+  await expect(card).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Open your reading" })).toBeDisabled();
+  await expect(page.locator(".pick-slots").getByRole("img")).toHaveCount(0);
+  await ctx.close();
+});
+
+test("leaving half-way keeps the cards already turned", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("resume"));
+  await page.goto("/draw/three");
+  for (const n of [4, 9]) await pickCard(page, n, 22);
+  const names = () => page.locator(".pick-slots").getByRole("img").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")));
+  await expect(page.locator(".pick-slots").getByRole("img")).toHaveCount(2);
+  const before = await names();
+  await page.reload();
+  await expect(page.locator(".pick-slots").getByRole("img")).toHaveCount(2);
+  expect(await names()).toEqual(before);
+  await expect(page.getByRole("list", { name: "Your picks: 2 of 3" })).toBeVisible();
+  await pickCard(page, 1, 22);
+  await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
+  // The themes stay in sight, each beside its clarifier's place.
+  await expect(page.locator(".pick-slots").getByRole("img")).toHaveCount(3);
+});
 
 test("a quick tap inside an edge zone picks the card under it, even while the fan turns", async ({ browser }) => {
   const ctx = await newVisitor(browser);
@@ -46,7 +89,7 @@ test("a quick tap inside an edge zone picks the card under it, even while the fa
   await page.setViewportSize({ width: 390, height: 844 });
   await openOneCard(page);
   const box = (await stage(page).boundingBox())!;
-  const y = box.y + box.height * 0.35;
+  const y = box.y + ON_CARDS;
   await page.mouse.move(box.x + 70, y, { steps: 4 });
   await page.waitForTimeout(300); // the fan is turning under the pointer
   await page.mouse.down();
@@ -64,17 +107,24 @@ test("the 22-card Majors fan works by keyboard, and only positions are sent", as
   await first.focus();
   await page.keyboard.press("Home");
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Enter");
+  const sent: Record<string, unknown>[] = [];
+  page.on("request", (r) => void (r.url().includes("/api/draw/pick") && sent.push(r.postDataJSON() as Record<string, unknown>)));
+  const enter = async (n: number) => {
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sent.length).toBe(n);
+    await expect(page.locator(".pick-slots").getByRole("img")).toHaveCount(n); // turned over: saved and shown
+  };
+  await enter(1);
   await expect(page.getByRole("button", { name: "Card 4 of 22" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
+  await enter(2);
   await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Enter");
-  const pick = page.waitForRequest((r) => r.url().includes("/api/draw/pick"));
-  await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
-  const body = (await pick).postDataJSON() as Record<string, unknown>;
-  expect(Object.keys(body).sort()).toEqual(["positions", "sessionId", "stage"]);
-  expect(body.positions).toEqual([3, 21, 20]);
+  await enter(3);
+  // One card at a time, each request adding to the last; nothing but places is sent.
+  for (const body of sent) expect(Object.keys(body).sort()).toEqual(["partial", "positions", "sessionId", "stage"]);
+  expect(sent.map((b) => b.positions)).toEqual([[3], [3, 21], [3, 21, 20]]);
+  // The keyboard carries on to the button.
+  await expect(page.getByRole("button", { name: "Next: choose clarifiers" })).toBeFocused();
 });
 
 test("with Reduce Motion the fan doesn't animate", async ({ browser }) => {
@@ -88,28 +138,28 @@ test("with Reduce Motion the fan doesn't animate", async ({ browser }) => {
   await ctx.close();
 });
 
-test("desktop: the picker sits in the side-menu layout with D2's larger fan; the 22-card fan fits, so no edge arrows", async ({ page }) => {
+test("desktop: the fan fills the screen under the menu, with a place for each card", async ({ page }) => {
   await signUpVerified(page, uniqueEmail("fandesk"));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/draw/three");
-  await expect(stage(page)).toHaveAttribute("data-size", "desktop");
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Your picks: 0 of 3" })).toBeVisible();
   await page.waitForTimeout(1500);
-  await expect(page.locator(".fan-edge[data-on]")).toHaveCount(0);
-  await expect(page.getByRole("list", { name: /Your picks: 0 of 3/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
 });
 
-// Since the liquid glass reading (owner, 6 Dec) the draw screen has no tabs on phones; Turn floats in a glass bar at the bottom.
 test("phone: everything needed to pick fits on a 390 × 844 screen", async ({ browser }) => {
   const ctx = await newVisitor(browser);
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
   await openOneCard(page);
-  await expect(stage(page)).toHaveAttribute("data-size", "phone");
-  const button = (await page.getByRole("button", { name: "Turn the card" }).boundingBox())!;
-  const fan = (await stage(page).boundingBox())!;
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(844);
+  const button = (await page.getByRole("button", { name: "Open your reading" }).boundingBox())!;
   expect(button.y + button.height).toBeLessThanOrEqual(844);
-  expect(fan.y + fan.height).toBeLessThanOrEqual(button.y);
+  // The arrows turn the deck without dragging.
+  const before = await stage(page).getAttribute("data-rot");
+  await page.getByRole("button", { name: "Turn the deck towards the last card" }).click();
+  expect(await stage(page).getAttribute("data-rot")).not.toBe(before);
   await ctx.close();
 });
 
@@ -148,7 +198,7 @@ for (const dir of [-1, 1]) {
     await openOneCard(page);
     const box = (await stage(page).boundingBox())!;
     const cx = box.x + box.width / 2;
-    const y = box.y + box.height * 0.45;
+    const y = box.y + ON_CARDS;
     await swipe(cx - dir * 80, cx + dir * 80, y);
     const seen = await track(page, 1200);
     // Moved the way the finger went, and only ever further that way while coasting.
@@ -173,7 +223,7 @@ test("phone: a tap still picks the card under the finger", async ({ browser }) =
   const { ctx, page } = await phone(browser);
   await openOneCard(page);
   const box = (await stage(page).boundingBox())!;
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.35);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + ON_CARDS);
   await expect(page.locator('[aria-pressed="true"]')).toHaveCount(1);
   await ctx.close();
 });
@@ -185,7 +235,7 @@ test("desktop mouse: dragging the fan turns it and picks nothing", async ({ brow
   await openOneCard(page);
   const box = (await stage(page).boundingBox())!;
   const cx = box.x + box.width / 2;
-  const y = box.y + box.height * 0.4;
+  const y = box.y + ON_CARDS;
   await page.mouse.move(cx + 100, y);
   await page.mouse.down();
   await page.mouse.move(cx - 100, y, { steps: 10 });

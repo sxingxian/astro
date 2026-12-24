@@ -120,8 +120,6 @@ export const zhApp3: Partial<Record<keyof typeof app, string>> = {
   "app.legal.guidelines_meta": "塔罗师守则",
 
   "app.draw.fan_hint": "拖动来转动扇形牌阵，然后轻点一张牌来选择它。",
-  "app.draw.fan_focus": "第 {n} 张，共 {total} 张 · 轻点即可选择",
-  "app.draw.fan_focus_picked": "第 {n} 张，共 {total} 张 · 已选中，轻点可放回",
 
   "app.ask.meta": "提问",
   "app.ask.eyebrow": "向牌提问",

@@ -1,8 +1,8 @@
-import { DrawSpread } from "@/components/draw/DrawSpread";
+import { DrawSpread } from "../draw/DrawSpread";
 import type { PaidView } from "@astro/app-core/paid/checkout";
-import { DrawOne } from "@/components/draw/DrawOne";
-import { DrawThree } from "@/components/draw/DrawThree";
-import { DrawOracle } from "@/components/draw/DrawOracle";
+import { DrawOne } from "../draw/DrawOne";
+import { DrawThree } from "../draw/DrawThree";
+import { DrawOracle } from "../draw/DrawOracle";
 import { postJson } from "@/lib/client";
 import { guidanceSlot } from "@/lib/draw/client";
 import { go } from "@/lib/go";
@@ -11,6 +11,7 @@ import { useParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
 import { GuidanceDraw } from "../guidance/GuidanceDraw";
 import { useSession, useTitle } from "../session";
+import { GlassBar } from "../shell/GlassBar";
 
 /** Which part of a paid reading the person draws now (spec 2026-12-09 §6.4): the guidance card, the tarot, or nothing. */
 export function paidStage(v: Pick<PaidView, "status" | "kind" | "pickedBy" | "reading" | "guidance">): "guidance" | "tarot" | null {
@@ -56,7 +57,6 @@ export default function AskPickPage() {
         g={g}
         taken={taken}
         back={back}
-        bar={false}
         lede={lede}
         aside={readerPicks ? <p className="m-0 text-xs text-haze">{t("app.guidance.paid_later")}</p> : undefined}
         pick={async (position) => {
@@ -71,7 +71,9 @@ export default function AskPickPage() {
   const reading = data.reading!;
   const paid = { readingId: data.id, state: { sessionId: reading.sessionId, status: reading.status, deck: reading.deck, decks: reading.decks } };
   return (
-    <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
+    <>
+      <GlassBar back={back} center={t("app.paid.meta")} />
+      <div data-page>
       {data.service === "oracle" ? (
         <DrawOracle spread={data.spread === "three" ? "oracle_three" : "oracle_one"} paid={paid} />
       ) : data.spread === "celtic" ? (
@@ -81,6 +83,7 @@ export default function AskPickPage() {
       ) : (
         <DrawThree paid={paid} />
       )}
-    </div>
+      </div>
+    </>
   );
 }

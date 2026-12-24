@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, signUpVerified, test, uniqueEmail } from "./helpers";
 
 // Stage 2: moving between screens keeps the app in the page, so the frame never disappears and nothing goes blank.
 
@@ -51,13 +51,13 @@ test("after a draw, the reading opens in place; its back arrow returns to Today"
   await page.getByRole("link", { name: "Draw today's card" }).click();
   await expect(page).toHaveURL(/\/draw\/one/);
   await pickCard(page, 12, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\//);
   expect(await kept(page)).toBe(true);
 
-  // Liquid glass reading (owner, 6 Dec): the reading draws its own glass top bar with the date (board L3).
+  // The reading draws its own glass top bar; the date stands beside the card.
   const bar = page.locator(".glass-bar");
-  await expect(bar.getByText(/^\d{2} [A-Z][a-z]{2} \d{4}$/)).toBeVisible();
+  await expect(page.locator("main").getByText(/^\d{2} [A-Z][a-z]{2} \d{4}$/)).toBeVisible();
   await bar.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/(today|draw\/one)$/);
   expect(await kept(page)).toBe(true);

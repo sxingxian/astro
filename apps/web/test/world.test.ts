@@ -15,6 +15,12 @@ describe("where the glass world stands", () => {
     expect(at({ risen: 0, safeArea: 34 }).top).toBe(844 - 162);
     expect(844 - at({ risen: 0, width: 1280 }).top).toBe(lowHeight(1280));
   });
+  it("fills the circle a reading gives it, and moves with the page", () => {
+    expect(at({ orb: { x: 380, y: 250, r: 150 }, scroll: 900 })).toMatchObject({ x: 380, top: 100, radius: 150 });
+  });
+  it("scrolls away with a page that has no menu", () => {
+    expect(at({ leaves: true, scroll: 100 }).top).toBe(442);
+  });
   it("is off the screen when it's away", () => {
     expect(at({ risen: 0, shown: 0 }).top).toBeGreaterThan(844);
   });

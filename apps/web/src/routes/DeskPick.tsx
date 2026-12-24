@@ -1,11 +1,12 @@
 import type { DeskRequest } from "@astro/app-core/paid/reader/desk";
-import { DrawOne } from "@/components/draw/DrawOne";
-import { DrawThree } from "@/components/draw/DrawThree";
+import { DrawOne } from "../draw/DrawOne";
+import { DrawThree } from "../draw/DrawThree";
 import { useEffect } from "react";
 import { useParams } from "react-router";
 import { Failed, Loading, useData } from "../data";
 import { go } from "../nav";
 import { useSession, useTitle } from "../session";
+import { GlassBar } from "../shell/GlassBar";
 
 /** The reader picks the person's cards from Astro's sealed deck (R4b), with the same fan as the person's own pick. */
 export default function DeskPickPage() {
@@ -27,8 +28,11 @@ export default function DeskPickPage() {
     state: { sessionId: "", status: "picking" as const, decks: data.deck.map((d) => ({ stage: d.stage as "single" | "majors" | "minors", size: d.size, fingerprint: "", picks: d.picks })) }
   };
   return (
-    <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
+    <>
+      <GlassBar back={`/desk/${encodeURIComponent(data.id)}`} center={t("app.desk.write_meta")} />
+      <div data-page>
       {data.spread === "one" ? <DrawOne mode={config.turnstileMode} siteKey={config.turnstileSiteKey} paid={paid} /> : <DrawThree paid={paid} />}
-    </div>
+      </div>
+    </>
   );
 }

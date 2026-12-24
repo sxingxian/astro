@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // "Challenge this reading" (Plan 5 Part 3, mockups B1, B2), against the local stack's stand-in Stripe and AI.
 
@@ -19,7 +19,7 @@ async function readyReading(page: Page) {
   for (const n of [2, 9, 17]) await pickCard(page, n, 22);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 44]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
 }
 

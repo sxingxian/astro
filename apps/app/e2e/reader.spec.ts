@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, sweepNow, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, readerAccount, seedPaidSetup, seedReaderSetup, signUpVerified, sql, sweepNow, test, uniqueEmail } from "./helpers";
 
 // Readings by a real reader, end to end on the local stack: the person asks and pays, the reader works the Desk.
 
@@ -24,7 +24,7 @@ async function askReader(page: Page, question: string, { reader, readerPicks = f
   if (!readerPicks) {
     await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
     await pickCard(page, 12, 78);
-    await page.getByRole("button", { name: /Turn the card|Turn your card/ }).click();
+    await openPicked(page);
   }
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   return page.url().split("/").pop()!;

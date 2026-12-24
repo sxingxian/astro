@@ -1,6 +1,7 @@
-import { DrawSeason } from "@/components/draw/DrawSeason";
+import { DrawSeason } from "../draw/DrawSeason";
 import { useParams } from "react-router";
 import { useSession, useTitle } from "../session";
+import { GlassBar } from "../shell/GlassBar";
 
 /** Drawing a seasonal spread (Plan 5 Part 4b): accounts only; the key comes from Today's card. */
 export default function DrawSeasonPage() {
@@ -12,8 +13,11 @@ export default function DrawSeasonPage() {
     return null;
   }
   return (
-    <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
-      <DrawSeason key={key} seasonKey={key} />
-    </div>
+    <>
+      <GlassBar back="/today" center={t("app.season.meta")} />
+      <div data-page>
+        <DrawSeason key={key} seasonKey={key} />
+      </div>
+    </>
   );
 }

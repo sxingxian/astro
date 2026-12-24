@@ -7,7 +7,6 @@ import { useState } from "react";
 import { useParams } from "react-router";
 import { isMarseille } from "@astro/cards";
 import { DeckTag } from "@/components/DeckTag";
-import { FlipCard } from "@/components/draw/FlipCard";
 import { deckFace } from "@/lib/deck";
 import { DeleteReading } from "@/components/journal/DeleteReading";
 import { ReadingNotes } from "@/components/journal/ReadingNotes";
@@ -69,7 +68,7 @@ export default function SeasonReadingPage() {
           {cards.map((c, i) => (
             <li key={i} className="flex flex-col items-center gap-1.5 text-center">
               <span className="eyebrow min-h-[2.5em] leading-tight">{names[i]}</span>
-              <FlipCard width={76} height={128} delay={i * 140}><CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, reading.deck, c.card.id, marseille?.art)} /></FlipCard>
+              <span className="block h-[128px] w-[76px]"><CardFace locale={t.locale} id={c.card.id} size="sm" reversed={c.reversed} className="!h-full !w-full" deck={deckFace(t, reading.deck, c.card.id, marseille?.art)} /></span>
               <span className="font-display text-sm leading-tight">{c.card.name}</span>
               {c.reversed ? <span className="card-reversed">{t("app.card.reversed")}</span> : null}
             </li>

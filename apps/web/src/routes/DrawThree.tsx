@@ -1,8 +1,7 @@
-import { DrawThree } from "@/components/draw/DrawThree";
+import { DrawThree } from "../draw/DrawThree";
 import { useSession, useTitle } from "../session";
 import { GlassBar } from "../shell/GlassBar";
 
-// Ported from apps/app/app/draw/three/page.tsx.
 export default function DrawThreePage() {
   const { t, user } = useSession();
   useTitle(t("app.draw.three_meta"));
@@ -13,7 +12,7 @@ export default function DrawThreePage() {
   return (
     <>
       <GlassBar back="/today" center={t("app.draw.three_meta")} />
-      <div data-page className="-mx-5 flex flex-col gap-4 lg:mx-0">
+      <div data-page>
         <DrawThree />
       </div>
     </>

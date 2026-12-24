@@ -50,6 +50,60 @@ describe("draws over HTTPS only", () => {
     expect((await post("/api/draw/start", { spread: "three" }, p.cookie)).status).toBe(409);
   });
 
+  it("cards picked one at a time are saved before they're shown, and can't be swapped", async () => {
+    const p = await person();
+    const s = (await (await post("/api/draw/start", { spread: "three" }, p.cookie)).json()) as { sessionId: string };
+    type Picked = { status: string; cards: { position: number; cardId: string }[] };
+    const pick = (stage: string, positions: number[], partial?: boolean) => post("/api/draw/pick", { sessionId: s.sessionId, stage, positions, ...(partial ? { partial } : {}) }, p.cookie);
+    const cards = async (r: Response) => ((await r.json()) as Picked).cards.map((c) => c.position);
+
+    // A short pick only counts when it says so.
+    expect((await pick("majors", [9])).status).toBe(400);
+    const first = await pick("majors", [9], true);
+    const body = (await first.clone().json()) as Picked;
+    expect(body).toMatchObject({ status: "picking" });
+    // Only the card just saved comes back: no order, salt or other card.
+    expect(Object.keys(body).sort()).toEqual(["cards", "status"]);
+    expect(await cards(first)).toEqual([9]);
+
+    // A seen card can't be swapped, dropped or repeated, and the next stage waits for all three.
+    expect((await pick("majors", [4], true)).status).toBe(409);
+    expect((await pick("majors", [4, 9], true)).status).toBe(409);
+    expect((await pick("majors", [9, 9], true)).status).toBe(400);
+    expect((await pick("minors", [1], true)).status).toBe(409);
+    expect((await pick("majors", [9, 4, 5, 6], true)).status).toBe(400);
+
+    // Two tabs adding different second cards: one wins, and the draw goes on from it.
+    const both = await Promise.all([pick("majors", [9, 1], true), pick("majors", [9, 2], true)]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    const second = both[0]!.status === 200 ? 1 : 2;
+    expect((await pick("minors", [1], true)).status).toBe(409);
+    // An earlier request sent again (a lost answer) returns what's saved; coming back shows the same cards.
+    expect(await cards(await pick("majors", [9], true))).toEqual([9, second]);
+    const again = (await (await post("/api/draw/start", { spread: "three" }, p.cookie)).json()) as { decks: { stage: string; picks: number[]; cards: unknown[] }[]; reveal?: unknown };
+    expect(again.decks[0]).toMatchObject({ stage: "majors", picks: [9, second] });
+    expect(again.decks[0]!.cards).toHaveLength(2);
+    expect(again.reveal).toBeUndefined();
+
+    expect((await pick("majors", [9, second, 7], true)).status).toBe(200);
+    expect(await (await pick("minors", [1, 2], true)).json()).toMatchObject({ status: "picking" });
+    expect(await (await pick("minors", [1, 2, 3], true)).json()).toMatchObject({ status: "complete" });
+    expect((await pick("minors", [1, 2, 4], true)).status).toBe(409);
+  });
+
+  it("someone who reads every card upright sees it upright as it's picked", async () => {
+    const p = await person();
+    await admin`insert into app_setting (key, value) values ('reversal_rate', '1'::jsonb) on conflict (key) do update set value = excluded.value`;
+    const s = (await (await post("/api/draw/start", { spread: "three" }, p.cookie)).json()) as { sessionId: string };
+    await admin`delete from app_setting where key = 'reversal_rate'`;
+    const pick = async (positions: number[]) => ((await (await post("/api/draw/pick", { sessionId: s.sessionId, stage: "majors", positions, partial: true }, p.cookie)).json()) as { cards: { orientation: string }[] }).cards.map((c) => c.orientation);
+    expect(await pick([1])).toEqual(["reversed"]);
+    await admin`update "user" set read_reversed = false where id = (select user_id from draw_session where id = ${s.sessionId})`;
+    expect(await pick([1, 2])).toEqual(["upright", "upright"]);
+    const again = (await (await post("/api/draw/start", { spread: "three" }, p.cookie)).json()) as { decks: { cards: { orientation: string }[] }[] };
+    expect(again.decks[0]!.cards.map((c) => c.orientation)).toEqual(["upright", "upright"]);
+  });
+
   it("a guest starts a reading and the network's daily cap still applies", async () => {
     await admin`insert into app_setting (key, value) values ('guest_daily_cap', '1'::jsonb) on conflict (key) do update set value = excluded.value`;
     const first = await noWs.request("/api/draw/start", { method: "POST", headers: { origin: env.APP_URL, "content-type": "application/json", "cf-connecting-ip": "203.0.113.200" }, body: JSON.stringify({ spread: "one" }) }, e);

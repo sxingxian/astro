@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { aiMode, pickCard, problems, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { aiMode, openPicked, pickCard, problems, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Paid AI readings end to end, against the local stack's stand-in Stripe and AI gateway (apps/api/scripts/local-stack.ts).
 
@@ -21,7 +21,7 @@ async function payAndPickThree(page: Page) {
   for (const n of [2, 9, 17]) await pickCard(page, n, 22);
   await page.getByRole("button", { name: "Next: choose clarifiers" }).click();
   for (const n of [5, 30, 44]) await pickCard(page, n, 56);
-  await page.getByRole("button", { name: "Turn all six cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/);
 }
 
@@ -127,7 +127,7 @@ test("desktop Ask and reading use the top menu and two columns, and every paid s
   await ask(page, "What do I need to hear today?", "One card");
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
   await pickCard(page, 4, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
   const ready = page.url();
 
@@ -135,7 +135,7 @@ test("desktop Ask and reading use the top menu and two columns, and every paid s
   await ask(page, "What is asking for my attention?", "One card");
   await expect(page).toHaveURL(/\/pick$/, { timeout: 30_000 });
   await pickCard(page, 6, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await expect(page.getByRole("heading", { name: /refund|weren't charged/i })).toBeVisible({ timeout: 60_000 });
   const refunded = page.url();
 

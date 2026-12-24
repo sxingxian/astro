@@ -27,10 +27,13 @@ export function World({ away }: { away: boolean }) {
     let last = 0;
     let painted = 0;
     let slow = 0;
-    const wanted = () => (gone.current ? 0 : 1);
+    const wanted = () => (gone.current && !hero.get() ? 0 : 1); // `away` screens show it only where they ask for it
     let shownNow = wanted();
     let risen = hero.get() ? 1 : 0;
     let heroTop = 0;
+    let orb: { x: number; y: number; r: number } | null = null;
+    let lit = 0;
+    let leaves = gone.current;
     let settled = "";
     const safeArea = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-bottom")) || 0;
     let inset = safeArea();
@@ -51,22 +54,32 @@ export function World({ away }: { away: boolean }) {
       const show = wanted();
       shownNow = step(shownNow, show);
       risen = step(risen, h ? 1 : 0);
-      if (h) heroTop = h.edge.getBoundingClientRect().top + window.scrollY;
+      // Leaving a screen, the world sets off from where it stood there.
+      if (h) {
+        const e = h.edge.getBoundingClientRect();
+        heroTop = e.top + window.scrollY;
+        orb = e.width ? { x: e.left + e.width / 2, y: e.top + e.height / 2, r: e.width / 2 } : null;
+        leaves = gone.current;
+      } else if (!risen) {
+        orb = null;
+        leaves = false;
+      }
+      lit = h?.light ? step(lit, 1) : 0;
       const width = document.documentElement.clientWidth;
       const height = window.innerHeight;
-      const place = placeWorld({ width, height, safeArea: inset, scroll: window.scrollY, heroTop, shown: shownNow, risen });
-      const moving = shownNow !== show || risen !== (h ? 1 : 0);
+      const place = placeWorld({ width, height, safeArea: inset, scroll: window.scrollY, heroTop, shown: shownNow, risen, leaves, orb });
+      const moving = shownNow !== show || risen !== (h ? 1 : 0) || (lit > 0 && lit < 1);
       const box = h?.light ? h.light.getBoundingClientRect() : null;
-      const light = box && box.bottom > 0 && box.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width / 2, h: box.height / 2, strength: risen } : null;
+      const light = box && box.bottom > 0 && box.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width / 2, h: box.height / 2, strength: risen * lit } : null;
       const el = plain.current;
       if (el) {
         const size = place.radius * 2;
         el.style.width = el.style.height = `${size.toFixed(1)}px`;
-        el.style.transform = `translate(${(width / 2 - place.radius).toFixed(1)}px, ${place.top.toFixed(1)}px)`;
+        el.style.transform = `translate(${(place.x - place.radius).toFixed(1)}px, ${place.top.toFixed(1)}px)`;
         el.style.visibility = place.top < height ? "visible" : "hidden";
       }
-      const alive = paint !== null && !calm.matches && !saveData && place.top < height;
-      const key = `${width}x${height}:${place.top.toFixed(1)}:${light ? `${light.x.toFixed(0)},${light.y.toFixed(0)}` : ""}`;
+      const alive = paint !== null && !calm.matches && !saveData && place.top < height && place.top + place.radius * 2 > 0;
+      const key = `${width}x${height}:${place.x.toFixed(1)}:${place.top.toFixed(1)}:${light ? `${light.x.toFixed(0)},${light.y.toFixed(0)}` : ""}`;
       // About 30 pictures a second on Today and 20 elsewhere (every frame while it travels); still ones only when something moved.
       const due = moving || now - painted >= (place.rise > 0.05 ? 32 : 48);
       if (paint && (alive ? due : key !== settled)) {
@@ -75,7 +88,7 @@ export function World({ away }: { away: boolean }) {
         if (slow > 30) giveUp();
         painted = now;
         settled = key;
-        paint?.({ width, height, place, light, time: alive ? now / 1000 : 20, sharp: slow > 12 ? 0.75 : 1.5 });
+        paint?.({ width, height, place, light, time: alive ? now / 1000 : 20, spin: h?.spin?.() ?? 0, orb: orb !== null, sharp: slow > 12 ? 0.75 : 1.5 });
       }
       if (document.visibilityState === "visible" && (alive || moving)) next();
       else last = 0;

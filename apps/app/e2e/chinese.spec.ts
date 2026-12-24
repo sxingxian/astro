@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, problems, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Plan 5 Part 4a: every screen in Chinese. No English is left outside an allow-list (names, codes, the person's own
 // email, legal text shown in English by design), the layout rules still pass at 360 and 1280 px, and the language
@@ -57,7 +57,7 @@ test("a member and a guest see every screen in Chinese", async ({ page, browser,
   await signUpVerified(page, email);
   await page.goto("/draw/one");
   await pickCard(page, 20, 78);
-  await page.getByRole("button", { name: "Turn the card" }).click();
+  await openPicked(page);
   await page.waitForURL(/\/reading\//);
   const reading = new URL(page.url()).pathname;
   const [u] = await sql<{ id: string }[]>`select id from "user" where email = ${email}`;

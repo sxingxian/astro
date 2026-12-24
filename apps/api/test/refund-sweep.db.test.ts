@@ -86,9 +86,13 @@ describe("the sweep", () => {
   it("picks the cards at random and starts writing for a reading left unpicked for 7 days", async () => {
     const p = await person();
     const id = await paid(p.uid, "three");
+    // One card was already turned before they left: it stays theirs.
+    await admin`update draw_deck set picks = '{7}' where stage = 'majors' and session_id = (select draw_session_id from paid_reading where id = ${id})`;
     await set(id, { paid: ago(7 * 24 * 60 * MIN + MIN) });
     expect((await sweep(deps(), NOW)).autoPicked).toBe(1);
     expect(await status(id)).toMatchObject({ status: "writing", step: "write" });
+    const [m] = await admin<{ first: number }[]>`select picks[1] as first from draw_deck where stage = 'majors' and session_id = (select draw_session_id from paid_reading where id = ${id})`;
+    expect(m!.first).toBe(7);
     const [d] = await admin<{ picks: number }[]>`select sum(cardinality(picks))::int as picks from draw_deck where session_id = (select draw_session_id from paid_reading where id = ${id})`;
     expect(d!.picks).toBe(6);
     expect(queue.sent).toEqual([{ readingId: id, step: "write", tries: 0 }]);

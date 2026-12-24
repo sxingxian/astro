@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { pickCard, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
+import { openPicked, pickCard, seedPaidSetup, signUpVerified, sql, test, uniqueEmail } from "./helpers";
 
 // Professional reader plan, Part 5 (board 8): the free professional spreads, and reading every card upright.
 
@@ -14,7 +14,7 @@ test("Today offers more spreads; Two paths draws five cards and reads each posit
   await expect(page).toHaveURL(/\/draw\/spread\/paths$/);
   await expect(page.getByRole("heading", { name: "Choose 5 cards" })).toBeVisible();
   for (const n of [3, 15, 27, 41, 66]) await pickCard(page, n, 78);
-  await page.getByRole("button", { name: "Turn the cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   const reading = page.getByTestId("spread-reading");
   await expect(reading.getByRole("heading", { name: "Two paths", level: 1 })).toBeVisible();
@@ -31,7 +31,7 @@ test("reading upright: Account's switch shows every card upright, and back again
   await signUpVerified(page, email);
   await page.goto("/draw/spread/sao");
   for (const n of [1, 2, 3]) await pickCard(page, n, 78);
-  await page.getByRole("button", { name: "Turn the cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/reading\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
   // Make all three cards reversed, so the switch has something to change.
@@ -77,7 +77,7 @@ test("the Celtic Cross: offered on Ask for AI readings once priced, ten cards pi
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}\/pick$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Choose 10 cards" })).toBeVisible();
   for (const n of [2, 9, 17, 25, 33, 41, 49, 57, 65, 73]) await pickCard(page, n, 78);
-  await page.getByRole("button", { name: "Turn the cards" }).click();
+  await openPicked(page);
   await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}$/);
   await expect(page.getByText("Your path asks for patience.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Celtic Cross").first()).toBeVisible();
