@@ -100,10 +100,9 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
   }, [count, single, Boolean(beside)]);
 
   // The world stands at the fan's feet, and light pours from the newest card, following it up and as it turns.
-  useEffect(() => {
-    if (edge.current) hero.set({ edge: edge.current, light: slots.length ? (newest.current?.querySelector<HTMLElement>(".picked-turn") ?? null) : null, glow: () => glow.current });
+  useLayoutEffect(() => {
+    if (edge.current) return hero.set({ edge: edge.current, light: slots.length ? (newest.current?.querySelector<HTMLElement>(".picked-turn") ?? null) : null, glow: () => glow.current });
   }, [m, slots.length]);
-  useEffect(() => () => hero.set(null), []);
 
   // Coming back to a half-picked draw: its cards are already turned.
   const started = deck?.picks.join(",");

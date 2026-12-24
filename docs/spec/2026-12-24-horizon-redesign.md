@@ -54,3 +54,11 @@ Checked against the mockup's own code, screen by screen. Only Reduce Motion stop
 - Longer waits look the same everywhere: the sky, the world, the line at the top and, after 0.6 s, a quiet "Loading". No grey boxes.
 - A draw that is already done, or starts with a guidance card, goes there directly, without showing the fan.
 - `e2e/whole.spec.ts` opens every screen on a slow connection and fails if what can be read changes after it first shows.
+
+## The world between screens and in the background (owner, 24 Dec)
+
+- Every change of screen is one glide (`between`, `glide` in `world/place.ts`): the world sets off from wherever it stands, circle or horizon, starts gently and arrives in about a second. A late picture never makes it leap.
+- A screen can only take away its own place (`hero.set` gives back how), so one that leaves late can't leave the world stuck low.
+- Phones take the graphics away from pages in the background. The plain night stands in at once and the living world is made again when they come back.
+- The threads are drawn from a small noise texture, not worked out per pixel: cheaper, and the same on every graphics chip (some phones showed jagged patches). 60 pictures a second where the device keeps up; it steps down in sharpness, then to 30.
+- A screen's words and cards fade in over 0.28 s. No movement at all with motion turned off.

@@ -1,4 +1,4 @@
-import type { Place } from "./place";
+import { clamp01, type Place } from "./place";
 
 export interface Picture {
   width: number;
@@ -9,8 +9,6 @@ export interface Picture {
   time: number;
   /** The world's roll, in radians. */
   spin: number;
-  /** The whole world shows, so its lower half isn't darkened for words. */
-  orb: boolean;
   /** How far its colours lean to gold: 0 on a reading, 0.32 elsewhere. */
   warm: number;
   /** 0–1: the ring of ticks turning around it (Numbers). */
@@ -27,31 +25,32 @@ precision highp float;`;
 const QUAD = `${HEAD}
 in vec2 a; out vec2 v; uniform vec2 c, s, res;
 void main() { v = a; vec2 p = c + a * s; gl_Position = vec4(p.x / res.x * 2. - 1., 1. - p.y / res.y * 2., 0, 1); }`;
-// Value noise, and Superior Niko's colours: ice, violet, pink and peach, warmed a little towards Astro's gold.
+// Smooth noise from a small texture (four at once): the graphics chip blends it, so it costs a fraction of working it out,
+// and it comes out the same on every chip (worked out, some phones rounded it differently and left jagged patches).
+// Superior Niko's colours: ice, violet, pink and peach, warmed a little towards Astro's gold.
 const SHARED = `
 uniform float warm;
-float h(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n(vec3 x) { vec3 i = floor(x), f = x - i; /* not fract(x): rounded apart from floor, it leaves hairlines */ f = f * f * (3. - 2. * f);
-  return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+uniform highp sampler3D noise;
+vec4 n4(vec3 x) { vec3 i = floor(x), f = x - i; /* not fract(x): rounded apart from floor, it leaves hairlines */ return textureLod(noise, (i + f * f * (3. - 2. * f) + .5) / 32., 0.); }
+float n(vec3 x) { return n4(x).a; }
 vec3 ramp(float x, vec3 A, vec3 B, vec3 C, vec3 D) { x = fract(x) * 4.; float f = fract(x); f = f * f * (3. - 2. * f); return x < 1. ? mix(A, B, f) : x < 2. ? mix(B, C, f) : x < 3. ? mix(C, D, f) : mix(D, A, f); }
 vec3 pal(float x) { return mix(ramp(x, vec3(.40, .82, 1.), vec3(.47, .42, 1.), vec3(1., .47, .79), vec3(1., .73, .52)), ramp(x, vec3(1., .60, .18), vec3(1., .80, .50), vec3(1., .40, .16), vec3(1., .68, .30)), warm); }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }`;
 // The world: threads of light inside glass. The rim, the detail and the shade are sized in pixels, so a huge, almost flat
 // horizon looks like the same world as Today's round one. The shade below the edge keeps the words on it readable.
 const WORLD = `${HEAD}
-in vec2 v; out vec4 o; uniform float t, R, px, spin, dial; uniform vec2 shade;${SHARED}
+in vec2 v; out vec4 o; uniform float t, R, px, spin, dial, whole; uniform vec2 shade;${SHARED}
 void main() {
   vec2 V = v * (R + 200.) / R; float r = length(V), an = atan(V.y, V.x), deep = (1. - r) * R; vec3 c = vec3(0);
   if (r < 1. + px) {
     float z = sqrt(max(0., 1. - r * r)), dens = max(1., R / 700.); vec3 N = vec3(rot(spin) * V, z);
     for (int i = 0; i < 4; i++) { float f = float(i), dp = 1. - .2 * f; vec3 p = N * dp; p.z = mix(p.z, -p.z, step(2.5, f));
       p.xz *= rot(t * .09 / dens * (1. + f * .35) + f); p.xy *= rot(t * .04 / dens - f * .7);
-      vec3 q = p * 1.45 * dens + vec3(0, t * .04, f * 3.), w = vec3(n(q * 1.3 + 7.), n(q * 1.3 + 19.), n(q * 1.3 + 31.)) - .5; q += w * 1.5;
+      vec3 q = p * 1.45 * dens + vec3(0, t * .04, f * 3.), w = n4(q * 1.3 + 7.).rgb - .5; q += w * 1.5;
       float g = 1. - abs(2. * n(q * 1.7) - 1.), th = pow(g, 17.) * 1.2 + pow(g, 5.) * .07; c += pal(p.y * .32 * dens + f * .17 + w.x * .7 + t * .02) * th * (1.1 - .2 * f) * .86; }
     float e = min(1., z * sqrt(R / 330.));
     c += (pal(e * .95 + an * .47746 + n(N * 2. * dens + t * .1) * .5 + t * .03) * pow(1. - e, 2.4) * 1.3 + pal(.55 + an * .15915) * pow(1. - e, 9.) * 1.1) * .55 + vec3(.4, .55, 1.) * exp(-r * r * 4.) * .06;
-    c *= .82 * mix(1., .13, smoothstep(shade.x, shade.y, deep)) * smoothstep(1. + px, 1. - px, r);
+    c *= .82 * mix(1., .13, smoothstep(shade.x, shade.y, deep) * (1. - whole)) * smoothstep(1. + px, 1. - px, r);
   }
   float body = smoothstep(1. + px, 1. - px, r);
   c += pal(an * .47746 + t * .03) * exp(-max(0., -deep) / 62.) * .13 * (1. - body);
@@ -66,9 +65,10 @@ const LIGHT = `${HEAD}
 in vec2 v; out vec4 o; uniform float t, px, gain; uniform vec2 box;${SHARED}
 float sd(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void main() {
-  float d = sd(v, box, .05), an = atan(v.y / box.y, v.x / box.x), D = max(d, 0.); vec3 c = vec3(0); vec2 dir = v / max(length(v), 1e-4);
+  float d = sd(v, box, .05); if (d < -.03 || dot(v, v) > 1.) { o = vec4(0); return; } // behind the card, and the empty corners
+  float an = atan(v.y / box.y, v.x / box.x), D = max(d, 0.); vec3 c = vec3(0); vec2 dir = v / max(length(v), 1e-4);
   for (int i = 0; i < 4; i++) { float f = float(i); vec3 q = vec3(v * (2.3 + f * .5), f * 4. + t * .09); q.xy += dir * (-t * .07) * (1. + f * .3);
-    vec3 w = vec3(n(q * 1.2 + 7.), n(q * 1.2 + 19.), n(q * 1.2 + 31.)) - .5; q += w * 1.7; float g = 1. - abs(2. * n(q * 1.55) - 1.);
+    vec3 w = n4(q * 1.2 + 7.).rgb - .5; q += w * 1.7; float g = 1. - abs(2. * n(q * 1.55) - 1.);
     c += pal(an * .15915 + f * .2 + w.x * .6 + t * .02) * (pow(g, 14.) * 1.5 + pow(g, 4.) * .13) * exp(-D * (8.6 - f * .8)); }
   c += pal(an * .15915 + t * .03) * exp(-D * 8.) * .36 + (pal(an * .15915 + t * .05) * .6 + .5) * exp(-D * 70.) * .9;
   c *= gain * smoothstep(-px * 2., px * 2., d + .004); c = 1. - exp(-c * 1.4); c *= smoothstep(1., .45, length(v)); o = vec4(c, max(c.r, max(c.g, c.b)));
@@ -100,6 +100,16 @@ function program(g: GL, vertex: string, fragment: string, first: string) {
   if (!g.getProgramParameter(p, g.LINK_STATUS)) return null;
   const at = new Map<string, WebGLUniformLocation | null>();
   return { p, u: (name: string) => (at.has(name) ? at.get(name)! : (at.set(name, g.getUniformLocation(p, name)), at.get(name)!)) };
+}
+/** The noise: 32 × 32 × 32 random dots, always the same ones, repeating. */
+function scatter(g: GL) {
+  const dots = new Uint8Array(32 ** 3 * 4);
+  let seed = 7;
+  for (let i = 0; i < dots.length; i++) dots[i] = (seed = (seed * 48271) % 2147483647) >> 16;
+  g.bindTexture(g.TEXTURE_3D, g.createTexture());
+  g.texImage3D(g.TEXTURE_3D, 0, g.RGBA8, 32, 32, 32, 0, g.RGBA, g.UNSIGNED_BYTE, dots);
+  g.texParameteri(g.TEXTURE_3D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+  g.texParameteri(g.TEXTURE_3D, g.TEXTURE_MAG_FILTER, g.LINEAR); // it repeats by itself
 }
 /** Makes the canvas the right size for this screen and clears it. */
 function fresh(g: GL, width: number, height: number, q: number): [number, number] {
@@ -143,8 +153,8 @@ export function createSky(canvas: HTMLCanvasElement): PaintSky | null {
     g.drawArrays(g.POINTS, 0, 120);
     if (!ring || ring.strength < 0.01) return;
     // Two tilted rings, one each way, with lights running along them. The world itself hides what passes in front of it.
-    const big = ring.r > 250;
-    const [scale, lean, pitch] = [ring.r * (big ? 0.377 : 0.4), big ? 0.6 : 0.86, big ? 0.45 : 0.54];
+    const big = clamp01((ring.r - 200) / 100);
+    const [scale, lean, pitch] = [ring.r * (0.4 - 0.023 * big), 0.86 - 0.26 * big, 0.54 - 0.09 * big];
     g.useProgram(band.p);
     g.uniform2f(band.u("res"), width, height);
     g.bindVertexArray(ribbon);
@@ -188,8 +198,8 @@ export function createSky(canvas: HTMLCanvasElement): PaintSky | null {
   };
 }
 
-/** The painter for this canvas, or null where WebGL 2 isn't there or would run on the processor (no graphics chip), which slows the whole app. `lost` is called if the graphics chip drops it later. */
-export function createPaint(canvas: HTMLCanvasElement, lost: () => void): Paint | null {
+/** The painter for this canvas, or null where WebGL 2 isn't there or would run on the processor (no graphics chip), which slows the whole app. */
+export function createPaint(canvas: HTMLCanvasElement): Paint | null {
   const g = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   if (!g) return null;
   // Browsers often don't own up to drawing on the processor (6 pictures a second when measured), so the name decides.
@@ -208,9 +218,9 @@ export function createPaint(canvas: HTMLCanvasElement, lost: () => void): Paint 
   g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
   g.enable(g.BLEND);
   g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
-  canvas.addEventListener("webglcontextlost", lost, { once: true });
+  scatter(g);
 
-  return ({ width: W, height: H, place, light: from, time, spin, orb, warm, dial, sharp }) => {
+  return ({ width: W, height: H, place, light: from, time, spin, warm, dial, sharp }) => {
     const q = Math.min(sharp, window.devicePixelRatio || 1);
     const [w, h] = fresh(g, W, H, q);
     if (from && from.strength > 0.01) {
@@ -228,7 +238,7 @@ export function createPaint(canvas: HTMLCanvasElement, lost: () => void): Paint 
     }
     if (place.top >= H) return;
     // Only the strip with the world and its glow is worked out, however large the world is.
-    const { radius: R, rise } = place;
+    const { radius: R, rise, whole } = place;
     const foot = Math.max(0, Math.floor((H - place.top - 2 * R - 190) * q));
     g.scissor(0, foot, w, Math.max(0, Math.min(h, Math.ceil((H - place.top + 190) * q)) - foot));
     g.enable(g.SCISSOR_TEST);
@@ -242,8 +252,8 @@ export function createPaint(canvas: HTMLCanvasElement, lost: () => void): Paint 
     g.uniform1f(world.u("px"), 1 / (R * q));
     g.uniform1f(world.u("t"), time + 20);
     g.uniform1f(world.u("spin"), spin);
-    if (orb) g.uniform2f(world.u("shade"), 1e5, 2e5);
-    else g.uniform2f(world.u("shade"), 26 + 34 * rise, 78 + 90 * rise);
+    g.uniform1f(world.u("whole"), whole);
+    g.uniform2f(world.u("shade"), 26 + 34 * rise, 78 + 90 * rise);
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   };
 }

@@ -156,7 +156,7 @@
   @media (max-height: 700px) and (max-width: 1023px) { .hero-note { display: none; } .hero-note-below { display: block; } .hero-actions { gap: 4px; } .hero-actions :is(.btn-primary, .btn-ghost) { min-height: 48px; } }
   @media (prefers-reduced-motion: reduce) { .hero-deck { animation: none; } }
   /* The deck is brightest behind the card and falls away to the sides. */
-  .hero-deck > span > * { filter: brightness(1.28); }
+  .hero-deck { filter: brightness(1.28); } /* once for the whole deck: on each card it cost 25 times as much */
   .hero-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 3 8 / 0.45), transparent 42% 58%, rgb(3 3 8 / 0.45)); }
   /* A card that sways in space (Today, readings): side to side, up and down and nodding, each at its own pace, so it never repeats itself. */
   .sway { display: block; width: 100%; height: 100%; --sine: cubic-bezier(0.37, 0, 0.63, 1); animation: sway-side 5.7s var(--sine) infinite alternate, sway-float 3.9s var(--sine) infinite alternate; }
