@@ -85,6 +85,7 @@ export const zhApp1: Partial<Record<keyof typeof app, string>> = {
   "app.layout.back": "返回",
   "app.layout.sign_in": "登录",
   "app.layout.loading": "加载中",
+  "app.layout.slow": "加载时间比平时长，网络连接可能暂时中断了。",
   "app.tabs.label": "应用",
   "app.nav.label": "主菜单",
   "app.nav.patterns": "规律",

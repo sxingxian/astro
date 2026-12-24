@@ -39,3 +39,16 @@ export const within = (work: Promise<unknown>, ms: number) =>
     () => undefined,
     () => undefined
   ), new Promise<void>((r) => setTimeout(r, ms))]);
+
+/**
+ * The last answer for the screens people move between, in this tab's memory only. Shown while a slow connection brings
+ * the new one. Only addresses that never send the person on to another screen: an old answer there could bounce them; nor forms, which keep what they opened with.
+ */
+const KEPT = /^\/api\/(today|journal|patterns|promise|pass|ask\/options|numbers\/(me|today(\/full)?|history|date\/[\d-]+)|ziwei\/(me|ask|readings|people|pass|day))(\?|$)/;
+const LAST_MS = 10 * 60_000;
+const last = new Map<string, { data: unknown; at: number }>();
+export const remember = (path: string, data: unknown) => void (KEPT.test(path) && last.set(path, { data, at: Date.now() }));
+export function lastSeen<T>(path: string): T | undefined {
+  const hit = last.get(path);
+  return hit && Date.now() - hit.at <= LAST_MS ? (hit.data as T) : undefined;
+}

@@ -62,3 +62,12 @@ Checked against the mockup's own code, screen by screen. Only Reduce Motion stop
 - Phones take the graphics away from pages in the background. The plain night stands in at once and the living world is made again when they come back.
 - The threads are drawn from a small noise texture, not worked out per pixel: cheaper, and the same on every graphics chip (some phones showed jagged patches). 60 pictures a second where the device keeps up; it steps down in sharpness, then to 30.
 - A screen's words and cards fade in over 0.28 s. No movement at all with motion turned off.
+
+## A connection that freezes (owner, 24 Dec)
+
+A phone's connection can stop without failing. On 24 Dec it held everything for 66 seconds and Ask stayed on "Loading".
+
+- Each try waits 12 seconds at most, then once more (`api.ts`), then the usual error with Try again.
+- Screens people move between are shown as last seen (this tab's memory, 10 minutes) when the answer takes over 0.3 s, and update when it comes. Never screens that send people on, nor forms (`KEPT` in `prefetch.ts`).
+- "Loading" changes after 6 seconds to say so, with Try again: a reload, because a new connection is what ends it.
+- A reading's page asks again only once the last answer is in.

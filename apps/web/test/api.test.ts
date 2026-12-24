@@ -37,4 +37,14 @@ describe("api()", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 0, code: "network" });
   });
+
+  it("stops waiting on a frozen connection, tries once more, then says there's no connection", async () => {
+    const late = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
+    const once = page("", () => (once.length === 1 ? late() : Response.json({ ok: 1 })));
+    expect(await api("/api/today")).toEqual({ ok: 1 });
+    expect(once[0]!.init.signal).toBeInstanceOf(AbortSignal);
+    const never = page("", late);
+    await expect(api("/api/today")).rejects.toMatchObject({ status: 0, code: "network" });
+    expect(never).toHaveLength(2);
+  });
 });
