@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { busy } from "./busy";
 import { useSession } from "./session";
+import { useHold } from "./Whole";
 
 /**
  * Astro Oracle's faces and meanings (guidance card, spec 2026-12-09), each its own file, fetched only by a page that
@@ -45,6 +46,7 @@ export function useOracle(enabled: boolean): Oracle | null {
     return () => void (live = false);
   }, [enabled, value, locale]);
   const oracle = useMemo<Oracle | null>(() => (value ? { Face: value.Face, meaning: (id) => value.apply(value.meaning(id), wording.meanings) } : null), [value, wording.meanings]);
+  useHold(enabled && !value);
   if (failed) throw failed;
   return enabled ? oracle : null;
 }

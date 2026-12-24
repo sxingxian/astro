@@ -46,3 +46,11 @@ Checked against the mockup's own code, screen by screen. Only Reduce Motion stop
 - **Numbers:** the same rings, and a dial of ticks and arcs turns around the number (`dial`).
 - **Picking:** the light travels with the card, swells as it turns (`glow`), and a band of light crosses the face as it lands.
 - **Three pairs and spreads:** the cards rise from behind the world as the reading opens.
+
+## Screens appear whole (owner, 24 Dec)
+
+- A screen never shows half of itself. `Whole` (apps/web/src/Whole.tsx) keeps it out of sight until every part is in; `useData`, `Loading` and the card art report to it, so new screens follow the rule by themselves.
+- Everything a screen needs is asked for at the tap, together (`screenData`); the old screen stays up for up to 0.6 s.
+- Longer waits look the same everywhere: the sky, the world, the line at the top and, after 0.6 s, a quiet "Loading". No grey boxes.
+- A draw that is already done, or starts with a guidance card, goes there directly, without showing the fan.
+- `e2e/whole.spec.ts` opens every screen on a slow connection and fails if what can be read changes after it first shows.

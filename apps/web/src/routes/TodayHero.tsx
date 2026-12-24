@@ -61,7 +61,7 @@ export function TodayHero({ t, mode, one, three, member, greeting, switcher, not
   const oracleMode = mode === "oracle";
   const drawn = one?.status === "complete" ? one.decks[0]?.cards[0] : undefined;
   // A drawn card's own art comes in its own file; the back shows until it's here, and stays if it can't be fetched.
-  const art = useMarseilleArt(Boolean(drawn && !oracleMode && isMarseille(one?.deck ?? "astro")), { optional: true });
+  const art = useMarseilleArt(Boolean(drawn && !oracleMode && isMarseille(one?.deck ?? "astro")), { optional: true, wait: true });
   const oracle = useOracle(Boolean(drawn && oracleMode));
   const reversed = drawn?.orientation === "reversed";
   const name = drawn ? (oracleMode ? oracleName(drawn.cardId, t.locale) : cardName(drawn.cardId, t.locale)) : null;

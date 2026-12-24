@@ -6,6 +6,7 @@ import { localTimeZone, postJson } from "@/lib/client";
 import { ApiError } from "../api";
 import { Failed, Loading, refreshData, useData } from "../data";
 import { useSession, useTitle } from "../session";
+import { Whole } from "../Whole";
 import { PageHead } from "../shell/PageHead";
 import { BirthForm } from "../ziwei/BirthForm";
 import { ChartGrid } from "../ziwei/ChartGrid";
@@ -105,9 +106,8 @@ interface AskPrices {
 }
 
 /** R3 "Go deeper": the paid whole-chart reading, shown only once it's on sale by AI or by a Zi Wei reader. */
-function GoDeeper() {
+function GoDeeper({ ask }: { ask: AskPrices | null }) {
   const { t } = useSession();
-  const { data: ask } = useData<AskPrices>("/api/ziwei/ask");
   const open = (s: string) => s === "open" || s === "limit";
   if (!ask || !((open(ask.state) && ask.prices.chart != null) || (open(ask.reader.state) && ask.reader.prices.chart != null))) return null;
   return (
@@ -120,10 +120,9 @@ function GoDeeper() {
 }
 
 /** Paid Zi Wei readings (Part C2): "Get a reading", and the person's readings so far. */
-function ZiweiReadings() {
+function ZiweiReadings({ ask }: { ask: AskPrices | null }) {
   const { t } = useSession();
   const { data } = useData<{ readings: ReadingRow[] }>("/api/ziwei/readings");
-  const { data: ask } = useData<{ state: string }>("/api/ziwei/ask");
   // Shown once readings are on sale (or the person has some); the button waits for the sale.
   const selling = ask?.state === "open" || ask?.state === "limit";
   if (!selling && !data?.readings.length) return null;
@@ -157,6 +156,7 @@ function ZiweiReadings() {
 function AccountChart() {
   const { t, user } = useSession();
   const { data, error: loadError } = useData<Me>("/api/ziwei/me");
+  const { data: ask } = useData<AskPrices>("/api/ziwei/ask");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [noteSeen, setNoteSeen] = useState(false);
@@ -211,6 +211,7 @@ function AccountChart() {
   const palace = month && data.profile.chart.palaces.find((p) => p.branch === month.timing.month.branch)?.palace;
   const lead = month && palace ? { label: t("app.chart.month_title", { palace: palaceText(ziweiLibrary(t.locale === "zh" ? "zh" : "en"), palace).name }), body: <MonthReading chart={data.profile.chart} month={month} save folded /> } : undefined;
   return (
+    <Whole>
     <div data-page className="flex flex-col gap-6">
       {data.chartUpdated && !noteSeen ? (
         <div role="status" className="page-narrow flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
@@ -218,7 +219,7 @@ function AccountChart() {
           <button type="button" className="btn-ghost shrink-0" onClick={() => setNoteSeen(true)}>{t("app.chart.updated_ok")}</button>
         </div>
       ) : null}
-      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} deeper={<GoDeeper />} title={t("app.chart.title")} lead={lead} />
+      <ChartGrid chart={data.profile.chart} now={month?.timing ?? null} owner={{ firstName: data.firstName ?? null, sunTime: data.profile.birth.time.kind === "clock" }} deeper={<GoDeeper ask={ask} />} title={t("app.chart.title")} lead={lead} />
       <a href="/chart/year" className="page-narrow line-row w-full border-y border-[rgb(206_222_255/0.14)] py-4">
         <span className="flex flex-1 flex-col gap-1">
           <span className="line-name">{t("app.chart.year_open")}</span>
@@ -227,7 +228,7 @@ function AccountChart() {
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-accent"><path d="m9 6 6 6-6 6" /></svg>
       </a>
       {month ? <DailyInsight chart={data.profile.chart} today={localToday(tz)} now={month.timing} /> : null}
-      <ZiweiReadings />
+      <ZiweiReadings ask={ask} />
       <KeptCharts />
       <Footer />
       <div className="flex page-narrow flex-col gap-3 border-t border-nebula pt-5">
@@ -247,6 +248,7 @@ function AccountChart() {
         {error ? <p role="alert" className="m-0 text-sm text-error">{error}</p> : null}
       </div>
     </div>
+    </Whole>
   );
 }
 

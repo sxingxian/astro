@@ -3,6 +3,7 @@ import { FocusChips } from "@/components/draw/FocusChips";
 import { guidanceDue, guidancePath, pickCards, pickPaidCards, startReading, type PaidPick, type PickedCard, type StartState } from "@/lib/draw/client";
 import { go } from "../nav";
 import { useSession } from "../session";
+import { useHold } from "../Whole";
 import { useFaces } from "./faces";
 import { Picker, Seal } from "./Picker";
 
@@ -29,6 +30,8 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
   }, []);
   useEffect(() => { if (!paid) void start(); }, [start, paid]);
 
+  // Nothing shows until we know this is the right screen (see DrawOne).
+  useHold(!paid && !state && !error, "main");
   const deckOf = (stage: "majors" | "minors") => state?.decks.find((d) => d.stage === stage) ?? null;
   const save = (stage: "majors" | "minors", places: number[]) => (paid ? pickPaidCards(paid.readingId, stage, places, paid.pickUrl) : pickCards(state!.sessionId, stage, places));
   const majors = deckOf("majors");

@@ -3,6 +3,7 @@ import { FocusChips } from "@/components/draw/FocusChips";
 import { pickCards, pickPaidCards, startReading, type PaidPick, type StartState } from "@/lib/draw/client";
 import { go } from "../nav";
 import { useSession } from "../session";
+import { useHold } from "../Whole";
 import { useFaces } from "./faces";
 import { Picker, Seal } from "./Picker";
 
@@ -31,6 +32,8 @@ export function DrawOracle({ spread, paid }: { spread: "oracle_one" | "oracle_th
     if (!paid) void start();
   }, [start, paid]);
 
+  // Nothing shows until we know this is the right screen (see DrawOne).
+  useHold(!paid && !state && !error, "main");
   const deck = state?.decks[0] ?? null;
   return (
     <Picker

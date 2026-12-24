@@ -4,6 +4,7 @@ import type { PickedCard } from "@/lib/draw/client";
 import { useMarseilleArt } from "../marseille";
 import { useOracle } from "../oracle";
 import { useSession } from "../session";
+import { useHold } from "../Whole";
 
 type Parts = typeof import("./faceParts");
 export interface Faces {
@@ -29,8 +30,10 @@ export function useFaces(deck: CardDeck | "oracle" | undefined): Faces | null {
   }, []);
   const art = useMarseilleArt(marseille);
   const oracle = useOracle(oracleDeck);
+  const waiting = !parts || (marseille && !art) || (oracleDeck && !oracle);
+  useHold(deck !== undefined && waiting);
   if (failed) throw failed;
-  if (!deck || !parts || (marseille && !art) || (oracleDeck && !oracle)) return null;
+  if (!deck || waiting) return null;
   return {
     Card: parts.PickedCard,
     face: (c) =>

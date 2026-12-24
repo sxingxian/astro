@@ -129,7 +129,7 @@ test("moving to another screen keeps the current one up, with the loading line o
   expect(seen.some((s) => !s.startsWith("Journal") && s.endsWith("|line"))).toBe(true);
 });
 
-test("a slow screen switches over after a moment and shows a placeholder shaped like it", async ({ page }) => {
+test("a slow screen switches over after a moment and shows the quiet sky until it is whole", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await signUpVerified(page, uniqueEmail("slow"));
   await page.goto("/today");
@@ -139,9 +139,9 @@ test("a slow screen switches over after a moment and shows a placeholder shaped 
     await route.continue();
   });
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Journal", exact: true }).click();
-  await expect(page.locator('[data-skeleton="list"]')).toBeVisible();
+  await expect(page.locator("main [aria-busy]").getByText("Loading")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Journal" })).toBeVisible();
-  await expect(page.locator("[data-skeleton]")).toHaveCount(0);
+  await expect(page.locator("main [aria-busy]")).toHaveCount(0);
 });
 
 /** Records, from the first paint, whether the error screen ever appears. */

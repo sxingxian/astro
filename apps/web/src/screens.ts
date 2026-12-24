@@ -1,10 +1,10 @@
-/**
- * What each screen loads, worked out from its address. Used to read a screen's data before moving to it, and to
- * shape its placeholder. The data addresses match what each screen asks for (test/screens.test.ts); if one ever
- * drifts, moving there just shows the placeholder instead.
- */
-export type Skeleton = "cards" | "list" | "reading" | "form" | "text";
+import { localDay } from "@astro/draw";
 
+/**
+ * What each screen loads, worked out from its address. Used to read a screen's data before moving to it. The data
+ * addresses match what each screen asks for (test/screens.test.ts); if one ever drifts, moving there just shows the
+ * placeholder instead.
+ */
 const enc = encodeURIComponent;
 const seg = (s: string) => {
   try {
@@ -21,10 +21,47 @@ export function journalData(q: URLSearchParams): string {
   return `/api/journal?${new URLSearchParams({ filter: ["one", "three", "oracle", "paid", "own", "ziwei"].includes(f) ? f : "all", month: /^\d{4}-\d{2}$/.test(month) ? month : "now" })}`;
 }
 
-export function dataPath(to: string): string | null {
-  const u = new URL(to, "https://app.invalid");
-  const p = u.pathname;
-  const q = u.searchParams;
+/** Who is looking, as far as it changes what a screen asks for. */
+export interface Visitor {
+  signedIn: boolean;
+  locale: string;
+  timeZone: string;
+}
+
+/** Everything a screen shows on opening: its own data, and its sections'. */
+export function screenData(to: string, who: Visitor): string[] {
+  const { pathname: p, searchParams: q } = new URL(to, "https://app.invalid");
+  // Back from Stripe: the same question, asked of Stripe directly (see DailyInsight and Numbers).
+  const back = q.get("pass") === "back" ? "?back=1" : "";
+  const person = q.get("person");
+  if (p === "/today" && !who.signedIn) return [`/api/today?tz=${enc(who.timeZone)}`];
+  if (p === "/promise") return [`/api/promise?locale=${who.locale}`];
+  if (/^\/(ask|numbers|chart)(\/|$)/.test(p) && !who.signedIn) return []; // guests get a page with no data
+  if (p === "/ask") return ["/api/ask/options", "/api/ask/options?kind=reader"];
+  if (p === "/numbers") return ["/api/numbers/me", `/api/pass${back}`];
+  if (p === "/numbers/history") return ["/api/numbers/history"];
+  if (p === "/numbers/date") return [`/api/numbers/date/${localDay(new Date(), who.timeZone)}`];
+  if (p === "/chart") return ["/api/ziwei/me", "/api/ziwei/ask", "/api/ziwei/readings", "/api/ziwei/people", `/api/ziwei/pass${back}`];
+  if (p === "/chart/ask") return ["/api/ziwei/ask", "/api/ziwei/me", ...(person ? ["/api/ziwei/people"] : [])];
+  if (p === "/chart/year") return person ? ["/api/ziwei/people"] : ["/api/ziwei/me", "/api/ziwei/ask"];
+  if (p === "/chart/people/new") return ["/api/ziwei/people"];
+  if (p.startsWith("/chart/people/")) return ["/api/ziwei/people", "/api/ziwei/me", "/api/ziwei/ask"];
+  if (p === "/own/new") return ["/api/own/options", "/api/log-deck"];
+  if (p === "/desk") return ["/api/desk", "/api/desk/reviews"];
+  if (p === "/desk/log/new") return ["/api/log-deck"];
+  const one = mainData(p, q);
+  return one ? [one] : [];
+}
+
+/** What a screen asks for next, once one answer is in: a pass decides which of the day's pages shows. */
+export function nextData(path: string, data: unknown): string | null {
+  const active = Boolean((data as { active?: unknown } | null)?.active);
+  if (/^\/api\/pass(\?|$)/.test(path)) return active ? "/api/numbers/today/full" : "/api/numbers/today";
+  if (/^\/api\/ziwei\/pass(\?|$)/.test(path)) return active ? "/api/ziwei/day" : null;
+  return null;
+}
+
+function mainData(p: string, q: URLSearchParams): string | null {
   if (p === "/today") return "/api/today";
   if (p === "/account") return "/api/account";
   if (p === "/desk" || p === "/desk/profile") return "/api/desk";
@@ -33,7 +70,6 @@ export function dataPath(to: string): string | null {
   if (desk) return `/api/desk/${desk[1]}`;
   if (p === "/invite") return "/api/invite";
   if (p === "/offer") return "/api/offer";
-  if (p === "/ask") return "/api/ask/options";
   const ask = /^\/ask\/([^/]+)(\/pick)?$/.exec(p);
   if (ask) {
     const id = seg(ask[1]!);
@@ -43,10 +79,13 @@ export function dataPath(to: string): string | null {
   if (own) return `/api/own/${own[1]}`;
   const season = new RegExp("^/season/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(/ask)?$").exec(p);
   if (season) return `/api/season/${season[1]}`;
-  if (p === "/promise") return "/api/promise";
   if (p === "/terms" || p === "/privacy") return `/api/legal${p}`;
   if (p === "/reader-guidelines") return "/api/legal/guidelines";
   if (p === "/journal") return journalData(q);
+  const zw = new RegExp("^/(chart/reading|journal/ziwei)/([^/]+)$").exec(p);
+  if (zw) return `/api/ziwei/${zw[1] === "chart/reading" ? "reading" : "entry"}/${zw[2]}`;
+  const guide = /^\/guidance\/([^/]+)$/.exec(p);
+  if (guide) return `/api/draw/${guide[1]}`;
   if (p === "/journal/patterns") {
     const r = q.get("range");
     return `/api/patterns?range=${r === "90d" || r === "all" ? r : "30d"}`;
@@ -60,17 +99,4 @@ export function dataPath(to: string): string | null {
   const id = seg(m[2]!);
   if (!id) return null;
   return m[1] === "reading" ? `/api/reading/${id}` : m[1] === "check-in" ? `/api/check-in/${id}` : `/api/reader/log/${id}`;
-}
-
-export function skeletonFor(pathname: string): Skeleton {
-  if (pathname === "/journal" || pathname === "/desk/log" || pathname === "/desk/earnings") return "list";
-  if (/^\/desk\/[0-9a-f-]{36}$/.test(pathname)) return "reading";
-  if (pathname === "/desk/profile") return "form";
-  if (/^\/ask\/[^/]+$/.test(pathname) || /^\/(own|season)\/[0-9a-f-]{36}$/.test(pathname)) return "reading";
-  if (pathname === "/own/new" || /^\/(own|season)\/[0-9a-f-]{36}\/ask$/.test(pathname)) return "form";
-  if (pathname === "/ask") return "form";
-  if (pathname.startsWith("/reading/")) return "reading";
-  if (pathname === "/account" || pathname.startsWith("/check-in/") || pathname.startsWith("/desk/log/") || pathname === "/invite" || pathname === "/offer") return "form";
-  if (pathname === "/terms" || pathname === "/privacy" || pathname === "/reader-guidelines" || pathname === "/promise" || pathname === "/how-we-read") return "text";
-  return "cards";
 }

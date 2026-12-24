@@ -4,6 +4,7 @@ import type { Timing } from "@astro/ziwei/engine";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "../session";
 import { PageHead } from "../shell/PageHead";
+import { useHold } from "../Whole";
 import { FullReading } from "./FullReading";
 import { Patterns } from "./Patterns";
 
@@ -14,6 +15,12 @@ export const SPOT: Record<Branch, [number, number]> = {
   si: [1, 1], wu: [1, 2], wei: [1, 3], shen: [1, 4], you: [2, 4], xu: [3, 4],
   hai: [4, 4], zi: [4, 3], chou: [4, 2], yin: [4, 1], mao: [3, 1], chen: [2, 1]
 };
+
+/** The detailed chart's code downloading: a screen opens once it's here; switching to it later shows the simple one meanwhile. */
+function Detailing({ children }: { children: ReactNode }) {
+  useHold(true);
+  return children;
+}
 
 /** The four transformation chips: Abundance filled, Power outlined, Recognition quiet, Friction dashed gold. */
 export const MUTAGEN_CHIP: Record<Mutagen, string> = {
@@ -280,7 +287,7 @@ export function ChartGrid({ chart: given, now, owner, deeper = null, title, lead
 
   if (view === "simple") return simple();
   return (
-    <Suspense fallback={simple()}>
+    <Suspense fallback={<Detailing>{simple()}</Detailing>}>
       <DetailView chart={chart} now={now} owner={owner ?? null} lang={lang} pick={pick} onPick={setPick} marks={marks} lit={litSet} patterns={patterns} controls={controls} legend={legend} words={words} simple={simple} />
       {lead ? <div className="page-narrow">{lead.body}</div> : null}
     </Suspense>
