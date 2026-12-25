@@ -129,7 +129,7 @@ export default function OwnDrawPage() {
           day={reading.localDay}
           hasQuestion={question !== null}
           hasLines={shareLines.length > 0}
-          input={{ label: t(oracleOwn ? "app.own.oracle_label" : reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: oracleOwn ? typedCards.map((c) => ({ name: null, cards: [{ name: c.cardName, reversed: false, dark: true }] })) : sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t.locale), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
+          input={{ label: t(oracleOwn ? "app.own.oracle_label" : reading.deck === "medieval_feathers" ? "app.deck.share" : "app.share.label_own"), date: formatDate(reading.localDay, "UTC", t.locale), positions: oracleOwn ? typedCards.map((c) => ({ name: null, cards: [{ deck: "oracle", name: c.cardName, reversed: false }] })) : sharePositions(reading, [t("app.draw.past"), t("app.draw.present"), t("app.draw.future")], t), question, lines: shareLines, verified: false, guidance: shareGuidance(reading.guidance, t), host: window.location.host, copy: { invite: t("app.share.invite"), fair: t("app.share.fair") } }}
         />}
 
         {oracleOwn ? null : <h2 className="m-0 mt-1 font-display text-2xl font-light">{t("app.own.meanings")}</h2>}

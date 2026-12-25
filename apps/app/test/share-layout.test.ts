@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { firstSentence, fitText, shareLayout, type ShareInput, type ShareItem } from "../lib/share/layout";
+import { firstSentence, fitText, horizonOf, shareLayout, type ShareCard, type ShareInput, type ShareItem } from "../lib/share/layout";
 
 const measure = (t: string) => t.length * 20;
 const Q = "What should I focus on as the year ends?";
 const LINES = ["Your path asks for patience.", "Rest is the work now."];
 
+const card = (name: string, reversed = false): ShareCard => ({ id: "the-star", deck: "astro", name, reversed });
 const three = (over: Partial<ShareInput> = {}): ShareInput => ({
   label: "From my own deck",
   date: "30 Nov 2026",
   positions: [
-    { name: "Past", cards: [{ name: "The Chariot", reversed: false }, { name: "Eight of Wands", reversed: false }] },
-    { name: "Present", cards: [{ name: "The Hermit", reversed: false }, { name: "Four of Swords", reversed: false }] },
-    { name: "Future", cards: [{ name: "Strength", reversed: true }, { name: "Queen of Cups", reversed: false }] }
+    { name: "Past", cards: [card("The Chariot"), card("Eight of Wands")] },
+    { name: "Present", cards: [card("The Hermit"), card("Four of Swords")] },
+    { name: "Future", cards: [card("Strength", true), card("Queen of Cups")] }
   ],
   question: Q,
   lines: LINES,
@@ -82,11 +83,25 @@ describe("shareLayout", () => {
   it("turns reversed cards", () => {
     const cards = shareLayout(three(), { shape: "square", question: false, lines: false }, measure).items.filter((i) => i.kind === "card");
     expect(cards).toHaveLength(6);
-    expect(cards.filter((c) => c.kind === "card" && c.reversed).map((c) => (c as { name: string }).name)).toEqual(["Strength"]);
+    expect(cards.filter((c) => c.kind === "card" && c.card.reversed).map((c) => (c as { card: ShareCard }).card.name)).toEqual(["Strength"]);
+  });
+
+  it("keeps the cards above the world, never on top of each other, and larger than a thumbnail", () => {
+    const n = (count: number) => three({ positions: Array.from({ length: count }, (_, i) => ({ name: `Position ${i}`, cards: [card("The Star")] })) });
+    for (const input of [three(), three({ guidance: "Advice · Patience" }), n(1), n(3), n(5), n(10)])
+      for (const shape of ["story", "square"] as const)
+        for (const on of [false, true]) {
+          const cards = shareLayout(input, { shape, question: on, lines: on }, measure).items.filter((i) => i.kind === "card");
+          for (const [i, a] of cards.entries()) {
+            expect(a.y + a.h).toBeLessThan(horizonOf(shape));
+            expect(a.w).toBeGreaterThanOrEqual(on ? 90 : 150);
+            for (const b of cards.slice(i + 1)) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+          }
+        }
   });
 
   it("lays out one card", () => {
-    const one = three({ label: "Today's card", positions: [{ name: null, cards: [{ name: "The Star", reversed: false }] }], question: null, lines: ["Hope returns."] });
+    const one = three({ label: "Today's card", positions: [{ name: null, cards: [card("The Star")] }], question: null, lines: ["Hope returns."] });
     const out = shareLayout(one, { shape: "story", question: true, lines: true }, measure);
     expect(out.items.filter((i) => i.kind === "card")).toHaveLength(1);
     expect(texts(out.items)).toContain("Hope returns.");
@@ -114,9 +129,9 @@ describe("firstSentence", () => {
   it("adds the guidance card as one gold line under the cards, in both shapes, and nothing without one", () => {
     for (const shape of ["story", "square"] as const) {
       const out = shareLayout(three({ guidance: "Advice · Patience" }), { shape, question: false, lines: false }, measure);
-      const line = out.items.find((i) => i.kind === "text" && i.text === "ADVICE · PATIENCE");
+      const line = out.items.find((i) => i.kind === "text" && i.text === "Advice · Patience");
       expect(line, shape).toMatchObject({ color: "#E9B44C" });
-      expect(texts(shareLayout(three(), { shape, question: false, lines: false }, measure).items)).not.toContain("PATIENCE");
+      expect(texts(shareLayout(three(), { shape, question: false, lines: false }, measure).items)).not.toContain("Patience");
     }
   });
 });

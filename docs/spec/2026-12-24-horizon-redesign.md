@@ -71,3 +71,6 @@ A phone's connection can stop without failing. On 24 Dec it held everything for 
 - Screens people move between are shown as last seen (this tab's memory, 10 minutes) when the answer takes over 0.3 s, and update when it comes. Never screens that send people on, nor forms (`KEPT` in `prefetch.ts`).
 - "Loading" changes after 6 seconds to say so, with Try again: a reload, because a new connection is what ends it.
 - A reading's page asks again only once the last answer is in.
+
+## The share image (owner, 24 Dec)
+Every card is drawn as its own deck prints it: title, number, drawing, and upside down when reversed. A card typed from the person's own oracle deck shows its name and a small planet, never someone else's artwork. All cards of a spread are on it, as large as the space allows. Around them: the night sky, the glass world on its horizon with the invitation on it, and ASTRO at the top; one card has the light behind it. Without a graphics chip a plain world stands there. It is still made on the device, and nothing is uploaded.

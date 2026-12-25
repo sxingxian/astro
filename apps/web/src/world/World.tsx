@@ -123,7 +123,8 @@ export function World({ away }: { away: boolean }) {
       const alive = paint !== null && !calm.matches;
       const key = `${width}x${height}:${place.x.toFixed(1)}:${place.top.toFixed(1)}:${light ? `${light.x.toFixed(0)},${light.y.toFixed(0)}` : ""}`;
       // With motion off, only when something moved.
-      const [sharp, pace] = PACE[tier]!;
+      const [most, pace] = PACE[tier]!;
+      const sharp = Math.min(most, window.devicePixelRatio || 1);
       const wait = now - painted;
       const due = moving || wait >= pace - 4;
       if (paint && (alive ? due : key !== settled)) {

@@ -13,7 +13,7 @@ export interface Picture {
   warm: number;
   /** 0–1: the ring of ticks turning around it (Numbers). */
   dial: number;
-  /** The most device pixels per CSS pixel to draw. */
+  /** Pixels drawn per CSS pixel. */
   sharp: number;
 }
 export type Paint = (p: Picture) => void;
@@ -144,8 +144,7 @@ export function createSky(canvas: HTMLCanvasElement): PaintSky | null {
     g.vertexAttribPointer(a, size, g.FLOAT, false, 28, from);
   }
   g.bindVertexArray(null);
-  return ({ width, height, time: t, sharp, ring }) => {
-    const q = Math.min(sharp, window.devicePixelRatio || 1);
+  return ({ width, height, time: t, sharp: q, ring }) => {
     fresh(g, width, height, q);
     g.useProgram(star.p);
     g.uniform1f(star.u("t"), t);
@@ -220,8 +219,7 @@ export function createPaint(canvas: HTMLCanvasElement): Paint | null {
   g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
   scatter(g);
 
-  return ({ width: W, height: H, place, light: from, time, spin, warm, dial, sharp }) => {
-    const q = Math.min(sharp, window.devicePixelRatio || 1);
+  return ({ width: W, height: H, place, light: from, time, spin, warm, dial, sharp: q }) => {
     const [w, h] = fresh(g, W, H, q);
     if (from && from.strength > 0.01) {
       const s = from.h * 1.95;
