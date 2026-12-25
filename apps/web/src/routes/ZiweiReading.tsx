@@ -8,6 +8,7 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { postJson } from "@/lib/client";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import { busy } from "../busy";
 import { Failed, Loading, refreshData, useData } from "../data";
 import { useSession, useTitle } from "../session";
 import { FollowUp } from "../paid/FollowUp";
@@ -49,7 +50,7 @@ export default function ZiweiReading() {
   const every = !r ? null : r.status === "awaiting_payment" || r.status === "writing" ? 5_000 : WITH_READER.has(r.status) || r.status === "follow_up" ? 20_000 : null;
   useEffect(() => {
     if (!every) return;
-    const timer = window.setInterval(refreshData, every);
+    const timer = window.setInterval(() => busy.get() || refreshData(), every);
     return () => window.clearInterval(timer);
   }, [every]);
   if (error) return <Failed error={error} />;

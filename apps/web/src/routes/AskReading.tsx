@@ -47,14 +47,21 @@ export default function AskReadingPage() {
   useEffect(() => {
     if (!view || (!LIVE.has(view.status) && !CHALLENGE_LIVE.has(view.challenge?.status ?? ""))) return;
     const started = Date.now();
+    let on = true;
+    let asking = false; // one question at a time: on a frozen connection they'd pile up
     const timer = setInterval(
       () => {
         if (Date.now() - started > POLL_FOR_MS) return clearInterval(timer);
-        api<PaidView>(path).then(setLive, () => undefined);
+        if (asking) return;
+        asking = true;
+        void api<PaidView>(path).then((v) => on && setLive(v), () => undefined).finally(() => (asking = false));
       },
       view.kind === "reader" && view.status !== "awaiting_payment" && view.status !== "refunding" ? READER_POLL_MS : POLL_MS
     );
-    return () => clearInterval(timer);
+    return () => {
+      on = false;
+      clearInterval(timer);
+    };
   }, [path, view?.status, view?.kind, view?.challenge?.status]);
   const reload = () => api<PaidView>(path).then(setLive, () => undefined);
   // An Astro Marseille reading's cards are drawn in its line art (its own file), loaded before the page shows.
