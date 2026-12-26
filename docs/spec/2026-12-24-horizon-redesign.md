@@ -21,6 +21,7 @@ Approved mockups: https://claude.ai/artifact/U4K3g7mCgqYxVRSR3SZoM8 (page "Chose
 - **A pick is saved before its face is sent.** `POST …/pick` with `partial: true` carries every place picked so far in the stage. The server only ever adds to what's saved (`pick()` in `packages/app-core/src/draw/service.ts`), returns only saved cards, and still reveals the order and salt once the reading is complete. Without `partial` a stage must be sent whole, as before: Telegram partners do that.
 - A lost answer can be sent again; two tabs can't pick different cards; coming back shows the cards already turned. A paid reading left half-picked keeps them when Astro picks the rest.
 - Faces, names and the flight load while the person is choosing (`faceParts.tsx`).
+- **Today's focus is four outlined pills** (`.chip`), white when chosen (owner, 26 Dec: "I won't be able to tell that I can click on it"). Plain underlined words are only for a choice where one is always chosen; where none may be, use pills. What's in the fan ("Trumps · 24 cards") is said once, under it.
 
 ## Reading (stage 2)
 - One card (`CardOpening.tsx`): the card large before the whole world, its name very large.

@@ -37,7 +37,7 @@ function measure(v: { width: number; height: number; top: number; bottom: number
  * Picking cards (Horizon, owner 24 Dec), shared by every draw: the deck fans out along the edge of the glass world; a
  * picked card flies up to its place and turns over. Its place is saved before its face is sent, so a seen card is final.
  */
-export function Picker({ title, doneTitle, note, back, deck, labels, beside, taken, fanLabel, oracle = false, faces, pick, focus, check, next, error, small, shuffling }: {
+export function Picker({ title, doneTitle, note, back, deck, labels, beside, taken, deckName, fanLabel, oracle = false, faces, pick, focus, check, next, error, small, shuffling }: {
   title: string;
   /** The heading once every card is up. */
   doneTitle?: string;
@@ -52,6 +52,8 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
   beside?: ReactNode[];
   /** Places already drawn from this deck in an earlier step. */
   taken?: number[];
+  /** What's in the fan, under it until a card is picked; otherwise how many cards. */
+  deckName?: string;
   fanLabel: string;
   oracle?: boolean;
   faces: Faces | null;
@@ -145,7 +147,7 @@ export function Picker({ title, doneTitle, note, back, deck, labels, beside, tak
   const chosen = t("app.draw.chosen_n", { n: String(slots.length), total: String(count) });
   const seen = over >= 0 ? over : (last?.position ?? -1);
   const wait = !deck || !faces ? shuffling ?? t("app.draw.shuffling") : null;
-  const says = !deck ? "" : done && single && lastName ? lastName : over >= 0 && !all ? t("app.draw.card_n", { n: String(over + 1), total: String(deck.size) }) : slots.length ? (single ? labels[0]! : chosen) : t("app.draw.face_down", { count: String(deck.size) });
+  const says = !deck ? "" : done && single && lastName ? lastName : over >= 0 && !all ? t("app.draw.card_n", { n: String(over + 1), total: String(deck.size) }) : slots.length ? (single ? labels[0]! : chosen) : deckName ?? t("app.draw.face_down", { count: String(deck.size) });
 
   return (
     <section ref={box} aria-labelledby="pick-h" className="pick" data-single={single || undefined} data-started={slots.length > 0 || undefined} data-all={all || undefined}>
