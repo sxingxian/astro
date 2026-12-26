@@ -52,7 +52,7 @@ export function DrawThree({ paid }: { paid?: PaidPick } = {}) {
     <Picker
       key={stage}
       title={t(themes ? "app.draw.minors_title" : "app.draw.majors_title")}
-      note={t(themes ? "app.draw.minors_label" : state?.deck === "astro_marseille" ? "app.deck.am.trumps_label" : "app.draw.majors_label")}
+      deckName={t(themes ? "app.draw.minors_label" : state?.deck === "astro_marseille" ? "app.deck.am.trumps_label" : "app.draw.majors_label")}
       back={paid ? undefined : { href: "/today", label: t("app.draw.back_today") }}
       deck={resumed && !themes ? null : deck}
       labels={POSITIONS.map((p) => t(p))}

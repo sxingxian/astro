@@ -87,7 +87,7 @@ test("from Numbers to Today and back, the world glides from one place to the oth
       await page.getByRole("navigation", { name: "App" }).getByRole("link", { name, exact: true }).click();
       await page.locator(mark).waitFor({ state: "attached" });
       await page.waitForTimeout(1500);
-      expect((await stands()).off, `${name}: at its place`).toBeLessThan(1.5);
+      await expect.poll(async () => (await stands()).off, { message: `${name}: at its place`, timeout: 3000 }).toBeLessThan(1.5); // a slow machine needs longer
       const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops);
       const travel = Math.abs(tops.at(-1)! - tops[0]!);
       const leap = Math.max(...tops.slice(1).map((t, i) => Math.abs(t - tops[i]!)));

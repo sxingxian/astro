@@ -41,3 +41,25 @@ test("guests draw with no focus chips", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Open your reading" })).toBeVisible();
   await expect(page.getByTestId("focus-chips")).toHaveCount(0);
 });
+
+// Owner, 26 Dec: "cluttered", and nothing showed that the four words could be tapped.
+test("the focus choices look like buttons, stand clear of the words around them, and the card count shows once", async ({ page }) => {
+  await signUpVerified(page, uniqueEmail("focuslook"));
+  for (const [width, height] of [[320, 640], [412, 870], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/draw/three");
+    const chips = page.getByTestId("focus-chips").getByRole("button");
+    await expect(chips).toHaveCount(4);
+    for (const chip of await chips.all()) {
+      await expect(chip).toHaveCSS("border-top-style", "solid");
+      const box = (await chip.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect((await page.locator(".pick-label").first().boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height + 8);
+    }
+    const rows = await chips.evaluateAll((all) => new Set(all.map((c) => Math.round(c.getBoundingClientRect().top))).size);
+    expect(rows).toBe(1); // a second row would push the places into the fan
+    await expect(page.locator(".pick").getByText(/22 cards/)).toHaveCount(1);
+  }
+});

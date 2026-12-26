@@ -262,7 +262,8 @@
   .pick-words, .pick-slots, .pick-controls, .pick-check { position: absolute; z-index: 21; }
   .pick-words { inset: 2px 20px auto; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
   .pick-check { inset: 34% 20px auto; display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .pick-focus { transition: opacity 300ms ease, visibility 300ms; }
+  .pick-focus { margin: 12px 0 8px; transition: opacity 300ms ease, visibility 300ms; }
+  .pick-focus .chip { padding-inline: clamp(10px, 3.4vw, 16px); } /* all four on one row at 320 */
   .pick[data-started] .pick-focus { opacity: 0; visibility: hidden; }
   .pick-slots { inset-inline: 12px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(var(--columns), max-content); justify-content: space-evenly; align-content: center; gap: 8px; pointer-events: none; }
   .pick-slots > li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
@@ -298,7 +299,7 @@
   }
 
   /* Short phones: the hint goes, so the cards keep their room. */
-  @media (max-height: 700px) and (max-width: 1023px) { .pick-hint { display: none; } .pick-controls { gap: 6px; } .pick-controls > .pick-next { min-height: 48px; } .pick-words { gap: 0; } }
+  @media (max-height: 700px) and (max-width: 1023px) { .pick-hint { display: none; } .pick-controls { gap: 6px; } .pick-controls > .pick-next { min-height: 48px; } .pick-words { gap: 0; } .pick-focus { margin: 6px 0 0; } }
 
   /* A picked card: `picked-flight` carries it up from the fan, `picked-turn` turns it over. Faces are laid out at 128 × 216. */
   .picked { position: relative; display: block; }
