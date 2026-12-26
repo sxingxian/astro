@@ -182,7 +182,7 @@ describe("screen reads: same data as the Next.js pages, one database request eac
   it("signed out: every member screen is 401", async () => {
     for (const path of ["/api/journal", "/api/patterns", "/api/account", "/api/check-in/x"]) expect((await get(path)).status).toBe(401);
     // Today is for guests too: signed out, it shows only a guest's one-card reading (none here).
-    expect(await (await get("/api/today")).json()).toEqual({ signedIn: false, one: null, three: null, due: [], recent: [], reader: null, seasons: [], addBirthday: false, deck: "astro" });
+    expect(await (await get("/api/today")).json()).toEqual({ signedIn: false, one: null, three: null, due: [], recent: [], reader: null, seasons: expect.any(Array), addBirthday: false, deck: "astro" }); // a seasonal draw may be open today
   });
 
   it("a guest who drew today sees that reading on Today, found by their guest cookie", async () => {
