@@ -24,6 +24,7 @@ import { seasonRoutes } from "./routes/season";
 import { maintenance, readRoutes } from "./routes/reads";
 import { writeRoutes } from "./routes/writes";
 import { ziweiRoutes } from "./routes/ziwei";
+import { nikoRoutes } from "./routes/niko";
 import { numbersRoutes } from "./routes/numbers";
 import { tgRoutes } from "./routes/tg";
 
@@ -94,6 +95,7 @@ export function createApp({ db = httpDb, txDb = wsDb, now = Date.now, fetch: out
   seasonRoutes(app);
   ziweiRoutes(app);
   numbersRoutes(app);
+  nikoRoutes(app);
   tgRoutes(app);
   exportRoutes(app);
   countRoutes(app);

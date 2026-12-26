@@ -1216,3 +1216,18 @@ export const numbersWeights = pgTable(
     index("numbers_weights_published_idx").on(t.publishedAt)
   ]
 );
+
+/**
+ * Superior Niko (app.midnightpoetry.studio), linked by the person themselves: a short code, used once within ten
+ * minutes, swapped for a token that can only ask the few questions in astro-api's routes/niko.ts. Both are kept as
+ * hashes. `hour` and `asked` count its questions.
+ */
+export const nikoLink = pgTable("niko_link", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").unique(),
+  codeExpiresAt: ts("code_expires_at"),
+  tokenHash: text("token_hash").unique(),
+  linkedAt: ts("linked_at"),
+  hour: ts("hour"),
+  asked: integer("asked").notNull().default(0)
+});

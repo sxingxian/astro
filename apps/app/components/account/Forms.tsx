@@ -314,3 +314,32 @@ export function BirthdayForm({ current }: { current: string | null }) {
     </form>
   );
 }
+
+/** Superior Niko: a code to type there, shown once, or the end of the link (routes/niko.ts). */
+export function NikoLink({ linked, onChange }: { linked: boolean; onChange: () => void }) {
+  const t = useT();
+  const { busy, error, run } = useAction();
+  const [code, setCode] = useState<string | null>(null);
+  const send = (path: string, then: (code?: string) => void) =>
+    void run(async () => {
+      const res = await postJson<{ code?: string }>(path, {});
+      if (!res.ok) throw new Error(t("app.account.went_wrong"));
+      then(res.data.code);
+    });
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="m-0 text-sm leading-relaxed text-haze">{t("app.account.niko_body")}</p>
+      {code ? (
+        <div role="status" className="flex flex-col gap-2">
+          <p className="m-0 text-center font-display text-3xl tracking-widest text-moon" aria-label={[...code].join(" ")}>{code.slice(0, 4)}-{code.slice(4)}</p>
+          <p className="m-0 text-sm text-haze">{t("app.account.niko_code")}</p>
+        </div>
+      ) : null}
+      <FormError message={error} />
+      <div className="actions">
+        <button type="button" className={linked ? "btn-ghost" : "btn-primary"} disabled={busy} onClick={() => send("/api/account/niko", (c) => setCode(c ?? null))}>{t("app.account.niko_make")}</button>
+        {linked ? <button type="button" className="btn-ghost" disabled={busy} onClick={() => send("/api/account/niko/end", () => { setCode(null); onChange(); })}>{t("app.account.niko_end")}</button> : null}
+      </div>
+    </div>
+  );
+}

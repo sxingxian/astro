@@ -1,7 +1,7 @@
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { Sheet } from "@/components/Sheet";
 import { useEffect, useState, type ReactNode } from "react";
-import { BirthdayForm, ChangePassword, CheckInsToggle, DeckChoice, ReversedToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
+import { BirthdayForm, ChangePassword, CheckInsToggle, DeckChoice, NikoLink, ReversedToggle, DeleteAccount, GiveUpReader, RevokeSession, SignOutButton, TimeZoneForm } from "@/components/account/Forms";
 import { DownloadData } from "@/components/account/DownloadData";
 import { TwoStepSetup } from "@/components/account/TwoStepSetup";
 import type { DrawDeckId } from "@astro/cards";
@@ -21,7 +21,7 @@ interface AccountData {
 }
 
 // The popups a row can open. Links elsewhere open one directly: /account#two-step, /account#birthday, /account#deck.
-const SHEETS = ["deck", "two-step", "password", "devices", "time-zone", "birthday", "download", "give-up", "delete"] as const;
+const SHEETS = ["deck", "two-step", "password", "devices", "time-zone", "birthday", "download", "niko", "give-up", "delete"] as const;
 type SheetId = (typeof SHEETS)[number];
 
 /** A time zone's Chinese name: the general one, else the specific one, else the offset ("GMT+5" has no Chinese name). */
@@ -47,6 +47,7 @@ const ICONS: Record<string, string> = {
   lang: "M4 5h9M8.5 3v2M11 5c-1 4-3.5 7-7 8.5M6 9c1.5 2 3.5 3.5 6 4.5M13 21l4-9 4 9M14.5 18h5",
   repeat: "M4 12a8 8 0 0113.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 01-13.7 5.6L4 15M4 20v-5h5",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
   reader: "M12 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5",
   cards: "M8 4h9a1.5 1.5 0 011.5 1.5v12A1.5 1.5 0 0117 19H8a1.5 1.5 0 01-1.5-1.5v-12A1.5 1.5 0 018 4zM6.5 7L4.6 7.6a1.5 1.5 0 00-1 1.8l2.9 10.1"
 };
@@ -83,6 +84,7 @@ export default function AccountPage() {
   const { t } = useSession();
   useTitle(t("app.account.meta"));
   const { data, error } = useData<AccountData>("/api/account");
+  const niko = useData<{ linkedAt: string | null }>("/api/account/niko").data;
   const [sheet, setSheet] = useState<SheetId | null>(null);
   // The deck choice's sample card is drawn in Astro Marseille's line art, fetched only while the choice is offered.
   // The page doesn't wait for it: the sample stays plain until it arrives, or if it fails.
@@ -149,6 +151,7 @@ export default function AccountPage() {
 
       <Group id="privacy" title={t("app.account.privacy")}>
         <Row icon="download" label={t("app.privacy.download")} onOpen={() => setSheet("download")} />
+        {niko ? <Row icon="link" label={t("app.account.niko")} value={t(niko.linkedAt ? "app.account.niko_linked" : "app.account.niko_off")} onOpen={() => setSheet("niko")} /> : null}
         <a href="/promise" className={ROW}>
           <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-nebula"><AstroMark size={16} /></span>
           <span className="flex-1">{t("app.promise.link")}</span>
@@ -180,6 +183,7 @@ export default function AccountPage() {
       {popup("time-zone", t("app.account.tz"), <TimeZoneForm current={user.timeZone} zones={Intl.supportedValuesOf("timeZone")} />)}
       {popup("birthday", t("app.account.birthday"), <BirthdayForm current={user.birthday} />)}
       {popup("download", t("app.privacy.download"), <DownloadData />)}
+      {niko ? popup("niko", t("app.account.niko"), <NikoLink linked={Boolean(niko.linkedAt)} onChange={refreshData} />) : null}
       {reader ? popup("give-up", t("app.account.give_up"), <GiveUpReader onCancel={() => close("give-up")} />) : null}
       {popup(
         "delete",
