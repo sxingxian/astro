@@ -117,6 +117,7 @@ const privacy = page([
   "- **Stripe** takes payments and makes refunds.",
   "- **AI services** (such as Anthropic, OpenAI and Google) write and check AI readings and challenges, and may check readers' replies. They receive your question, the cards, the reading and its language only, never your name, email or account.",
   "- **Readers** see your first name or nickname and your question, never your email or account details.",
+  "- **Superior Niko,** another Midnight Poetry Studio app, only if you link it yourself. It can then ask for the names of your cards, never your notes, questions or readings marked private. You can end the link in your account at any time.",
   "We may also disclose data when the law requires it.",
   "### 3. Data handled outside Singapore",
   "Some of these services process data outside Singapore, including in the United States. When we transfer personal data overseas, we take steps, such as contractual protections, so that it's protected to a standard comparable to the PDPA.",
